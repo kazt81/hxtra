@@ -1,4 +1,4 @@
-"""tools/features/more_snapshots.py and src/m4/more_snapshots.s: the module run in unicorn against a fake snapshot manager and stock
+"""tools/features/more_snapshots.py and src/m4/more_snapshots_stomp.s: the module run in unicorn against a fake snapshot manager and stock
 select (a flip on the lit snapshot, next and previous across the banks, bank B's defaults and edits, preset load and save, the lock,
 the previous snapshot across the banks), the Hold mode's footswitch events (presses held back, clicks, holds, the bank the
 footswitches select in and what leaves it alone, the layout's reads and the tick), the number it draws over the snapshot icon in
@@ -96,7 +96,7 @@ class Manager:
     holds the posts back; a post with data takes a block of the event pool, which a test can run out (pool)."""
 
     def __init__(self, m4emu, at=CODE, bank_switch=TAP_SEL):
-        code, self.sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+        code, self.sym = m4emu.assemble('src/m4/more_snapshots_stomp.s', MODS, IDS)
         self.at, self.emu, self.code_end = at, m4emu, at + len(code)
         self.m = m4emu.M4(code, at)
         MANAGERS.append(self)
@@ -2332,7 +2332,7 @@ def test_the_module_selects_changes_the_count_and_posts_from_their_own_routines_
     """The module's code itself: select is called only from snaps_stock (the selects that hold no D of the module) and
     snaps_quiet; stock's count only from snaps_quiet; the post of 0x2102 only from snaps_dsp_unlock_post. A new call of select
     under D would have to go through snaps_quiet to be quiet."""
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots_stomp.s', MODS, IDS)
     assert literal_users(code, sym, ms.SELECT | 1) == {'snaps_stock', 'snaps_quiet'}
     assert literal_users(code, sym, QUIET | 1) == {'snaps_quiet'}
     assert literal_users(code, sym, SELECTED_POST | 1) == {'snaps_dsp_unlock_post'}
@@ -2753,7 +2753,7 @@ def chain_handlers(read, stub, before, after):
 
 @pytest.mark.firmware
 def test_build_sends_the_snapshot_footswitch_to_the_module_and_wraps_load_and_save(m4emu):
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots_stomp.s', MODS, IDS)
     _, esym = m4emu.assemble('src/m4/preset_keys.s', MODS, IDS, inc={'preset_keys.inc': pm.preset_keys_inc({ms.FILE_KEY: ('', 0, 0)})})
     read, on = built({'HX_MORE_SNAPSHOTS': '1'})
     assert 'more_snapshots' in on
@@ -2806,7 +2806,7 @@ def test_the_built_dispatch_crosses_the_banks_for_a_virtual_footswitch(m4emu, k,
     """The built firmware's next and previous cases, entered at the dispatch's switch with its frame, as long press runs an FS6..FS10
     Function (and as a release of FS4 or FS5 reaches them): next on 3 goes to 4 and on 6 to 1, previous on 1 to 6. On Hold too:
     the steps within a bank are marked, so snaps_select does not hold them back as a press of snapshot k."""
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots_stomp.s', MODS, IDS)
     read, on = built({'HX_MORE_SNAPSHOTS': '1', 'HX_LONG_PRESS': '1'})
     assert {'more_snapshots', 'long_press'} <= set(on)
     mgr = Manager(m4emu, module_of(read, sym))
@@ -2839,7 +2839,7 @@ CC_HANDLER, CC_HANDLER_END = 0x28d9b120, 0x28d9b700
 def test_the_built_cc_handler_selects_all_six_snapshots_by_cc_69(m4emu, sel):
     """The built firmware's CC handler (cc, value), from its entry: CC 69's 0..5 land on snapshots 1..6 from either bank, 6 and 7
     still do nothing, and next and previous still run through all six, whatever Snapshot BankSel says."""
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots_stomp.s', MODS, IDS)
     read, on = built({'HX_MORE_SNAPSHOTS': '1'})
     assert 'more_snapshots' in on and read(ms.CC_RANGE, 2) == ms.CC_RANGE_SIX
     mgr = Manager(m4emu, module_of(read, sym), bank_switch=sel)
@@ -2859,7 +2859,7 @@ def test_the_built_cc_handler_selects_all_six_snapshots_by_cc_69(m4emu, sel):
 
 @pytest.mark.firmware
 def test_build_draws_the_numbers_after_the_top_and_home_paints(m4emu):
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots_stomp.s', MODS, IDS)
     read, _ = built({'HX_MORE_SNAPSHOTS': '1'})
     module = module_of(read, sym)
     for lit, fn, handler in ((ms.TOP_PAINT_LIT, ms.TOP_PAINT, 'snaps_paint'), (ms.HOME_PAINT_LIT, ms.HOME_PAINT, 'snaps_home_paint')):
@@ -2872,7 +2872,7 @@ def test_build_draws_the_numbers_after_the_top_and_home_paints(m4emu):
 
 @pytest.mark.firmware
 def test_build_hooks_the_preset_lists_paint_text_and_clear_snapshot_name(m4emu):
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots_stomp.s', MODS, IDS)
     read, _ = built({'HX_MORE_SNAPSHOTS': '1'})
     module = module_of(read, sym)
     stub = struct.unpack('<I', read(ms.LIST_PAINT_LIT, 4))[0]
@@ -2906,7 +2906,7 @@ def live(mgr, bank_b, k):
 def test_the_built_preset_list_shows_the_live_banks_snapshot_on_knob_2(m4emu, bank_b, k):
     """The built list's knob update, as it runs on opening and after a Knob 2 turn: the camera is stock's for the index (the paint
     numbers it in bank B) and the CC 69 value is the live bank's, 3..5 in bank B."""
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots_stomp.s', MODS, IDS)
     read, _ = built({'HX_MORE_SNAPSHOTS': '1'})
     mgr = Manager(m4emu, module_of(read, sym))
     mgr.m.load(LIST_UPDATE, read(LIST_UPDATE, LIST_UPDATE_END - LIST_UPDATE))
@@ -2935,7 +2935,7 @@ STRCPY, STRCAT, NAME_POST, SNAPSHOT_TEXT = 0x28daad94, 0x28daade8, 0x28d99820, 0
 def test_the_built_clear_snapshot_name_gives_the_live_banks_default(m4emu, bank_b, k):
     """The built Clear Snapshot Name on a renamed snapshot k of the live bank: SNAPSHOT k + 1 in bank A, k + 4 in bank B, as bank B's
     records start (snaps_names), and no longer renamed."""
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots_stomp.s', MODS, IDS)
     read, _ = built({'HX_MORE_SNAPSHOTS': '1'})
     mgr = Manager(m4emu, module_of(read, sym))
     mgr.m.load(CLEAR_NAME, read(CLEAR_NAME, CLEAR_NAME_END - CLEAR_NAME))
@@ -3050,7 +3050,7 @@ class BuiltHandler(Manager):
     task are run by hand (fire), so a test orders them as it likes."""
 
     def __init__(self, m4emu, env=None, bank_switch=HOLD_SEL):
-        code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+        code, sym = m4emu.assemble('src/m4/more_snapshots_stomp.s', MODS, IDS)
         env = {'HX_MORE_SNAPSHOTS': '1', **(env or {})}
         e0 = built_e0(env)
         read = reader(e0)
