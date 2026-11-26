@@ -33,51 +33,55 @@ import patch_menu as pm
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 UNIT = 'HX_Stomp'                   # the features are the HX Stomp's only
+XL_UNIT = 'HX_Stomp_XL'
 
 
-def web_flags():
+def web_flags(unit=UNIT):
     """The switch of every feature the page always builds (WEB True, the default), in feature order."""
-    return _web(True)
+    return _web(True, unit)
 
 
-def web_options():
+def web_options(unit=UNIT):
     """The switch of every feature the page offers as a checkbox, off until ticked (WEB 'opt-in'), in feature order."""
-    return _web('opt-in')
+    return _web('opt-in', unit)
 
 
-def web_dsp():
+def web_dsp(unit=UNIT):
     """The switch of every box among the page's DSP features, off until ticked (WEB 'dsp'), in feature order: a feature with
     WEB_WITH has no box of its own."""
-    return [f for f in _web('dsp') if f not in sum(web_with().values(), [])]
+    return [f for f in _web('dsp', unit) if f not in sum(web_with(unit).values(), [])]
 
 
-def web_with():
+def web_with(unit=UNIT):
     """{a DSP box's switch: the switches of the features the page builds with it (their WEB_WITH)}, in feature order."""
     out = {}
     for m in features.load():
-        if features.flags(m) and getattr(m, 'WEB', True) == 'dsp' and getattr(m, 'WEB_WITH', None):
+        if (features.flags(m) and getattr(m, 'WEB', True) == 'dsp' and getattr(m, 'WEB_WITH', None)
+                and (unit != XL_UNIT or getattr(m, 'XL_PORTED', False))):
             out.setdefault(m.WEB_WITH, []).append(features.flags(m)[0])
     return out
 
 
-def with_riders(dsp):
+def with_riders(dsp, unit=UNIT):
     """The DSP boxes' switches dsp, each followed by those of the features built with it."""
-    w = web_with()
+    w = web_with(unit)
     return [g for f in dsp for g in [f] + w.get(f, [])]
 
 
-def box_cost(flag):
+def box_cost(flag, unit=UNIT):
     """The Block 3 words a DSP box takes: its feature's and those of the features built with it."""
-    return sum(block3.cost(f) for f in with_riders([flag]))
+    return sum(block3.cost(f) for f in with_riders([flag], unit))
 
 
-def box_e2(flag):
+def box_e2(flag, unit=UNIT):
     """The Entry 2 bytes a DSP box takes: its feature's and those of the features built with it."""
-    return block3.entry2(0, with_riders([flag])) - block3.ENTRY2_BASE[0]
+    return block3.entry2(0, with_riders([flag], unit)) - block3.ENTRY2_BASE[0]
 
 
-def _web(kind):
-    return [features.flags(m)[0] for m in features.load() if features.flags(m) and getattr(m, 'WEB', True) == kind]
+def _web(kind, unit=UNIT):
+    return [features.flags(m)[0] for m in features.load()
+            if features.flags(m) and getattr(m, 'WEB', True) == kind
+            and (unit != XL_UNIT or getattr(m, 'XL_PORTED', False))]
 
 
 def combo_key(flags):
@@ -93,13 +97,13 @@ def slots_flag(slots):
     return f'{block3.VAR}={slots}'
 
 
-def nam_base(stock, d):
+def nam_base(stock, d, unit=UNIT):
     """The image build.py hands tools/patch_menu.py: build.py's STEPS on the stock file, written in the directory d."""
     spec = importlib.util.spec_from_file_location('build', os.path.join(ROOT, 'build.py'))
     build = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(build)
     src = stock
-    for k, step in enumerate(build.STEPS[UNIT]):
+    for k, step in enumerate(build.STEPS[unit]):
         dst = os.path.join(d, f'nam_lite_{k}.l6ia')
         r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'patch_amp.py'), step[0], src, dst, *step[1:]],
                            cwd=ROOT, capture_output=True, text=True)
@@ -110,10 +114,10 @@ def nam_base(stock, d):
 
 
 @functools.lru_cache(maxsize=None)
-def image(stock, nam):
+def image(stock, nam, unit=UNIT):
     """The image build.py hands tools/patch_menu.py: with NAM A2 Lite (nam), or the stock file's (HX_NAM_SLOTS=0)."""
     with tempfile.TemporaryDirectory() as d:
-        return pa.load_l6ia_from_any(nam_base(stock, d) if nam else stock)[0]
+        return pa.load_l6ia_from_any(nam_base(stock, d, unit) if nam else stock)[0]
 
 
 def flag_env(flags):
@@ -136,7 +140,7 @@ def build_env(env):
         os.environ.update(saved)
 
 
-def modules(stock, flags, nam=True, out=None):
+def modules(stock, flags, nam=True, out=None, unit=UNIT):
     """{m4asm.key: {code, symbols}} of every module the features of flags assemble, on the image with NAM A2 Lite (nam) or without,
     added to out: a module already in it isn't assembled again."""
     out, assemble = {} if out is None else out, m4asm.assemble_module
@@ -148,17 +152,18 @@ def modules(stock, flags, nam=True, out=None):
             out[k] = {'code': code.hex(), 'symbols': symbols}
         return bytes.fromhex(out[k]['code']), out[k]['symbols']
 
-    data, env = image(stock, nam), flag_env(flags)
+    layout = pm.XL_MENU if unit == XL_UNIT else pm.STOMP_MENU
+    data, env = image(stock, nam, unit), flag_env(flags)
     m4asm.assemble_module = keep
     try:
         with build_env(env):
-            pm.menu_entries(lambda e: pa.get_entry_swapped(data, e), env=env)
+            pm.menu_entries(lambda e: pa.get_entry_swapped(data, e), env=env, layout=layout)
     finally:
         m4asm.assemble_module = assemble
     return out
 
 
-def built_md5(stock, flags, cache=None):
+def built_md5(stock, flags, cache=None, unit=UNIT):
     """The MD5 of build.py's .hxf with flags on (a 'VAR=value' one set to its value) and no other HX_ variable, its modules from
     the m4cache.json cache, as the page builds, when given."""
     env = {k: v for k, v in os.environ.items() if not k.startswith('HX_')}
@@ -174,46 +179,56 @@ def built_md5(stock, flags, cache=None):
         return hashlib.md5(open(out, 'rb').read()).hexdigest()
 
 
-def combos():
+def combos(unit=UNIT):
     """The flags of every combination the page offers: each NAM slot count with each set of DSP features that fits beside it,
     with each set of the other opt-ins."""
-    flags, options, dsp = web_flags(), web_options(), web_dsp()
-    return [flags + d + o + [slots_flag(s)] for s in block3.SLOTS for d in map(with_riders, subsets(dsp)) if block3.fits(s, d)
+    flags, options, dsp = web_flags(unit), web_options(unit), web_dsp(unit)
+    slots = block3.SLOTS
+    return [flags + d + o + [slots_flag(s)] for s in slots
+            for d in (with_riders(subset, unit) for subset in subsets(dsp)) if block3.fits(s, d)
             for o in subsets(options)]
 
 
-def make(stock, release=None):
+def make(stock, release=None, unit=UNIT):
     if os.environ.get(m4asm.CACHE):
         raise SystemExit(f'm4cache: unset {m4asm.CACHE}: this assembles with clang')
-    flags, options, dsp, every = web_flags(), web_options(), web_dsp(), combos()
+    if unit not in (UNIT, XL_UNIT):
+        raise SystemExit(f'm4cache: unknown device {unit!r}')
+    flags, options, dsp = web_flags(unit), web_options(unit), web_dsp(unit)
+    every = combos(unit)
     # a module's key covers its .inc, which differs with the other features built, so each combination keeps its own
     mods = {}
     for c in every:
-        modules(stock, c, nam=flag_env(c)[block3.VAR] != '0', out=mods)
+        slots = flag_env(c)[block3.VAR]
+        modules(stock, c, nam=slots != '0', out=mods, unit=unit)
     with tempfile.TemporaryDirectory() as d:
         cache = os.path.join(d, 'm4cache.json')
         with open(cache, 'w') as f:
             json.dump({'modules': mods}, f)
-        md5 = {combo_key(c): built_md5(stock, c, cache) for c in every}
-    return {'release': release, 'unit': UNIT, 'features': flags, 'options': options,
-            'dsp': {'features': dsp, 'slots': list(block3.SLOTS), 'room': {str(s): block3.words(s) for s in block3.SLOTS},
-                    'cost': {f: box_cost(f) for f in dsp}, 'with': {f: w for f, w in web_with().items() if f in dsp},
-                    'e2_room': {str(s): block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in block3.SLOTS},
-                    'e2_cost': {f: box_e2(f) for f in dsp}},
-            'md5': {UNIT: md5}, 'modules': mods}
+        md5 = {combo_key(c): built_md5(stock, c, cache, unit) for c in every}
+    slots = block3.SLOTS
+    return {'release': release, 'unit': unit, 'features': flags, 'options': options,
+            'dsp': {'features': dsp, 'slots': list(slots), 'room': {str(s): block3.words(s) for s in slots},
+            'cost': {f: box_cost(f, unit) for f in dsp},
+            'with': {f: w for f, w in web_with(unit).items() if f in dsp},
+            'e2_room': {str(s): block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in slots},
+            'e2_cost': {f: box_e2(f, unit) for f in dsp}},
+            'md5': {unit: md5}, 'modules': mods}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('stock', help='the stock HX Stomp 3.80.0 .hxf')
-    ap.add_argument('-o', '--out', default=os.path.join(ROOT, 'build', 'm4cache.json'))
+    ap.add_argument('stock', help='the stock device 3.80.0 .hxf')
+    ap.add_argument('--unit', choices=(UNIT, XL_UNIT), default=UNIT)
+    ap.add_argument('-o', '--out')
     ap.add_argument('--release', help='the release tag it is made for, shown on the page')
     a = ap.parse_args()
-    cache = make(a.stock, a.release)
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    with open(a.out, 'w') as f:
+    out = a.out or os.path.join(ROOT, 'build', 'm4cache-xl.json' if a.unit == XL_UNIT else 'm4cache.json')
+    cache = make(a.stock, a.release, a.unit)
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    with open(out, 'w') as f:
         json.dump(cache, f, separators=(',', ':'), sort_keys=True)
-    print(f'[+] Wrote {a.out}: {len(cache["modules"])} modules for {", ".join(cache["features"])}')
+    print(f'[+] Wrote {out}: {len(cache["modules"])} modules for {", ".join(cache["features"])}')
 
 
 if __name__ == '__main__':
