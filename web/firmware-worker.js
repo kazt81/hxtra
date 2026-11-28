@@ -56,7 +56,7 @@ var SOURCES = [
   "tools/effects.py",
   "tools/patch_menu.py",
   "tools/patch_click.py",
-  "tools/patch_freeze.py",
+  "tools/patch_hold_sustain.py",
   "tools/patch_gate.py",
   "tools/patch_sidechain.py",
   "tools/patch_usbmon.py",
@@ -72,10 +72,10 @@ var SOURCES = [
   "tools/features/bpm.py",
   "tools/features/breathing_line.py",
   "tools/features/dsp_meter.py",
-  "tools/features/freeze.py",
   "tools/features/fx_gate.py",
   "tools/features/gate_sidechain.py",
   "tools/features/gr.py",
+  "tools/features/hold_sustain.py",
   "tools/features/label_color.py",
   "tools/features/long_press.py",
   "tools/features/metronome.py",
@@ -102,8 +102,8 @@ var SOURCES = [
   "src/m4/bpm.s",
   "src/m4/breathing_line.s",
   "src/m4/dsp_meter.s",
-  "src/m4/freeze.s",
   "src/m4/gr_meter.s",
+  "src/m4/hold_sustain.s",
   "src/m4/label_color.s",
   "src/m4/long_press.s",
   "src/m4/metronome.s",
@@ -119,7 +119,7 @@ var SOURCES = [
   "src/m4/usb_monitor.s",
   "src/m4/virtual_settings.s",
   "src/sharc/click.asm",
-  "src/sharc/freeze.asm",
+  "src/sharc/hold_sustain.asm",
   "src/sharc/frame_probe.asm",
   "src/sharc/fx_gate.asm",
   "src/sharc/gate_sc.asm",
@@ -258,10 +258,10 @@ async function build(stock, flags, slots) {
            ["tools/patch_click.py", "build/nam_lite.l6ia", "build/nam_lite_click.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_click.l6ia", "/repo/build/nam_lite.l6ia");
     }
-    if (flags.indexOf("HX_FREEZE") >= 0) {
+    if (flags.indexOf("HX_HOLD_SUSTAIN") >= 0) {
       step(5, "Adding the kernel to the DSP program…",
-           ["tools/patch_freeze.py", "build/nam_lite.l6ia", "build/nam_lite_freeze.l6ia"]);
-      p.FS.rename("/repo/build/nam_lite_freeze.l6ia", "/repo/build/nam_lite.l6ia");
+           ["tools/patch_hold_sustain.py", "build/nam_lite.l6ia", "build/nam_lite_hold.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_hold.l6ia", "/repo/build/nam_lite.l6ia");
     }
     if (flags.indexOf("HX_FX_GATE") >= 0) {
       step(5, "Adding the kernel to the DSP program…",

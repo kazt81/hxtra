@@ -1,5 +1,5 @@
-"""tools/patch_freeze.py: the Hold Sustain block (HX_FREEZE): its kernel's place and size in Block 3 and Entry 2, the model,
-its knobs and their pids, Hold following the block's on/off, the browser, loading off, the primitive that runs the
+"""tools/patch_hold_sustain.py: the Hold Sustain block (HX_HOLD_SUSTAIN): its kernel's place and size in Block 3 and Entry 2,
+the model, its knobs and their pids, Hold following the block's on/off, the browser, loading off, the primitive that runs the
 kernel, Entry 3's size, and whole builds."""
 import hashlib
 import os
@@ -11,81 +11,82 @@ from pathlib import Path
 import pytest
 
 import block3
-import freeze as fz
+import hold_sustain as hs
 import kit_patch_amp as kit
 import m4cache
 import patch_amp as pa
-import patch_freeze as pf
-from features import freeze as feature
+import patch_hold_sustain as phs
+from features import hold_sustain as feature
 from test_click import blob_words, browser, check_counts, pmap
 from test_gate import DEFAULT_E3, build_steps, ldr_blocks, stock_l6ia, table1
 
 ROOT = Path(__file__).resolve().parent.parent
 QUIET = {'log': lambda *a: None}
-ALONE = {'HX_FREEZE': '1'}
+ALONE = {'HX_HOLD_SUSTAIN': '1'}
 
 
 # ---- the kernel's place and size
 
 def test_the_kernel_sits_where_block3_places_it_beside_one_nam_slot():
     assert block3.slots(ALONE) == 1
-    dm, pm = block3.place('HX_FREEZE', ALONE)
-    n_dm, n_pm = pf.dsp_size()
+    dm, pm = block3.place('HX_HOLD_SUSTAIN', ALONE)
+    n_dm, n_pm = phs.dsp_size()
     lo, hi = block3.room(1)
     assert dm + n_dm == block3.nw(pm) and pm % 2 == 0 and lo <= dm and block3.nw(pm + n_pm + (n_pm & 1)) == hi
-    secs, _ = pa.sasm.assemble(pf.dsp_asm(dm, pm), 'freeze.asm')
-    assert pa.ldr_size(secs, records=1) == pf.e2_size() == block3.e2('HX_FREEZE')
+    secs, _ = pa.sasm.assemble(phs.dsp_asm(dm, pm), 'hold_sustain.asm')
+    assert pa.ldr_size(secs, records=1) == phs.e2_size() == block3.e2('HX_HOLD_SUSTAIN')
 
 
 def test_its_zero_data_goes_in_as_one_zero_fill_block():
-    secs, syms = pf.assembled()
+    secs, syms = phs.assembled()
     dm = [s for s in secs if s.kind == 'dm']
     assert [(pa.pack_init_l32(s.addr, s.words)[0], len(s.words)) for s in dm] == [(4, 50), (1, 4017)]
 
 
 def test_the_instance_fits_the_mono_fx_host():
-    _, syms = pf.assembled()
-    inst = pf.instance()
+    _, syms = phs.assembled()
+    inst = phs.instance()
     assert inst == {'dm_words': syms['DM_WORDS'], 'pm_words': 0x0d, 'sdram_words': 0x1400}
     assert inst['dm_words'] <= kit.FX_BUDGET[1]['dm'] and inst['sdram_words'] <= kit.FX_BUDGET[1]['sdram']
     assert syms['SDR_NEED'] <= inst['sdram_words']
 
 
 def test_the_level_knobs_bottom_is_the_kernels_and_the_references_off():
-    _, syms = pf.assembled()
-    level = {p[1]: p for p in pf.PARAMS}
-    assert level['FXLevel'][4] == level['DryLevel'][4] == fz.OFF_DB
-    assert fz.Freeze._gain(fz.OFF_DB) == 0.0 and fz.Freeze._gain(fz.OFF_DB + 0.5) > 0.0
+    _, syms = phs.assembled()
+    level = {p[1]: p for p in phs.PARAMS}
+    assert level['FXLevel'][4] == level['DryLevel'][4] == hs.OFF_DB
+    assert hs.HoldSustain._gain(hs.OFF_DB) == 0.0 and hs.HoldSustain._gain(hs.OFF_DB + 0.5) > 0.0
 
 
 def test_the_knobs_are_the_kernels_pids_in_order():
-    params = pf.freeze_params()
+    params = phs.hold_sustain_params()
     assert [(p['slot'], p['name'], p['pid'], p['type']) for p in params] == [
         (1, 'Attack', 5, 3), (2, 'Release', 6, 3), (3, 'FXLevel', 7, 3), (4, 'DryLevel', 8, 3), (5, 'Hold', 9, 1)]
-    src = open(pf.ASM).read()
+    src = open(phs.ASM).read()
     for name, pid in (('P_ATTACK', 5), ('P_RELEASE', 6), ('P_EFFECT', 7), ('P_DRY', 8), ('P_HOLD', 9)):
-        assert f'.equ {name},' in src and pf.assembled()[1][name] == pid
+        assert f'.equ {name},' in src and phs.assembled()[1][name] == pid
 
 
 # ---- where the build and the page run it
 
 def test_build_runs_it_after_the_metronome_and_before_the_knob_tools(tmp_path, monkeypatch):
-    ran = build_steps(tmp_path, monkeypatch, 'HX_Stomp', {'HX_CLICK': '1', 'HX_FREEZE': '1', 'HX_FX_GATE': '1', 'HX_GR': '1'})
-    assert ran.index('tools/patch_click.py') < ran.index('tools/patch_freeze.py') < ran.index('tools/patch_gate.py') \
+    ran = build_steps(tmp_path, monkeypatch, 'HX_Stomp', {'HX_CLICK': '1', 'HX_HOLD_SUSTAIN': '1', 'HX_FX_GATE': '1', 'HX_GR': '1'})
+    assert ran.index('tools/patch_click.py') < ran.index('tools/patch_hold_sustain.py') < ran.index('tools/patch_gate.py') \
         < ran.index('tools/patch_comp.py')
 
 
 def test_web_worker_runs_it_after_the_metronome_and_before_the_knob_tools():
     js = (ROOT / 'web/firmware-worker.js').read_text()
     at = lambda s: js.index(s, js.index('step(5,'))
-    assert at('"tools/patch_click.py", "build/') < at('"tools/patch_freeze.py", "build/') < at('"tools/patch_gate.py", "build/')
-    for f in ('tools/patch_freeze.py', 'tools/features/freeze.py', 'src/sharc/freeze.asm'):
+    assert at('"tools/patch_click.py", "build/') < at('"tools/patch_hold_sustain.py", "build/') \
+        < at('"tools/patch_gate.py", "build/')
+    for f in ('tools/patch_hold_sustain.py', 'tools/features/hold_sustain.py', 'src/sharc/hold_sustain.asm'):
         assert f'"{f}"' in js
 
 
 def test_off_unless_asked_for_and_last_on_the_page():
     assert feature.FLAG not in m4cache.web_flags() + m4cache.web_options() and m4cache.web_dsp()[-1] == feature.FLAG
-    assert callable(feature.apply) and not hasattr(feature, 'SETTINGS')       # its hooks only (src/m4/freeze.s)
+    assert callable(feature.apply) and not hasattr(feature, 'SETTINGS')       # its hooks only (src/m4/hold_sustain.s)
 
 
 # ---- the firmware it builds (from the stock file: it needs nothing else)
@@ -93,7 +94,7 @@ def test_off_unless_asked_for_and_last_on_the_page():
 @pytest.fixture(scope='module')
 def built():
     data = stock_l6ia()
-    out, info = pf.add_freeze(data, **QUIET)
+    out, info = phs.add_hold_sustain(data, **QUIET)
     return data, out, info
 
 
@@ -115,7 +116,7 @@ def test_each_knob_reaches_its_pid(built):
 def test_the_model_and_its_knobs(built):
     _, out, info = built
     m = kit.parse_entry3_full(kit.get_entry_swapped(out, 3))['models'][info['model_id']]
-    assert (m['name'], m['displayName'], m['meta']['category']) == (pf.NAME, 'Hold Sustain', 'pitch')
+    assert (m['name'], m['displayName'], m['meta']['category']) == (phs.NAME, 'Hold Sustain', 'pitch')
     assert [(q['name'], q['slot'], q['type']) for q in m['params']] == [
         ('Attack', 1, 3), ('Release', 2, 3), ('FXLevel', 3, 3), ('DryLevel', 4, 3), ('Hold', 5, 1)]
     p = {q['name']: q for q in m['params']}
@@ -147,7 +148,7 @@ def test_hold_follows_the_blocks_on_off_as_the_stock_feedbackers_enable(built):
 def test_entry0_shows_four_knobs_follows_the_on_off_and_names_preset_id_380(built):
     data, out, info = built
     m = kit.parse_entry3_full(kit.get_entry_swapped(out, 3))['models'][info['model_id']]
-    assert table1(out)[m['words'][2]] == (380, pf.DSP_COST) and 380 not in {pid for pid, _ in table1(data).values()}
+    assert table1(out)[m['words'][2]] == (380, phs.DSP_COST) and 380 not in {pid for pid, _ in table1(data).values()}
     e0 = kit.get_entry_swapped(out, 0)
     segs = kit._parse_e0_segments(e0)
     A = kit.e0_device(segs)
@@ -186,13 +187,13 @@ def test_it_loads_off_in_place_of_infinite_sustain_which_no_browser_list_has(bui
     assert info['load_off'] == [0x28dfc668, 0x28dfd20a]
     e0, e0_stock = kit.get_entry_swapped(out, 0), kit.get_entry_swapped(data, 0)
     for va in info['load_off']:
-        assert movws(e0_stock, va, 7) == [pf.LOAD_OFF, 0x6f1, 0x777, 0xc07, 0x78a, 0xc0b, 0x8a8]
+        assert movws(e0_stock, va, 7) == [phs.LOAD_OFF, 0x6f1, 0x777, 0xc07, 0x78a, 0xc0b, 0x8a8]
         assert movws(e0, va, 7) == [name_idx, 0x6f1, 0x777, 0xc07, 0x78a, 0xc0b, 0x8a8]
     stock = kit.parse_entry3_full(kit.get_entry_swapped(data, 3))
-    assert stock['strings'][pf.LOAD_OFF] == 'L6SPB_InfSustain'
-    assert not [i for c in browser(data).values() for _, items in c for i in items if i[1] == pf.LOAD_OFF]
+    assert stock['strings'][phs.LOAD_OFF] == 'L6SPB_InfSustain'
+    assert not [i for c in browser(data).values() for _, items in c for i in items if i[1] == phs.LOAD_OFF]
     with pytest.raises(SystemExit, match='found 0 load-off lists'):
-        pf.load_off(e0, name_idx)
+        phs.load_off(e0, name_idx)
 
 
 @pytest.mark.firmware
@@ -200,8 +201,8 @@ def test_the_primitive_runs_the_kernel_and_its_zeros_are_one_zero_fill_block(bui
     _, out, info = built
     dm, pm = info['place']
     blocks = ldr_blocks(out)
-    assert (4, pf.PRIM[1], (pf.PRIM[0], *pf.REGISTRY, info['entry'], 0x91, 0x0d)) in blocks
-    secs, syms = pa.sasm.assemble(pf.dsp_asm(dm, pm), 'freeze.asm')
+    assert (4, phs.PRIM[1], (phs.PRIM[0], *phs.REGISTRY, info['entry'], 0x91, 0x0d)) in blocks
+    secs, syms = pa.sasm.assemble(phs.dsp_asm(dm, pm), 'hold_sustain.asm')
     assert info['entry'] == syms['CUSTOM_AMP_ENTRY'] == pm
     code = next(b for t, a, b in blocks if t == 5 and a == pm)
     words = [s for s in secs if s.kind == 'pm'][0].words
@@ -223,30 +224,30 @@ def test_entry3_goes_back_home_after_the_model(built):
 def test_a_second_run_is_refused(built):
     _, out, _ = built
     with pytest.raises(SystemExit, match='already in this image'):
-        pf.add_freeze(out, **QUIET)
+        phs.add_hold_sustain(out, **QUIET)
 
 
-FREEZE_BUILT_MD5 = {
-    'HX_FREEZE': 'f6f458bc1dde2b6239c01806cb34cf8d',                                      # beside 1 NAM slot
-    'HX_FREEZE HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': '8a90b7e7967d66fb1d311b792c67c150',  # every DSP step, no NAM
+HOLD_SUSTAIN_BUILT_MD5 = {
+    'HX_HOLD_SUSTAIN': 'f6f458bc1dde2b6239c01806cb34cf8d',                                      # beside 1 NAM slot
+    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': '8a90b7e7967d66fb1d311b792c67c150',  # every DSP step, no NAM
 }
 
 
 @pytest.mark.firmware
-@pytest.mark.parametrize('flags', FREEZE_BUILT_MD5)
-def test_freeze_build(tmp_path, flags):
+@pytest.mark.parametrize('flags', HOLD_SUSTAIN_BUILT_MD5)
+def test_hold_sustain_build(tmp_path, flags):
     stock = os.environ.get('HX_STOMP_HXF')
     if not stock:
         pytest.skip('HX_STOMP_HXF is not set')
-    out = tmp_path / 'freeze.hxf'
+    out = tmp_path / 'hold_sustain.hxf'
     env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'} | {f: '1' for f in flags.split()}
     r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'ALL OK' in r.stdout and '[+] Entry 0: preset_id 380' in r.stdout
-    assert hashlib.md5(out.read_bytes()).hexdigest() == FREEZE_BUILT_MD5[flags]
+    assert hashlib.md5(out.read_bytes()).hexdigest() == HOLD_SUSTAIN_BUILT_MD5[flags]
     data = pa.load_l6ia_from_any(str(out))[0]
-    name_idx = kit.find_model(kit.parse_entry3_full(pa.get_entry_swapped(data, 3)), pf.NAME)['words'][2]
+    name_idx = kit.find_model(kit.parse_entry3_full(pa.get_entry_swapped(data, 3)), phs.NAME)['words'][2]
     for va in (0x28dfc668, 0x28dfd20a):                   # (the later steps keep its name's index)
         assert movws(kit.get_entry_swapped(data, 0), va, 1) == [name_idx]
     assert len(pa.get_entry_swapped(data, 3)) <= DEFAULT_E3

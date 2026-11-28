@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""patch_freeze.py - the Hold Sustain block: turned on, it grabs the sound before and plays it on as 32 steady sines.
+"""patch_hold_sustain.py - the Hold Sustain block: turned on, it grabs the sound before and plays it on as 32 steady sines.
 
-usage: patch_freeze.py <in .hxf | L6IA> <out .hxf | L6IA> [--donor stock.hxf]
+usage: patch_hold_sustain.py <in .hxf | L6IA> <out .hxf | L6IA> [--donor stock.hxf]
 
-Run after tools/patch_click.py and before the tools that add knobs (build.py does it for HX_FREEZE=1 builds). It adds:
+Run after tools/patch_click.py and before the tools that add knobs (build.py does it for HX_HOLD_SUSTAIN=1 builds). It adds:
   - the model Pitch/Synth > Mono > Hold Sustain (Entries 0, 3, 4; preset ID 380): a copy of the mono effect host whose
     one member is the primitive 0x012e, with the knobs Attack, Release, FX Level and Dry Level (pids 5..8) and Hold (pid
     9), hidden, which the block's on/off drives as the stock Feedbacker's Enable: Table 2's followEnable flag and the
@@ -13,7 +13,7 @@ Run after tools/patch_click.py and before the tools that add knobs (build.py doe
   - in the two lists of models that load off (the block loader's and the add-block command's), Hold Sustain's name
     where they compare Infinite Sustain's, which no HX Stomp browser list has: a new block and a loaded preset start off
     and hold nothing;
-  - the kernel src/sharc/freeze.asm (Entry 2), in Block 3 where tools/block3.py places it, as the primitive's process
+  - the kernel src/sharc/hold_sustain.asm (Entry 2), in Block 3 where tools/block3.py places it, as the primitive's process
     function. Its data that is all zeros goes in as one zero-fill block, so its sections go through patch_amp's packers,
     not kit.patch_kernel's.
 Entry 3's string section then goes back to its stock place (patch_comp.e3_add_strings), so that Entry 3 stays as small
@@ -31,14 +31,14 @@ sys.path.insert(0, os.path.join(SCRIPT_DIR, 'sharc'))
 
 import block3
 import kit_patch_amp as kit
-from features import freeze as feature
+from features import hold_sustain as feature
 import l6ia
 import nam_multi
 import patch_amp as pa
 import patch_comp
 
-FLAG = 'HX_FREEZE'
-ASM = os.path.join(SCRIPT_DIR, '..', 'src', 'sharc', 'freeze.asm')
+FLAG = 'HX_HOLD_SUSTAIN'
+ASM = os.path.join(SCRIPT_DIR, '..', 'src', 'sharc', 'hold_sustain.asm')
 NAME, DISPLAY = 'HD2_PitchHoldSustainMono', 'Hold Sustain'
 PRESET_ID = feature.PRESET_ID      # 380 (147 and 148 were an early NAM build's)
 DSP_COST = 800                      # 8.0%: its heaviest call measured on the unit, two voices and an analysis, is 7.6%
@@ -64,7 +64,7 @@ def word(ty, v):
     return kit.f2u(v) if ty == 3 else int(v) & 0xffffffff
 
 
-def freeze_params():
+def hold_sustain_params():
     """PARAMS as the kit's add_model_entry3 and add_model_entry4 take them (kit.nam_params' form)."""
     out = []
     for slot, name, pid, ty, mn, mx, dflt, meta in PARAMS:
@@ -77,22 +77,22 @@ def freeze_params():
 
 
 def dsp_asm(dm, pm):
-    """freeze.asm with its data at dm and its code at pm."""
-    return open(ASM).read().replace('FZ_DM_BASE', f'{dm:#x}').replace('FZ_PM_BASE', f'{pm:#x}')
+    """hold_sustain.asm with its data at dm and its code at pm."""
+    return open(ASM).read().replace('HS_DM_BASE', f'{dm:#x}').replace('HS_PM_BASE', f'{pm:#x}')
 
 
 def assembled(dm=nam_multi.B3, pm=nam_multi.NW3):
-    return pa.sasm.assemble(dsp_asm(dm, pm), 'freeze.asm')
+    return pa.sasm.assemble(dsp_asm(dm, pm), 'hold_sustain.asm')
 
 
 def dsp_size():
-    """(data words, instructions) of freeze.asm."""
+    """(data words, instructions) of hold_sustain.asm."""
     secs, _ = assembled()
     return tuple(sum(len(s.words) for s in secs if s.kind == k) for k in ('dm', 'pm'))
 
 
 def e2_size():
-    """The bytes add_freeze adds to Entry 2: freeze.asm and its primitive record."""
+    """The bytes add_hold_sustain adds to Entry 2: hold_sustain.asm and its primitive record."""
     return pa.ldr_size(assembled()[0], records=1)
 
 
@@ -103,15 +103,15 @@ def instance():
 
 
 def dsp_place():
-    """(DM base, PM base) of freeze.asm (tools/block3.py)."""
+    """(DM base, PM base) of hold_sustain.asm (tools/block3.py)."""
     return block3.place(FLAG)
 
 
 def kernel_ldr(e2_raw, log=print):
-    """The LDR blocks of freeze.asm at dsp_place() and of the primitive's registry record, its process function the
+    """The LDR blocks of hold_sustain.asm at dsp_place() and of the primitive's registry record, its process function the
     kernel's CUSTOM_AMP_ENTRY."""
     dm, pm = dsp_place()
-    secs, syms = pa.sasm.assemble(dsp_asm(dm, pm), 'freeze.asm')
+    secs, syms = pa.sasm.assemble(dsp_asm(dm, pm), 'hold_sustain.asm')
     ldr = []
     for sec in secs:
         ldr += (pa.pack_init_l48 if sec.kind == 'pm' else pa.pack_init_l32)(sec.addr, sec.words)
@@ -139,7 +139,7 @@ def load_off(e0, name_idx):
     return bytes(l6ia.fix_internal_crcs(e0)), sites
 
 
-def add_freeze(l6ia_bytes, log=print):
+def add_hold_sustain(l6ia_bytes, log=print):
     """The Hold Sustain model and its kernel. Returns (new l6ia bytes, info dict)."""
     e0 = kit.get_entry_swapped(l6ia_bytes, 0)
     e3 = kit.get_entry_swapped(l6ia_bytes, 3)
@@ -149,7 +149,7 @@ def add_freeze(l6ia_bytes, log=print):
         raise SystemExit(f'{NAME} is already in this image')
     assert PRIM[0] not in kit.stock_prims_in_use(l6ia_bytes), f'primitive {PRIM[0]:#x} is in use'
     src = kit.find_model(info, CLONE)
-    params = freeze_params()
+    params = hold_sustain_params()
 
     hm = kit.find_model(info, HOST)
     w4 = struct.unpack('<%dI' % (len(e4) // 4), e4)
@@ -191,7 +191,7 @@ def main():
     ap.add_argument('--donor', help='Stock .hxf of the unit, when input is a raw L6IA and output a .hxf')
     args = ap.parse_args()
     l6ia_bytes, is_hxf = kit.load_l6ia_from_any(args.input)
-    out, _ = add_freeze(l6ia_bytes)
+    out, _ = add_hold_sustain(l6ia_bytes)
     kit.save_l6ia_to_any(out, args.output, donor_hxf=args.input if is_hxf else args.donor)
     print(f"[+] Wrote {args.output}")
 

@@ -79,7 +79,7 @@ def e3_add_strings(e3, wanted, home=False):
     the model table and everything after it move back over the old tail section, their offsets with them; a later call
     (tools/patch_gate.py's, then this tool's) grows it there in place. That keeps
     Entry 3 small: one 11 KB larger than the default build's makes the unit drop every amp and preamp [verified on unit].
-    With `home`, an add-model's copy goes back to 0x200 even when nothing is added (tools/patch_freeze.py's last step)."""
+    With `home`, an add-model's copy goes back to 0x200 even when nothing is added (tools/patch_hold_sustain.py's last step)."""
     e3 = bytearray(e3)
     h = list(struct.unpack_from('<10I', e3, 0))
     str_off, recs, data, index = e3_strings(e3)

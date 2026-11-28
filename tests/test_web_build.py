@@ -123,7 +123,7 @@ def test_sources_cover_the_build():
             "tools/sharc/nam_multi.py", "tools/sharc/nam_multi_kernel.asm",
             *(f"tools/features/{f.name}" for f in (ROOT / "tools/features").glob("*.py")),
             "tools/patch_click.py", "build.py", "src/sharc/click.asm",      # the Metronome: patch_click.py reads both
-            "tools/patch_freeze.py", "src/sharc/freeze.asm",                # the Hold Sustain block
+            "tools/patch_hold_sustain.py", "src/sharc/hold_sustain.asm",                # the Hold Sustain block
             "tools/patch_gate.py", "src/sharc/fx_gate.asm",                 # the gate in the FX Loop and Return blocks
             "tools/patch_sidechain.py", "src/sharc/gate_sc.asm",            # the Noise Gate's Input Sidechain
             "tools/patch_comp.py", "src/sharc/frame_probe.asm"}             # the GR meter's knobs and DSP code
@@ -181,7 +181,7 @@ def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():
     boxes, slots, nam = page_dsp()
     picked = slots[0][1]
     assert nam and slots[0][0] and not slots[1][0] and picked == 2
-    assert [f for f, on in boxes.items() if not on] == ["HX_FREEZE"] and not block3.fits(2, ["HX_FREEZE"])
+    assert [f for f, on in boxes.items() if not on] == ["HX_HOLD_SUSTAIN"] and not block3.fits(2, ["HX_HOLD_SUSTAIN"])
     assert block3.fits(picked, [f for f, on in boxes.items() if on])
 
 
@@ -234,7 +234,7 @@ def page_combo(slots, leave_out=(), add=()):
 # the default selection, then one of each kind the v1.2.0 cache lacked a module for (issue #163), then the Hold Sustain block
 PAGE_COMBOS = {"default": (2, ()), "no GR": (2, ("HX_GR",)), "no Metronome": (2, ("HX_CLICK",)),
                "no USB Monitor": (2, ("HX_USB_MONITOR",)), "3 NAM slots": (3, ()), "no NAM, no DSP": (0, tuple(m4cache.web_dsp())),
-               "Hold Sustain": (1, (), ("HX_FREEZE",))}
+               "Hold Sustain": (1, (), ("HX_HOLD_SUSTAIN",))}
 
 
 def test_page_combos_are_offered():

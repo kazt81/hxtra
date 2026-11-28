@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The freeze block's reference: what its kernel does, block by block, in float64.
+"""Hold Sustain's reference: what its kernel does, block by block, in float64.
 
 Every 16-sample block the kernel decimates the input to 6 kHz into a ring (RING samples). A grab analyses the last
 CAPTURE ring samples (Hann window, a real NFFT-point FFT), takes the PARTIALS strongest peaks from LO_BIN to HI_BIN, and
@@ -12,7 +12,7 @@ its analysis tells whether there is anything to play. Out = input x the dry gain
 gain 1 + (Dry Level - 1) x the voices' largest envelope: Dry Level only while a grab sounds.
 
 decimator_taps() and quarter_wave() are the kernel's tables; pick() and analyse() are the grab;
-Freeze is one instance, with a log of what each press did. oscillate_f32() runs the kernel's sine recurrence in
+HoldSustain is one instance, with a log of what each press did. oscillate_f32() runs the kernel's sine recurrence in
 float32, for its long-term drift.
 """
 import math
@@ -139,7 +139,7 @@ class Voice:
         return out
 
 
-class Freeze:
+class HoldSustain:
     """One instance. process(block, hold) takes 16 input samples and the Hold state and returns 16 output samples.
     log: (block, what, voice) for each grab, start, empty (a grab with nothing to play), release, steal, cancel and end.
     latency: blocks from a grab to its voice, LATENCY or more (more when the kernel's analysis had to wait)."""
@@ -247,11 +247,11 @@ class Freeze:
 
 
 def render(x, holds, **knobs):
-    """The output for input x (a multiple of 16 samples) with holds: a Hold state per block. Returns (out, Freeze)."""
-    fz = Freeze(**knobs)
+    """The output for input x (a multiple of 16 samples) with holds: a Hold state per block. Returns (out, HoldSustain)."""
+    hs = HoldSustain(**knobs)
     x = np.asarray(x, dtype=float)
-    out = np.concatenate([fz.process(x[k * BLOCK:(k + 1) * BLOCK], bool(h)) for k, h in enumerate(holds)])
-    return out, fz
+    out = np.concatenate([hs.process(x[k * BLOCK:(k + 1) * BLOCK], bool(h)) for k, h in enumerate(holds)])
+    return out, hs
 
 
 def oscillate_f32(freqs, blocks, phase=0.0):

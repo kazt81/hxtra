@@ -1,16 +1,16 @@
-"""tools/features/freeze.py and src/m4/freeze.s: Hold Sustain loads off. The two handlers in unicorn (a block record of it saved on
-reads off, any other record as saved; a lit footswitch node of an off Hold Sustain goes unlit in the stock unlit colour, any other
-node as saved), each before the stock call through patch_menu's chain; the stock code they follow, and the firmware it builds, each
-handler before its own call."""
+"""tools/features/hold_sustain.py and src/m4/hold_sustain.s: Hold Sustain loads off. The two handlers in unicorn (a block record
+of it saved on reads off, any other record as saved; a lit footswitch node of an off Hold Sustain goes unlit in the stock unlit
+colour, any other node as saved), each before the stock call through patch_menu's chain; the stock code they follow, and the
+firmware it builds, each handler before its own call."""
 import struct
 
 import pytest
 
 import features
-import patch_freeze as pf
+import patch_hold_sustain as phs
 import patch_menu as pm
 import setting_ids
-from features import freeze as fz
+from features import hold_sustain as feature
 from firmware import branch_target, built, reader, stock_e0
 
 MODS = features.load()
@@ -23,16 +23,17 @@ LIT, UNLIT = b'\x06\xff\x00', b'\x01\x09\x00'
 _code = []
 
 
-class Freeze:
-    """freeze.s in tests/m4emu.py's M4. self.blocks: block handle -> (preset model ID, on); a handle not in it is unknown, as stock
-    BLOCK_INFO and BYPASSED leave their output unwritten for one (info_fails: BLOCK_INFO returns -1 instead)."""
+class Handlers:
+    """hold_sustain.s in tests/m4emu.py's M4. self.blocks: block handle -> (preset model ID, on); a handle not in it is unknown,
+    as stock BLOCK_INFO and BYPASSED leave their output unwritten for one (info_fails: BLOCK_INFO returns -1 instead)."""
 
     def __init__(self, m4emu):
         if not _code:
-            _code.append(m4emu.assemble(fz.MODULE, MODS, IDS, inc={'freeze.inc': f'.equ FREEZE_ID, {fz.PRESET_ID}\n'}))
+            inc = {'hold_sustain.inc': f'.equ HOLD_SUSTAIN_ID, {feature.PRESET_ID}\n'}
+            _code.append(m4emu.assemble(feature.MODULE, MODS, IDS, inc=inc))
         code, self.sym = _code[0]
         self.m = m = m4emu.M4(code, MOD)
-        self.blocks, self.info_fails, self.bypassed_fails = {HANDLE: (fz.PRESET_ID, False)}, False, False
+        self.blocks, self.info_fails, self.bypassed_fails = {HANDLE: (feature.PRESET_ID, False)}, False, False
         self.slot_known = True          # False: BYPASSED finds no slot for the block, writes nothing and returns 0, as stock
         m.stub(GRAPH, lambda m: m.reg('r0', GRAPH_OBJ))
         m.stub(MEMSET, lambda m: m.write(m.reg('r0'), bytes([m.reg('r1') & 0xff]) * m.reg('r2')))
@@ -73,75 +74,78 @@ class Freeze:
 
 
 @pytest.fixture
-def frz(m4emu):
-    return Freeze(m4emu)
+def hd(m4emu):
+    return Handlers(m4emu)
 
 
 def test_the_preset_id_is_the_models():
-    assert pf.PRESET_ID == fz.PRESET_ID == 380
+    assert phs.PRESET_ID == feature.PRESET_ID == 380
 
 
-def test_a_hold_sustain_record_saved_on_reads_off(frz):
-    rec = frz.record(6, fz.PRESET_ID, 1)
-    frz.call('freeze_rec_off', 0x28a00000, 0x28c00000, REC)
-    assert frz.m.read(REC, len(rec)) == rec[:0xf] + b'\0' + rec[0x10:]
+def test_a_hold_sustain_record_saved_on_reads_off(hd):
+    rec = hd.record(6, feature.PRESET_ID, 1)
+    hd.call('hold_sustain_rec_off', 0x28a00000, 0x28c00000, REC)
+    assert hd.m.read(REC, len(rec)) == rec[:0xf] + b'\0' + rec[0x10:]
 
 
-@pytest.mark.parametrize('typ, pid, on', [(6, fz.PRESET_ID, 0), (6, fz.PRESET_ID + 1, 1), (6, 0x1a5, 1), (7, fz.PRESET_ID, 1),
-                                          (8, fz.PRESET_ID, 1), (6, 0x10000 + fz.PRESET_ID, 1)])    # (the ID is a whole u32)
-def test_any_other_record_reads_as_saved(frz, typ, pid, on):
-    rec = frz.record(typ, pid, on)
-    frz.call('freeze_rec_off', 0x28a00000, 0x28c00000, REC)
-    assert frz.m.read(REC, len(rec)) == rec
+ID = feature.PRESET_ID
 
 
-def test_a_lit_footswitch_of_an_off_hold_sustain_goes_unlit_as_a_press_leaves_it(frz):
-    node = frz.node()
-    frz.call('freeze_fs_unlit', LIST, NODE)
-    assert frz.m.read(NODE, len(node)) == node[:0x20] + b'\0' + UNLIT + node[0x24:]
-    assert [r[:2] for r in frz.m.calls(BLOCK_INFO)] == [r[:2] for r in frz.m.calls(BYPASSED)] == [(GRAPH_OBJ, HANDLE)]
-    assert [r[:3] for r in frz.m.calls(COLOUR)] == [(GRAPH_OBJ, HANDLE, 1)]
-    assert [r[:2] for r in frz.m.calls(RGB)] == [(LED_COLOUR, 0)]
+@pytest.mark.parametrize('typ, pid, on', [(6, ID, 0), (6, ID + 1, 1), (6, 0x1a5, 1), (7, ID, 1), (8, ID, 1),
+                                          (6, 0x10000 + ID, 1)])         # (the ID is a whole u32)
+def test_any_other_record_reads_as_saved(hd, typ, pid, on):
+    rec = hd.record(typ, pid, on)
+    hd.call('hold_sustain_rec_off', 0x28a00000, 0x28c00000, REC)
+    assert hd.m.read(REC, len(rec)) == rec
+
+
+def test_a_lit_footswitch_of_an_off_hold_sustain_goes_unlit_as_a_press_leaves_it(hd):
+    node = hd.node()
+    hd.call('hold_sustain_fs_unlit', LIST, NODE)
+    assert hd.m.read(NODE, len(node)) == node[:0x20] + b'\0' + UNLIT + node[0x24:]
+    assert [r[:2] for r in hd.m.calls(BLOCK_INFO)] == [r[:2] for r in hd.m.calls(BYPASSED)] == [(GRAPH_OBJ, HANDLE)]
+    assert [r[:3] for r in hd.m.calls(COLOUR)] == [(GRAPH_OBJ, HANDLE, 1)]
+    assert [r[:2] for r in hd.m.calls(RGB)] == [(LED_COLOUR, 0)]
 
 
 @pytest.mark.parametrize('blocks, info_fails, bypassed_fails, slot_known', [
-    ({HANDLE: (fz.PRESET_ID, True)}, False, False, True),           # the block is on
-    ({HANDLE: (fz.PRESET_ID + 1, False)}, False, False, True),      # another model
+    ({HANDLE: (feature.PRESET_ID, True)}, False, False, True),           # the block is on
+    ({HANDLE: (feature.PRESET_ID + 1, False)}, False, False, True),      # another model
     ({}, False, False, True),                                       # an unknown block: the lookups write nothing and return 0
-    ({HANDLE: (fz.PRESET_ID, False)}, True, False, True),           # BLOCK_INFO fails
-    ({HANDLE: (fz.PRESET_ID, False)}, False, True, True),           # BYPASSED fails
-    ({HANDLE: (fz.PRESET_ID, False)}, False, False, False)])        # BYPASSED finds no slot
-def test_any_other_lit_block_footswitch_stays_as_saved(frz, m4emu, blocks, info_fails, bypassed_fails, slot_known):
-    frz.blocks, frz.info_fails, frz.bypassed_fails, frz.slot_known = blocks, info_fails, bypassed_fails, slot_known
+    ({HANDLE: (feature.PRESET_ID, False)}, True, False, True),           # BLOCK_INFO fails
+    ({HANDLE: (feature.PRESET_ID, False)}, False, True, True),           # BYPASSED fails
+    ({HANDLE: (feature.PRESET_ID, False)}, False, False, False)])        # BYPASSED finds no slot
+def test_any_other_lit_block_footswitch_stays_as_saved(hd, m4emu, blocks, info_fails, bypassed_fails, slot_known):
+    hd.blocks, hd.info_fails, hd.bypassed_fails, hd.slot_known = blocks, info_fails, bypassed_fails, slot_known
     frame = bytearray(0x38)                                 # the handler's frame as a stale one that would unlight it
-    struct.pack_into('<I', frame, 1, fz.PRESET_ID)
+    struct.pack_into('<I', frame, 1, feature.PRESET_ID)
     frame[0x34] = 1
-    frz.m.write(m4emu.STACK_TOP - 0x40, frame)
-    node = frz.node()
-    frz.call('freeze_fs_unlit', LIST, NODE)
-    assert frz.m.read(NODE, len(node)) == node and not frz.m.calls(RGB)
+    hd.m.write(m4emu.STACK_TOP - 0x40, frame)
+    node = hd.node()
+    hd.call('hold_sustain_fs_unlit', LIST, NODE)
+    assert hd.m.read(NODE, len(node)) == node and not hd.m.calls(RGB)
 
 
 @pytest.mark.parametrize('typ, lit', [(2, 1), (1, 0)])
-def test_a_command_node_or_an_unlit_one_is_left_without_a_call(frz, typ, lit):
-    node = frz.node(typ, lit)
-    frz.call('freeze_fs_unlit', LIST, NODE)
-    assert frz.m.read(NODE, len(node)) == node and not frz.m.log
+def test_a_command_node_or_an_unlit_one_is_left_without_a_call(hd, typ, lit):
+    node = hd.node(typ, lit)
+    hd.call('hold_sustain_fs_unlit', LIST, NODE)
+    assert hd.m.read(NODE, len(node)) == node and not hd.m.log
 
 
-@pytest.mark.parametrize('sym, original, args', [('freeze_rec_off', fz.APPLY_RECORD, (0x28a00000, 0x28c00000, REC)),
-                                                 ('freeze_fs_unlit', fz.LIST_ADD, (LIST, NODE))])
-def test_each_runs_before_the_stock_call_which_gets_its_arguments(frz, sym, original, args):
-    frz.record(6, fz.PRESET_ID, 1)
-    frz.node()
+@pytest.mark.parametrize('sym, original, args', [('hold_sustain_rec_off', feature.APPLY_RECORD, (0x28a00000, 0x28c00000, REC)),
+                                                 ('hold_sustain_fs_unlit', feature.LIST_ADD, (LIST, NODE))])
+def test_each_runs_before_the_stock_call_which_gets_its_arguments(hd, sym, original, args):
+    hd.record(6, feature.PRESET_ID, 1)
+    hd.node()
     seen = []
-    frz.m.stub(original, lambda m: (seen.append((m.reg('r0'), m.reg('r1'), m.reg('r2'), m.read(REC + 0xf, 1)[0],
+    hd.m.stub(original, lambda m: (seen.append((m.reg('r0'), m.reg('r1'), m.reg('r2'), m.read(REC + 0xf, 1)[0],
                                                  m.read(NODE + 0x20, 1)[0])), m.reg('r0', 0x77)))
-    frz.m.load(CHAIN, pm.chain_cave(CHAIN, original, [MOD + frz.sym[sym]], []))
-    assert frz.m.call(CHAIN, *args) == 0x77
+    hd.m.load(CHAIN, pm.chain_cave(CHAIN, original, [MOD + hd.sym[sym]], []))
+    assert hd.m.call(CHAIN, *args) == 0x77
     (r0, r1, r2, on, lit), = seen
     assert (r0, r1) == args[:2] and (len(args) < 3 or r2 == args[2])
-    assert (on, lit) == ((0, 1) if sym == 'freeze_rec_off' else (1, 0))
+    assert (on, lit) == ((0, 1) if sym == 'hold_sustain_rec_off' else (1, 0))
 
 
 def imm16(hw):
@@ -154,7 +158,7 @@ def imm16(hw):
 def test_the_handlers_follow_the_stock_code():
     """A preset load's record apply keeps the record in r6: its model's preset ID a u32 at +6, its on at +0xf (read once, for
     the final on/off). The stock footswitch toggle clears a 0x34-byte info, looks the node's block (+0xc) up, takes its colour
-    and lit (+0x20) and stores the RGB at +0x21..0x23, through the functions freeze.s calls; its type is at +9."""
+    and lit (+0x20) and stores the RGB at +0x21..0x23, through the functions hold_sustain.s calls; its type is at +9."""
     read = reader(stock_e0())
     assert read(0x28e0cc92, 2) == bytes.fromhex('1646'), 'mov r6, r2'
     assert read(0x28e0ced4, 4) == bytes.fromhex('d6f80630'), 'ldr.w r3, [r6, #6]'
@@ -179,11 +183,11 @@ def test_the_build_runs_each_handler_before_its_own_stock_call(m4emu, monkeypatc
 
     monkeypatch.setattr(pm.Patch, 'module', module)
     stock = reader(stock_e0())
-    read, on = built({'HX_FREEZE': '1'})
-    assert 'freeze' in on and seen[fz.MODULE] == {'freeze.inc': f'.equ FREEZE_ID, {fz.PRESET_ID}\n'}
-    code, sym = m4emu.assemble(fz.MODULE, MODS, IDS, inc=seen[fz.MODULE])
-    for site, original, handler in ((fz.APPLY_SITE, fz.APPLY_RECORD, 'freeze_rec_off'),
-                                    (fz.FS_ADD_SITE, fz.LIST_ADD, 'freeze_fs_unlit')):
+    read, on = built({'HX_HOLD_SUSTAIN': '1'})
+    assert 'hold_sustain' in on and seen[feature.MODULE] == {'hold_sustain.inc': f'.equ HOLD_SUSTAIN_ID, {feature.PRESET_ID}\n'}
+    code, sym = m4emu.assemble(feature.MODULE, MODS, IDS, inc=seen[feature.MODULE])
+    for site, original, handler in ((feature.APPLY_SITE, feature.APPLY_RECORD, 'hold_sustain_rec_off'),
+                                    (feature.FS_ADD_SITE, feature.LIST_ADD, 'hold_sustain_fs_unlit')):
         assert stock(site, 4) == pm.bl(site, original)
         stub = branch_target(site, read(site, 4))
         module_at = branch_target(stub + 6, read(stub + 6, 4)) - sym[handler]       # push, ldm, then the before handler

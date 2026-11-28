@@ -1,9 +1,9 @@
-@ freeze.s - Hold Sustain loads off: a preset saved with it on comes up with the block off and its footswitch unlit, as a press
-@ that turned it off would leave them. Its Hold follows the block's on/off, and a block made by a preset load would grab before
-@ it has any input. tools/features/freeze.py hooks the handlers before two calls of the preset load.
+@ hold_sustain.s - Hold Sustain loads off: a preset saved with it on comes up with the block off and its footswitch unlit, as a
+@ press that turned it off would leave them. Its Hold follows the block's on/off, and a block made by a preset load would grab
+@ before it has any input. tools/features/hold_sustain.py hooks the handlers before two calls of the preset load.
 .syntax unified
 .thumb
-.include "freeze.inc"               @ FREEZE_ID: Hold Sustain's preset model ID (tools/features/freeze.py PRESET_ID)
+.include "hold_sustain.inc"         @ HOLD_SUSTAIN_ID: Hold Sustain's preset model ID (tools/features/hold_sustain.py)
 .equ GRAPH, 0x28d92a99              @ () -> the block graph, as the footswitch toggle passes it
 .equ MEMSET, 0x28e24b79             @ (p, value, n)
 .equ BLOCK_INFO, 0x28e0fe95         @ (graph, block, &info[0x34]): the preset model ID at info + 1; an unknown block leaves it
@@ -20,13 +20,13 @@
 .equ INFO, 0x34
 
 .thumb_func
-.global freeze_rec_off
-freeze_rec_off:                     @ before a preset load applies a block record (engine, location, record)
+.global hold_sustain_rec_off
+hold_sustain_rec_off:                     @ before a preset load applies a block record (engine, location, record)
     ldrb r3, [r2]
     cmp r3, #REC_FX
     bne 1f
     ldr.w r3, [r2, #REC_ID]
-    movw r12, #FREEZE_ID
+    movw r12, #HOLD_SUSTAIN_ID
     cmp r3, r12
     bne 1f
     movs r3, #0
@@ -34,8 +34,8 @@ freeze_rec_off:                     @ before a preset load applies a block recor
 1:  bx lr
 
 .thumb_func
-.global freeze_fs_unlit
-freeze_fs_unlit:                    @ before a preset load puts a footswitch node in its list (list, node)
+.global hold_sustain_fs_unlit
+hold_sustain_fs_unlit:                    @ before a preset load puts a footswitch node in its list (list, node)
     ldrb r3, [r1, #NODE_TYPE]
     cmp r3, #1
     bne 9f
@@ -59,7 +59,7 @@ freeze_fs_unlit:                    @ before a preset load puts a footswitch nod
     cmp r0, #0
     blt 8f
     ldr.w r3, [sp, #1]
-    movw r2, #FREEZE_ID
+    movw r2, #HOLD_SUSTAIN_ID
     cmp r3, r2
     bne 8f
     ldr r3, =GRAPH
