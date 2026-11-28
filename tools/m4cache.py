@@ -12,6 +12,10 @@ the page. The page reads the room and the costs from "dsp", in Block 3 (words: "
 "e2_cost"; a page that finds no "e2_room" counts Block 3 alone). tools/release.py attaches the file to the GitHub release, and
 the Pages workflow publishes it next to the page; m4asm reads it when HX_M4_CACHE names it. A feature with WEB_WITH rides on
 another's box: "dsp" "with" lists it for the page's worker, and the box's cost counts it.
+the page. The page reads the room and costs from "dsp", in Block 3 (words: "room", "cost") and Entry 2 (bytes: "e2_room", "e2_cost").
+XL releases have two combinations: every supported feature with two NAM slots, and Real Names off or on. tools/release.py attaches each
+unit's cache to the GitHub release, and the Pages workflow publishes it next to the page; m4asm reads it when HX_M4_CACHE names it.
+A feature with WEB_WITH rides on another's box: "dsp" "with" lists it for the page's worker, and the box's cost counts it.
 """
 import argparse
 import contextlib
@@ -183,6 +187,13 @@ def combos(unit=UNIT):
     """The flags of every combination the page offers: each NAM slot count with each set of DSP features that fits beside it,
     with each set of the other opt-ins."""
     flags, options, dsp = web_flags(unit), web_options(unit), web_dsp(unit)
+    if unit == XL_UNIT:
+        options = [option for option in options if option == 'HX_REAL_NAMES']
+        if not options:
+            raise SystemExit('m4cache: XL releases require the Real Names option')
+        if not block3.fits(2, dsp):
+            raise SystemExit('m4cache: XL DSP features do not fit beside two NAM slots')
+        return [flags + with_riders(dsp, unit) + o + [slots_flag(2)] for o in subsets(options)]
     slots = block3.SLOTS
     return [flags + d + o + [slots_flag(s)] for s in slots
             for d in (with_riders(subset, unit) for subset in subsets(dsp)) if block3.fits(s, d)
@@ -195,6 +206,11 @@ def make(stock, release=None, unit=UNIT):
     if unit not in (UNIT, XL_UNIT):
         raise SystemExit(f'm4cache: unknown device {unit!r}')
     flags, options, dsp = web_flags(unit), web_options(unit), web_dsp(unit)
+    costs = {f: box_cost(f, unit) for f in dsp}
+    e2_costs = {f: box_e2(f, unit) for f in dsp}
+    if unit == XL_UNIT:
+        options = [option for option in options if option == 'HX_REAL_NAMES']
+        flags, dsp = flags + with_riders(dsp, unit), []
     every = combos(unit)
     # a module's key covers its .inc, which differs with the other features built, so each combination keeps its own
     mods = {}
@@ -206,13 +222,13 @@ def make(stock, release=None, unit=UNIT):
         with open(cache, 'w') as f:
             json.dump({'modules': mods}, f)
         md5 = {combo_key(c): built_md5(stock, c, cache, unit) for c in every}
-    slots = block3.SLOTS
+    slots = (2,) if unit == XL_UNIT else block3.SLOTS
     return {'release': release, 'unit': unit, 'features': flags, 'options': options,
             'dsp': {'features': dsp, 'slots': list(slots), 'room': {str(s): block3.words(s) for s in slots},
-            'cost': {f: box_cost(f, unit) for f in dsp},
-            'with': {f: w for f, w in web_with(unit).items() if f in dsp},
+                'cost': costs,
+                'with': {f: w for f, w in web_with(unit).items() if f in costs},
             'e2_room': {str(s): block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in slots},
-            'e2_cost': {f: box_e2(f, unit) for f in dsp}},
+                'e2_cost': e2_costs},
             'md5': {unit: md5}, 'modules': mods}
 
 

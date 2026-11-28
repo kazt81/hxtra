@@ -2894,6 +2894,7 @@ var LANG_NAMES = {
   var STEPS = 6;
   var built = null;           // { blob, file }
   var activeWorker = null;
+  var buildId = 0;
   var busy = false;
   var shown = null;           // the status on screen: { kind, title: [key, vars], text: [key, vars] }
   var canBuild = location.protocol === "http:" || location.protocol === "https:";
@@ -2992,7 +2993,7 @@ var LANG_NAMES = {
     var kinds = [["room", "cost"]].concat(dsp.e2_room ? [["e2_room", "e2_cost"]] : []);
     return kinds.map(function (k) {
       var room = dsp[k[0]], total = Math.max.apply(null, dsp.slots.map(function (s) { return room[s]; }));
-      var used = ticked(dspBoxes, "dsp").reduce(function (n, f) { return n + dsp[k[1]][f]; }, 0);
+      var used = features.concat(ticked(dspBoxes, "dsp")).reduce(function (n, f) { return n + (dsp[k[1]][f] || 0); }, 0);
       return { room: room, cost: dsp[k[1]], total: total, nam: total - room[slotsPicked()], used: used,
                left: total - (total - room[slotsPicked()]) - used };
     });
@@ -3021,7 +3022,7 @@ var LANG_NAMES = {
       r.disabled = !namOn.checked || (!r.checked && !slotsFit(b, r.value));
       r.parentNode.classList.toggle("full", namOn.checked && r.disabled);
     });
-    namOn.disabled = !namOn.checked && !fits.length;
+    namOn.disabled = dsp.slots.indexOf(0) < 0 || (!namOn.checked && !fits.length);
     $("nam").classList.toggle("full", namOn.disabled);
     updateNamSteps();
   }
