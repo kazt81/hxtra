@@ -287,7 +287,7 @@ def test_page_copy_builds_features_from_the_cache(tmp_path, combo):
 def worker_driver(repo):
     """The worker's DRIVER as Python, with the page's /repo at `repo`."""
     lines = WORKER.split("var DRIVER = [")[1].split('].join("\\n");')[0]
-    return "\n".join(ast.literal_eval("[" + lines + "]")).replace("/repo", str(repo))
+    return "\n".join(ast.literal_eval("[" + lines + "]")).replace("/repo", repo.as_posix())  # Windows: no backslash escapes
 
 
 @pytest.mark.parametrize("script", ["tools/patch_menu.py", "tools/patch_amp.py"])
