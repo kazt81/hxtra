@@ -35,6 +35,7 @@ HOME_PAINT_FN, HOME_PAINT_STOCK = 0x28dca358, bytes.fromhex('2de9f84f') # push.w
 MOVE_FN, MOVE_STOCK = 0x28dd3468, bytes.fromhex('2de9f04f')            # push.w {r4-r11,lr}: the move mode's step
 PATH_KNOB_FN, PATH_KNOB_STOCK = 0x28dd3e2c, bytes.fromhex('2de9f04f')  # push.w {r4-r11,lr}: the move mode's Path knob
 PATH_ROW_CALLS, ROW_FN = (0x28dbf4e6, 0x28dbf502), 0x28dd2a74          # the Path knob's value and position: the column's row
+SET_BLOCK_FN, SET_BLOCK_STOCK = 0x28e0fba0, bytes.fromhex('2de9f043')  # push.w {r4-r9,lr}: a block set on a cell (UI, HX Edit)
 
 
 def inc(**stock):
@@ -61,6 +62,7 @@ def apply(p):
     step.to(m['mb_step'])
     move.to(m['mb_move'])
     path_knob.to(m['mb_path_knob'])
+    p.chain_entry(SET_BLOCK_FN, SET_BLOCK_STOCK, after=m['mb_added'])
     for site in PATH_ROW_CALLS:
         p.own_call(site, ROW_FN, 'block objects: the Path knob shows the selected block\'s row', m['mb_path_row'])
     detour(p, INIT_SITE, INIT_STOCK, m['mb_init'], 'block objects: init binds the added ones after the looper')

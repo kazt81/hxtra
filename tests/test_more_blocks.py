@@ -312,7 +312,8 @@ def test_writes_stay_inside_the_hooked_sites(stock, patched):
              (more_blocks.MERGE_FN, 4), (more_blocks.KNOB_SITE, 8), (more_blocks.TITLE_CALL, 4), (more_blocks.STEP_FN, 4),
              (more_blocks.LAYOUT_FN, 4), (more_blocks.PICTURES_FN, 4), (more_blocks.EDIT_PAINT_FN, 4),
              (more_blocks.HOME_LAYOUT_FN, 4), (more_blocks.HOME_PICTURES_FN, 4), (more_blocks.HOME_PAINT_FN, 4),
-             (more_blocks.MOVE_FN, 4), (more_blocks.PATH_KNOB_FN, 4)] + [(c, 4) for c in more_blocks.PATH_ROW_CALLS]
+             (more_blocks.MOVE_FN, 4), (more_blocks.PATH_KNOB_FN, 4), (more_blocks.SET_BLOCK_FN, 4)] + \
+        [(c, 4) for c in more_blocks.PATH_ROW_CALLS]
     segs_s, segs_p = pa._parse_e0_segments(bytearray(stock)), pa._parse_e0_segments(bytearray(e0))
     _, ps, ls, dst, _ = segs_s[6]
     _, pp, _, _, _ = segs_p[6]
@@ -811,3 +812,45 @@ def test_path_knob_shows_the_selected_blocks_row(patched, selected, row):
         emu.stop_at(site + 4)
         emu.call(site, MODEL, 0, 3, regs={'r4': selected})
         assert emu.reg('r0') == (0x77 if row == 'stock' else row)
+
+
+
+def added(patched, ident, row_b, split=0, check=0, row_a=tuple(range(8))):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.uc.mem_write(SERIAL_PATH, b'\0' * 0x6484)
+    emu.uc.mem_write(MODEL, b'\0' * 0xa0)
+    for k in row_a:
+        emu.w8(MODEL + 0x37 + k, 5)
+    emu.w8(SERIAL_PATH + 1, split)
+    for k in row_b:
+        emu.w32(SERIAL_PATH + 0x9ec + 0x14 * k, 0x28f40000 + k)
+    calls = []
+    emu.stub(0x28d92a98, lambda e: e.setreg('r0', ENGINE_ID))
+    emu.stub(0x28e0eb9c, lambda e: calls.append(('lock', e.reg('r0'))))
+    emu.stub(0x28e0eba0, lambda e: calls.append(('unlock', e.reg('r0'))))
+    emu.stub(0x28e0289c, lambda e: (calls.append(('check', e.reg('r0'), e.reg('r1'))), e.setreg('r0', check)))
+    emu.stub(0x28e030bc, lambda e: (calls.append(('move', e.reg('r0'), e.reg('r1'), e.reg('r2'))), e.setreg('r0', 0)))
+    emu.stub(0x28df0284, lambda e: (calls.append(('pick', e.reg('r0'), e.reg('r1'))), e.setreg('r0', 0)))
+    emu.call(m['mb_added'], ENGINE_ID, ident, 0x1234, 1)
+    return calls
+
+
+@pytest.mark.parametrize('ident, row_b, row_a, there', [
+    (12, (1,), (), 2), (12, (1,), (0, 2), 2), (12, (1,), (1,), 1), (12, (1,), (0, 1, 2), 4), (18, (7,), (7,), 1),
+    (12, (1,), tuple(range(8)), 11), (11, (0,), tuple(range(8)), 12), (11, (0, 1, 2), tuple(range(8)), 14)])
+def test_a_block_added_on_row_b_with_no_split_goes_away_and_back(patched, ident, row_b, row_a, there):
+    """To row A's empty cell in its own column, else the first empty one, else (row A full) an empty row-B cell."""
+    assert added(patched, ident, row_b, row_a=row_a) == LOCKED + [
+        ('check', ENGINE_ID, ident), ('move', ENGINE_ID, ident, there),
+        ('check', ENGINE_ID, there), ('move', ENGINE_ID, there, ident), ('pick', ident, 0)] + UNLOCKED
+
+
+@pytest.mark.parametrize('ident, row_b, split', [(12, (1,), 1), (12, (1,), 2), (3, (1,), 0), (12, (), 0), (12, (0,), 0),
+                                                 (11, tuple(range(8)), 0), (10, (0,), 0), (19, (0,), 0)])
+def test_a_block_added_elsewhere_is_left_alone(patched, ident, row_b, split):
+    assert added(patched, ident, row_b, split=split) == []
+
+
+def test_a_failed_check_stops_the_round_trip(patched):
+    assert added(patched, 12, (1,), check=-1) == LOCKED + [('check', ENGINE_ID, 12)] + UNLOCKED

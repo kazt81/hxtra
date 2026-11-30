@@ -875,6 +875,88 @@ mb_path_row:                        @ the two bl to 0x28dd2a74 in the Path knob'
     bx r12
 
 .thumb_func
+mb_added:                           @ after a block is set on a cell (0x28e0fba0: engine, ID, model, add), by the unit or HX Edit:
+    push {r4-r7, lr}                @ a block put on row B with no split gets none, so row B is not run in a parallel preset and
+    sub sp, #20                     @ is drawn on the single row. The engine's move from row A to row B makes them, as the Path
+    subs r4, r1, #11                @ knob's does: the block goes to an empty row-A cell, its own column's first, and back. With
+    cmp r4, #8                      @ row A full it goes to an empty row-B cell and back, which makes the split but leaves the
+    bhs 9f                          @ Merge off until the preset is loaded again
+    ldr r5, =PATH
+    ldrb r0, [r5, #SPLIT_KIND]
+    cbnz r0, 9f
+    addw r6, r5, #LOWER_SLOTS + SLOT_BLOCK
+    movs r0, #SLOT
+    mla r0, r4, r0, r6
+    ldr r0, [r0]
+    cbz r0, 9f                      @ nothing landed there
+    ldr r3, =SLOT_MODEL + SLOT_CAT_A
+    ldrb r0, [r3, r4]
+    mov r7, r4
+    cbz r0, 4f
+    movs r7, #0                     @ the first empty row-A cell
+1:  ldrb r0, [r3, r7]
+    cbz r0, 4f
+    adds r7, #1
+    cmp r7, #8
+    blo 1b
+    movs r7, #0                     @ row A full: the first empty row-B cell other than this one
+2:  cmp r7, r4
+    beq 3f
+    movs r0, #SLOT
+    mla r0, r7, r0, r6
+    ldr r0, [r0]
+    cbz r0, 5f
+3:  adds r7, #1
+    cmp r7, #8
+    blo 2b
+    b 9f
+4:  adds r7, #1                     @ the IDs: row A's cell
+    b 6f
+5:  adds r7, #11                    @ row B's cell
+6:  adds r4, #11
+    ldr r3, =ENGINE
+    blx r3
+    mov r6, r0
+    ldr r3, =ENGINE_LOCK
+    blx r3
+    mov r1, r4
+    mov r2, r7
+    bl move_empty
+    cmp r0, #0
+    blt 8f
+    mov r1, r7
+    mov r2, r4
+    bl move_empty
+    mov r0, r4
+    movs r1, #0
+    ldr r3, =PICK
+    blx r3
+8:  mov r0, r6
+    ldr r3, =ENGINE_UNLOCK
+    blx r3
+9:  add sp, #20
+    pop {r4-r7, pc}
+
+move_empty:                         @ (-, from, to) with r6 the engine: HX Edit's check and move, onto an empty cell
+    push {r4, r5, lr}
+    sub sp, #20
+    mov r4, r1
+    mov r5, r2
+    mov r2, sp
+    mov r0, r6
+    ldr r3, =BLOCK_CHECK
+    blx r3
+    cmp r0, #0
+    blt 1f
+    mov r2, r5
+    mov r1, r4
+    mov r0, r6
+    ldr r3, =BLOCK_MOVE
+    blx r3
+1:  add sp, #20
+    pop {r4, r5, pc}
+
+.thumb_func
 mb_param:                           @ the b.w at 0x28df35ee, every app-parameter send: r0 the root, r1 the handle, r2 = r3 the value
     adr r12, bound
     ldrb r12, [r12]
