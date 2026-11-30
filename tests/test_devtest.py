@@ -1,6 +1,7 @@
 """tools/hx_devtest.py: reading the screen's text as Vision gives it, where the UI is, the footswitch mode, dialling a setting, taps on
 the clock, and a run's results and clean-up, against a fake mirror session and a fake OCR."""
 import json
+import os
 import threading
 import time
 
@@ -86,6 +87,7 @@ def test_text_is_compared_as_vision_reads_it():
     assert dt.named('00: Metronome', 'Metronome') and dt.named('≥ Deluxe Comp', 'Deluxe Comp')
     assert not dt.named('Amp+Cab', 'Amp') and not dt.named('1x12 Mesa', 'Mesa')
     assert dt.named('ull1 Metronome', 'Metronome') and dt.named('ull • Gain', 'Gain'), "Volume/Pan's bars icon"
+    assert dt.named('ııl| • Gain', 'Gain'), 'the bars icon read with dotless i'
     assert not dt.named('Preamp', 'Amp') and not dt.named('Pull Gain', 'Gain')
 
 
@@ -478,3 +480,34 @@ def test_global_eq_compares_every_ring_but_the_tap_rings_tempo_blink():
     u.leds = lambda: [(0xcf006b, 0), (0xcf006b, 0), (0x0300ff, 1)]
     assert dt.other_rings(u, 2) == [(0xcf006b, 0), (0xcf006b, 0)]
     assert dt.other_rings(u, None) == u.leds()
+
+
+# The model browser in Volume/Pan and in its Mono on the HX Stomp (2026-11-30): what Vision read, and each list line's name
+# (no icons) as lit pixels with its top left, in tests/data/devtest_browser.npz
+VOLUME_PAN = [('Volume/Pan', 33, 7, 179, 23), ('11/15', 277, 8, 42, 11), ('• Мono', 0, 46, 132, 30),
+              ('Stereo', 49, 90, 97, 22), ('• Metronome', 37, 129, 169, 23)]
+MONO = [('Volume/Pan', 42, 7, 170, 23), ('.Ill • Volume Pedal', 7, 48, 222, 23), ('ııl| • Gain', 6, 88, 111, 26),
+        ('1115', 277, 8, 42, 12)]
+
+
+def browser(name):
+    """A frame of the model browser's names: 'mono' (Mono selected, in Volume/Pan) or 'gain' (Gain selected, in Mono)."""
+    img = np.zeros((hm.H, hm.W, 3), np.uint8)
+    with np.load(os.path.join(os.path.dirname(__file__), 'data', 'devtest_browser.npz')) as f:
+        for i, (x, y) in enumerate(f[name + '_at']):
+            lit = f[f'{name}{i}']
+            img[y:y + lit.shape[0], x:x + lit.shape[1]] = lit[:, :, None] * 255
+    return img
+
+
+def test_the_browsers_cursor_is_its_bold_line_not_the_line_with_the_most_ink():
+    assert dt.named(unit(VOLUME_PAN, img=browser('mono')).cursor().text, 'Mono'), 'a short bold Mono, a long Metronome'
+    assert dt.named(unit(MONO, img=browser('gain')).cursor().text, 'Gain')
+
+
+def test_the_cursor_is_read_again_while_vision_misses_the_bold_line():
+    missed = VOLUME_PAN[:2] + VOLUME_PAN[3:]
+    u = unit(missed, VOLUME_PAN, img=browser('mono'))
+    assert dt.named(u.cursor().text, 'Mono') and len(u.ocr.asked) == 2
+    with pytest.raises(dt.Fail, match='no one bold line'):
+        unit(missed, img=browser('mono')).cursor()
