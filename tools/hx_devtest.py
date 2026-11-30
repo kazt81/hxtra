@@ -60,10 +60,10 @@ def norm(text):
 
 
 class Line:
-    """A line of text on the screen: its box in screen pixels (x, y, w, h) from the top left."""
+    """A line of text on the screen: its box in screen pixels (x, y, w, h) from the top left, and its words as Lines."""
 
-    def __init__(self, text, box):
-        self.text, self.box = text, box
+    def __init__(self, text, box, words=()):
+        self.text, self.box, self.words = text, box, list(words)
         self.x, self.y, self.w, self.h = box
 
     @property
@@ -76,8 +76,26 @@ class Line:
 
 def lines_of(found):
     """Lines from ocr_mac's reply, in screen pixels."""
-    return [Line(x['text'], (x['box'][0] * hm.W, x['box'][1] * hm.H, x['box'][2] * hm.W, x['box'][3] * hm.H))
-            for x in found['lines']]
+    def px(b):
+        return b[0] * hm.W, b[1] * hm.H, b[2] * hm.W, b[3] * hm.H
+    return [Line(x['text'], px(x['box']), [Line(w['text'], px(w['box'])) for w in x.get('words', ())]) for x in found['lines']]
+
+
+def columns(lines):
+    """lines split at the knobs' three columns by their words' own boxes: Vision may read neighbouring knobs' values or labels as
+    one line (Stomp 9 Stomp 10), whose centre is under the wrong knob."""
+    out = []
+    for ln in lines:
+        by = {}
+        for w in ln.words or [ln]:
+            by.setdefault(knob_under(w.cx), []).append(w)
+        if len(by) == 1:
+            out.append(ln)
+            continue
+        for ws in by.values():
+            x, y = min(w.x for w in ws), min(w.y for w in ws)
+            out.append(Line(' '.join(w.text for w in ws), (x, y, max(w.x + w.w for w in ws) - x, max(w.y + w.h for w in ws) - y), ws))
+    return out
 
 
 class Unit:
@@ -112,11 +130,14 @@ class Unit:
         self.ocr.stdin.flush()
         return lines_of(json.loads(self.ocr.stdout.readline()))
 
-    def zoom(self, region, scale=6, pad=12):
-        """The text in region (x, y, w, h), read enlarged on a black margin: Vision misses a lone character at the screen's size."""
+    def zoom(self, region, scale=6, pad=12, invert=False):
+        """The text in region (x, y, w, h), read enlarged on a black margin, or dark on light with invert: Vision misses a lone
+        character at the screen's size."""
         x, y, w, h = region
         img = np.zeros((h + 2 * pad, w + 2 * pad, 3), np.uint8)
         img[pad:pad + h, pad:pad + w] = self.frame()[y:y + h, x:x + w]
+        if invert:
+            img = 255 - img
         path = os.path.join(OUT, 'zoom.png')
         with open(path, 'wb') as f:
             f.write(hm.png(img, scale))
@@ -242,17 +263,17 @@ class Unit:
         """The value shown above knob 1..3's label, as text."""
         x0 = (knob - 1) * hm.W // 3
         lines = self.read()
-        vals = [ln for ln in lines if x0 <= ln.cx < x0 + hm.W / 3 and 150 <= ln.y + ln.h / 2 <= 185]
+        vals = [ln for ln in columns(lines) if x0 <= ln.cx < x0 + hm.W / 3 and 150 <= ln.y + ln.h / 2 <= 185]
         text = vals[0].text if vals else self.zoom((x0, 150, hm.W // 3, 36))
         if not text:
             raise Fail(f'no value above knob {knob}; the screen shows {lines}')
         return text
 
-    def dial(self, knob, want, values, steps=40):
+    def dial(self, knob, want, values, steps=None):
         """Turns knob 1..3 a click at a time until its value reads want, values being the setting's values in order; returns the
         value it had."""
         before = self.value(knob)
-        for _ in range(steps):
+        for _ in range(steps or 4 * len(values) + 4):      # a value may take 4 knob counts (Tap LED Color does)
             now = self.value(knob)
             if norm(now) == norm(want):
                 return before
@@ -500,9 +521,9 @@ def t_breathing_line(u):
 
 
 def meter_total(text):
-    """The n of the DSP total's n/75 in text as Vision reads the small font (Ч5/'75 for 45/75), or None: Cyrillic lookalikes as
-    digits, stray marks dropped, and n no more than 75."""
-    m = re.search(r'(\d{1,2})/75(?!\d)', re.sub(r'[\s\'`‘’".,:;]', '', text.translate(DIGITS)))
+    """The n of the DSP total's n/75 in text as Vision reads the small font (Ч5/'75 for 45/75, 0,'75 for 0/75), or None: Cyrillic
+    lookalikes as digits, stray marks dropped, the slash read as a comma or a bar, and n no more than 75."""
+    m = re.search(r'(\d{1,2})[/,|\\]75(?!\d)', re.sub(r'[\s\'`‘’".:;]', '', text.translate(DIGITS)))
     return int(m.group(1)) if m and int(m.group(1)) <= 75 else None
 
 
@@ -513,6 +534,9 @@ def t_dsp_meter(u):
     try:
         for _ in range(3):
             texts = [ln.text for ln in u.read()]        # Vision reads it on the title's line
+            for scale in (2, 3):                        # dark on light: Vision reads 22/75 in the small font as zer15
+                if not any(meter_total(t) is not None for t in texts):
+                    texts.append(u.zoom(METER, scale, invert=True))
             if not any(meter_total(t) is not None for t in texts):
                 texts.append(u.zoom(METER))
             if any(meter_total(t) is not None for t in texts):
@@ -587,13 +611,22 @@ def foot_hold(u, fs, seconds=1.5, look=None, settle=SETTLE):
     u.s.wait(settle)
 
 
+def foot_tap(u, fs, settle=SETTLE):
+    """fs tapped as a foot taps it, its touch sensor with the press and let go with the release (hx_input.press sends no touch)."""
+    i = u.input
+    i.send(hx_input.key(fs, hx_input.PRESS, 'touch'), hx_input.key(fs, hx_input.PRESS))
+    u.s.wait(hx_input.CLICK_S)
+    i.send(hx_input.key(fs, hx_input.RELEASE), hx_input.key(fs, hx_input.RELEASED), hx_input.key(fs, hx_input.RELEASE, 'touch'))
+    u.s.wait(settle)
+
+
 def label_knob(u, label, steps=6):
     """Pages a Global Settings section to the knob labelled label (a string, or a compiled pattern matched on the normalised line),
     matched on the label's last line so a value that reads the same (FS1 Hold's FS6) is not it; returns the knob's number."""
     want = label if isinstance(label, re.Pattern) else re.compile(re.escape(norm(label)) + '$')
     for direction in ('page_right', 'page_left'):
         for _ in range(steps):
-            ln = u.find(want, (0, 186, 320, 54))
+            ln = u.find(want, (0, 186, 320, 54), columns(u.read()))
             if ln:
                 return int(knob_under(ln.cx)[4])
             u.press(direction)
@@ -615,9 +648,12 @@ def steady_tap(u):
     except Fail:
         knob = None
     colours = tap_colours()
-    was = u.dial(knob, 'Red', colours) if knob and norm(u.value(knob)) in ('rainbow', 'random') else None
-    u.home()
+    was = u.value(knob) if knob else None
+    was = was if was and norm(was) in ('rainbow', 'random') else None
     try:
+        if was:
+            u.dial(knob, 'Red', colours)
+        u.home()
         yield
     finally:
         if was:
@@ -652,6 +688,11 @@ def step_to(u, knob, want, way, steps=16):
     raise Fail(f'knob {knob} did not reach {want!r}; it reads {own_value(u, knob)!r}')
 
 
+def other_rings(u, tap):
+    """The rings now but TAP's (its index, or None), which blinks with the tempo whatever its colour."""
+    return [r for k, r in enumerate(u.leds()) if k != tap]
+
+
 def until_home(u, timeout=3.0):
     end = time.monotonic() + timeout
     while not u.at_home():
@@ -667,7 +708,8 @@ def t_global_eq(u):
     holds = [v.decode() for v in long_press.VALUES]
     u.home()
     tap = u.find(TAP, TAP_LABELS)               # a hold of TAP opens the tuner, so the case holds another footswitch
-    fs = next(f'fs{k}' for k in (1, 2, 3) if not tap or k != int(tap.cx // (hm.W / 3)) + 1)
+    tap = int(tap.cx // (hm.W / 3)) if tap else None
+    fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
     u.global_settings('Footswitches')
     knob = label_knob(u, f'FS{fs[2]} Hold')
     hold_was = u.dial(knob, 'FS6', holds)
@@ -677,13 +719,13 @@ def t_global_eq(u):
         step_to(u, fn, 'GlobalEQ', 1)
         for leave in ('fs1', 'fs2', 'fs3'):
             u.home()
-            rings = u.leds()
+            rings = other_rings(u, tap)
             foot_hold(u, fs)
             u.see('global eq', what=f'Global EQ after a hold of {fs}')
             u.press(leave, settle=0.6)
             until_home(u)
-            if u.leds() != rings:
-                raise Fail(f'leaving Global EQ with {leave} changed the rings: {rings} -> {u.leds()}')
+            if other_rings(u, tap) != rings:
+                raise Fail(f'leaving Global EQ with {leave} changed the rings: {rings} -> {other_rings(u, tap)}')
         u.press('view', settle=0.6)
         i = u.input
         for _ in range(8):                      # the stock prompt is only for a block a footswitch can take: not Input or Output
@@ -764,8 +806,9 @@ def t_preset_color(u):
             u.press('page_right', settle=0.6)
 
 
-@case('more_snapshots', 'More snapshots: in Snapshot mode the lit footswitch again flips to snapshots 4..6 and back')
-def t_more_snapshots(u):
+def snapshot_flips(u, there, back):
+    """In Snapshot footswitch mode, with fs the lit footswitch and unchanged() true while the camera icon's number is as it was:
+    there(fs, unchanged) must change the number, then back(fs) must bring it back."""
     u.home()
     u.press('page_left', settle=0.6)            # the footswitch mode, from Stomp to Snapshot
     try:
@@ -775,14 +818,53 @@ def t_more_snapshots(u):
         fs = f'fs{lit[0] + 1}'
         camera = (262, 0, 58, 40)               # the snapshot's number in the camera icon, which Vision does not read
         a = u.pixels(camera)
-        u.press(fs, settle=0.6)
-        if np.array_equal(u.pixels(camera), a):
-            raise Fail(f'the camera icon did not change when the lit {fs} was pressed again')
-        u.press(fs, settle=0.6)
-        if not np.array_equal(u.pixels(camera), a):
-            raise Fail(f'pressing {fs} once more did not bring snapshots 1..3 back')
+
+        def unchanged():
+            return np.array_equal(u.pixels(camera), a)
+        there(fs, unchanged)
+        if unchanged():
+            raise Fail(f'the camera icon did not change: {fs} did not select in snapshots 4..6')
+        back(fs)
+        if not unchanged():
+            raise Fail(f'{fs} did not bring snapshots 1..3 back')
     finally:
         u.press('page_right', settle=0.6)
+        u.home()
+
+
+@case('more_snapshots', 'More snapshots: in Snapshot mode, FS2 held then the lit footswitch tapped is 4..6; FS1 held and a tap, back')
+def t_more_snapshots(u):
+    def there(fs, unchanged):
+        foot_hold(u, 'fs2', settle=0.6)         # Snapshot BankSel on Hold: the footswitches select in 4..6
+        if not unchanged():
+            raise Fail('the camera icon changed when FS2 was held: a hold changes no snapshot')
+        foot_tap(u, fs, settle=0.6)
+
+    def back(fs):
+        foot_hold(u, 'fs1', settle=1.5)         # in 4..6: the footswitches stay on 1..3 until the tap, not just after the hold
+        foot_tap(u, fs, settle=0.6)
+    sel = ('Hold', 'Tap')
+    u.global_settings('Footswitches')
+    was = u.dial(label_knob(u, 'BankSel'), 'Hold', sel)
+    try:
+        snapshot_flips(u, there, back)
+    finally:
+        u.global_settings('Footswitches')
+        u.dial(label_knob(u, 'BankSel'), was, sel)
+        u.home()
+
+
+@case('more_snapshots_tap', 'More snapshots, Snapshot BankSel on Tap: in Snapshot mode the lit footswitch again flips to 4..6 '
+      'and back')
+def t_more_snapshots_tap(u):
+    sel = ('Hold', 'Tap')
+    u.global_settings('Footswitches')
+    was = u.dial(label_knob(u, 'BankSel'), 'Tap', sel)
+    try:
+        snapshot_flips(u, lambda fs, unchanged: foot_tap(u, fs, settle=0.6), lambda fs: foot_tap(u, fs, settle=0.6))
+    finally:
+        u.global_settings('Footswitches')
+        u.dial(label_knob(u, 'BankSel'), was, sel)
         u.home()
 
 

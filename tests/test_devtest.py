@@ -20,7 +20,11 @@ MENU = [('007', 114, 3, 90, 34), ('BAS:Studio Jazz®', 17, 43, 270, 30), ('Menu'
 
 
 def ocr_reply(lines):
-    return json.dumps({'lines': [{'text': t, 'conf': 1, 'box': [x / hm.W, y / hm.H, w / hm.W, h / hm.H]} for t, x, y, w, h in lines]})
+    """lines as (text, x, y, w, h), and its words' (text, x, y, w, h) after them where a test needs them."""
+    def box(x, y, w, h):
+        return [x / hm.W, y / hm.H, w / hm.W, h / hm.H]
+    return json.dumps({'lines': [{'text': t, 'conf': 1, 'box': box(*b[:4]),
+                                  'words': [{'text': wt, 'box': box(*wb)} for wt, *wb in b[4:]]} for t, *b in lines]})
 
 
 class FakeOcr:
@@ -154,7 +158,7 @@ def test_every_case_has_a_name_and_a_description():
     names = [n for n, _, _ in dt.CASES]
     assert len(names) == len(set(names)) and all(what for _, what, _ in dt.CASES)
     assert {'harness', 'bpm', 'tap_color', 'breathing_line', 'dsp_meter', 'real_names', 'tuner', 'long_press', 'more_snapshots',
-            'metronome', 'metronome_bypass', 'nam', 'gr', 'global_eq', 'preset_color'} <= set(names)
+            'more_snapshots_tap', 'metronome', 'metronome_bypass', 'nam', 'gr', 'global_eq', 'preset_color'} <= set(names)
 
 
 def test_teal_is_the_volume_blocks_ring_lit_or_dim_and_not_white_or_grey():
@@ -195,6 +199,13 @@ def test_a_foot_hold_touches_with_the_press_and_holds_both():
     events = [[(b[i], b[i + 1], b[i + 4]) for i in range(0, len(b), 8)] for _, _, b in u.s.sent]
     assert events == [[(1, 9, 1), (1, 12, 1)], [(1, 9, 5), (1, 12, 5)], [(1, 12, 2), (1, 9, 2)]], 'touch code 9, press code 12'
     assert looked == [2], 'looked at the screen right after the holds'
+
+
+def test_a_foot_tap_touches_with_the_press_and_lets_go_with_the_release():
+    u = unit(HOME)
+    dt.foot_tap(u, 'fs2')
+    events = [[(b[i], b[i + 1], b[i + 4]) for i in range(0, len(b), 8)] for _, _, b in u.s.sent]
+    assert events == [[(1, 10, 1), (1, 13, 1)], [(1, 13, 2), (1, 13, 3), (1, 10, 2)]], 'touch code 10, press code 13'
 
 
 def test_a_run_reports_each_case_saves_a_failures_screen_and_reloads_the_preset_it_found(tmp_path, monkeypatch):
@@ -360,6 +371,7 @@ def test_the_dsp_total_is_read_through_the_small_fonts_misreads():
     assert dt.meter_total("Ч5/'75") == 45 and dt.meter_total('007 BAS:Studio Jaz31/75') == 31
     assert dt.meter_total('Amp 2 31/75') == 31, 'a title ending in a digit'
     assert dt.meter_total('99/75') is None and dt.meter_total('MXR 10-Band EQ') is None
+    assert dt.meter_total("0,'75") == 0 and dt.meter_total('12|75') == 12, 'the slash read as a comma or a bar'
 
 
 EDIT_MISREAD = [('007 BAS:Studio Jaz', 6, 6, 250, 16), ("Ч5/'75", 270, 6, 46, 12)] + EDIT[1:]
@@ -375,3 +387,94 @@ def test_dsp_meter_takes_a_misread_total_and_reads_the_corner_enlarged_when_the_
     assert u.ocr.asked[2].endswith('zoom.png')
     with pytest.raises(dt.Fail, match='no n/75'):
         dt.t_dsp_meter(unit(HOME, *[EDIT_NO_TOTAL] * 6, HOME))
+
+
+# What Vision read on the unit (2026-11-30), neighbouring knobs' values or labels joined into one line, with its words' boxes
+DISPLAYS_JOINED = [('Global Settings', 5, 2, 188, 32), ('Displays', 41, 127, 106, 28),
+                   ('Dim/Brt Rainbow', 12, 159, 192, 19, ('Dim/Brt', 12, 159, 95, 19), ('Rainbow', 109, 159, 95, 19)),
+                   ('LED', 34, 196, 38, 18), ('Tap LED', 119, 195, 83, 22, ('Tap', 119, 195, 40, 22), ('LED', 162, 195, 40, 22)),
+                   ('Rings', 24, 217, 58, 21), ('Color', 132, 217, 55, 18)]
+FOOTSWITCHES_JOINED = [('Global Settings', 5, 2, 188, 32), ('Footswitches', 36, 127, 175, 24),
+                       ('Stomp 9 Stomp 10', 11, 160, 196, 20, ('Stomp', 11, 160, 68, 20), ('9', 81, 160, 10, 20),
+                        ('Stomp', 106, 160, 75, 20), ('10', 183, 160, 23, 20)),
+                       ('Hold', 245, 159, 44, 19), ('FS9', 34, 196, 39, 18), ('FS10', 136, 196, 48, 18),
+                       ('Snapshot', 217, 195, 102, 22),
+                       ('Function Function BankSel', 8, 216, 302, 18, ('Function', 8, 216, 99, 18),
+                        ('Function', 109, 216, 110, 18), ('BankSel', 222, 216, 88, 18))]
+
+
+def test_joined_values_are_read_by_each_words_own_column():
+    u = unit(FOOTSWITCHES_JOINED)
+    assert [u.value(k) for k in (1, 2, 3)] == ['Stomp 9', 'Stomp 10', 'Hold']
+    u = unit(DISPLAYS_JOINED)
+    assert [u.value(k) for k in (1, 2)] == ['Dim/Brt', 'Rainbow']
+    assert not any(a.endswith('zoom.png') for a in u.ocr.asked)
+
+
+def test_a_label_in_a_joined_line_is_under_its_own_knob():
+    assert dt.label_knob(unit(FOOTSWITCHES_JOINED), 'BankSel') == 3, 'not knob 2, under the joined line\'s centre'
+    assert dt.label_knob(unit(FOOTSWITCHES_JOINED), 'FS10') == 2
+    assert dt.label_knob(unit(DISPLAYS_JOINED), dt.TAP_LED) == 2
+
+
+def test_a_rainbow_tap_ring_read_from_a_joined_line_is_held_on_red():
+    u = unit(DISPLAYS_JOINED)
+    dialled = []
+    u.global_settings = lambda section: None
+    u.home = lambda: None
+    u.dial = lambda knob, want, values: dialled.append((knob, want)) or 'Rainbow'
+    with dt.steady_tap(u):
+        pass
+    assert dialled == [(2, 'Red'), (2, 'Rainbow')], 'global_eq compares the rings with the TAP ring steady'
+
+
+class Counts(Dial):
+    """A setting whose value steps every 4 knob counts, as Tap LED Color's does."""
+
+    def __init__(self, values, at):
+        super().__init__(values, at * 4)
+
+    def value(self, knob):
+        return self.values[self.at // 4]
+
+    def turn(self, name, clicks, settle=0):
+        self.turns.append(clicks)
+        self.at = max(0, min(4 * len(self.values) - 1, self.at + clicks))
+
+
+def test_dial_goes_the_whole_way_at_4_counts_a_value():
+    d = Counts(dt.tap_colours(), 0)
+    assert d.dial(2, 'Rainbow', d.values) == 'Red' and len(d.turns) == 40
+
+
+def test_a_tap_ring_held_on_red_is_put_back_when_the_dial_fails():
+    u = Displays('Rainbow')
+    dial = u.dial
+
+    def fails(knob, want, values):
+        if want == 'Red':
+            u.at = 0
+            raise dt.Fail('knob 2 did not reach Red')
+        return dial(knob, want, values)
+    u.dial = fails
+    with pytest.raises(dt.Fail, match='did not reach'):
+        with dt.steady_tap(u):
+            pass
+    assert u.values[u.at] == 'Rainbow'
+
+
+def test_the_dsp_total_is_also_read_dark_on_light(monkeypatch):
+    drawn = []
+    png = hm.png
+    monkeypatch.setattr(hm, 'png', lambda img, scale=1: drawn.append((img, scale)) or png(img, scale))
+    u = unit(HOME, EDIT_NO_TOTAL, [('22/75', 12, 12, 40, 14)], HOME)
+    dt.t_dsp_meter(u)
+    img, scale = drawn[2]
+    assert u.ocr.asked[2].endswith('zoom.png') and scale == 2 and img.min() == 255, 'the black screen drawn white'
+
+
+def test_global_eq_compares_every_ring_but_the_tap_rings_tempo_blink():
+    u = unit(HOME)
+    u.leds = lambda: [(0xcf006b, 0), (0xcf006b, 0), (0x0300ff, 1)]
+    assert dt.other_rings(u, 2) == [(0xcf006b, 0), (0xcf006b, 0)]
+    assert dt.other_rings(u, None) == u.leds()

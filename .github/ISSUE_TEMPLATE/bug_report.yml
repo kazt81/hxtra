@@ -74,10 +74,12 @@ body:
         - DSP usage display
         - Six snapshots
         - Long press and virtual footswitches
+        - Looper
         - Tap LED color
         - Preset LED color
         - Tap command
         - Breathing line
+        - EXP display
         - Metronome
         - Gain-reduction meter
         - Tuner settings
