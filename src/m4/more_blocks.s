@@ -99,6 +99,15 @@
 .equ HOME_A_Y, 0x93                 @ with a split; 0x8d without; row B at 0x85
 .equ HOME_ALONE_Y, 0x8d
 
+.equ ENGINE, 0x28d92a99             @ () -> the engine the UI's block requests take
+.equ ENGINE_LOCK, 0x28e0eb9d        @ (engine): held by the move mode around its requests (it nests)
+.equ ENGINE_UNLOCK, 0x28e0eba1
+.equ BLOCK_CHECK, 0x28e0289d        @ (engine, ID, &out): HX Edit's move checks the block first
+.equ BLOCK_MOVE, 0x28e030bd         @ (engine, from, to): onto an empty cell only, as it overwrites a block there
+.equ BLOCK_SWAP, 0x28e03381         @ (engine, ID): ID and ID - 1 trade places, as the move mode swaps neighbours
+.equ SLOT_BUSY, 0x9c                @ the slot model's byte on which the move mode does nothing
+.equ ROW_STOCK, 0x28dd2a75          @ (slot model, path, column) -> 1 when row B holds a block in the column
+
 .thumb_func
 mb_init:                            @ b.w from 0x28df66f6: r4 the path, r5 the context; init's frame at sp
     push {r4-r11, lr}
@@ -735,6 +744,135 @@ mb_home_rows:                       @ after the top view's layout 0x28dc9638 and
     ldr r3, =W_UNLOCK
     blx r3
     pop {r4-r11, pc}
+
+.thumb_func
+mb_move:                            @ the start of the move mode's step 0x28dd3468 (slot model, path, steps): the selected block
+    cmp r1, #0                      @ moves within its own row, trades places with a block next to it, and stops at the row's
+    bne 9f                          @ ends; stock moves the column's row-B block, whichever cell is selected
+    cmp r2, #0
+    beq 9f
+    push {r0-r3, r4-r8, lr}
+    movs r0, #0
+    ldr r3, =SELECTED
+    blx r3
+    mov r4, r0
+    subs r5, r4, #1                 @ the column and the row's categories
+    movs r6, #SLOT_CAT_A
+    cmp r5, #8
+    blo 1f
+    subs r5, r4, #11
+    movs r6, #SLOT_CAT_B
+    cmp r5, #8
+    blo 1f
+    pop {r0-r3, r4-r8, lr}          @ not a block: stock moves the Split and the Merge
+9:  ldr r12, =MOVE_STOCK
+    bx r12
+1:  ldr r7, [sp]
+    ldrb r0, [r7, #SLOT_BUSY]
+    cmp r0, #0
+    bne 8f
+    add r7, r6                      @ the row's categories; its off flags are 0x10 below
+    ldr r2, [sp, #8]
+    cmp r2, #0
+    blt 2f
+    cmp r5, #7
+    beq 8f
+    adds r8, r4, #1
+    adds r6, r5, #1
+    b 3f
+2:  cmp r5, #0
+    beq 8f
+    subs r8, r4, #1
+    subs r6, r5, #1
+3:  ldr r3, =ENGINE                 @ r5 the column, r6 the target's, r8 the target's ID
+    blx r3
+    str r0, [sp, #4]
+    ldr r3, =ENGINE_LOCK
+    blx r3
+    ldrb r0, [r7, r6]
+    cbz r0, 4f
+    cmp r8, r4
+    ite hi
+    movhi r1, r8
+    movls r1, r4
+    ldr r0, [sp, #4]
+    ldr r3, =BLOCK_SWAP
+    blx r3
+    b 5f
+4:  sub sp, #16
+    mov r2, sp
+    mov r1, r4
+    ldr r0, [sp, #20]
+    ldr r3, =BLOCK_CHECK
+    blx r3
+    add sp, #16
+    cmp r0, #0
+    blt 6f
+    mov r2, r8
+    mov r1, r4
+    ldr r0, [sp, #4]
+    ldr r3, =BLOCK_MOVE
+    blx r3
+5:  cmp r0, #0
+    blt 6f
+    ldrb r0, [r7, r5]               @ the slot model as the move left it, as stock updates it for the next paint
+    ldrb r1, [r7, r6]
+    strb r0, [r7, r6]
+    strb r1, [r7, r5]
+    sub r7, #0x10
+    ldrb r0, [r7, r5]
+    ldrb r1, [r7, r6]
+    strb r0, [r7, r6]
+    strb r1, [r7, r5]
+    mov r0, r8
+    movs r1, #0
+    ldr r3, =PICK
+    blx r3
+6:  ldr r0, [sp, #4]
+    ldr r3, =ENGINE_UNLOCK
+    blx r3
+8:  add sp, #16
+    pop {r4-r8, pc}
+
+.thumb_func
+mb_path_knob:                       @ the start of the Path knob's turn 0x28dd3e2c (slot model, steps) in the move mode
+    push {r0-r3, r4, lr}            @ with the other row's cell of the column taken, nothing: stock takes the column's row-B
+    movs r0, #0                     @ block for the selected one and its move would overwrite a block
+    ldr r3, =SELECTED
+    blx r3
+    ldr r1, [sp]
+    subs r2, r0, #1
+    cmp r2, #8
+    bhs 1f
+    add r1, r2
+    ldrb r1, [r1, #SLOT_CAT_B]
+    b 2f
+1:  subs r2, r0, #11
+    cmp r2, #8
+    bhs 3f
+    add r1, r2
+    ldrb r1, [r1, #SLOT_CAT_A]
+2:  cbz r1, 3f
+    add sp, #16
+    pop {r4, pc}
+3:  pop {r0-r3, r4, lr}
+    ldr r12, =PATH_KNOB_STOCK
+    bx r12
+
+.thumb_func
+mb_path_row:                        @ the two bl to 0x28dd2a74 in the Path knob's drawing (r4 the selected ID): its own row
+    subs r12, r4, #1
+    cmp r12, #8
+    itt lo
+    movlo r0, #0
+    bxlo lr
+    subs r12, r4, #11
+    cmp r12, #8
+    itt lo
+    movlo r0, #1
+    bxlo lr
+    ldr r12, =ROW_STOCK
+    bx r12
 
 .thumb_func
 mb_param:                           @ the b.w at 0x28df35ee, every app-parameter send: r0 the root, r1 the handle, r2 = r3 the value

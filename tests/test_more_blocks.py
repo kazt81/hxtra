@@ -311,7 +311,8 @@ def test_writes_stay_inside_the_hooked_sites(stock, patched):
              (more_blocks.LOAD_CALL, 4), (more_blocks.PARAM_SITE, 4), (more_blocks.SAVE_SITE, 4), (more_blocks.OUTPUT_FN, 4),
              (more_blocks.MERGE_FN, 4), (more_blocks.KNOB_SITE, 8), (more_blocks.TITLE_CALL, 4), (more_blocks.STEP_FN, 4),
              (more_blocks.LAYOUT_FN, 4), (more_blocks.PICTURES_FN, 4), (more_blocks.EDIT_PAINT_FN, 4),
-             (more_blocks.HOME_LAYOUT_FN, 4), (more_blocks.HOME_PICTURES_FN, 4), (more_blocks.HOME_PAINT_FN, 4)]
+             (more_blocks.HOME_LAYOUT_FN, 4), (more_blocks.HOME_PICTURES_FN, 4), (more_blocks.HOME_PAINT_FN, 4),
+             (more_blocks.MOVE_FN, 4), (more_blocks.PATH_KNOB_FN, 4)] + [(c, 4) for c in more_blocks.PATH_ROW_CALLS]
     segs_s, segs_p = pa._parse_e0_segments(bytearray(stock)), pa._parse_e0_segments(bytearray(e0))
     _, ps, ls, dst, _ = segs_s[6]
     _, pp, _, _, _ = segs_p[6]
@@ -704,3 +705,109 @@ def test_home_rows_are_painted_with_the_top_views_slots(patched, which, ready, h
         assert calls == ['lock'] + [(fb, fb, m['home_widgets'] + 0x24 * k) for k in range(8)] + ['unlock']
     else:
         assert calls == []
+
+
+ENGINE_ID = 0x5a5a
+
+
+def move(patched, selected, steps, cells, path=0, busy=0, check=0, result=0):
+    """cells: {column: (row A category, row B category)}; returns the calls and the slot model's rows after."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.uc.mem_write(MODEL, b'\0' * 0xa0)
+    for k, (ca, cb) in cells.items():
+        emu.w8(MODEL + 0x37 + k, ca)
+        emu.w8(MODEL + 0x3f + k, cb)
+        emu.w8(MODEL + 0x27 + k, 0x10 + ca)          # off flags told apart by their category
+        emu.w8(MODEL + 0x2f + k, 0x10 + cb)
+    emu.w8(MODEL + 0x9c, busy)
+    calls = []
+    emu.stub(0x28df0280, lambda e: e.setreg('r0', selected))
+    emu.stub(0x28d92a98, lambda e: e.setreg('r0', ENGINE_ID))
+    emu.stub(0x28e0eb9c, lambda e: calls.append(('lock', e.reg('r0'))))
+    emu.stub(0x28e0eba0, lambda e: calls.append(('unlock', e.reg('r0'))))
+    emu.stub(0x28e0289c, lambda e: (calls.append(('check', e.reg('r0'), e.reg('r1'))), e.setreg('r0', check)))
+    emu.stub(0x28e030bc, lambda e: (calls.append(('move', e.reg('r0'), e.reg('r1'), e.reg('r2'))), e.setreg('r0', result)))
+    emu.stub(0x28e03380, lambda e: (calls.append(('swap', e.reg('r0'), e.reg('r1'))), e.setreg('r0', result)))
+    emu.stub(0x28df0284, lambda e: (calls.append(('pick', e.reg('r0'), e.reg('r1'))), e.setreg('r0', 0)))
+    emu.stop_at(more_blocks.MOVE_FN + 4)
+    emu.call(more_blocks.MOVE_FN, MODEL, path, steps)
+    rows = [[emu.r8(MODEL + base + k) for k in range(8)] for base in (0x37, 0x3f, 0x27, 0x2f)]
+    return emu, calls, rows
+
+
+LOCKED = [('lock', ENGINE_ID)]
+UNLOCKED = [('unlock', ENGINE_ID)]
+
+
+@pytest.mark.parametrize('selected, steps, cells, op, picked, swapped', [
+    (3, 1, {2: (5, 0)}, ('move', ENGINE_ID, 3, 4), 4, (0, 2, 3)),            # A3 to the empty A4
+    (3, 1, {2: (5, 7), 3: (0, 6)}, ('move', ENGINE_ID, 3, 4), 4, (0, 2, 3)),  # row B's blocks do not count
+    (3, 1, {2: (5, 0), 3: (6, 0)}, ('swap', ENGINE_ID, 4), 4, (0, 2, 3)),      # A4 taken: they trade places
+    (3, -1, {1: (6, 0), 2: (5, 0)}, ('swap', ENGINE_ID, 3), 2, (0, 2, 1)),
+    (3, -4, {2: (5, 0)}, ('move', ENGINE_ID, 3, 2), 2, (0, 2, 1)),
+    (15, 1, {4: (0, 5), 5: (6, 0)}, ('move', ENGINE_ID, 15, 16), 16, (1, 4, 5)),
+    (15, -1, {3: (0, 6), 4: (5, 5)}, ('swap', ENGINE_ID, 15), 14, (1, 4, 3)),
+])
+def test_move_keeps_the_block_in_its_row(patched, selected, steps, cells, op, picked, swapped):
+    emu, calls, rows = move(patched, selected, steps, cells)
+    assert emu.stopped is None
+    check = [('check', ENGINE_ID, selected)] if op[0] == 'move' else []
+    assert calls == LOCKED + check + [op, ('pick', picked, 0)] + UNLOCKED
+    row, a, b = swapped
+    before = {(r, k): v for k, (ca, cb) in cells.items() for r, v in ((0, ca), (1, cb))}
+    want = [[before.get((r, k), 0) for k in range(8)] for r in (0, 1)]
+    offs = [[0x10 + before[(r, k)] if (r, k) in before else 0 for k in range(8)] for r in (0, 1)]
+    for rw in (want, offs):
+        rw[row][a], rw[row][b] = rw[row][b], rw[row][a]
+    assert rows[:2] == want
+    assert rows[2:] == offs, 'the off flags move with their blocks'
+
+
+@pytest.mark.parametrize('selected, steps, busy', [(8, 1, 0), (1, -1, 0), (18, 1, 0), (11, -1, 0), (3, 1, 1)])
+def test_move_stops_at_the_rows_ends(patched, selected, steps, busy):
+    emu, calls, rows = move(patched, selected, steps, {0: (5, 5), 7: (6, 6)}, busy=busy)
+    assert emu.stopped is None and calls == []
+
+
+def test_move_leaves_the_model_when_the_request_fails(patched):
+    emu, calls, rows = move(patched, 3, 1, {2: (5, 0)}, check=-1)
+    assert calls == LOCKED + [('check', ENGINE_ID, 3)] + UNLOCKED and rows[0][2:4] == [5, 0]
+    emu, calls, rows = move(patched, 3, 1, {2: (5, 0), 3: (6, 0)}, result=-19)
+    assert calls == LOCKED + [('swap', ENGINE_ID, 4)] + UNLOCKED and rows[0][2:4] == [5, 6]
+
+
+@pytest.mark.parametrize('selected, steps, path', [(10, 1, 0), (19, -1, 0), (0, 1, 0), (9, 1, 0), (3, 0, 0), (3, 1, 1)])
+def test_move_leaves_the_rest_to_stock(patched, selected, steps, path):
+    emu, calls, _ = move(patched, selected, steps, {2: (5, 0)}, path=path)
+    assert emu.stopped == more_blocks.MOVE_FN + 4 and calls == []
+    assert (emu.reg('r0'), emu.reg('r1'), emu.reg('r2')) == (MODEL, path, steps & 0xffffffff)
+
+
+@pytest.mark.parametrize('selected, cells, to_stock', [
+    (1, {0: (5, 7)}, False), (1, {0: (5, 0)}, True), (12, {1: (6, 5)}, False), (12, {1: (0, 5)}, True),
+    (10, {0: (5, 7)}, True), (19, {0: (5, 7)}, True)])
+def test_path_knob_leaves_a_taken_cell_alone(patched, selected, cells, to_stock):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.uc.mem_write(MODEL, b'\0' * 0xa0)
+    for k, (ca, cb) in cells.items():
+        emu.w8(MODEL + 0x37 + k, ca)
+        emu.w8(MODEL + 0x3f + k, cb)
+    emu.stub(0x28df0280, lambda e: e.setreg('r0', selected))
+    emu.stop_at(more_blocks.PATH_KNOB_FN + 4)
+    emu.call(more_blocks.PATH_KNOB_FN, MODEL, 1)
+    assert (emu.stopped == more_blocks.PATH_KNOB_FN + 4) == to_stock
+    if to_stock:
+        assert (emu.reg('r0'), emu.reg('r1')) == (MODEL, 1)
+
+
+@pytest.mark.parametrize('selected, row', [(1, 0), (8, 0), (11, 1), (18, 1), (10, 'stock'), (19, 'stock'), (0, 'stock')])
+def test_path_knob_shows_the_selected_blocks_row(patched, selected, row):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.stub(more_blocks.ROW_FN, lambda e: e.setreg('r0', 0x77))
+    for site in more_blocks.PATH_ROW_CALLS:
+        emu.stop_at(site + 4)
+        emu.call(site, MODEL, 0, 3, regs={'r4': selected})
+        assert emu.reg('r0') == (0x77 if row == 'stock' else row)
