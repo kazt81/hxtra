@@ -77,6 +77,8 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xe6, 114, 0, 2, 'more_snapshots.bank_switch', ''),
     (0xe7, 115, 0, 2, 'looper.stop_play', ''),
     (0xe8, 115, 2, 2, 'looper.dbl_press', ''),
+    (0xe9, 113, 8, 4, 'exp_display.left', "past Preset LED Color's bits 0..7"),
+    (0xea, 113, 12, 4, 'exp_display.right', ''),
 )
 
 
