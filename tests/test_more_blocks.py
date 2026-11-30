@@ -309,7 +309,7 @@ def test_writes_stay_inside_the_hooked_sites(stock, patched):
     sites = [(more_blocks.INIT_SITE, 4), (more_blocks.ALLOC_SITE, 4), (more_blocks.CLEAR_FN, 4),
              (more_blocks.RC_BOUND, 4), (more_blocks.RC_MAP, 10), (more_blocks.RC_TAIL, 4), (more_blocks.TOTAL_CALL, 4),
              (more_blocks.LOAD_CALL, 4), (more_blocks.PARAM_SITE, 4), (more_blocks.SAVE_SITE, 4), (more_blocks.OUTPUT_FN, 4),
-             (more_blocks.MERGE_FN, 4), (more_blocks.KNOB_SITE, 8), (more_blocks.TITLE_CALL, 4)]
+             (more_blocks.MERGE_FN, 4), (more_blocks.KNOB_SITE, 8), (more_blocks.TITLE_CALL, 4), (more_blocks.STEP_FN, 4)]
     segs_s, segs_p = pa._parse_e0_segments(bytearray(stock)), pa._parse_e0_segments(bytearray(e0))
     _, ps, ls, dst, _ = segs_s[6]
     _, pp, _, _, _ = segs_p[6]
@@ -506,3 +506,41 @@ def test_merge_insert_goes_to_the_end_in_a_serial_preset(patched, bound, idx, ki
         assert got != desc and (emu.r8(got), emu.r32(got + 4)) == (6, 8)
     else:
         assert got == desc and (emu.r32(desc), emu.r32(desc + 4)) == (kind, position)
+
+
+SNAKE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 9]
+ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 9]
+SLOTS = 0x2812c590
+
+
+def step(patched, bound, selected, steps, path=0, split=0):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w8(m['bound'], bound)
+    emu.w8(SERIAL_PATH + 1, split)
+    emu.w8(SLOTS + 0x20, 0)
+    picked = []
+    emu.stub(0x28df0280, lambda e: e.setreg('r0', selected))
+    emu.stub(0x28df0284, lambda e: (picked.append((e.reg('r0'), e.reg('r1'))), e.setreg('r0', 0)))
+    emu.stop_at(more_blocks.STEP_FN + 4)            # the stock body, past the moved prologue
+    r = emu.call(more_blocks.STEP_FN, SLOTS, path, steps, 1)
+    return emu, r, picked
+
+
+@pytest.mark.parametrize('order, bound, split', [(SNAKE, 1, 0), (SNAKE, 1, 2), (ROWS, 0, 1), (ROWS, 0, 2)])
+@pytest.mark.parametrize('steps', [1, 4, -1, -4])
+def test_step_goes_row_by_row(patched, order, bound, split, steps):
+    for i, selected in enumerate(order):
+        emu, r, picked = step(patched, bound, selected, steps, split=split)
+        want = order[(i + (1 if steps > 0 else -1)) % len(order)]
+        assert emu.stopped is None and r == 0 and picked == [(want, 0)], (selected, want)
+        assert emu.r8(SLOTS + 0x20) == 0xf
+
+
+@pytest.mark.parametrize('bound, split, selected, steps, path', [
+    (0, 0, 1, 1, 0), (0, 0, 8, -1, 0), (1, 0, 10, 1, 0), (1, 1, 19, -1, 0), (1, 0, 1, 0, 0), (0, 1, 1, 0, 0),
+    (1, 0, 1, 1, 1), (0, 1, 1, 1, 1), (0, 1, 20, 1, 0)])
+def test_step_leaves_the_rest_to_stock(patched, bound, split, selected, steps, path):
+    emu, _, picked = step(patched, bound, selected, steps, path, split)
+    assert emu.stopped == more_blocks.STEP_FN + 4 and picked == []
+    assert (emu.reg('r0'), emu.reg('r1'), emu.reg('r2'), emu.reg('r3')) == (SLOTS, path, steps & 0xffffffff, 1)

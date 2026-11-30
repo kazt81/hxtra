@@ -60,6 +60,10 @@
 .equ OUTPUT_B, 0x13
 .equ COPY, 0x28daadb1               @ (dst, src, n): the title's copy
 .equ MERGE_END, 8                   @ the Merge's position after column 8 (the preset's 9); 9 takes it down, path B to its own output
+.equ SELECTED, 0x28df0281           @ (0) -> the selected block's ID
+.equ PICK, 0x28df0285               @ (ID, 0): select the block, and post the change to the views
+.equ SNAKE_N, 18
+.equ ROWS_N, 20
 
 .thumb_func
 mb_init:                            @ b.w from 0x28df66f6: r4 the path, r5 the context; init's frame at sp
@@ -381,6 +385,58 @@ mb_merge:                           @ the start of the Merge's insert 0x28e09570
     bx r12
 
 .thumb_func
+mb_step:                            @ the start of the Edit view's block step 0x28dd3b64 (slot model, path, steps, 1)
+    cmp r1, #0                      @ row by row, empty cells too, wrapping at the ends: a serial preset Input, A1..A8, B1..B8,
+    bne 8f                          @ Output; a parallel one with a split also the Split before B1 and the Merge after B8
+    cmp r2, #0
+    beq 8f
+    push {r0-r3, r4-r6, lr}
+    adr r5, snake
+    movs r6, #SNAKE_N
+    adr r3, bound
+    ldrb r3, [r3]
+    cbnz r3, 1f
+    ldr r3, =PATH
+    ldrb r3, [r3, #SPLIT_KIND]
+    cbz r3, 7f                      @ parallel with no split: stock
+    adr r5, rows
+    movs r6, #ROWS_N
+1:  movs r0, #0
+    ldr r3, =SELECTED
+    blx r3
+    movs r4, #0
+2:  ldrb r3, [r5, r4]
+    cmp r3, r0
+    beq 3f
+    adds r4, #1
+    cmp r4, r6
+    blo 2b
+7:  pop {r0-r3, r4-r6, lr}         @ an ID outside the order: stock steps off it
+8:  ldr r12, =STEP_STOCK
+    bx r12
+3:  ldr r2, [sp, #8]
+    cmp r2, #0
+    blt 4f
+    adds r4, #1
+    cmp r4, r6
+    it eq
+    moveq r4, #0
+    b 5f
+4:  subs r4, #1
+    it mi
+    submi r4, r6, #1
+5:  ldrb r0, [r5, r4]
+    movs r1, #0
+    ldr r3, =PICK
+    blx r3
+    ldr r0, [sp]
+    movs r3, #0xf                   @ as the stock step leaves the slot model after a selection
+    strb r3, [r0, #0x20]
+    movs r0, #0
+    add sp, #16
+    pop {r4-r6, pc}
+
+.thumb_func
 mb_param:                           @ the b.w at 0x28df35ee, every app-parameter send: r0 the root, r1 the handle, r2 = r3 the value
     adr r12, bound
     ldrb r12, [r12]
@@ -443,6 +499,10 @@ merge_end:                          @ {kind 6, position 8}
     .word 6, MERGE_END
 serial_title:                       @ 16 bytes at most with its NUL
     .asciz "Serial Main L/R"
+snake:                              @ block IDs: Input, A1..A8, B1..B8, Output
+    .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 9
+rows:                               @ Input, A1..A8, Split, B1..B8, Merge, Output
+    .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 9
 .balign 4
 lower_set:                          @ (node, disable parameter) of lower.0..7
     .space 8 * 8
