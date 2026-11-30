@@ -2,6 +2,8 @@
 @ Stock keeps nine objects in the one path struct (general 0..4, typed 5..7 lent to effects, 8 the Looper's), so a preset holds 8
 @ blocks. A general kind takes 0..4, then an added object, and only then a typed object 5..7: the typed ones stay free for the
 @ amp-class kinds, so no amp has to evict an effect (stock's eviction does not send the moved block's parameters to the SHARC).
+@ A serial preset (routing byte | 0x10) runs row B after row A: its eight slots are bound to the SHARC positions post.0..7
+@ instead of lower.0..7, and the split and join members are skipped (splitToLower and joinToLower 0), as in a stock serial preset.
 .syntax unified
 .thumb
 .include "more_blocks.inc"          @ EXTRA (1..8)
@@ -32,6 +34,18 @@
 .equ LEND, 0x28df5023               @ allocator: a general kind takes a free typed object 5..7
 .equ RC_BODY, 0x28df9b43            @ resource count: the turn's body, sb the object
 .equ RC_STORES, 0x28df9c9f          @ resource count: the stores after the first
+
+.equ PATH, 0x2843ef18               @ the one path struct, [dsp + 0x43fc]
+.equ LOWER_SLOTS, 0x9e8             @ table 2 (row B): slot k's position node at +0x14k, its disable parameter at +0xc
+.equ POST_SLOTS, 0x944              @ table 3 (after the Merge): the same for post.0..7
+.equ SLOT, 0x14
+.equ SPLIT_TO_LOWER, 0xae8          @ app parameter handles
+.equ JOIN_TO_LOWER, 0xaec
+.equ SPLIT_CACHE, 0x69c             @ the last value each sender sent, which it does not send again
+.equ JOIN_CACHE, 0x7f4
+.equ APP_PARAM, 0x28da82c1          @ (root, handle, &{u8 type, u32 value}): the app-parameter send 0x28df35e8 tail-calls
+.equ SAVE_CONT, 0x28e09041          @ the export after it stores the routing byte
+.equ SERIAL_FLAG, 0x10              @ in the routing byte (key 0, field 0x15); stock writes 0..4 there and never reads it back
 
 .thumb_func
 mb_init:                            @ b.w from 0x28df66f6: r4 the path, r5 the context; init's frame at sp
@@ -99,6 +113,16 @@ mb_init:                            @ b.w from 0x28df66f6: r4 the path, r5 the c
     blo 1b
 9:  adr r0, e_live
     str r7, [r0]                    @ E[0..e_live-1] are bound; a failure leaves the rest unused, and the boot goes on
+    adr r0, lower_set               @ row B's own binding, bound by now, for parallel presets
+    addw r1, r4, #LOWER_SLOTS
+    movs r2, #8
+2:  ldr r3, [r1]
+    str r3, [r0], #4
+    ldr r3, [r1, #0xc]
+    str r3, [r0], #4
+    adds r1, #SLOT
+    subs r2, #1
+    bne 2b
     add sp, #12
     pop {r4-r11, lr}
     ldr r3, =INPUT_IDS              @ the two instructions the b.w took: ldr r3, =0x28e3db50; str r3, [sp, #0xc]
@@ -217,6 +241,113 @@ mb_total:                           @ after the DSP total 0x28dfa31c(path) at 0x
     bne 1b
     str.w r3, [r0, #0xa88]
     bx lr
+
+.thumb_func
+mb_load:                            @ before the blocks section's apply (the bl at 0x28deb1d4): r2 the decoded grid image
+    ldrb r3, [r2]                   @ its routing byte
+    and r3, r3, #0xf0
+    subs r3, #SERIAL_FLAG
+    clz r3, r3
+    lsrs r3, r3, #5                 @ 1 when serial
+    adr r2, serial
+    strb r3, [r2]
+    bx lr
+
+.thumb_func
+mb_bind:                            @ after the clear 0x28df4a98 (r1 the path): the tables are empty; bind row B for this preset
+    push {r4, lr}
+    adr r2, serial
+    ldrb r12, [r2]
+    adr r2, bound
+    strb r12, [r2]
+    addw r2, r1, #LOWER_SLOTS
+    movs r3, #8
+    cmp r12, #0
+    bne 2f
+    adr r4, lower_set
+1:  ldr r0, [r4], #4                @ parallel: lower.k and disableLower.k, as init bound them
+    str r0, [r2]
+    ldr r0, [r4], #4
+    str r0, [r2, #0xc]
+    adds r2, #SLOT
+    subs r3, #1
+    bne 1b
+    b 3f
+2:  addw r4, r1, #POST_SLOTS
+4:  ldr r0, [r4]                    @ serial: post.k and disablePost.k, which table 3 holds
+    str r0, [r2]
+    ldr r0, [r4, #0xc]
+    str r0, [r2, #0xc]
+    adds r2, #SLOT
+    adds r4, #SLOT
+    subs r3, #1
+    bne 4b
+3:  movs r3, #2                     @ neither 0 nor 1: the next split and join values are sent whatever was sent before
+    strb.w r3, [r1, #SPLIT_CACHE]
+    strb.w r3, [r1, #JOIN_CACHE]
+    pop {r4, pc}
+
+.thumb_func
+mb_param:                           @ the b.w at 0x28df35ee, every app-parameter send: r0 the root, r1 the handle, r2 = r3 the value
+    adr r12, bound
+    ldrb r12, [r12]
+    cmp r12, #0
+    beq 9f
+    ldr r12, =PATH
+    ldr r12, [r12, #SPLIT_TO_LOWER]
+    cmp r1, r12
+    beq 1f
+    ldr r12, =PATH
+    ldr r12, [r12, #JOIN_TO_LOWER]
+    cmp r1, r12
+    bne 9f
+1:  ldrb r12, [r2]                  @ serial: send 0, the value's type kept
+    adr r2, zero_value
+    strb r12, [r2]
+    mov r12, #0
+    str r12, [r2, #4]
+    mov r3, r2                      @ as 0x28df35ec leaves them
+9:  ldr r12, =APP_PARAM
+    bx r12
+
+.thumb_func
+mb_save:                            @ b.w from 0x28e0903c, the export's routing byte: r3 the path, r4 the image
+    ldrb r3, [r3, #1]
+    adr r12, serial
+    ldrb r12, [r12]
+    cmp r12, #0
+    it ne
+    orrne r3, r3, #SERIAL_FLAG
+    strb r3, [r4]
+    ldr r12, =SAVE_CONT
+    bx r12
+
+.thumb_func
+mb_output_guard:                    @ the start of the output setter 0x28e0a2fc (engine, location, value)
+    adr r12, bound
+    ldrb r12, [r12]
+    cmp r12, #0
+    beq 9f
+    cmp r2, #6                      @ path B's output to Send: the Merge moved down, which a serial preset cannot have
+    bne 9f
+    ldr r3, [r1, #4]
+    tst r3, #1
+    beq 9f
+    movs r0, #0                     @ refused as stock refuses a value it does not take
+    bx lr
+9:  ldr r12, =OUTPUT_STOCK
+    bx r12
+
+.balign 4
+serial:                             @ the preset being loaded is serial (the low byte)
+    .word 0
+bound:                              @ row B is bound to post.0..7 (the low byte)
+    .word 0
+.balign 4
+zero_value:
+    .word 0, 0
+lower_set:                          @ (node, disable parameter) of lower.0..7
+    .space 8 * 8
 
 .balign 4
 poly:                               @ the models 0x28df9b08 counts into [0xaa0] (Entry 3 string indices: L6SPB_PolyWham ...)

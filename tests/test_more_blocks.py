@@ -307,10 +307,98 @@ def test_writes_stay_inside_the_hooked_sites(stock, patched):
     """Outside the hooked sites the stock code is unchanged."""
     e0, _ = patched
     sites = [(more_blocks.INIT_SITE, 4), (more_blocks.ALLOC_SITE, 4), (more_blocks.CLEAR_FN, 4),
-             (more_blocks.RC_BOUND, 4), (more_blocks.RC_MAP, 10), (more_blocks.RC_TAIL, 4), (more_blocks.TOTAL_CALL, 4)]
+             (more_blocks.RC_BOUND, 4), (more_blocks.RC_MAP, 10), (more_blocks.RC_TAIL, 4), (more_blocks.TOTAL_CALL, 4),
+             (more_blocks.LOAD_CALL, 4), (more_blocks.PARAM_SITE, 4), (more_blocks.SAVE_SITE, 4), (more_blocks.OUTPUT_FN, 4)]
     segs_s, segs_p = pa._parse_e0_segments(bytearray(stock)), pa._parse_e0_segments(bytearray(e0))
     _, ps, ls, dst, _ = segs_s[6]
     _, pp, _, _, _ = segs_p[6]
     a, b = stock[ps:ps + ls], e0[pp:pp + ls]
     diff = [dst + i for i in range(ls) if a[i] != b[i]]
     assert diff and all(any(s <= x < s + n for s, n in sites) for x in diff), [hex(x) for x in diff[:8]]
+
+
+SERIAL_PATH = 0x2843ef18            # the module reads the stock path struct's handles there
+
+
+@pytest.mark.parametrize('routing, want', [(0x00, 0), (0x01, 0), (0x04, 0), (0x10, 1), (0x11, 1), (0x14, 1), (0x21, 0)])
+def test_load_reads_the_serial_flag_from_the_routing_byte(patched, routing, want):
+    e0, m = patched
+    emu = fresh(e0, m)
+    image = 0x28f20000
+    emu.w8(image, routing)
+    emu.w8(m['serial'], 1 - want)
+    emu.call(m['mb_load'], 0, 0, image)
+    assert emu.r8(m['serial']) == want
+
+
+def tables(emu):
+    return [(emu.r32(PATH + 0x9e8 + 0x14 * k), emu.r32(PATH + 0x9f4 + 0x14 * k)) for k in range(8)]
+
+
+@pytest.mark.parametrize('serial', [0, 1])
+def test_clear_binds_row_b_for_the_preset(patched, serial):
+    e0, m = patched
+    emu = fresh(e0, m)
+    lower = [(0x100 + k, 0x200 + k) for k in range(8)]
+    post = [(0x300 + k, 0x400 + k) for k in range(8)]
+    for k in range(8):
+        emu.w32(m['lower_set'] + 8 * k, lower[k][0])
+        emu.w32(m['lower_set'] + 8 * k + 4, lower[k][1])
+        emu.w32(PATH + 0x944 + 0x14 * k, post[k][0])
+        emu.w32(PATH + 0x950 + 0x14 * k, post[k][1])
+        emu.w32(PATH + 0x9e8 + 0x14 * k, 0xdead)
+    emu.w8(m['serial'], serial)
+    emu.w8(PATH + 0x69c, 1)
+    emu.w8(PATH + 0x7f4, 0)
+    emu.stub(0x28dfcee4, lambda e: e.setreg('r0', 0))
+    emu.stub(0x28df48ac, lambda e: e.setreg('r0', 0))
+    assert emu.call(CLEAR, CTX, PATH, 1) == 0
+    assert tables(emu) == (post if serial else lower)
+    assert emu.r8(m['bound']) == serial
+    assert emu.r8(PATH + 0x69c) == 2 and emu.r8(PATH + 0x7f4) == 2, 'the next split and join values go out'
+
+
+@pytest.mark.parametrize('bound, which, forced', [(1, 0xae8, True), (1, 0xaec, True), (1, 0xadc, False), (0, 0xae8, False)])
+def test_app_parameters_split_and_join_are_zero_in_a_serial_preset(patched, bound, which, forced):
+    e0, m = patched
+    emu = fresh(e0, m)
+    for off, h in ((0xae8, 0x51), (0xaec, 0x52), (0xadc, 0x53)):
+        emu.w32(SERIAL_PATH + off, h)
+    emu.w8(m['bound'], bound)
+    value = 0x28f20000
+    emu.w8(value, 1)
+    emu.w32(value + 4, 1)
+    sent = []
+    emu.stub(0x28da82c0, lambda e: sent.append((e.reg('r0'), e.reg('r1'), e.r8(e.reg('r2')), e.r32(e.reg('r2') + 4),
+                                               e.reg('r3') == e.reg('r2'))))
+    handle = {0xae8: 0x51, 0xaec: 0x52, 0xadc: 0x53}[which]
+    emu.call(0x28df35e8, CTX, 0x777, handle, value)
+    assert sent == [(0x777, handle, 1, 0 if forced else 1, True)]
+
+
+@pytest.mark.parametrize('serial, engine, want', [(0, 1, 1), (1, 1, 0x11), (1, 0, 0x10), (0, 4, 4)])
+def test_export_writes_the_serial_flag(patched, serial, engine, want):
+    e0, m = patched
+    emu = fresh(e0, m)
+    image = 0x28f20000
+    emu.w8(PATH + 1, engine)
+    emu.w8(m['serial'], serial)
+    emu.stop_at(0x28e09040)
+    emu.call(more_blocks.SAVE_SITE, regs={'r3': PATH, 'r4': image})
+    assert emu.stopped == 0x28e09040 and emu.r8(image) == want
+
+
+@pytest.mark.parametrize('bound, idx, value, refused', [(1, 1, 6, True), (1, 0, 6, False), (1, 1, 0, False), (0, 1, 6, False)])
+def test_output_setter_refuses_the_merge_down_in_a_serial_preset(patched, bound, idx, value, refused):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w8(m['bound'], bound)
+    loc = 0x28f20000
+    emu.w8(loc, 3)
+    emu.w32(loc + 4, idx)
+    emu.stop_at(more_blocks.OUTPUT_FN + 4)          # the stock body, past the moved prologue
+    r = emu.call(more_blocks.OUTPUT_FN, 0x28f30000, loc, value)
+    if refused:
+        assert emu.stopped is None and r == 0
+    else:
+        assert emu.stopped == more_blocks.OUTPUT_FN + 4
