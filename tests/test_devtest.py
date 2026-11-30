@@ -232,6 +232,25 @@ def test_a_run_reports_each_case_saves_a_failures_screen_and_reloads_the_preset_
     assert s.selected == [(0, 7)], 'the preset was saved when the run began and edited by its end: loaded again'
 
 
+def test_a_failures_screen_is_the_one_it_failed_on_not_the_one_after_its_clean_up(tmp_path, monkeypatch):
+    s = FakeSession()
+    monkeypatch.setattr(dt, 'OUT', str(tmp_path))
+    monkeypatch.setattr(hm, 'Session', lambda **kw: s)
+    real = dt.Unit
+    monkeypatch.setattr(dt, 'Unit', lambda session: real(session, FakeOcr(HOME)))
+    failed_on = np.full((hm.H, hm.W, 3), 200, np.uint8)
+
+    def bad(u):
+        s.last = failed_on
+        try:
+            raise dt.Fail('the camera icon did not change')
+        finally:
+            s.last = np.zeros((hm.H, hm.W, 3), np.uint8)
+    monkeypatch.setattr(dt, 'CASES', [('bad', '', bad)])
+    dt.run()
+    assert (tmp_path / 'bad.png').read_bytes() == hm.png(failed_on, dt.SCALE)
+
+
 def test_cases_that_add_blocks_skip_on_a_preset_with_unsaved_changes():
     u = unit(HOME, modified=(True,))
     u.start = u.saved()
@@ -511,3 +530,38 @@ def test_the_cursor_is_read_again_while_vision_misses_the_bold_line():
     assert dt.named(u.cursor().text, 'Mono') and len(u.ocr.asked) == 2
     with pytest.raises(dt.Fail, match='no one bold line'):
         unit(missed, img=browser('mono')).cursor()
+
+
+class LateFlip(FakeSession):
+    """Snapshot mode, FS2 lit: each footswitch tap flips the camera icon's number late frames after it, or never (late None)."""
+
+    def __init__(self, late):
+        super().__init__()
+        self.leds, self.late, self.due = [(0, [(0xff, 0), (0xff, 1), (0, 0)])], late, None
+
+    def tap(self):
+        if self.late is not None:
+            self.due = self.frames + self.late
+
+    def wait(self, seconds):
+        super().wait(seconds)
+        if self.due is not None and self.frames >= self.due:
+            self.last = self.last.copy()
+            self.last[0:40, 262:320] = 255 - self.last[0:40, 262:320]
+            self.due = None
+
+
+def flips(u):
+    dt.snapshot_flips(u, lambda fs, unchanged: dt.foot_tap(u, fs), lambda fs: dt.foot_tap(u, fs))
+
+
+def test_a_snapshot_flip_drawn_late_is_waited_for(monkeypatch):
+    monkeypatch.setattr(dt, 'foot_tap', lambda u, fs, settle=0: u.s.tap())
+    flips(dt.Unit(LateFlip(late=12), FakeOcr(HOME)))
+
+
+def test_a_snapshot_flip_that_never_comes_fails(monkeypatch):
+    monkeypatch.setattr(dt, 'foot_tap', lambda u, fs, settle=0: u.s.tap())
+    monkeypatch.setattr(dt, 'FLIP_WAIT', 0.05)
+    with pytest.raises(dt.Fail, match='fs2 did not select in snapshots 4..6'):
+        flips(dt.Unit(LateFlip(late=None), FakeOcr(HOME)))

@@ -11,8 +11,9 @@ mode, and back in the mode it found at the end), then:
   hx_devtest.py --record devtest    # also records the run (build/recordings/devtest.mov, as hx_mirror.py view --record)
 
 Each case starts and ends on the Home screen and puts back every setting it changes; nothing is saved to the unit. A failed case
-saves the screen as build/devtest/<case>.png, and the run its results as build/devtest/report.json. Exit status 0 when nothing
-failed. macOS only: the screen is read with Vision (tools/mac/ocr_mac.swift, built into build/ocr_mac on first use).
+saves the screen as it was when the check failed as build/devtest/<case>.png, and the run its results as
+build/devtest/report.json. Exit status 0 when nothing failed. macOS only: the screen is read with Vision (tools/mac/ocr_mac.swift,
+built into build/ocr_mac on first use).
 """
 import argparse
 import contextlib
@@ -44,10 +45,17 @@ TAP_LED = re.compile(r'tapled(color)?$')            # Tap LED Color's label, its
 MODE_WAIT = 1.0                     # for the TAP label after a footswitch mode change
 METER = (262, 2, 58, 22)            # the Edit view's Small DSP total, right-aligned at x 316
 BOLD = 3                            # the model browser's selected line has 4 px strokes, the others 2 px
+FLIP_WAIT = 2.0                     # for the camera icon after a snapshot footswitch: a bank flip may draw late
 
 
 class Fail(AssertionError):
-    pass
+    """A failed check, with the screen as it was when raised (screen), before the case's clean-up moves on."""
+    session = None                  # run()'s
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        last = Fail.session.last if Fail.session else None
+        self.screen = None if last is None else last.copy()
 
 
 class Skip(Exception):
@@ -808,11 +816,19 @@ def snapshot_flips(u, there, back):
 
         def unchanged():
             return np.array_equal(u.pixels(camera), a)
+
+        def until(same):
+            """Whether the camera icon's number becomes (same) or leaves (not same) what it was within FLIP_WAIT."""
+            end = time.monotonic() + FLIP_WAIT
+            while unchanged() != same:
+                if time.monotonic() > end:
+                    return False
+            return True
         there(fs, unchanged)
-        if unchanged():
+        if not until(False):
             raise Fail(f'the camera icon did not change: {fs} did not select in snapshots 4..6')
         back(fs)
-        if not unchanged():
+        if not until(True):
             raise Fail(f'{fs} did not bring snapshots 1..3 back')
     finally:
         u.press('page_right', settle=0.6)
@@ -985,6 +1001,7 @@ def t_gr(u):
 def run(names=None, record=None, stop=False):
     results = []
     with hm.Session(window=False, record=record, render=False) as s:
+        Fail.session = s
         u = Unit(s)
         s.wait(0.5)
         u.start = u.saved()
@@ -1005,8 +1022,9 @@ def run(names=None, record=None, stop=False):
                     status, why = 'SKIP', str(e)
                 except Exception as e:  # noqa: BLE001 (every failure is reported, the run goes on)
                     status, why = 'FAIL', str(e) if isinstance(e, Fail) else traceback.format_exc(limit=3)
+                    shot = e.screen if isinstance(e, Fail) and e.screen is not None else s.last
                     with open(os.path.join(OUT, f'{name}.png'), 'wb') as f:
-                        f.write(hm.png(s.last, SCALE))
+                        f.write(hm.png(shot, SCALE))
                     try:
                         u.home()
                         if mode is not None:
@@ -1026,6 +1044,7 @@ def run(names=None, record=None, stop=False):
         if u.start and not u.saved():
             u.reload(u.start)                   # the preset as saved, as the run found it
         u.ocr.stdin.close()
+        Fail.session = None
     with open(os.path.join(OUT, 'report.json'), 'w') as f:
         json.dump(results, f, indent=1)
     return results
