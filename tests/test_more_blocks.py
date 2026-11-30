@@ -308,7 +308,8 @@ def test_writes_stay_inside_the_hooked_sites(stock, patched):
     e0, _ = patched
     sites = [(more_blocks.INIT_SITE, 4), (more_blocks.ALLOC_SITE, 4), (more_blocks.CLEAR_FN, 4),
              (more_blocks.RC_BOUND, 4), (more_blocks.RC_MAP, 10), (more_blocks.RC_TAIL, 4), (more_blocks.TOTAL_CALL, 4),
-             (more_blocks.LOAD_CALL, 4), (more_blocks.PARAM_SITE, 4), (more_blocks.SAVE_SITE, 4), (more_blocks.OUTPUT_FN, 4)]
+             (more_blocks.LOAD_CALL, 4), (more_blocks.PARAM_SITE, 4), (more_blocks.SAVE_SITE, 4), (more_blocks.OUTPUT_FN, 4),
+             (more_blocks.MERGE_FN, 4), (more_blocks.KNOB_SITE, 8), (more_blocks.TITLE_CALL, 4)]
     segs_s, segs_p = pa._parse_e0_segments(bytearray(stock)), pa._parse_e0_segments(bytearray(e0))
     _, ps, ls, dst, _ = segs_s[6]
     _, pp, _, _, _ = segs_p[6]
@@ -402,3 +403,106 @@ def test_output_setter_refuses_the_merge_down_in_a_serial_preset(patched, bound,
         assert emu.stopped is None and r == 0
     else:
         assert emu.stopped == more_blocks.OUTPUT_FN + 4
+
+
+KNOB_RETURN, KNOB_NEXT = 0x28dbff28, 0x28dbff80
+LOCK, UNLOCK, PAGE_DRAW, VIEW = 0x28e07844, 0x28e0785c, 0x28dbfac4, 0x28128270
+LOWER = [(0x100 + k, 0x200 + k) for k in range(8)]
+POST = [(0x300 + k, 0x400 + k) for k in range(8)]
+
+
+def knob(patched, ident, steps, serial=0, row_b=(), split=0):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.uc.mem_write(SERIAL_PATH, b'\0' * 0x6484)
+    for k in range(8):
+        emu.w32(m['lower_set'] + 8 * k, LOWER[k][0])
+        emu.w32(m['lower_set'] + 8 * k + 4, LOWER[k][1])
+        emu.w32(SERIAL_PATH + 0x944 + 0x14 * k, POST[k][0])
+        emu.w32(SERIAL_PATH + 0x950 + 0x14 * k, POST[k][1])
+        bound = POST[k] if serial else LOWER[k]
+        emu.w32(SERIAL_PATH + 0x9e8 + 0x14 * k, bound[0])
+        emu.w32(SERIAL_PATH + 0x9f4 + 0x14 * k, bound[1])
+    for k in row_b:
+        emu.w32(SERIAL_PATH + 0x9ec + 0x14 * k, 0x28f40000 + k)
+    emu.w8(SERIAL_PATH + 1, split)
+    emu.w8(m['serial'], serial)
+    emu.w8(m['bound'], serial)
+    calls = []
+    emu.stub(LOCK, lambda e: calls.append(('lock', e.reg('r0'))))
+    emu.stub(UNLOCK, lambda e: calls.append(('unlock', e.reg('r0'))))
+    emu.stub(PAGE_DRAW, lambda e: calls.append(('draw', e.reg('r0'), e.reg('r1'))))
+    emu.stop_at(KNOB_RETURN, KNOB_NEXT)
+    emu.call(more_blocks.KNOB_SITE, regs={'r4': ident, 'r5': VIEW, 'r7': steps})
+    rows = [(emu.r32(SERIAL_PATH + 0x9e8 + 0x14 * k), emu.r32(SERIAL_PATH + 0x9f4 + 0x14 * k)) for k in range(8)]
+    return emu, m, calls, rows
+
+
+@pytest.mark.parametrize('ident, stop', [(0x13, KNOB_RETURN), (0, KNOB_NEXT), (5, KNOB_NEXT), (0xa, KNOB_NEXT)])
+def test_lower_knob_leaves_other_blocks_to_stock(patched, ident, stop):
+    emu, m, calls, _ = knob(patched, ident, 1)
+    assert emu.stopped == stop and calls == [] and emu.r8(m['serial']) == 0
+
+
+@pytest.mark.parametrize('serial, steps, want', [(0, 1, 1), (0, 3, 1), (1, -1, 0), (1, -2, 0)])
+def test_lower_knob_on_the_output_turns_serial_and_parallel(patched, serial, steps, want):
+    emu, m, calls, rows = knob(patched, 9, steps, serial)
+    assert emu.stopped == KNOB_RETURN
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (want, want)
+    assert rows == (POST if want else LOWER)
+    assert emu.r8(SERIAL_PATH + 0x69c) == 2 and emu.r8(SERIAL_PATH + 0x7f4) == 2, 'the next split and join values go out'
+    assert calls == [('lock', 0), ('unlock', 0), ('draw', VIEW, 0)], 'under the model lock, then the page drawn again'
+
+
+@pytest.mark.parametrize('serial, steps', [(0, 0), (0, -1), (1, 1), (1, 0)])
+def test_lower_knob_already_there_does_nothing(patched, serial, steps):
+    emu, m, calls, rows = knob(patched, 9, steps, serial)
+    assert emu.stopped == KNOB_RETURN and calls == []
+    assert emu.r8(m['serial']) == serial and rows == (POST if serial else LOWER)
+
+
+@pytest.mark.parametrize('serial, row_b, split', [(0, (0,), 0), (0, (7,), 0), (1, (3,), 0), (0, (), 2), (1, (), 1)])
+def test_lower_knob_refuses_while_row_b_holds_blocks(patched, serial, row_b, split):
+    emu, m, calls, rows = knob(patched, 9, -1 if serial else 1, serial, row_b, split)
+    assert emu.stopped == KNOB_RETURN
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (serial, serial) and rows == (POST if serial else LOWER)
+    assert calls == [('lock', 0), ('unlock', 0)], 'refused: nothing drawn'
+
+
+@pytest.mark.parametrize('bound, title', [(0, b'Output Main L/R'), (1, b'Serial Main L/R')])
+def test_output_title_in_a_serial_preset(patched, bound, title):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w8(m['bound'], bound)
+    copied = []
+
+    def copy(e):
+        src = bytes(e.uc.mem_read(e.reg('r1'), 0x11))
+        copied.append((src[:src.index(0)], e.reg('r0'), e.reg('r2')))
+    emu.stub(more_blocks.COPY_FN, copy)
+    emu.stop_at(0x28dbee38)
+    emu.call(0x28dbee2a)
+    assert emu.stopped == 0x28dbee38 and copied == [(title, STACK + 0x24, 0x11)]
+    assert len(title) < 0x11
+
+
+@pytest.mark.parametrize('bound, idx, kind, position, ended', [
+    (1, 0, 6, 3, True), (1, 0, 6, 0, True), (1, 0, 6, 9, True), (1, 0, 6, 0x19, True), (1, 0, 6, 0x18, True),
+    (1, 0, 6, 0xffffffff, True), (1, 0, 1, 0, True), (1, 0, 1, 7, True), (1, 0, 8, 0xffffffff, True), (1, 0, 0, 5, True),
+    (1, 0, 6, 8, False), (1, 1, 6, 3, False), (0, 0, 6, 3, False), (0, 0, 6, 9, False), (0, 0, 1, 0, False)])
+def test_merge_insert_goes_to_the_end_in_a_serial_preset(patched, bound, idx, kind, position, ended):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w8(m['bound'], bound)
+    desc = 0x28f20000
+    emu.w32(desc, kind)
+    emu.w32(desc + 4, position)
+    emu.stop_at(more_blocks.MERGE_FN + 4)           # the stock body, past the moved prologue
+    emu.call(more_blocks.MERGE_FN, 0x28f30000, idx, desc, 0x28f31000)
+    assert emu.stopped == more_blocks.MERGE_FN + 4
+    assert (emu.reg('r0'), emu.reg('r1'), emu.reg('r3')) == (0x28f30000, idx, 0x28f31000)
+    got = emu.reg('r2')
+    if ended:
+        assert got != desc and (emu.r8(got), emu.r32(got + 4)) == (6, 8)
+    else:
+        assert got == desc and (emu.r32(desc), emu.r32(desc + 4)) == (kind, position)

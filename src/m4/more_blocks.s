@@ -4,6 +4,8 @@
 @ amp-class kinds, so no amp has to evict an effect (stock's eviction does not send the moved block's parameters to the SHARC).
 @ A serial preset (routing byte | 0x10) runs row B after row A: its eight slots are bound to the SHARC positions post.0..7
 @ instead of lower.0..7, and the split and join members are skipped (splitToLower and joinToLower 0), as in a stock serial preset.
+@ Row A's own blocks then never reach post.0..7: the Merge stays at the end. The Lower Knob on the Output block turns a preset
+@ serial (right) or parallel (left) while row B is empty.
 .syntax unified
 .thumb
 .include "more_blocks.inc"          @ EXTRA (1..8)
@@ -46,6 +48,18 @@
 .equ APP_PARAM, 0x28da82c1          @ (root, handle, &{u8 type, u32 value}): the app-parameter send 0x28df35e8 tail-calls
 .equ SAVE_CONT, 0x28e09041          @ the export after it stores the routing byte
 .equ SERIAL_FLAG, 0x10              @ in the routing byte (key 0, field 0x15); stock writes 0..4 there and never reads it back
+.equ SPLIT_KIND, 1                  @ the path struct's byte: 0 with no split, as with row B empty
+.equ SLOT_BLOCK, 4                  @ a position slot's block object, 0 when empty
+
+.equ KNOB_NEXT, 0x28dbff81          @ the Lower Knob's turn for any other block
+.equ KNOB_RETURN, 0x28dbff29        @ the turn's return
+.equ PAGE_DRAW, 0x28dbfac5          @ (view, 0): the Edit view's page drawn again, the title among it, and a paint asked for
+.equ MODEL_LOCK, 0x28e07845         @ (0): the block model's lock, as the Edit view's selection takes it
+.equ MODEL_UNLOCK, 0x28e0785d
+.equ OUTPUT_A, 9                    @ block IDs: the Output, and path B's output (the Merge)
+.equ OUTPUT_B, 0x13
+.equ COPY, 0x28daadb1               @ (dst, src, n): the title's copy
+.equ MERGE_END, 8                   @ the Merge's position after column 8 (the preset's 9); 9 takes it down, path B to its own output
 
 .thumb_func
 mb_init:                            @ b.w from 0x28df66f6: r4 the path, r5 the context; init's frame at sp
@@ -255,14 +269,18 @@ mb_load:                            @ before the blocks section's apply (the bl 
 
 .thumb_func
 mb_bind:                            @ after the clear 0x28df4a98 (r1 the path): the tables are empty; bind row B for this preset
-    push {r4, lr}
     adr r2, serial
-    ldrb r12, [r2]
+    ldrb r0, [r2]
     adr r2, bound
-    strb r12, [r2]
+    strb r0, [r2]
+    b bind_rows
+
+.thumb_func
+bind_rows:                          @ (serial, path): row B's eight slots to post.0..7 (serial) or lower.0..7
+    push {r4, lr}
     addw r2, r1, #LOWER_SLOTS
     movs r3, #8
-    cmp r12, #0
+    cmp r0, #0
     bne 2f
     adr r4, lower_set
 1:  ldr r0, [r4], #4                @ parallel: lower.k and disableLower.k, as init bound them
@@ -286,6 +304,81 @@ mb_bind:                            @ after the clear 0x28df4a98 (r1 the path): 
     strb.w r3, [r1, #SPLIT_CACHE]
     strb.w r3, [r1, #JOIN_CACHE]
     pop {r4, pc}
+
+.thumb_func
+mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn: r4 the selected block's ID, r5 the Edit view, r7 the steps
+    cmp r4, #OUTPUT_B
+    beq 9f
+    cmp r4, #OUTPUT_A
+    beq 1f
+    ldr pc, =KNOB_NEXT
+1:  movs r6, #0                     @ r4..r9 are free: the return pops them
+    cmp r7, #0
+    beq 9f
+    it gt
+    movgt r6, #1                    @ right serial, left parallel
+    adr r0, serial
+    ldrb r0, [r0]
+    cmp r0, r6
+    beq 9f
+    movs r0, #0
+    ldr r3, =MODEL_LOCK
+    blx r3
+    movs r7, #0
+    ldr r8, =PATH
+    ldrb.w r0, [r8, #SPLIT_KIND]
+    cbnz r0, 3f
+    addw r0, r8, #LOWER_SLOTS + SLOT_BLOCK
+    movs r1, #8
+2:  ldr r2, [r0], #SLOT
+    cbnz r2, 3f                     @ row B holds a block: refused
+    subs r1, #1
+    bne 2b
+    adr r0, serial
+    strb r6, [r0]
+    adr r0, bound
+    strb r6, [r0]
+    mov r0, r6
+    mov r1, r8
+    bl bind_rows
+    movs r7, #1
+3:  movs r0, #0
+    ldr r3, =MODEL_UNLOCK
+    blx r3
+    cbz r7, 9f
+    mov r0, r5
+    movs r1, #0
+    ldr r3, =PAGE_DRAW
+    blx r3
+9:  ldr pc, =KNOB_RETURN
+
+.thumb_func
+mb_title:                           @ the bl at 0x28dbee34: the Output's title copied (dst, "Output Main L/R", 0x11)
+    adr r12, bound
+    ldrb r12, [r12]
+    cmp r12, #0
+    beq 9f
+    adr r1, serial_title
+9:  ldr r12, =COPY
+    bx r12
+
+.thumb_func
+mb_merge:                           @ the start of the Merge's insert 0x28e09570 (engine, path, &{u8 kind, u32 position}, block)
+    adr r12, bound
+    ldrb r12, [r12]
+    cmp r12, #0
+    beq 9f
+    cmp r1, #0
+    bne 9f
+    ldrb r12, [r2]
+    cmp r12, #6
+    bne 1f
+    ldr r12, [r2, #4]
+    cmp r12, #MERGE_END
+    beq 9f
+1:  adr r2, merge_end               @ any other request, a column, the Merge moved down (9) or any other kind, goes to the end
+9:  ldr r12, =MERGE_STOCK
+    bx r12
 
 .thumb_func
 mb_param:                           @ the b.w at 0x28df35ee, every app-parameter send: r0 the root, r1 the handle, r2 = r3 the value
@@ -346,6 +439,11 @@ bound:                              @ row B is bound to post.0..7 (the low byte)
 .balign 4
 zero_value:
     .word 0, 0
+merge_end:                          @ {kind 6, position 8}
+    .word 6, MERGE_END
+serial_title:                       @ 16 bytes at most with its NUL
+    .asciz "Serial Main L/R"
+.balign 4
 lower_set:                          @ (node, disable parameter) of lower.0..7
     .space 8 * 8
 
