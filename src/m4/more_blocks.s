@@ -5,7 +5,7 @@
 @ A serial preset (routing byte | 0x10) runs row B after row A: its eight slots are bound to the SHARC positions post.0..7
 @ instead of lower.0..7, and the split and join members are skipped (splitToLower and joinToLower 0), as in a stock serial preset.
 @ Row A's own blocks then never reach post.0..7: the Merge stays at the end. The Lower Knob on the Output block turns a preset
-@ serial (right) or parallel (left) while row B is empty.
+@ serial (right) or parallel (left): with row B empty by binding it again, else by loading the edit buffer again.
 .syntax unified
 .thumb
 .include "more_blocks.inc"          @ EXTRA (1..8)
@@ -59,6 +59,16 @@
 .equ OUTPUT_A, 9                    @ block IDs: the Output, and path B's output (the Merge)
 .equ OUTPUT_B, 0x13
 .equ COPY, 0x28daadb1               @ (dst, src, n): the title's copy
+.equ EXPORT_BUF, 0x2821fcc8         @ the edit buffer as 0x16 writes it out (0x28dea8b4), EXPORT_SIZE bytes (0x28dea8bc)
+.equ EXPORT_SIZE, 0x5000
+.equ EXPORT_WRITE, 0x28e1b2b1       @ (state, src, n): 0x16's writer callback, appends to the state's buffer
+.equ PRESET_MAGIC, 0x28e3da18       @ "l6-helix"
+.equ WRITE_STR, 0x28de905d          @ (writer, string)
+.equ WRITE_TABLE, 0x28deabdd        @ (writer, table): the 12 offsets
+.equ WRITE_PRESET, 0x28deacf5       @ (writer, table): the preset's sections, the offsets into the table
+.equ RECEIVE_BUF, 0x28225170        @ where 0x15 gathers a blob (0x28df0a08)
+.equ LOAD_EDIT_BUFFER, 0x28df03a9   @ (blob, length): 0x15's load, with its notices
+.equ MEMCPY, 0x28e24c79
 .equ MERGE_END, 8                   @ the Merge's position after column 8 (the preset's 9); 9 takes it down, path B to its own output
 .equ SELECTED, 0x28df0281           @ (0) -> the selected block's ID
 .equ PICK, 0x28df0285               @ (ID, 0): select the block, and post the change to the views
@@ -378,7 +388,7 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     addw r0, r8, #LOWER_SLOTS + SLOT_BLOCK
     movs r1, #8
 2:  ldr r2, [r0], #SLOT
-    cbnz r2, 3f                     @ row B holds a block: refused
+    cbnz r2, 3f                     @ row B holds a block: the preset is loaded again
     subs r1, #1
     bne 2b
     adr r0, serial
@@ -392,12 +402,85 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
 3:  movs r0, #0
     ldr r3, =MODEL_UNLOCK
     blx r3
-    cbz r7, 9f
-    mov r0, r5
+    cbnz r7, 4f
+    mov r0, r6
+    bl reapply
+    cmp r0, #0
+    blt 9f
+4:  mov r0, r5
     movs r1, #0
     ldr r3, =PAGE_DRAW
     blx r3
 9:  ldr pc, =KNOB_RETURN
+
+reapply:                            @ (serial wanted): the edit buffer written out with the new flag and loaded again, as HX Edit
+    push {r4-r8, lr}                @ reads it (0x16) and writes it (0x15): row B's blocks are placed again on the positions the
+    sub sp, #0x50                   @ clear binds. [sp] the writer {state, its callback}, [sp+8] the state {length, buffer,
+    adr r1, serial                  @ size}, [sp+0x18] the offset table
+    ldrb r8, [r1]
+    strb r0, [r1]
+    ldr r3, =ENGINE
+    blx r3
+    mov r4, r0
+    ldr r3, =MODEL_LOCK
+    blx r3
+    add r0, sp, #8
+    movs r1, #0
+    movs r2, #0x40
+    ldr r3, =MEMSET
+    blx r3
+    ldr r0, =EXPORT_BUF
+    str r0, [sp, #0xc]
+    mov r0, #EXPORT_SIZE
+    str r0, [sp, #0x10]
+    add r0, sp, #8
+    str r0, [sp]
+    ldr r0, =EXPORT_WRITE
+    str r0, [sp, #4]
+    mov r0, sp
+    ldr r1, =PRESET_MAGIC
+    ldr r3, =WRITE_STR
+    blx r3
+    ldr r6, [sp, #8]                @ the header's length
+    mov r0, sp
+    add r1, sp, #0x18
+    ldr r3, =WRITE_TABLE
+    blx r3
+    mov r0, sp
+    add r1, sp, #0x18
+    ldr r3, =WRITE_PRESET
+    blx r3
+    mov r5, r0
+    cmp r5, #0
+    blt 1f
+    ldr r7, [sp, #8]                @ the blob's length
+    str r6, [sp, #8]
+    mov r0, sp
+    add r1, sp, #0x18
+    ldr r3, =WRITE_TABLE            @ the offsets, now known
+    blx r3
+1:  mov r0, r4
+    ldr r3, =MODEL_UNLOCK
+    blx r3
+    cmp r5, #0
+    blt 8f
+    ldr r0, =RECEIVE_BUF
+    ldr r1, =EXPORT_BUF
+    mov r2, r7
+    ldr r3, =MEMCPY
+    blx r3
+    ldr r0, =RECEIVE_BUF
+    mov r1, r7
+    ldr r3, =LOAD_EDIT_BUFFER
+    blx r3
+    mov r5, r0
+    cmp r5, #0
+    bge 9f
+8:  adr r1, serial                  @ not loaded: the flag as it was
+    strb r8, [r1]
+9:  mov r0, r5
+    add sp, #0x50
+    pop {r4-r8, pc}
 
 .thumb_func
 mb_title:                           @ the bl at 0x28dbee34: the Output's title copied (dst, "Output Main L/R", 0x11)

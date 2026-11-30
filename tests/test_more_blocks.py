@@ -415,7 +415,11 @@ LOWER = [(0x100 + k, 0x200 + k) for k in range(8)]
 POST = [(0x300 + k, 0x400 + k) for k in range(8)]
 
 
-def knob(patched, ident, steps, serial=0, row_b=(), split=0):
+EXPORT_BUF, RECEIVE_BUF = 0x2821fcc8, 0x28225170
+ENGINE_ID = 0x5a5a
+
+
+def knob(patched, ident, steps, serial=0, row_b=(), split=0, wrote=0, loaded=0):
     e0, m = patched
     emu = fresh(e0, m)
     emu.uc.mem_write(SERIAL_PATH, b'\0' * 0x6484)
@@ -433,9 +437,25 @@ def knob(patched, ident, steps, serial=0, row_b=(), split=0):
     emu.w8(m['serial'], serial)
     emu.w8(m['bound'], serial)
     calls = []
+
+    def append(e, n):
+        """The writer's callback, as 0x28de905c and the others call it: {state, callback}, state {length, buffer, size}."""
+        state = e.r32(e.reg('r0'))
+        pos, buf, size = e.r32(state), e.r32(state + 4), e.r32(state + 8)
+        e.uc.mem_write(buf + pos, bytes([0x40 + len(calls)]) * n)
+        e.w32(state, pos + n)
+        return pos
+
     emu.stub(LOCK, lambda e: calls.append(('lock', e.reg('r0'))))
     emu.stub(UNLOCK, lambda e: calls.append(('unlock', e.reg('r0'))))
     emu.stub(PAGE_DRAW, lambda e: calls.append(('draw', e.reg('r0'), e.reg('r1'))))
+    emu.stub(0x28d92a98, lambda e: e.setreg('r0', ENGINE_ID))
+    emu.stub(0x28de905c, lambda e: calls.append(('magic', emu.uc.mem_read(e.reg('r1'), 8).decode(), append(e, 10))))
+    emu.stub(0x28deabdc, lambda e: calls.append(('table', append(e, 0x31))))
+    emu.stub(0x28deacf4, lambda e: (calls.append(('preset', e.r8(m['serial']), append(e, 0x200))), e.setreg('r0', wrote)))
+    emu.stub(0x28df03a8, lambda e: (calls.append(('load', e.reg('r0'), e.reg('r1'),
+                                                  bytes(e.uc.mem_read(e.reg('r0'), e.reg('r1'))) ==
+                                                  bytes(e.uc.mem_read(EXPORT_BUF, e.reg('r1'))))), e.setreg('r0', loaded)))
     emu.stop_at(KNOB_RETURN, KNOB_NEXT)
     emu.call(more_blocks.KNOB_SITE, regs={'r4': ident, 'r5': VIEW, 'r7': steps})
     rows = [(emu.r32(SERIAL_PATH + 0x9e8 + 0x14 * k), emu.r32(SERIAL_PATH + 0x9f4 + 0x14 * k)) for k in range(8)]
@@ -465,12 +485,33 @@ def test_lower_knob_already_there_does_nothing(patched, serial, steps):
     assert emu.r8(m['serial']) == serial and rows == (POST if serial else LOWER)
 
 
+RELOAD = [('lock', ENGINE_ID), ('magic', 'l6-helix', 0), ('table', 10), None, ('table', 10), ('unlock', ENGINE_ID)]
+
+
+def reload(want, length=10 + 0x31 + 0x200):
+    calls = list(RELOAD)
+    calls[3] = ('preset', want, 10 + 0x31)
+    return calls + [('load', RECEIVE_BUF, length, True)]
+
+
 @pytest.mark.parametrize('serial, row_b, split', [(0, (0,), 0), (0, (7,), 0), (1, (3,), 0), (0, (), 2), (1, (), 1)])
-def test_lower_knob_refuses_while_row_b_holds_blocks(patched, serial, row_b, split):
+def test_lower_knob_loads_the_preset_again_with_row_b_taken(patched, serial, row_b, split):
+    """Row B's blocks must be placed again: the edit buffer is written out with the new flag and loaded, as 0x16 and 0x15."""
+    want = 1 - serial
     emu, m, calls, rows = knob(patched, 9, -1 if serial else 1, serial, row_b, split)
     assert emu.stopped == KNOB_RETURN
-    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (serial, serial) and rows == (POST if serial else LOWER)
-    assert calls == [('lock', 0), ('unlock', 0)], 'refused: nothing drawn'
+    assert calls == [('lock', 0), ('unlock', 0)] + reload(want) + [('draw', VIEW, 0)]
+    assert emu.r8(m['serial']) == want, 'the flag the load reads'
+    assert emu.r8(m['bound']) == serial and rows == (POST if serial else LOWER), 'the binding is left to the load\'s clear'
+
+
+@pytest.mark.parametrize('wrote, loaded', [(-1, 0), (0, -5)])
+def test_lower_knob_keeps_the_flag_when_the_reload_fails(patched, wrote, loaded):
+    emu, m, calls, rows = knob(patched, 9, 1, 0, (0,), 0, wrote=wrote, loaded=loaded)
+    assert emu.stopped == KNOB_RETURN and emu.r8(m['serial']) == 0
+    assert ('draw', VIEW, 0) not in calls
+    if wrote < 0:
+        assert calls[-1] == ('unlock', ENGINE_ID) and not any(c[0] == 'load' for c in calls)
 
 
 @pytest.mark.parametrize('bound, title', [(0, b'Output Main L/R'), (1, b'Serial Main L/R')])
@@ -707,8 +748,6 @@ def test_home_rows_are_painted_with_the_top_views_slots(patched, which, ready, h
     else:
         assert calls == []
 
-
-ENGINE_ID = 0x5a5a
 
 
 def move(patched, selected, steps, cells, path=0, busy=0, check=0, result=0):
