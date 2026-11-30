@@ -1,0 +1,316 @@
+"""More blocks (tools/features/more_blocks.py, src/m4/more_blocks.s): the stock M4 code with the feature built in, run in unicorn on a fake
+path struct. The allocator, eviction, resource count, DSP total, clear and init must treat an added object as they treat a stock one."""
+import os
+import struct
+
+import pytest
+
+unicorn = pytest.importorskip('unicorn', reason='no unicorn (pip install unicorn)')
+from unicorn import arm_const as A  # noqa: E402
+
+import firmware  # noqa: E402
+import m4asm  # noqa: E402
+import patch_amp as pa  # noqa: E402
+import patch_menu as pm  # noqa: E402
+from features import more_blocks  # noqa: E402
+
+pytestmark = [pytest.mark.firmware,
+              pytest.mark.skipif(not os.path.exists(m4asm.CLANG), reason='no clang')]
+
+PATH, CTX, GRAPH = 0x28f00000, 0x28f10000, 0x28f11000
+STACK = 0x28f80000
+RETURN = 0x28ff0000
+OBJ = 0x9f4
+GEN, TYPED, LOOPER = 0xaf0, 0x3cb4, 0x5a90
+ALLOC, RESOURCE_COUNT, RECOUNT, CLEAR = 0x28df4d24, 0x28df9b08, 0x28dfa978, 0x28df4a98
+EXTRA = more_blocks.EXTRA
+
+
+def build(e0):
+    p = pm.Patch(e0, [more_blocks], {})
+    p.owner = 'more_blocks'
+    more_blocks.apply(p)
+    p.finish_chains()
+    return p.entry0(), p.modules[more_blocks.MODULE]
+
+
+@pytest.fixture(scope='module')
+def stock():
+    return firmware.stock_e0()
+
+
+@pytest.fixture(scope='module')
+def patched(stock):
+    return build(stock)
+
+
+class Emu:
+    def __init__(self, e0):
+        self.uc = unicorn.Uc(unicorn.UC_ARCH_ARM, unicorn.UC_MODE_THUMB | unicorn.UC_MODE_MCLASS)
+        self.uc.mem_map(0x28000000, 0x01000000)
+        self.uc.mem_map(0x10000000, 0x00100000)
+        self.uc.mem_map(0x20000000, 0x00010000)
+        for _, poff, slen, dst, _ in pa._parse_e0_segments(bytearray(e0)):
+            self.uc.mem_write(dst, bytes(e0[poff:poff + slen]))
+        self.uc.mem_write(RETURN, b'\x70\x47')
+        self.stopped = None
+
+    def w32(self, a, v):
+        self.uc.mem_write(a, struct.pack('<I', v & 0xffffffff))
+
+    def r32(self, a):
+        return struct.unpack('<I', self.uc.mem_read(a, 4))[0]
+
+    def w8(self, a, v):
+        self.uc.mem_write(a, bytes([v & 0xff]))
+
+    def r8(self, a):
+        return self.uc.mem_read(a, 1)[0]
+
+    def reg(self, r):
+        return self.uc.reg_read(getattr(A, 'UC_ARM_REG_' + r.upper()))
+
+    def setreg(self, r, v):
+        self.uc.reg_write(getattr(A, 'UC_ARM_REG_' + r.upper()), v & 0xffffffff)
+
+    def stub(self, fn, handler):
+        fn &= ~1
+        self.uc.mem_write(fn, b'\x70\x47')
+        self.uc.hook_add(unicorn.UC_HOOK_CODE, lambda uc, addr, size, data: handler(self), begin=fn, end=fn)
+
+    def stop_at(self, *addrs):
+        for a in addrs:
+            def hit(uc, addr, size, data, a=a):
+                self.stopped = a
+                uc.emu_stop()
+            self.uc.hook_add(unicorn.UC_HOOK_CODE, hit, begin=a, end=a)
+
+    def call(self, fn, *args, sp=STACK, regs=None):
+        for i, v in enumerate(args[:4]):
+            self.setreg(f'r{i}', v)
+        self.setreg('sp', sp)
+        self.setreg('lr', RETURN | 1)
+        for k, v in (regs or {}).items():
+            self.setreg(k, v)
+        self.stopped = None
+        self.uc.emu_start(fn | 1, RETURN, count=2_000_000)
+        return self.reg('r0')
+
+
+def fresh(e0, m=None, e_live=EXTRA):
+    emu = Emu(e0)
+    emu.uc.mem_write(PATH, b'\0' * 0x6600)
+    emu.uc.mem_write(CTX, b'\0' * 0x100)
+    emu.w32(CTX, PATH)                  # ctx[0]: the path set, as 0x28dffeb8 reads it
+    emu.w8(PATH + 0x64ac, 1)            # one path
+    emu.w8(PATH + 0xac4, 5)
+    emu.w32(CTX + 0xc, GRAPH)
+    if m is not None:
+        emu.w32(m['e_live'], e_live)
+    return emu
+
+
+def gobj(k):
+    return PATH + GEN + OBJ * k if k < 5 else (PATH + TYPED + OBJ * (k - 5) if k < 8 else PATH + LOOPER)
+
+
+def eobj(m, i):
+    return m['e_objs'] + OBJ * i
+
+
+def busy(emu, *objs, kind=None):
+    for o in objs:
+        emu.w32(o + 0x24, 1)
+        if kind is not None:
+            emu.w8(o + 0x28, kind)
+
+
+def test_allocator_takes_added_objects_before_lending_typed_ones(patched):
+    e0, m = patched
+    emu = fresh(e0, m)
+    busy(emu, *map(gobj, range(5)))
+    assert emu.call(ALLOC, CTX, PATH, 1) == eobj(m, 0), 'after 0..4, an added object before typed object 5'
+    assert emu.r32(eobj(m, 0) + 0x24) & 1 and emu.r8(eobj(m, 0) + 5) == 1 and emu.r8(eobj(m, 0) + 4) == 0
+    assert emu.call(ALLOC, CTX, PATH, 8) == eobj(m, 1)
+    emu = fresh(e0, m)
+    busy(emu, *map(gobj, range(5)), *(eobj(m, i) for i in range(EXTRA)))
+    assert emu.call(ALLOC, CTX, PATH, 1) == gobj(5), 'with every added object in use, stock lends typed object 5'
+
+
+def test_allocator_keeps_the_stock_order_below(patched):
+    e0, m = patched
+    emu = fresh(e0, m)
+    busy(emu, gobj(0))
+    assert emu.call(ALLOC, CTX, PATH, 1) == gobj(1)
+    emu = fresh(e0, m)
+    busy(emu, *map(gobj, range(5)))
+    assert emu.call(ALLOC, CTX, PATH, 0x11) == gobj(5), 'a typed kind takes object 5 as on stock'
+    emu = fresh(e0, m)
+    emu.w8(PATH + 0xac4, 0)
+    assert emu.call(ALLOC, CTX, PATH, 1) == eobj(m, 0), 'no general pool: the added objects, then lending'
+
+
+def test_allocator_full_and_unbound(patched):
+    e0, m = patched
+    emu = fresh(e0, m)
+    busy(emu, *map(gobj, range(8)), *(eobj(m, i) for i in range(EXTRA)))
+    assert emu.call(ALLOC, CTX, PATH, 1) == 0
+    emu = fresh(e0, m, e_live=0)
+    busy(emu, *map(gobj, range(5)))
+    assert emu.call(ALLOC, CTX, PATH, 1) == gobj(5), 'no bound added object: stock behaviour'
+    emu = fresh(e0, m, e_live=3)
+    busy(emu, *map(gobj, range(5)), *(eobj(m, i) for i in range(3)))
+    assert emu.call(ALLOC, CTX, PATH, 1) == gobj(5), 'an unbound added object is never handed out'
+
+
+def test_an_amp_after_thirteen_effects_takes_a_typed_object_without_eviction(patched):
+    """Thirteen effects (eight in row B, then five in row A), then the amp: typed object 5 is still free."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    got = [emu.call(ALLOC, CTX, PATH, 1) for _ in range(13)]
+    assert got == [gobj(k) for k in range(5)] + [eobj(m, i) for i in range(EXTRA)]
+    emu.stop_at(0x28df4e36)
+    assert emu.call(ALLOC, CTX, PATH, 0x11) == gobj(5) and emu.stopped is None, 'object 5 is free: no eviction'
+
+
+def test_eviction_never_moves_an_effect_into_an_added_object(patched):
+    """Stock eviction looks in 0..4 only; with them busy the typed kind is refused, though an added object is free."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    busy(emu, *map(gobj, range(8)), kind=1)
+    emu.stop_at(0x28df4e36, 0x28df505e)
+    emu.call(ALLOC, CTX, PATH, 0x11)
+    assert emu.stopped == 0x28df505e
+
+
+FIELDS = (0xa90, 0xa94, 0xa98, 0xa9c, 0xaa0, 0xaa4, 0xaa8, 0xab4)
+
+
+def resource_count(e0, m, place):
+    emu = fresh(e0, m)
+    for addr, kind, model in place:
+        emu.w32(addr + 0x24, 1)
+        emu.w8(addr + 0x28, kind)
+        emu.w32(addr + 0x54, model)
+    rc = emu.call(RESOURCE_COUNT, PATH)
+    return rc, tuple(emu.r32(PATH + f) for f in FIELDS)
+
+
+def test_resource_count_counts_added_objects_as_stock_ones(stock, patched):
+    e0, m = patched
+    blocks = [(1, 0x621), (8, 0x100), (0x20, 0x200), (0x18, 0x8a8), (0x13, 0x300), (0x17, 0x400)]
+    ref = resource_count(stock, None, [(gobj(k), kind, model) for k, (kind, model) in enumerate(blocks)])
+    got = resource_count(e0, m, [(eobj(m, k + 1), kind, model) for k, (kind, model) in enumerate(blocks)])
+    assert ref == got and ref[1][4] == 2
+    ref = resource_count(stock, None, [(gobj(0), 1, 0x60c), (gobj(6), 0x11, 0x500), (gobj(2), 1, 0x661), (gobj(3), 0x15, 0x100)])
+    got = resource_count(e0, m, [(gobj(0), 1, 0x60c), (gobj(6), 0x11, 0x500), (eobj(m, 7), 1, 0x661), (eobj(m, 0), 0x15, 0x100)])
+    assert ref == got
+
+
+@pytest.mark.parametrize('kind', [1, 0x17, 0x18, 8])
+def test_poly_pitch_count_matches_stock_for_every_model(stock, patched, kind):
+    e0, m = patched
+    for model in range(0x5f0, 0x910):
+        ref = resource_count(stock, None, [(gobj(0), kind, model)])[1][4]
+        got = resource_count(e0, m, [(eobj(m, 0), kind, model)])[1][4]
+        assert ref == got, f'kind {kind:#x} model {model:#x}: stock counts {ref}, an added object {got}'
+
+
+def test_resource_count_keeps_the_looper_guard(patched):
+    e0, m = patched
+    emu = fresh(e0, m)
+    busy(emu, PATH + LOOPER, kind=0x11)
+    assert emu.call(RESOURCE_COUNT, PATH) == 0xfffffffd
+
+
+def test_dsp_total_includes_added_objects(patched):
+    e0, m = patched
+    emu = fresh(e0, m)
+    busy(emu, gobj(0), kind=1)
+    emu.w32(gobj(0) + 0x44, 100)
+    busy(emu, eobj(m, 1), kind=8)
+    emu.w32(eobj(m, 1) + 0x44, 250)
+    emu.w32(eobj(m, 5) + 0x44, 1000)        # not in use: not counted
+    assert emu.call(RECOUNT, PATH) == 0 and emu.r32(PATH + 0xa88) == 1500 + 100 + 250
+
+
+def test_clear_frees_added_objects_first(patched):
+    e0, m = patched
+    emu = fresh(e0, m)
+    for addr, handle in ((gobj(0), 3), (eobj(m, 0), 9), (eobj(m, 4), 12)):
+        emu.w32(addr + 0x24, 1)
+        emu.w32(addr, handle)
+    freed = []
+
+    def free(e):
+        sp = e.reg('sp')
+        freed.append((e.reg('r1'), e.reg('r2'), e.r32(sp) - sp, e.reg('r3') - sp, e.reg('r0')))
+        e.setreg('r0', 0)
+    emu.stub(0x28dfcee4, free)
+    emu.stub(0x28df48ac, lambda e: e.setreg('r0', 0))
+    assert emu.call(CLEAR, CTX, PATH, 1) == 0
+    assert [f[0] for f in freed] == [9, 12, 3]
+    assert all(f[1] == 1 and f[2] == 0xf and f[3] == 0x10 and f[4] == CTX for f in freed[:2]), 'the stock free and its frame'
+    assert emu.r32(PATH + 0xac0) == 8
+
+
+@pytest.mark.parametrize('fail_id, live', [(None, EXTRA), (0xff2, 3)])
+def test_init_binds_added_objects_to_fx5_on(patched, fail_id, live):
+    e0, m = patched
+    emu = fresh(e0, m, e_live=0x55)
+    for i in range(EXTRA):
+        emu.uc.mem_write(eobj(m, i), b'\xaa' * OBJ)     # stale bytes: init zeroes them
+    emu.w32(PATH + 0xac8, 0x777)
+    calls = []
+
+    def find(e):
+        calls.append(('find', e.reg('r1'), e.reg('r2')))
+        if e.reg('r2') == fail_id:
+            e.setreg('r0', 0xffffffeb)
+            return
+        e.w32(e.reg('r3'), 0x1000 + e.reg('r2'))
+        e.setreg('r0', 0)
+
+    def select(e):
+        calls.append(('select', e.reg('r1'), e.reg('r2'), e.r32(e.reg('sp'))))
+        e.w32(e.reg('r3'), 0xa17)
+        e.setreg('r0', 0)
+
+    def param(e):
+        e.w32(e.reg('r3'), 0xbeef)
+        e.setreg('r0', 0)
+    emu.stub(0x28df3558, find)
+    emu.stub(0x28df3594, select)
+    emu.stub(0x28df35d8, lambda e: e.setreg('r0', 0))
+    emu.stub(0x28df35a0, param)
+    sp0 = STACK - 0x50
+    emu.uc.mem_write(sp0, b'\0' * 0x50)
+    emu.stop_at(0x28df66fa)
+    emu.call(more_blocks.INIT_SITE, sp=sp0, regs={'r4': PATH, 'r5': CTX, 'r6': PATH, 'r7': 0, 'r8': PATH + 0x5000})
+    assert emu.stopped == 0x28df66fa and emu.reg('sp') == sp0
+    assert emu.r32(sp0 + 0xc) == 0x28e3db50 and emu.reg('r3') == 0x28e3db50, 'the two instructions the b.w took'
+    assert (emu.reg('r4'), emu.reg('r5'), emu.reg('r6')) == (PATH, CTX, PATH)
+    assert emu.r32(m['e_live']) == live
+    finds = [c[2] for c in calls if c[0] == 'find' and c[1] == 0x777]
+    assert finds == list(range(0xfef, 0xfef + (EXTRA if fail_id is None else 4)))
+    for i in range(live):
+        o = eobj(m, i)
+        assert (emu.r32(o + 0x30), emu.r32(o + 0x2c), emu.r32(o + 0x4c), emu.r32(o + 0x34)) == (0x1000 + 0xfef + i, 0x915, 0xbeef,
+                                                                                               0x1000 + 0x916)
+        assert emu.r32(o + 0x24) == 0 and emu.r32(o + 0x9f0) == 0
+    assert all(c[2] == 0x915 and c[3] == 0 for c in calls if c[0] == 'select')
+    for i in range(live, EXTRA):
+        assert bytes(emu.uc.mem_read(eobj(m, i), OBJ)) == b'\0' * OBJ, 'an unbound object is left zeroed'
+
+
+def test_writes_stay_inside_the_hooked_sites(stock, patched):
+    """Outside the hooked sites the stock code is unchanged."""
+    e0, _ = patched
+    sites = [(more_blocks.INIT_SITE, 4), (more_blocks.ALLOC_SITE, 4), (more_blocks.CLEAR_FN, 4),
+             (more_blocks.RC_BOUND, 4), (more_blocks.RC_MAP, 10), (more_blocks.RC_TAIL, 4), (more_blocks.TOTAL_CALL, 4)]
+    segs_s, segs_p = pa._parse_e0_segments(bytearray(stock)), pa._parse_e0_segments(bytearray(e0))
+    _, ps, ls, dst, _ = segs_s[6]
+    _, pp, _, _, _ = segs_p[6]
+    a, b = stock[ps:ps + ls], e0[pp:pp + ls]
+    diff = [dst + i for i in range(ls) if a[i] != b[i]]
+    assert diff and all(any(s <= x < s + n for s, n in sites) for x in diff), [hex(x) for x in diff[:8]]
