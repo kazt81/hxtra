@@ -11,8 +11,9 @@ mode, and back in the mode it found at the end), then:
   hx_devtest.py --record devtest    # also records the run (build/recordings/devtest.mov, as hx_mirror.py view --record)
 
 Each case starts and ends on the Home screen and puts back every setting it changes; nothing is saved to the unit. A failed case
-saves the screen as build/devtest/<case>.png, and the run its results as build/devtest/report.json. Exit status 0 when nothing
-failed. macOS only: the screen is read with Vision (tools/mac/ocr_mac.swift, built into build/ocr_mac on first use).
+saves the screen as it was when the check failed as build/devtest/<case>.png, and the run its results as
+build/devtest/report.json. Exit status 0 when nothing failed. macOS only: the screen is read with Vision (tools/mac/ocr_mac.swift,
+built into build/ocr_mac on first use).
 """
 import argparse
 import contextlib
@@ -44,10 +45,18 @@ TAP_LED = re.compile(r'tapled(color)?$')            # Tap LED Color's label, its
 MODE_WAIT = 1.0                     # for the TAP label after a footswitch mode change
 FS_COLUMNS, FS_ROWS = (54, 162, 270), (113, 197)       # Footswitch View's tiles' middles
 METER = (262, 2, 58, 22)            # the Edit view's Small DSP total, right-aligned at x 316
+BOLD = 3                            # the model browser's selected line has 4 px strokes, the others 2 px
+FLIP_WAIT = 2.0                     # for the camera icon after a snapshot footswitch: a bank flip may draw late
 
 
 class Fail(AssertionError):
-    pass
+    """A failed check, with the screen as it was when raised (screen), before the case's clean-up moves on."""
+    session = None                  # run()'s
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        last = Fail.session.last if Fail.session else None
+        self.screen = None if last is None else last.copy()
 
 
 class Skip(Exception):
@@ -286,18 +295,18 @@ class Unit:
 
     # -- blocks and the model browser (knob code 4: its press opens the browser; a turn there changes the block at once)
 
-    def cursor(self):
-        """The model browser's selected line: it is drawn bold, so its box has the most lit pixels."""
-        img = self.frame()
-        rows = [ln for ln in self.read(img) if 40 <= ln.y <= 230 and ln.w > 10]
-
-        def ink(ln):
-            x, y, w, h = (max(0, int(v)) for v in ln.box)
-            px = img[y:y + h, x:x + w]
-            return (px.max(axis=2) > 100).mean() if px.size else 0
-        if not rows:
-            raise Fail('no list on the screen')
-        return max(rows, key=ink)
+    def cursor(self, tries=3):
+        """The model browser's selected line: the one drawn bold, told by its strokes' width, not its ink (a short bold Mono has
+        less ink than a long Metronome). Read again while Vision misses it."""
+        for _ in range(tries):
+            img = self.frame()
+            rows = [ln for ln in self.read(img) if 40 <= ln.y <= 230 and ln.w > 10]
+            if not rows:
+                raise Fail('no list on the screen')
+            bold = [ln for ln in rows if stroke(img, ln) >= BOLD]
+            if len(bold) == 1:
+                return bold[0]
+        raise Fail(f'no one bold line in the model browser; it shows {rows}')
 
     def browse(self, *path):
         """In the model browser, down to each name in path in turn and into it; the last one is the model, chosen."""
@@ -372,9 +381,18 @@ class Unit:
 
 def named(text, name):
     """A browser line is name: whole, so Amp is not Amp+Cab, after the icon's bullet and the model's DSP share as Vision reads
-    them ('• ', '00: '), and Volume/Pan's bars icon ('ull •', 'ull1 ')."""
+    them ('• ', '00: '), and Volume/Pan's bars icon ('ull •', 'ull1 ', 'ııl| •')."""
     t, n = norm(text), norm(name)
-    return t.endswith(n) and len(t) - len(n) <= 4 and all(not c.isalpha() or c in 'uli' for c in t[:len(t) - len(n)])
+    return t.endswith(n) and len(t) - len(n) <= 5 and all(not c.isalpha() or c in 'uliı' for c in t[:len(t) - len(n)])
+
+
+def stroke(img, ln):
+    """The width of ln's strokes in img: the median run of lit pixels across its box's rows."""
+    x, y, w, h = (max(0, int(v)) for v in ln.box)
+    lit = np.pad(img[y:y + h, x:x + w].max(axis=2) > 100, ((0, 0), (1, 1))).astype(np.int8)
+    edges = np.diff(lit, axis=1)
+    runs = np.nonzero(edges == -1)[1] - np.nonzero(edges == 1)[1]
+    return float(np.median(runs)) if runs.size else 0.0
 
 
 def knob_under(x):
@@ -821,11 +839,19 @@ def snapshot_flips(u, there, back):
 
         def unchanged():
             return np.array_equal(u.pixels(camera), a)
+
+        def until(same):
+            """Whether the camera icon's number becomes (same) or leaves (not same) what it was within FLIP_WAIT."""
+            end = time.monotonic() + FLIP_WAIT
+            while unchanged() != same:
+                if time.monotonic() > end:
+                    return False
+            return True
         there(fs, unchanged)
-        if unchanged():
+        if not until(False):
             raise Fail(f'the camera icon did not change: {fs} did not select in snapshots 4..6')
         back(fs)
-        if not unchanged():
+        if not until(True):
             raise Fail(f'{fs} did not bring snapshots 1..3 back')
     finally:
         u.press('page_right', settle=0.6)
@@ -998,6 +1024,7 @@ def t_gr(u):
 def run(names=None, record=None, stop=False):
     results = []
     with hm.Session(window=False, record=record, render=False) as s:
+        Fail.session = s
         u = Unit(s)
         s.wait(0.5)
         u.start = u.saved()
@@ -1018,8 +1045,9 @@ def run(names=None, record=None, stop=False):
                     status, why = 'SKIP', str(e)
                 except Exception as e:  # noqa: BLE001 (every failure is reported, the run goes on)
                     status, why = 'FAIL', str(e) if isinstance(e, Fail) else traceback.format_exc(limit=3)
+                    shot = e.screen if isinstance(e, Fail) and e.screen is not None else s.last
                     with open(os.path.join(OUT, f'{name}.png'), 'wb') as f:
-                        f.write(hm.png(s.last, SCALE))
+                        f.write(hm.png(shot, SCALE))
                     try:
                         u.home()
                         if mode is not None:
@@ -1039,6 +1067,7 @@ def run(names=None, record=None, stop=False):
         if u.start and not u.saved():
             u.reload(u.start)                   # the preset as saved, as the run found it
         u.ocr.stdin.close()
+        Fail.session = None
     with open(os.path.join(OUT, 'report.json'), 'w') as f:
         json.dump(results, f, indent=1)
     return results

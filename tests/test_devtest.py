@@ -1,6 +1,7 @@
 """tools/hx_devtest.py: reading the screen's text as Vision gives it, where the UI is, the footswitch mode, dialling a setting, taps on
 the clock, and a run's results and clean-up, against a fake mirror session and a fake OCR."""
 import json
+import os
 import threading
 import time
 
@@ -86,6 +87,7 @@ def test_text_is_compared_as_vision_reads_it():
     assert dt.named('00: Metronome', 'Metronome') and dt.named('≥ Deluxe Comp', 'Deluxe Comp')
     assert not dt.named('Amp+Cab', 'Amp') and not dt.named('1x12 Mesa', 'Mesa')
     assert dt.named('ull1 Metronome', 'Metronome') and dt.named('ull • Gain', 'Gain'), "Volume/Pan's bars icon"
+    assert dt.named('ııl| • Gain', 'Gain'), 'the bars icon read with dotless i'
     assert not dt.named('Preamp', 'Amp') and not dt.named('Pull Gain', 'Gain')
 
 
@@ -228,6 +230,25 @@ def test_a_run_reports_each_case_saves_a_failures_screen_and_reloads_the_preset_
     assert (tmp_path / 'bad.png').exists() and not (tmp_path / 'good.png').exists()
     assert json.load(open(tmp_path / 'report.json')) == results
     assert s.selected == [(0, 7)], 'the preset was saved when the run began and edited by its end: loaded again'
+
+
+def test_a_failures_screen_is_the_one_it_failed_on_not_the_one_after_its_clean_up(tmp_path, monkeypatch):
+    s = FakeSession()
+    monkeypatch.setattr(dt, 'OUT', str(tmp_path))
+    monkeypatch.setattr(hm, 'Session', lambda **kw: s)
+    real = dt.Unit
+    monkeypatch.setattr(dt, 'Unit', lambda session: real(session, FakeOcr(HOME)))
+    failed_on = np.full((hm.H, hm.W, 3), 200, np.uint8)
+
+    def bad(u):
+        s.last = failed_on
+        try:
+            raise dt.Fail('the camera icon did not change')
+        finally:
+            s.last = np.zeros((hm.H, hm.W, 3), np.uint8)
+    monkeypatch.setattr(dt, 'CASES', [('bad', '', bad)])
+    dt.run()
+    assert (tmp_path / 'bad.png').read_bytes() == hm.png(failed_on, dt.SCALE)
 
 
 def test_cases_that_add_blocks_skip_on_a_preset_with_unsaved_changes():
@@ -478,3 +499,69 @@ def test_global_eq_compares_every_ring_but_the_tap_rings_tempo_blink():
     u.leds = lambda: [(0xcf006b, 0), (0xcf006b, 0), (0x0300ff, 1)]
     assert dt.other_rings(u, 2) == [(0xcf006b, 0), (0xcf006b, 0)]
     assert dt.other_rings(u, None) == u.leds()
+
+
+# The model browser in Volume/Pan and in its Mono on the HX Stomp (2026-11-30): what Vision read, and each list line's name
+# (no icons) as lit pixels with its top left, in tests/data/devtest_browser.npz
+VOLUME_PAN = [('Volume/Pan', 33, 7, 179, 23), ('11/15', 277, 8, 42, 11), ('• Мono', 0, 46, 132, 30),
+              ('Stereo', 49, 90, 97, 22), ('• Metronome', 37, 129, 169, 23)]
+MONO = [('Volume/Pan', 42, 7, 170, 23), ('.Ill • Volume Pedal', 7, 48, 222, 23), ('ııl| • Gain', 6, 88, 111, 26),
+        ('1115', 277, 8, 42, 12)]
+
+
+def browser(name):
+    """A frame of the model browser's names: 'mono' (Mono selected, in Volume/Pan) or 'gain' (Gain selected, in Mono)."""
+    img = np.zeros((hm.H, hm.W, 3), np.uint8)
+    with np.load(os.path.join(os.path.dirname(__file__), 'data', 'devtest_browser.npz')) as f:
+        for i, (x, y) in enumerate(f[name + '_at']):
+            lit = f[f'{name}{i}']
+            img[y:y + lit.shape[0], x:x + lit.shape[1]] = lit[:, :, None] * 255
+    return img
+
+
+def test_the_browsers_cursor_is_its_bold_line_not_the_line_with_the_most_ink():
+    assert dt.named(unit(VOLUME_PAN, img=browser('mono')).cursor().text, 'Mono'), 'a short bold Mono, a long Metronome'
+    assert dt.named(unit(MONO, img=browser('gain')).cursor().text, 'Gain')
+
+
+def test_the_cursor_is_read_again_while_vision_misses_the_bold_line():
+    missed = VOLUME_PAN[:2] + VOLUME_PAN[3:]
+    u = unit(missed, VOLUME_PAN, img=browser('mono'))
+    assert dt.named(u.cursor().text, 'Mono') and len(u.ocr.asked) == 2
+    with pytest.raises(dt.Fail, match='no one bold line'):
+        unit(missed, img=browser('mono')).cursor()
+
+
+class LateFlip(FakeSession):
+    """Snapshot mode, FS2 lit: each footswitch tap flips the camera icon's number late frames after it, or never (late None)."""
+
+    def __init__(self, late):
+        super().__init__()
+        self.leds, self.late, self.due = [(0, [(0xff, 0), (0xff, 1), (0, 0)])], late, None
+
+    def tap(self):
+        if self.late is not None:
+            self.due = self.frames + self.late
+
+    def wait(self, seconds):
+        super().wait(seconds)
+        if self.due is not None and self.frames >= self.due:
+            self.last = self.last.copy()
+            self.last[0:40, 262:320] = 255 - self.last[0:40, 262:320]
+            self.due = None
+
+
+def flips(u):
+    dt.snapshot_flips(u, lambda fs, unchanged: dt.foot_tap(u, fs), lambda fs: dt.foot_tap(u, fs))
+
+
+def test_a_snapshot_flip_drawn_late_is_waited_for(monkeypatch):
+    monkeypatch.setattr(dt, 'foot_tap', lambda u, fs, settle=0: u.s.tap())
+    flips(dt.Unit(LateFlip(late=12), FakeOcr(HOME)))
+
+
+def test_a_snapshot_flip_that_never_comes_fails(monkeypatch):
+    monkeypatch.setattr(dt, 'foot_tap', lambda u, fs, settle=0: u.s.tap())
+    monkeypatch.setattr(dt, 'FLIP_WAIT', 0.05)
+    with pytest.raises(dt.Fail, match='fs2 did not select in snapshots 4..6'):
+        flips(dt.Unit(LateFlip(late=None), FakeOcr(HOME)))
