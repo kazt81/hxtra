@@ -65,6 +65,40 @@
 .equ SNAKE_N, 18
 .equ ROWS_N, 20
 
+.equ SLOT_MODEL, 0x2812c590         @ the slot model: [+0x23] a split, [+0x27+k] row A's column k off, [+0x2f+k] row B's,
+.equ SLOT_SPLIT, 0x23               @ [+0x37+k] row A's category, [+0x3f+k] row B's
+.equ SLOT_OFF_A, 0x27
+.equ SLOT_OFF_B, 0x2f
+.equ SLOT_CAT_A, 0x37
+.equ SLOT_CAT_B, 0x3f
+.equ SLOT_PICTURES, 0x28e3a8c0      @ six per category: 0 on, +1 off; +4 selected, +2 selected while a block moves
+.equ EDIT_STATE, 0x28128270         @ [+0x5c] the Edit view's mode: 1 and 2 while a block moves
+.equ CAT_LOOPER, 0x12               @ its on and off come from the looper (0x28de86c0(0x28d9609c()))
+.equ LOOPER_OBJ, 0x28d9609d
+.equ LOOPER_ON, 0x28de86c1
+.equ W_LOCK, 0x28e24971             @ the widget lock
+.equ W_UNLOCK, 0x28e24ae9
+.equ IMG_INIT, 0x28e24ab1           @ (widget, node)
+.equ IMG_ANCHOR, 0x28e24aa9         @ (widget, 4): centred
+.equ IMG_SET, 0x28e24c19            @ (widget, picture)
+.equ IMG_POS, 0x28e24c69            @ (widget, x, y)
+.equ IMG_SHOW, 0x28e24a99           @ (widget, visible)
+.equ IMG_ERASE, 0x28e24b69          @ (fb, fb, widget)
+.equ IMG_DRAW, 0x28e24a01
+.equ EDIT_SLOTS, 0x4a4              @ the Edit view top half's eight slot widgets, 0x24 each
+.equ IMG, 0x24
+.equ NODE, 0x28
+.equ SLOT_X0, 41                    @ column k at x 41 + 34k
+.equ SLOT_DX, 34
+.equ ROW_A_Y, 0xb5                  @ with a split; 0xa5 without
+.equ ROW_ALONE_Y, 0xa5
+.equ ROW_B_Y, 0x95
+.equ HOME_PICTURES, 0x28e3abdc      @ the top view's slot pictures, six per category as the Edit view's
+.equ HOME_X0, 90                    @ the top view's column k at x 90 + 20k
+.equ HOME_DX, 20
+.equ HOME_A_Y, 0x93                 @ with a split; 0x8d without; row B at 0x85
+.equ HOME_ALONE_Y, 0x8d
+
 .thumb_func
 mb_init:                            @ b.w from 0x28df66f6: r4 the path, r5 the context; init's frame at sp
     push {r4-r11, lr}
@@ -437,6 +471,272 @@ mb_step:                            @ the start of the Edit view's block step 0x
     pop {r4-r6, pc}
 
 .thumb_func
+mb_rows:                            @ after the Edit view's layout 0x28dc1634 and slot pictures 0x28dc18f0 (r0 the top half's view)
+    push {r4-r11, lr}               @ stock shows one cell a column, row B's when it holds a block; a widget of ours shows the other
+    sub sp, #4
+    mov r11, r0
+    movs r0, #0
+    ldr r3, =SELECTED               @ before the widget lock, as the slot pictures take it
+    blx r3
+    str r0, [sp]
+    ldr r3, =W_LOCK
+    blx r3
+    adr r0, row_widgets
+    adr r1, row_nodes
+    bl setup_rows
+    ldr r3, =EDIT_STATE
+    ldrb r3, [r3, #0x5c]
+    subs r3, #1
+    cmp r3, #1
+    ite ls
+    movls r9, #2
+    movhi r9, #4                    @ the selected picture's offset
+    ldr r8, =SLOT_MODEL
+    adr r6, row_widgets
+    addw r7, r11, #EDIT_SLOTS
+    mov r10, #SLOT_X0
+    mov r11, #SLOT_DX
+    movs r4, #0
+3:  movs r5, #0                     @ the selected cell in this column: 1 row A, 2 row B
+    ldr r1, [sp]
+    adds r0, r4, #1
+    cmp r1, r0
+    it eq
+    moveq r5, #1
+    adds r0, r4, #11
+    cmp r1, r0
+    it eq
+    moveq r5, #2
+    add r0, r8, r4
+    ldrb r1, [r0, #SLOT_CAT_B]
+    cbz r1, 5f
+    ldrb r1, [r0, #SLOT_CAT_A]      @ row B shown by stock: ours shows row A
+    cmp r5, #1
+    beq 4f
+    cmp r1, #0
+    beq 7f
+4:  ldrb r2, [r0, #SLOT_OFF_A]
+    movs r3, #0
+    cmp r5, #1
+    it eq
+    moveq r3, r9
+    ldr r0, =SLOT_PICTURES
+    bl picture
+    ldrb r2, [r8, #SLOT_SPLIT]
+    cmp r2, #0
+    ite ne
+    movne r2, #ROW_A_Y
+    moveq r2, #ROW_ALONE_Y
+    bl show_ours
+    cmp r5, #1
+    bne 8f
+    add r0, r8, r4                  @ row A selected: stock drew row B as the selected cell
+    ldrb r1, [r0, #SLOT_CAT_B]
+    ldrb r2, [r0, #SLOT_OFF_B]
+    movs r3, #0
+    ldr r0, =SLOT_PICTURES
+    bl picture
+    mov r1, r0
+    mov r0, r7
+    ldr r3, =IMG_SET
+    blx r3
+    b 8f
+5:  cmp r5, #2                      @ row B empty: ours shows only its cursor
+    bne 7f
+    movs r1, #0
+    movs r2, #0
+    mov r3, r9
+    ldr r0, =SLOT_PICTURES
+    bl picture
+    movs r2, #ROW_B_Y
+    bl show_ours
+    add r0, r8, r4                  @ stock drew row A as the selected cell, or the cursor on an empty one
+    ldrb r1, [r0, #SLOT_CAT_A]
+    cbz r1, 6f
+    ldrb r2, [r0, #SLOT_OFF_A]
+    movs r3, #0
+    ldr r0, =SLOT_PICTURES
+    bl picture
+    mov r1, r0
+    mov r0, r7
+    ldr r3, =IMG_SET
+    blx r3
+    b 8f
+6:  mov r0, r7
+    movs r1, #0
+    ldr r3, =IMG_SHOW
+    blx r3
+    b 8f
+7:  mov r0, r6
+    movs r1, #0
+    ldr r3, =IMG_SHOW
+    blx r3
+8:  adds r6, #IMG
+    adds r7, #IMG
+    adds r4, #1
+    cmp r4, #8
+    blo 3b
+    ldr r3, =W_UNLOCK
+    blx r3
+    add sp, #4
+    pop {r4-r11, pc}
+
+show_ours:                          @ (picture, -, y) on our widget r6 at column r4's x (r10 the first column's, r11 the step), shown
+    push {r0, r2, r3, lr}           @ placed before its picture is set: a widget set up at (0, 0) and given a size first would
+    mul r1, r4, r11                 @ damage everything from (0, 0) to its place when it moves there
+    add r1, r10
+    mov r0, r6
+    ldr r3, =IMG_POS
+    blx r3
+    ldr r1, [sp]
+    mov r0, r6
+    ldr r3, =IMG_SET
+    blx r3
+    mov r0, r6
+    movs r1, #1
+    ldr r3, =IMG_SHOW
+    blx r3
+    pop {r0, r2, r3, pc}
+
+picture:                            @ (pictures, category, off, selected offset) -> the slot picture, as 0x28dc18f0 and 0x28dc98ec pick it
+    push {r4-r7, lr}
+    mov r7, r0
+    mov r4, r1
+    mov r5, r2
+    mov r6, r3
+    cmp r4, #CAT_LOOPER
+    bne 1f
+    ldr r3, =LOOPER_OBJ
+    blx r3
+    ldr r3, =LOOPER_ON
+    blx r3
+    clz r5, r0
+    lsrs r5, r5, #5
+1:  add r4, r4, r4, lsl #1
+    lsls r4, r4, #1
+    cmp r5, #0
+    it ne
+    addne r4, #1
+    add r4, r6
+    ldr r0, [r7, r4, lsl #2]
+    pop {r4-r7, pc}
+
+.thumb_func
+mb_rows_erase:                      @ before the Edit view top half's paint 0x28dc27f8 (fb, view): ours erased before stock draws
+    ldr r3, =IMG_ERASE
+    adr r1, row_widgets
+    b paint_rows
+
+.thumb_func
+mb_rows_draw:                       @ after it: ours drawn over stock's
+    ldr r3, =IMG_DRAW
+    adr r1, row_widgets
+    b paint_rows
+
+.thumb_func
+mb_home_erase:                      @ before the top view's paint 0x28dca358 (fb, view), which paints its slots while view[9] is 0
+    ldrb r2, [r1, #9]
+    cbnz r2, 9f
+    ldr r3, =IMG_ERASE
+    adr r1, home_widgets
+    b paint_rows
+9:  bx lr
+
+.thumb_func
+mb_home_draw:
+    ldrb r2, [r1, #9]
+    cbnz r2, 9f
+    ldr r3, =IMG_DRAW
+    adr r1, home_widgets
+    b paint_rows
+9:  bx lr
+
+paint_rows:                         @ (fb, eight widgets with their ready word before them, -, the widget call)
+    push {r4-r7, lr}
+    ldr r2, [r1, #-4]
+    cbz r2, 2f
+    mov r5, r0
+    mov r6, r3
+    mov r4, r1
+    add r7, r1, #8 * IMG
+    ldr r3, =W_LOCK
+    blx r3
+1:  mov r0, r5
+    mov r1, r5
+    mov r2, r4
+    blx r6
+    adds r4, #IMG
+    cmp r4, r7
+    blo 1b
+    ldr r3, =W_UNLOCK
+    blx r3
+2:  pop {r4-r7, pc}
+
+setup_rows:                         @ (eight widgets, their nodes): set up once, under the widget lock; the ready word is before them
+    push {r4-r6, lr}
+    ldr r2, [r0, #-4]
+    cbnz r2, 2f
+    movs r2, #1
+    str r2, [r0, #-4]
+    mov r5, r0
+    mov r6, r1
+    movs r4, #8
+1:  mov r0, r5
+    mov r1, r6
+    ldr r3, =IMG_INIT
+    blx r3
+    mov r0, r5
+    movs r1, #4
+    ldr r3, =IMG_ANCHOR
+    blx r3
+    adds r5, #IMG
+    adds r6, #NODE
+    subs r4, #1
+    bne 1b
+2:  pop {r4-r6, pc}
+
+.thumb_func
+mb_home_rows:                       @ after the top view's layout 0x28dc9638 and slot pictures 0x28dc98ec (r0 the view): row A under row B
+    push {r4-r11, lr}
+    ldr r3, =W_LOCK
+    blx r3
+    adr r0, home_widgets
+    adr r1, home_nodes
+    bl setup_rows
+    ldr r8, =SLOT_MODEL
+    adr r6, home_widgets
+    mov r10, #HOME_X0
+    mov r11, #HOME_DX
+    movs r4, #0
+1:  add r0, r8, r4
+    ldrb r1, [r0, #SLOT_CAT_B]
+    cbz r1, 2f
+    ldrb r1, [r0, #SLOT_CAT_A]
+    cbz r1, 2f
+    ldrb r2, [r0, #SLOT_OFF_A]
+    movs r3, #0
+    ldr r0, =HOME_PICTURES
+    bl picture
+    ldrb r2, [r8, #SLOT_SPLIT]
+    cmp r2, #0
+    ite ne
+    movne r2, #HOME_A_Y
+    moveq r2, #HOME_ALONE_Y
+    bl show_ours
+    b 3f
+2:  mov r0, r6
+    movs r1, #0
+    ldr r3, =IMG_SHOW
+    blx r3
+3:  adds r6, #IMG
+    adds r4, #1
+    cmp r4, #8
+    blo 1b
+    ldr r3, =W_UNLOCK
+    blx r3
+    pop {r4-r11, pc}
+
+.thumb_func
 mb_param:                           @ the b.w at 0x28df35ee, every app-parameter send: r0 the root, r1 the handle, r2 = r3 the value
     adr r12, bound
     ldrb r12, [r12]
@@ -503,6 +803,19 @@ snake:                              @ block IDs: Input, A1..A8, B1..B8, Output
     .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 9
 rows:                               @ Input, A1..A8, Split, B1..B8, Merge, Output
     .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 9
+.balign 4
+rows_ready:                         @ our row widgets are set up
+    .word 0
+row_widgets:                        @ the other row's cell of each column (image widgets)
+    .space 8 * IMG
+row_nodes:
+    .space 8 * NODE
+home_ready:                         @ the top view's row widgets are set up
+    .word 0
+home_widgets:
+    .space 8 * IMG
+home_nodes:
+    .space 8 * NODE
 .balign 4
 lower_set:                          @ (node, disable parameter) of lower.0..7
     .space 8 * 8

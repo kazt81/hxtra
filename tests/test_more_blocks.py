@@ -309,7 +309,9 @@ def test_writes_stay_inside_the_hooked_sites(stock, patched):
     sites = [(more_blocks.INIT_SITE, 4), (more_blocks.ALLOC_SITE, 4), (more_blocks.CLEAR_FN, 4),
              (more_blocks.RC_BOUND, 4), (more_blocks.RC_MAP, 10), (more_blocks.RC_TAIL, 4), (more_blocks.TOTAL_CALL, 4),
              (more_blocks.LOAD_CALL, 4), (more_blocks.PARAM_SITE, 4), (more_blocks.SAVE_SITE, 4), (more_blocks.OUTPUT_FN, 4),
-             (more_blocks.MERGE_FN, 4), (more_blocks.KNOB_SITE, 8), (more_blocks.TITLE_CALL, 4), (more_blocks.STEP_FN, 4)]
+             (more_blocks.MERGE_FN, 4), (more_blocks.KNOB_SITE, 8), (more_blocks.TITLE_CALL, 4), (more_blocks.STEP_FN, 4),
+             (more_blocks.LAYOUT_FN, 4), (more_blocks.PICTURES_FN, 4), (more_blocks.EDIT_PAINT_FN, 4),
+             (more_blocks.HOME_LAYOUT_FN, 4), (more_blocks.HOME_PICTURES_FN, 4), (more_blocks.HOME_PAINT_FN, 4)]
     segs_s, segs_p = pa._parse_e0_segments(bytearray(stock)), pa._parse_e0_segments(bytearray(e0))
     _, ps, ls, dst, _ = segs_s[6]
     _, pp, _, _, _ = segs_p[6]
@@ -544,3 +546,161 @@ def test_step_leaves_the_rest_to_stock(patched, bound, split, selected, steps, p
     emu, _, picked = step(patched, bound, selected, steps, path, split)
     assert emu.stopped == more_blocks.STEP_FN + 4 and picked == []
     assert (emu.reg('r0'), emu.reg('r1'), emu.reg('r2'), emu.reg('r3')) == (SLOTS, path, steps & 0xffffffff, 1)
+
+
+MODEL, PICTURES, EDIT_TOP = 0x2812c590, 0x28e3a8c0, 0x281282f8
+HOME_PICTURES, TOP_VIEW = 0x28e3abdc, 0x2812aae0
+W = dict(init=0x28e24ab0, anchor=0x28e24aa8, set=0x28e24c18, pos=0x28e24c68, show=0x28e24a98, erase=0x28e24b68,
+         draw=0x28e24a00)
+
+
+def rows(patched, cells, selected, split=1, mode=0, looper_on=1, ready=0, handler='mb_rows', view=EDIT_TOP):
+    """cells: {column: (row A category, off, row B category, off)}; returns each widget's last picture, place and visibility."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.uc.mem_write(MODEL, b'\0' * 0x50)
+    emu.w8(MODEL + 0x23, split)
+    for k, (ca, oa, cb, ob) in cells.items():
+        emu.w8(MODEL + 0x37 + k, ca)
+        emu.w8(MODEL + 0x27 + k, oa)
+        emu.w8(MODEL + 0x3f + k, cb)
+        emu.w8(MODEL + 0x2f + k, ob)
+    emu.w8(0x28128270 + 0x5c, mode)
+    emu.w32(m['rows_ready'], ready)
+    log, state, order = [], {}, []
+
+    def rec(name):
+        def f(e):
+            w = e.reg('r0')
+            log.append(name)
+            order.append((name, w))
+            st = state.setdefault(w, {})
+            if name == 'set':
+                st['picture'] = e.reg('r1')
+            elif name == 'pos':
+                st['pos'] = (e.reg('r1'), e.reg('r2'))
+            elif name == 'show':
+                st['shown'] = e.reg('r1')
+            elif name == 'init':
+                st['node'] = e.reg('r1')
+            elif name == 'anchor':
+                st['anchor'] = e.reg('r1')
+        return f
+    for name, fn in W.items():
+        emu.stub(fn, rec(name))
+    emu.stub(0x28e24970, lambda e: log.append('lock'))
+    emu.stub(0x28e24ae8, lambda e: log.append('unlock'))
+    emu.stub(0x28df0280, lambda e: (log.append('selected'), e.setreg('r0', selected)))
+    emu.stub(0x28d9609c, lambda e: e.setreg('r0', 0x777))
+    emu.stub(0x28de86c0, lambda e: e.setreg('r0', looper_on if e.reg('r0') == 0x777 else 99))
+    emu.call(m[handler], view)
+    table = PICTURES if handler == 'mb_rows' else HOME_PICTURES
+
+    def pic(cat, off, sel):
+        return emu.r32(table + 4 * (cat * 6 + (1 if off else 0) + ((2 if mode in (1, 2) else 4) if sel else 0)))
+    widgets = m['row_widgets'] if handler == 'mb_rows' else m['home_widgets']
+    ours = [state.get(widgets + 0x24 * k, {}) for k in range(8)]
+    stock = [state.get(EDIT_TOP + 0x4a4 + 0x24 * k, {}) for k in range(8)]
+    for k in range(8):                  # each of ours is placed before its picture is set (the damage from (0, 0))
+        mine = [n for n, w in order if w == widgets + 0x24 * k and n in ('pos', 'set')]
+        assert mine in ([], ['pos', 'set']), (k, mine)
+    return emu, m, log, ours, stock, pic
+
+
+def test_rows_set_up_their_widgets_once(patched):
+    emu, m, log, ours, _, _ = rows(patched, {}, 0)
+    assert log[:2] == ['selected', 'lock'] and log[-1] == 'unlock', 'the selection before the widget lock, as stock'
+    assert [(o['node'], o['anchor']) for o in ours] == [(m['row_nodes'] + 0x28 * k, 4) for k in range(8)]
+    assert emu.r32(m['rows_ready']) == 1
+    _, _, log, ours, _, _ = rows(patched, {}, 0, ready=1)
+    assert 'init' not in log
+
+
+@pytest.mark.parametrize('split, y', [(1, 0xb5), (0, 0xa5)])
+def test_rows_show_row_a_under_a_row_b_block(patched, split, y):
+    cells = {0: (5, 0, 7, 0), 1: (6, 1, 3, 0), 2: (0, 0, 4, 0), 3: (2, 0, 0, 0)}
+    _, _, _, ours, stock, pic = rows(patched, cells, 0, split=split)
+    assert ours[0] == dict(ours[0], picture=pic(5, 0, 0), pos=(41, y), shown=1)
+    assert ours[1] == dict(ours[1], picture=pic(6, 1, 0), pos=(75, y), shown=1)
+    assert ours[2].get('shown') == 0, 'row A empty under a row-B block: ours hidden'
+    assert ours[3].get('shown') == 0 and all(ours[k].get('shown') == 0 for k in range(4, 8)), 'row B empty: ours hidden'
+    assert all('picture' not in st and 'shown' not in st for st in stock), 'stock widgets untouched with nothing selected'
+
+
+@pytest.mark.parametrize('mode', [0, 1, 2])
+def test_rows_move_the_selection_to_row_a(patched, mode):
+    cells = {4: (5, 1, 7, 1)}
+    _, _, _, ours, stock, pic = rows(patched, cells, 5, mode=mode)          # A5
+    assert ours[4] == dict(ours[4], picture=pic(5, 1, 1), pos=(41 + 34 * 4, 0xb5), shown=1)
+    assert stock[4] == {'picture': pic(7, 1, 0)}, 'the row-B block stock drew as selected, drawn unselected'
+
+
+def test_rows_draw_the_cursor_on_an_empty_row_b_cell(patched):
+    cells = {1: (3, 0, 0, 0)}
+    _, _, _, ours, stock, pic = rows(patched, cells, 12)                     # B2 under A2
+    assert ours[1] == dict(ours[1], picture=pic(0, 0, 1), pos=(75, 0x95), shown=1)
+    assert stock[1] == {'picture': pic(3, 0, 0)}
+    _, _, _, ours, stock, pic = rows(patched, {}, 13)                        # B3, both cells empty
+    assert ours[2] == dict(ours[2], picture=pic(0, 0, 1), pos=(109, 0x95), shown=1)
+    assert stock[2] == {'shown': 0}, 'the cursor stock drew on row A hidden'
+
+
+def test_rows_leave_a_selected_row_b_block_to_stock(patched):
+    _, _, _, ours, stock, pic = rows(patched, {6: (5, 0, 7, 0)}, 17)         # B7 selected, A7 under it
+    assert ours[6] == dict(ours[6], picture=pic(5, 0, 0), shown=1) and stock[6] == {}
+
+
+@pytest.mark.parametrize('looper_on', [0, 1])
+def test_rows_take_the_loopers_state_from_the_looper(patched, looper_on):
+    _, _, _, ours, _, pic = rows(patched, {0: (0x12, 0, 7, 0)}, 0, looper_on=looper_on)
+    assert ours[0]['picture'] == pic(0x12, not looper_on, 0)
+
+
+@pytest.mark.parametrize('which', ['erase', 'draw'])
+@pytest.mark.parametrize('ready', [0, 1])
+def test_rows_are_painted_with_the_edit_view(patched, which, ready):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w32(m['rows_ready'], ready)
+    calls = []
+    emu.stub(W[which], lambda e: calls.append((e.reg('r0'), e.reg('r1'), e.reg('r2'))))
+    emu.stub(0x28e24970, lambda e: calls.append('lock'))
+    emu.stub(0x28e24ae8, lambda e: calls.append('unlock'))
+    fb = 0x28d1ce98
+    emu.call(m['mb_rows_' + which], fb, EDIT_TOP)
+    if ready:
+        assert calls == ['lock'] + [(fb, fb, m['row_widgets'] + 0x24 * k) for k in range(8)] + ['unlock']
+    else:
+        assert calls == []
+
+
+@pytest.mark.parametrize('split, y', [(1, 0x93), (0, 0x8d)])
+def test_home_rows_show_row_a_under_a_row_b_block(patched, split, y):
+    cells = {0: (5, 0, 7, 0), 1: (6, 1, 3, 0), 2: (0, 0, 4, 0), 3: (2, 0, 0, 0), 4: (0x12, 0, 7, 0)}
+    emu, m, log, ours, stock, pic = rows(patched, cells, 1, split=split, handler='mb_home_rows', view=TOP_VIEW)
+    assert 'selected' not in log and log[0] == 'lock' and log[-1] == 'unlock'
+    assert [(o['node'], o['anchor']) for o in ours] == [(m['home_nodes'] + 0x28 * k, 4) for k in range(8)]
+    assert ours[0] == dict(ours[0], picture=pic(5, 0, 0), pos=(90, y), shown=1), 'no selection on the top view'
+    assert ours[1] == dict(ours[1], picture=pic(6, 1, 0), pos=(110, y), shown=1)
+    assert ours[4] == dict(ours[4], picture=pic(0x12, 0, 0), pos=(170, y), shown=1)
+    assert [ours[k]['shown'] for k in (2, 3, 5, 6, 7)] == [0] * 5
+    assert all(st == {} for st in stock)
+
+
+@pytest.mark.parametrize('which', ['erase', 'draw'])
+@pytest.mark.parametrize('ready, hidden', [(1, 0), (1, 1), (0, 0)])
+def test_home_rows_are_painted_with_the_top_views_slots(patched, which, ready, hidden):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w32(m['home_ready'], ready)
+    emu.w8(TOP_VIEW + 9, hidden)
+    calls = []
+    emu.stub(W[which], lambda e: calls.append((e.reg('r0'), e.reg('r1'), e.reg('r2'))))
+    emu.stub(0x28e24970, lambda e: calls.append('lock'))
+    emu.stub(0x28e24ae8, lambda e: calls.append('unlock'))
+    fb = 0x28d1ce98
+    emu.call(m['mb_home_' + which], fb, TOP_VIEW)
+    if ready and not hidden:
+        assert calls == ['lock'] + [(fb, fb, m['home_widgets'] + 0x24 * k) for k in range(8)] + ['unlock']
+    else:
+        assert calls == []
