@@ -501,8 +501,8 @@ def test_global_eq_compares_every_ring_but_the_tap_rings_tempo_blink():
     assert dt.other_rings(u, None) == u.leds()
 
 
-# The model browser in Volume/Pan and in its Mono on the HX Stomp (2026-11-30): what Vision read, and each list line's name
-# (no icons) as lit pixels with its top left, in tests/data/devtest_browser.npz
+# The model browser in Volume/Pan, in its Mono and in Category on the HX Stomp (2026-11-30): what Vision read, and each list
+# line's name (no icons) as lit pixels with its top left, in tests/data/devtest_browser.npz
 VOLUME_PAN = [('Volume/Pan', 33, 7, 179, 23), ('11/15', 277, 8, 42, 11), ('• Мono', 0, 46, 132, 30),
               ('Stereo', 49, 90, 97, 22), ('• Metronome', 37, 129, 169, 23)]
 MONO = [('Volume/Pan', 42, 7, 170, 23), ('.Ill • Volume Pedal', 7, 48, 222, 23), ('ııl| • Gain', 6, 88, 111, 26),
@@ -510,7 +510,8 @@ MONO = [('Volume/Pan', 42, 7, 170, 23), ('.Ill • Volume Pedal', 7, 48, 222, 23
 
 
 def browser(name):
-    """A frame of the model browser's names: 'mono' (Mono selected, in Volume/Pan) or 'gain' (Gain selected, in Mono)."""
+    """A frame of the model browser's names: 'mono' (Mono selected, in Volume/Pan), 'gain' (Gain selected, in Mono) or 'ir'
+    (IR selected, in Category)."""
     img = np.zeros((hm.H, hm.W, 3), np.uint8)
     with np.load(os.path.join(os.path.dirname(__file__), 'data', 'devtest_browser.npz')) as f:
         for i, (x, y) in enumerate(f[name + '_at']):
@@ -524,12 +525,41 @@ def test_the_browsers_cursor_is_its_bold_line_not_the_line_with_the_most_ink():
     assert dt.named(unit(MONO, img=browser('gain')).cursor().text, 'Gain')
 
 
-def test_the_cursor_is_read_again_while_vision_misses_the_bold_line():
-    missed = VOLUME_PAN[:2] + VOLUME_PAN[3:]
-    u = unit(missed, VOLUME_PAN, img=browser('mono'))
-    assert dt.named(u.cursor().text, 'Mono') and len(u.ocr.asked) == 2
+# Category with IR selected on an all-features build (2026-11-30): Vision left the bold IR out of the whole screen's read
+CATEGORY = [('Category', 43, 8, 121, 25), ('Amp+Cab', 58, 44, 125, 32), ('Amp', 56, 86, 62, 31), ('Preamp', 57, 126, 102, 28),
+            ('Cab', 58, 166, 50, 25), ('11/15', 277, 8, 42, 11)]
+
+
+def test_the_browsers_rows_are_found_by_their_pixels():
+    img = browser('ir')
+    rows = dt.name_rows(img)
+    assert [r.y for r in rows] == [47, 88, 128, 167, 208]
+    assert [dt.stroke(img, r) for r in rows] == [2, 2, 2, 2, 4]
+
+
+def test_a_bold_row_vision_leaves_out_is_read_alone():
+    u = unit(CATEGORY, [('IR', 60, 14, 40, 30)], img=browser('ir'))
+    ln = u.cursor()
+    assert ln.text == 'IR' and ln.y == 208
+    assert u.ocr.asked == [u.shot, os.path.join(dt.OUT, 'zoom.png')]
+
+
+def test_the_cursor_is_read_again_while_the_frame_has_no_one_bold_row():
+    plain = browser('ir')
+    plain[200:] = 0
+    u = unit(VOLUME_PAN, img=browser('mono'))
+    frames = iter([plain, browser('mono')])
+    u.frame = lambda: next(frames)
+    assert dt.named(u.cursor().text, 'Mono')
     with pytest.raises(dt.Fail, match='no one bold line'):
-        unit(missed, img=browser('mono')).cursor()
+        unit(CATEGORY, img=plain).cursor()
+    with pytest.raises(dt.Fail, match='no list'):
+        unit(CATEGORY).cursor()
+
+
+def test_with_neither_read_holding_the_bold_row_the_cursor_fails():
+    with pytest.raises(dt.Fail, match='no one bold line'):
+        unit(CATEGORY, [], img=browser('ir')).cursor()
 
 
 class LateFlip(FakeSession):
