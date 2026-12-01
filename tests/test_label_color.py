@@ -267,14 +267,21 @@ def test_label_color_takes_the_empty_slot_beside_tap_led_color_and_later_setting
 
 
 def category_tables(read):
-    """{(category, site): its slots' IDs} of every category a build's dispatch caves serve."""
+    """{(category, site): its slots' IDs} of every category a build's dispatch caves serve from a table of their own: each cave's
+    cmp reg,#category; beq pairs, each beq to ldrb page then the table's movw/movt (patch_menu.dispatch_cave)."""
     pages = struct.unpack('<I', read(pm.ARRAYS['pages'][1][0], 4))[0]
-    count = read(pm.NAV_CMP, 1)[0] + 1 if read(pm.NAV_CMP, 2) != pm.NAV_CMP_STOCK else 6
+    imm = lambda w: ((w >> 16 & 0xff) | (w >> 28 & 7) << 8 | (w >> 10 & 1) << 11 | (w & 0xf) << 12)
     out = {}
-    for cat in range(count):
-        n = 3 * struct.unpack('<I', read(pages + 4 * cat, 4))[0]
-        for site in pm.SITES:
-            out[cat, site] = struct.unpack(f'<{n}H', read(page_table(read, cat, site), 2 * n))
+    for site, (hook, reg, *_) in pm.SITES.items():
+        cave = branch_target(hook, read(hook, 4))
+        code = read(cave, 1024)
+        at = 0
+        while code[at + 1] == 0x28 + reg and code[at + 3] == 0xd0:
+            cat = code[at]
+            lo, hi = struct.unpack_from('<2I', code, at + 2 + 4 + 2 * code[at + 2] + 2)
+            n = 3 * struct.unpack('<I', read(pages + 4 * cat, 4))[0]
+            out[cat, site] = struct.unpack(f'<{n}H', read(imm(lo) | imm(hi) << 16, 2 * n))
+            at += 4
     return out
 
 
@@ -284,6 +291,7 @@ def test_every_other_setting_keeps_its_page_and_slot_in_a_build_with_every_featu
     without = category_tables(built({k: v for k, v in env.items() if k != lc.FLAG})[0])
     with_ = category_tables(built(env)[0])
     assert with_.keys() == without.keys(), 'no category or page added'
+    assert {cat for cat, _ in with_} >= {0, 2, 5, 6}, 'Ins/Outs, Footswitches, Displays and the feature sections are read'
     for key, ids in with_.items():
         changed = [(i, a, b) for i, (a, b) in enumerate(zip(without[key], ids)) if a != b]
         if key[0] == 5:
