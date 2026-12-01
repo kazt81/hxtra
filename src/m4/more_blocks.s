@@ -109,6 +109,45 @@
 .equ HOME_A_Y, 0x93                 @ with a split; 0x8d without; row B at 0x85
 .equ HOME_ALONE_Y, 0x8d
 
+.equ RECT_INIT, 0x28e24989          @ (widget, node): a rectangle
+.equ RECT_LAYER, 0x28e24a19         @ (widget, 6), as the stock lines
+.equ RECT_COLOR, 0x28e24b99         @ (widget, 0xRRGGBB)
+.equ RECT_POS, 0x28e24af1           @ (widget, x, top)
+.equ RECT_SIZE, 0x28e24b29          @ (widget, w, h)
+.equ RECT_SHOW, 0x28e24b01          @ (widget, visible)
+.equ RECT_ERASE, 0x28e24b41         @ (fb, fb, widget)
+.equ RECT_DRAW, 0x28e24b59
+.equ RECT, 0x1c
+.equ LINE_GREY, 0x666666
+.equ EDIT_ROW_B_LINE, 0x224         @ the Edit view's row-B line (a rectangle); row A's is at +0x208, x 19..301
+.equ EDIT_SPLIT_ICON, 0x290         @ the Split's and the Merge's pictures and dots
+.equ EDIT_SPLIT_DOT, 0x40c
+.equ EDIT_MERGE_ICON, 0x2b4
+.equ EDIT_MERGE_DOT, 0x430
+.equ EDIT_OUTPUT_ICON, 0x34c        @ at (0x136, 0xb5)
+.equ OUTPUT_X, 0x136
+.equ Z_LEFT, 22                     @ the left turn, clear of the Input's picture and B1
+.equ Z_RIGHT, 299                   @ the right turn, at the end of row A's line (x 19 + 282)
+.equ Z_GAP_TOP, 0xa6                @ the line between the rows: rows 0xa4..0xa5, clear of both rows' pictures
+.equ ROW_A_LINE_TOP, 0xb6
+.equ ROW_B_LINE_TOP, 0x96
+.equ HOME_Z_LEFT, 80                @ the top view's chain: between the Input (x 72) and B1 (x 90)
+.equ HOME_Z_RIGHT, 247              @ the end of row A's line
+.equ HOME_A_LINE_TOP, 0x94          @ rows 0x93, 0x8c (between the rows' pictures at 0x93 and 0x85) and 0x85
+.equ HOME_GAP_TOP, 0x8d
+.equ HOME_B_LINE_TOP, 0x86
+.equ HOME_B_Y, 0x85
+.equ HOME_ROW_B_LINE, 0x3b4         @ the top view's row-B line (a rectangle); row A's is at +0x398
+.equ HOME_SPLIT_ICON, 0x420         @ its Split's and Merge's pictures, and their other pictures at the same places
+.equ HOME_SPLIT_ALT, 0x59c
+.equ HOME_MERGE_ICON, 0x444
+.equ HOME_MERGE_ALT, 0x5c0
+.equ HOME_OUTPUT_ICON, 0x4dc        @ at (0xf8, 0x93)
+.equ HOME_OUTPUT_X, 0xf8
+.equ Z_HIDDEN, 24                   @ in a desc: after the three places (x, top, w, h)
+.equ Z_ROW_B, 32                    @ row B's line: its offset in the view, x, top, w, h
+.equ Z_OUTPUT, 42                   @ the Output's picture: its offset, x, y
+
 .equ ENGINE, 0x28d92a99             @ () -> the engine the UI's block requests take
 .equ ENGINE_LOCK, 0x28e0eb9d        @ (engine): held by the move mode around its requests (it nests)
 .equ ENGINE_UNLOCK, 0x28e0eba1
@@ -122,12 +161,16 @@
 mb_init:                            @ b.w from 0x28df66f6: r4 the path, r5 the context; init's frame at sp
     push {r4-r11, lr}
     sub sp, #12                     @ [sp] SELECT's fifth argument, [sp+4] the alternative
-    adr r0, e_objs
+    adr r0, e_objs_rel
+    ldr r1, [r0]
+    add r0, r1
     movs r1, #0
     movw r2, #EXTRA * OBJ
     ldr r3, =MEMSET
     blx r3
-    adr r6, e_objs
+    adr r6, e_objs_rel
+    ldr r0, [r6]
+    add r6, r0
     movs r7, #0
 1:  ldr r0, [r5, #0xc]
     adds r0, #4
@@ -200,6 +243,13 @@ mb_init:                            @ b.w from 0x28df66f6: r4 the path, r5 the c
     str r3, [sp, #0xc]
     ldr pc, =INIT_CONT
 
+.ltorg
+.balign 4
+e_live:                             @ how many E objects init bound
+    .word 0
+e_objs_rel:                         @ e_objs from here: the code before e_objs has grown past an adr's reach
+    .word e_objs - e_objs_rel
+
 .thumb_func
 mb_alloc:                           @ b.w from 0x28df4d36 (a general kind): 0..[0xac4]-1, then the added objects, then stock's lending
     ldrb.w r0, [r5, #0xac4]         @ the instruction the b.w took
@@ -211,7 +261,9 @@ mb_alloc:                           @ b.w from 0x28df4d36 (a general kind): 0..[
     addw r4, r4, #OBJ
     subs r0, #1
     bne 1b
-2:  adr r4, e_objs
+2:  adr r4, e_objs_rel
+    ldr r0, [r4]
+    add r4, r0
     ldr r0, e_live
 3:  cbz r0, 5f
     ldr r3, [r4, #IN_USE]
@@ -229,7 +281,9 @@ mb_clear:                           @ before the clear 0x28df4a98 (r0 the contex
     sub sp, #0x1c                   @ as the clear's frame: [sp] &out2 = sp+0xf, &out = sp+0x10
     mov r6, r0
     mov r7, r2
-    adr r4, e_objs
+    adr r4, e_objs_rel
+    ldr r5, [r4]
+    add r4, r5
     ldr r5, e_live
 1:  cbz r5, 3f
     ldr r3, [r4, #IN_USE]
@@ -263,14 +317,18 @@ mb_rc_map:                          @ b.w from 0x28df9b38, each turn k (r3) of t
 2:  subs r1, r3, r1                 @ E[k - [0xac4] - 3]
     movw r9, #OBJ
     mul r9, r1, r9
-    adr r1, e_objs
+    adr r1, e_objs_rel
+    add r9, r1
+    ldr r1, [r1]
     add r9, r1
     ldr pc, =RC_BODY
 
 .equ POLY_N, 9
 .thumb_func
 mb_rc_tail:                         @ b.w from 0x28df9c9a: r0 the path, r3 the poly-pitch blocks of objects 0..7; adds E's to r3
-    adr r1, e_objs                  @ r1, r2, r5, r9, r12 and lr are free here: the stores that follow end the function, which pops r5 and r9
+    adr r1, e_objs_rel              @ r1, r2, r5, r9, r12 and lr are free here: the stores that follow end the function, which pops r5 and r9
+    ldr r2, [r1]
+    add r1, r2
     movs r2, #EXTRA
 1:  ldr r12, [r1, #IN_USE]
     tst r12, #1
@@ -300,7 +358,9 @@ mb_rc_tail:                         @ b.w from 0x28df9c9a: r0 the path, r3 the p
 .thumb_func
 mb_total:                           @ after the DSP total 0x28dfa31c(path) at 0x28dfa97c: E's costs into [path+0xa88]
     ldr.w r3, [r0, #0xa88]
-    adr r1, e_objs
+    adr r1, e_objs_rel
+    ldr r2, [r1]
+    add r1, r2
     movs r2, #EXTRA
 1:  ldr r12, [r1, #IN_USE]
     tst r12, #1
@@ -323,6 +383,8 @@ mb_load:                            @ before the blocks section's apply (the bl 
     adr r2, serial
     strb r3, [r2]
     bx lr
+
+.ltorg
 
 .thumb_func
 mb_bind:                            @ after the clear 0x28df4a98 (r1 the path): the tables are empty; bind row B for this preset
@@ -562,6 +624,31 @@ mb_step:                            @ the start of the Edit view's block step 0x
     add sp, #16
     pop {r4-r6, pc}
 
+.ltorg
+.balign 4
+serial:                             @ the preset being loaded is serial (the low byte)
+    .word 0
+bound:                              @ row B is bound to post.0..7 (the low byte)
+    .word 0
+.balign 4
+zero_value:
+    .word 0, 0
+merge_end:                          @ {kind 6, position 8}
+    .word 6, MERGE_END
+serial_title:                       @ 16 bytes at most with its NUL
+    .asciz "Serial Main L/R"
+snake:                              @ block IDs: Input, A1..A8, B1..B8, Output
+    .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 9
+rows:                               @ Input, A1..A8, Split, B1..B8, Merge, Output
+    .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 9
+.balign 4
+lower_set:                          @ (node, disable parameter) of lower.0..7
+    .space 8 * 8
+
+.balign 4
+poly:                               @ the models 0x28df9b08 counts into [0xaa0] (Entry 3 string indices: L6SPB_PolyWham ...)
+    .hword 0x60c, 0x621, 0x64f, 0x651, 0x65b, 0x661, 0x6f1, 0x702, 0x8a8
+
 .thumb_func
 mb_rows:                            @ after the Edit view's layout 0x28dc1634 and slot pictures 0x28dc18f0 (r0 the top half's view)
     push {r4-r11, lr}               @ stock shows one cell a column, row B's when it holds a block; a widget of ours shows the other
@@ -668,10 +755,113 @@ mb_rows:                            @ after the Edit view's layout 0x28dc1634 an
     adds r4, #1
     cmp r4, #8
     blo 3b
+    sub r0, r7, #EDIT_SLOTS + 8 * IMG
+    adr r1, z_lines
+    adr r2, z_nodes
+    adr r3, z_edit
+    bl serial_lines
     ldr r3, =W_UNLOCK
     blx r3
     add sp, #4
     pop {r4-r11, pc}
+
+serial_lines:                       @ (view, three rectangles, their nodes, desc), under the widget lock: a serial preset with a
+    push {r4-r8, lr}                @ split is drawn as one chain, row A's line on down the right, back along the gap between the
+    mov r4, r0                      @ rows and into row B, whose line runs on to the Output, moved down to row B; the Split's and
+    mov r6, r1                      @ the Merge's pictures are hidden. Anything else leaves stock's lines, which its layout puts
+    mov r8, r3                      @ back. desc: the three places, the four hidden pictures, row B's line, the Output's place
+    mov r0, r1
+    mov r1, r2
+    mov r2, r3
+    bl setup_lines
+    adr r0, bound
+    ldrb r5, [r0]
+    ldr r0, =SLOT_MODEL
+    ldrb r0, [r0, #SLOT_SPLIT]
+    cmp r0, #0
+    it eq
+    moveq r5, #0
+    movs r7, #3
+1:  mov r0, r6
+    mov r1, r5
+    ldr r3, =RECT_SHOW
+    blx r3
+    adds r6, #RECT
+    subs r7, #1
+    bne 1b
+    cbz r5, 9f
+    add r6, r8, #Z_HIDDEN
+    movs r7, #4
+2:  ldrh r0, [r6], #2
+    add r0, r4
+    movs r1, #0
+    ldr r3, =IMG_SHOW
+    blx r3
+    subs r7, #1
+    bne 2b
+    ldrh r0, [r8, #Z_ROW_B]         @ row B's line: x, top, w, h
+    add r0, r4
+    ldrh r1, [r8, #Z_ROW_B + 2]
+    ldrh r2, [r8, #Z_ROW_B + 4]
+    ldr r3, =RECT_POS
+    blx r3
+    ldrh r0, [r8, #Z_ROW_B]
+    add r0, r4
+    ldrh r1, [r8, #Z_ROW_B + 6]
+    ldrh r2, [r8, #Z_ROW_B + 8]
+    ldr r3, =RECT_SIZE
+    blx r3
+    ldrh r0, [r8, #Z_OUTPUT]        @ the Output: x, y
+    add r0, r4
+    ldrh r1, [r8, #Z_OUTPUT + 2]
+    ldrh r2, [r8, #Z_OUTPUT + 4]
+    ldr r3, =IMG_POS
+    blx r3
+9:  pop {r4-r8, pc}
+
+setup_lines:                        @ (three rectangles, their nodes, their places): set up once, hidden
+    push {r4-r7, lr}
+    ldr r3, [r0, #-4]
+    cbnz r3, 2f
+    movs r3, #1
+    str r3, [r0, #-4]
+    mov r4, r0
+    mov r5, r1
+    mov r6, r2
+    movs r7, #3
+1:  mov r0, r4
+    mov r1, r5
+    ldr r3, =RECT_INIT
+    blx r3
+    mov r0, r4
+    movs r1, #6
+    ldr r3, =RECT_LAYER
+    blx r3
+    mov r0, r4
+    ldr r1, =LINE_GREY
+    ldr r3, =RECT_COLOR
+    blx r3
+    mov r0, r4                      @ placed before it is sized: no damage from (0, 0)
+    ldrh r1, [r6]
+    ldrh r2, [r6, #2]
+    ldr r3, =RECT_POS
+    blx r3
+    mov r0, r4
+    ldrh r1, [r6, #4]
+    ldrh r2, [r6, #6]
+    ldr r3, =RECT_SIZE
+    blx r3
+    mov r0, r4
+    movs r1, #0
+    ldr r3, =RECT_SHOW
+    blx r3
+    adds r4, #RECT
+    adds r5, #NODE
+    adds r6, #8
+    subs r7, #1
+    bne 1b
+2:  pop {r4-r7, pc}
+
 
 show_ours:                          @ (picture, -, y) on our widget r6 at column r4's x (r10 the first column's, r11 the step), shown
     push {r0, r2, r3, lr}           @ placed before its picture is set: a widget set up at (0, 0) and given a size first would
@@ -715,32 +905,73 @@ picture:                            @ (pictures, category, off, selected offset)
 
 .thumb_func
 mb_rows_erase:                      @ before the Edit view top half's paint 0x28dc27f8 (fb, view): ours erased before stock draws
+    push {r0, lr}
     ldr r3, =IMG_ERASE
     adr r1, row_widgets
-    b paint_rows
+    bl paint_rows
+    pop {r0, lr}
+    ldr r3, =RECT_ERASE
+    adr r1, z_lines
+    b paint_lines
 
 .thumb_func
 mb_rows_draw:                       @ after it: ours drawn over stock's
+    push {r0, lr}
     ldr r3, =IMG_DRAW
     adr r1, row_widgets
-    b paint_rows
+    bl paint_rows
+    pop {r0, lr}
+    ldr r3, =RECT_DRAW
+    adr r1, z_lines
+    b paint_lines
+
+paint_lines:                        @ (fb, three rectangles with their ready word before them, -, the widget call)
+    push {r4-r7, lr}
+    ldr r2, [r1, #-4]
+    cbz r2, 2f
+    mov r5, r0
+    mov r6, r3
+    mov r4, r1
+    add r7, r1, #3 * RECT
+    ldr r3, =W_LOCK
+    blx r3
+1:  mov r0, r5
+    mov r1, r5
+    mov r2, r4
+    blx r6
+    adds r4, #RECT
+    cmp r4, r7
+    blo 1b
+    ldr r3, =W_UNLOCK
+    blx r3
+2:  pop {r4-r7, pc}
 
 .thumb_func
 mb_home_erase:                      @ before the top view's paint 0x28dca358 (fb, view), which paints its slots while view[9] is 0
     ldrb r2, [r1, #9]
     cbnz r2, 9f
+    push {r0, lr}
     ldr r3, =IMG_ERASE
     adr r1, home_widgets
-    b paint_rows
+    bl paint_rows
+    pop {r0, lr}
+    ldr r3, =RECT_ERASE
+    adr r1, home_z_lines
+    b paint_lines
 9:  bx lr
 
 .thumb_func
 mb_home_draw:
     ldrb r2, [r1, #9]
     cbnz r2, 9f
+    push {r0, lr}
     ldr r3, =IMG_DRAW
     adr r1, home_widgets
-    b paint_rows
+    bl paint_rows
+    pop {r0, lr}
+    ldr r3, =RECT_DRAW
+    adr r1, home_z_lines
+    b paint_lines
 9:  bx lr
 
 paint_rows:                         @ (fb, eight widgets with their ready word before them, -, the widget call)
@@ -790,6 +1021,7 @@ setup_rows:                         @ (eight widgets, their nodes): set up once,
 .thumb_func
 mb_home_rows:                       @ after the top view's layout 0x28dc9638 and slot pictures 0x28dc98ec (r0 the view): row A under row B
     push {r4-r11, lr}
+    mov r9, r0
     ldr r3, =W_LOCK
     blx r3
     adr r0, home_widgets
@@ -824,9 +1056,16 @@ mb_home_rows:                       @ after the top view's layout 0x28dc9638 and
     adds r4, #1
     cmp r4, #8
     blo 1b
+    mov r0, r9
+    adr r1, home_z_lines
+    adr r2, home_z_nodes
+    adr r3, z_home
+    bl serial_lines
     ldr r3, =W_UNLOCK
     blx r3
     pop {r4-r11, pc}
+
+.ltorg
 
 .thumb_func
 mb_move:                            @ the start of the move mode's step 0x28dd3468 (slot model, path, steps): the selected block
@@ -957,6 +1196,8 @@ mb_path_row:                        @ the two bl to 0x28dd2a74 in the Path knob'
     ldr r12, =ROW_STOCK
     bx r12
 
+.ltorg
+
 .thumb_func
 mb_added:                           @ after a block is set on a cell (0x28e0fba0: engine, ID, model, add), by the unit or HX Edit:
     push {r4-r7, lr}                @ a block put on row B with no split gets none, so row B is not run in a parallel preset and
@@ -1039,6 +1280,8 @@ move_empty:                         @ (-, from, to) with r6 the engine: HX Edit'
 1:  add sp, #20
     pop {r4, r5, pc}
 
+.ltorg
+
 .thumb_func
 mb_param:                           @ the b.w at 0x28df35ee, every app-parameter send: r0 the root, r1 the handle, r2 = r3 the value
     adr r12, bound
@@ -1091,44 +1334,46 @@ mb_output_guard:                    @ the start of the output setter 0x28e0a2fc 
     bx r12
 
 .balign 4
-serial:                             @ the preset being loaded is serial (the low byte)
-    .word 0
-bound:                              @ row B is bound to post.0..7 (the low byte)
-    .word 0
-.balign 4
-zero_value:
-    .word 0, 0
-merge_end:                          @ {kind 6, position 8}
-    .word 6, MERGE_END
-serial_title:                       @ 16 bytes at most with its NUL
-    .asciz "Serial Main L/R"
-snake:                              @ block IDs: Input, A1..A8, B1..B8, Output
-    .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 9
-rows:                               @ Input, A1..A8, Split, B1..B8, Merge, Output
-    .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 9
-.balign 4
 rows_ready:                         @ our row widgets are set up
     .word 0
 row_widgets:                        @ the other row's cell of each column (image widgets)
     .space 8 * IMG
 row_nodes:
     .space 8 * NODE
+.balign 4
+z_edit:                             @ the Edit view's chain: right turn, the line back, left turn (x, top, w, h), the hidden
+    .hword Z_RIGHT, ROW_A_LINE_TOP, 2, ROW_A_LINE_TOP - Z_GAP_TOP + 2       @ pictures, row B's line, the Output
+    .hword Z_LEFT, Z_GAP_TOP, Z_RIGHT + 2 - Z_LEFT, 2
+    .hword Z_LEFT, Z_GAP_TOP, 2, Z_GAP_TOP - ROW_B_LINE_TOP + 2
+    .hword EDIT_SPLIT_ICON, EDIT_SPLIT_DOT, EDIT_MERGE_ICON, EDIT_MERGE_DOT
+    .hword EDIT_ROW_B_LINE, Z_LEFT, ROW_B_LINE_TOP, OUTPUT_X - Z_LEFT, 2
+    .hword EDIT_OUTPUT_ICON, OUTPUT_X, ROW_B_Y
+z_home:                             @ the top view's, 1 px lines: row A's ends at x 247 under the Output (x 72, w 176)
+    .hword HOME_Z_RIGHT, HOME_A_LINE_TOP, 1, HOME_A_LINE_TOP - HOME_GAP_TOP + 1
+    .hword HOME_Z_LEFT, HOME_GAP_TOP, HOME_Z_RIGHT + 1 - HOME_Z_LEFT, 1
+    .hword HOME_Z_LEFT, HOME_GAP_TOP, 1, HOME_GAP_TOP - HOME_B_LINE_TOP + 1
+    .hword HOME_SPLIT_ICON, HOME_SPLIT_ALT, HOME_MERGE_ICON, HOME_MERGE_ALT
+    .hword HOME_ROW_B_LINE, HOME_Z_LEFT, HOME_B_LINE_TOP, HOME_OUTPUT_X - HOME_Z_LEFT, 1
+    .hword HOME_OUTPUT_ICON, HOME_OUTPUT_X, HOME_B_Y
+.balign 4
+z_ready:
+    .word 0
+z_lines:
+    .space 3 * RECT
+z_nodes:
+    .space 3 * NODE
+home_z_ready:
+    .word 0
+home_z_lines:
+    .space 3 * RECT
+home_z_nodes:
+    .space 3 * NODE
 home_ready:                         @ the top view's row widgets are set up
     .word 0
 home_widgets:
     .space 8 * IMG
 home_nodes:
     .space 8 * NODE
-.balign 4
-lower_set:                          @ (node, disable parameter) of lower.0..7
-    .space 8 * 8
-
-.balign 4
-poly:                               @ the models 0x28df9b08 counts into [0xaa0] (Entry 3 string indices: L6SPB_PolyWham ...)
-    .hword 0x60c, 0x621, 0x64f, 0x651, 0x65b, 0x661, 0x6f1, 0x702, 0x8a8
-.balign 4
-e_live:                             @ how many E objects init bound
-    .word 0
 .ltorg
 .balign 4
 e_objs:

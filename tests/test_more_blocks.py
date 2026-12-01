@@ -893,3 +893,120 @@ def test_a_block_added_elsewhere_is_left_alone(patched, ident, row_b, split):
 
 def test_a_failed_check_stops_the_round_trip(patched):
     assert added(patched, 12, (1,), check=-1) == LOCKED + [('check', ENGINE_ID, 12)] + UNLOCKED
+
+
+R = dict(init=0x28e24988, layer=0x28e24a18, color=0x28e24b98, pos=0x28e24af0, size=0x28e24b28, show=0x28e24b00,
+         erase=0x28e24b40, draw=0x28e24b58)
+Z_HIDDEN = [0x290, 0x40c, 0x2b4, 0x430]
+
+
+def z(patched, bound, split, ready=0, home=False):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.uc.mem_write(MODEL, b'\0' * 0xa0)
+    emu.w8(MODEL + 0x23, split)
+    emu.w8(m['bound'], bound)
+    emu.w32(m['home_z_ready' if home else 'z_ready'], ready)
+    state, order = {}, []
+
+    def rec(kind, name):
+        def f(e):
+            w = e.reg('r0')
+            order.append((kind, name, w))
+            st = state.setdefault(w, {})
+            if name in ('pos', 'size'):
+                st[name] = (e.reg('r1'), e.reg('r2'))
+            elif name in ('show', 'set', 'layer', 'color'):
+                st[name] = e.reg('r1')
+        return f
+    for name, fn in W.items():
+        emu.stub(fn, rec('img', name))
+    for name, fn in R.items():
+        emu.stub(fn, rec('rect', name))
+    emu.stub(0x28e24970, lambda e: None)
+    emu.stub(0x28e24ae8, lambda e: None)
+    emu.stub(0x28df0280, lambda e: e.setreg('r0', 0))
+    emu.call(m['mb_home_rows'] if home else m['mb_rows'], TOP_VIEW if home else EDIT_TOP)
+    base = m['home_z_lines' if home else 'z_lines']
+    lines = [state.get(base + 0x1c * k, {}) for k in range(3)]
+    return emu, m, state, order, lines
+
+
+def test_a_serial_preset_is_drawn_as_one_chain(patched):
+    emu, m, state, order, lines = z(patched, 1, 1)
+    assert [ln['show'] for ln in lines] == [1, 1, 1]
+    assert [(ln['pos'], ln['size']) for ln in lines] == [((299, 0xb6), (2, 0x12)), ((22, 0xa6), (279, 2)),
+                                                          ((22, 0xa6), (2, 0x12))], 'right turn, back, left turn'
+    assert all(ln['layer'] == 6 and ln['color'] == 0x666666 for ln in lines)
+    for k in range(3):                                  # placed before sized: no damage from (0, 0)
+        mine = [n for kind, n, w in order if w == m['z_lines'] + 0x1c * k and n in ('pos', 'size')]
+        assert mine == ['pos', 'size']
+    assert all(state[EDIT_TOP + off]['show'] == 0 for off in Z_HIDDEN), 'the Split and the Merge hidden'
+    assert state[EDIT_TOP + 0x224] == {'pos': (22, 0x96), 'size': (0x136 - 22, 2)}, 'row B line on to the Output'
+    assert state[EDIT_TOP + 0x34c] == {'pos': (0x136, 0x95)}, 'the Output on row B'
+    assert emu.r32(m['z_ready']) == 1
+
+
+@pytest.mark.parametrize('bound, split', [(0, 1), (1, 0), (0, 0)])
+def test_other_presets_keep_stocks_lines(patched, bound, split):
+    emu, m, state, order, lines = z(patched, bound, split, ready=1)
+    assert [ln.get('show') for ln in lines] == [0, 0, 0]
+    assert all(EDIT_TOP + off not in state for off in Z_HIDDEN + [0x224, 0x34c])
+    assert not any(n == 'init' for kind, n, w in order if kind == 'rect')
+
+
+@pytest.mark.parametrize('which', ['erase', 'draw'])
+@pytest.mark.parametrize('ready', [0, 1])
+def test_the_chains_lines_are_painted_with_the_edit_view(patched, which, ready):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w32(m['rows_ready'], 0)
+    emu.w32(m['z_ready'], ready)
+    calls = []
+    emu.stub(R[which], lambda e: calls.append((e.reg('r0'), e.reg('r1'), e.reg('r2'))))
+    emu.stub(0x28e24970, lambda e: calls.append('lock'))
+    emu.stub(0x28e24ae8, lambda e: calls.append('unlock'))
+    fb = 0x28d1ce98
+    emu.call(m['mb_rows_' + which], fb, EDIT_TOP)
+    if ready:
+        assert calls == ['lock'] + [(fb, fb, m['z_lines'] + 0x1c * k) for k in range(3)] + ['unlock']
+    else:
+        assert calls == []
+
+
+def test_the_home_view_draws_a_serial_preset_as_one_chain(patched):
+    emu, m, state, order, lines = z(patched, 1, 1, home=True)
+    assert [ln['show'] for ln in lines] == [1, 1, 1]
+    assert [(ln['pos'], ln['size']) for ln in lines] == [((247, 0x94), (1, 8)), ((80, 0x8d), (168, 1)),
+                                                          ((80, 0x8d), (1, 8))]
+    assert all(state[TOP_VIEW + off]['show'] == 0 for off in (0x420, 0x59c, 0x444, 0x5c0))
+    assert state[TOP_VIEW + 0x3b4] == {'pos': (80, 0x86), 'size': (0xf8 - 80, 1)}
+    assert state[TOP_VIEW + 0x4dc] == {'pos': (0xf8, 0x85)}
+    assert emu.r32(m['home_z_ready']) == 1 and emu.r32(m['z_ready']) == 0
+
+
+@pytest.mark.parametrize('bound, split', [(0, 1), (1, 0)])
+def test_the_home_view_keeps_stocks_lines_otherwise(patched, bound, split):
+    emu, m, state, order, lines = z(patched, bound, split, ready=1, home=True)
+    assert [ln.get('show') for ln in lines] == [0, 0, 0]
+    assert all(TOP_VIEW + off not in state for off in (0x420, 0x59c, 0x444, 0x5c0, 0x3b4, 0x4dc))
+
+
+@pytest.mark.parametrize('which', ['erase', 'draw'])
+@pytest.mark.parametrize('hidden', [0, 1])
+def test_the_home_views_chain_is_painted_with_its_slots(patched, which, hidden):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w32(m['home_ready'], 0)
+    emu.w32(m['home_z_ready'], 1)
+    emu.w8(TOP_VIEW + 9, hidden)
+    calls = []
+    emu.stub(R[which], lambda e: calls.append((e.reg('r0'), e.reg('r1'), e.reg('r2'))))
+    emu.stub(0x28e24970, lambda e: calls.append('lock'))
+    emu.stub(0x28e24ae8, lambda e: calls.append('unlock'))
+    fb = 0x28d1ce98
+    emu.call(m['mb_home_' + which], fb, TOP_VIEW)
+    if hidden:
+        assert calls == []
+    else:
+        assert calls == ['lock'] + [(fb, fb, m['home_z_lines'] + 0x1c * k) for k in range(3)] + ['unlock']
