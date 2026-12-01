@@ -606,6 +606,16 @@ def test_a_snapshot_flip_that_never_comes_fails(monkeypatch):
         flips(dt.Unit(LateFlip(late=None), FakeOcr(HOME)))
 
 
+def test_the_lit_snapshot_footswitch_is_the_bright_ring_not_the_first_dim_one(monkeypatch):
+    """Snapshot mode reports every ring with mode 1, the unlit ones dimmed (as read with snapshot 3 live on the unit)."""
+    monkeypatch.setattr(dt, 'foot_tap', lambda u, fs, settle=0: u.s.tap())
+    monkeypatch.setattr(dt, 'FLIP_WAIT', 0.05)
+    s = LateFlip(late=None)
+    s.leds = [(0, [(0x0d0400, 1), (0x02000c, 1), (0x00ff06, 1)])]
+    with pytest.raises(dt.Fail, match='fs3 did not select'):
+        flips(dt.Unit(s, FakeOcr(HOME)))
+
+
 class Banks(FakeSession):
     """Snapshot mode, FS2 lit, on Hold: a hold points the footswitches at its bank (FS3's at bank B when c_is_b), and a tap draws
     that bank's number in the camera icon."""

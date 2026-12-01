@@ -49,6 +49,7 @@ BOLD = 3                            # the model browser's selected line has 4 px
 NAMES = (40, 280)                   # the browser's names: right of the icons, left of the arrow and the scroll bar
 FLIP_WAIT = 2.0                     # for the camera icon after a snapshot footswitch: a bank flip may draw late
 CAMERA = (262, 0, 58, 40)           # the snapshot's number in the camera icon, which Vision does not read
+LIT = 0x80                          # a lit ring's brightest channel; Snapshot mode reports the others dimmed, mode 1 too
 
 
 class Fail(AssertionError):
@@ -863,7 +864,7 @@ def snapshot_flips(u, there, back):
     u.home()
     u.press('page_left', settle=0.6)            # the footswitch mode, from Stomp to Snapshot
     try:
-        lit = [k for k, (c, mode) in enumerate(u.leds()) if mode and c]
+        lit = [k for k, (c, mode) in enumerate(u.leds()) if mode and max(c >> s & 0xff for s in (0, 8, 16)) >= LIT]
         if not lit:
             raise Fail(f'no lit snapshot footswitch: {u.leds()}')
         fs = f'fs{lit[0] + 1}'
