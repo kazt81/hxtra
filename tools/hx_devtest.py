@@ -46,6 +46,7 @@ MODE_WAIT = 1.0                     # for the TAP label after a footswitch mode 
 FS_COLUMNS, FS_ROWS = (54, 162, 270), (113, 197)       # Footswitch View's tiles' middles
 METER = (262, 2, 58, 22)            # the Edit view's Small DSP total, right-aligned at x 316
 BOLD = 3                            # the model browser's selected line has 4 px strokes, the others 2 px
+NAMES = (40, 280)                   # the browser's names: right of the icons, left of the arrow and the scroll bar
 FLIP_WAIT = 2.0                     # for the camera icon after a snapshot footswitch: a bank flip may draw late
 
 
@@ -296,17 +297,27 @@ class Unit:
     # -- blocks and the model browser (knob code 4: its press opens the browser; a turn there changes the block at once)
 
     def cursor(self, tries=3):
-        """The model browser's selected line: the one drawn bold, told by its strokes' width, not its ink (a short bold Mono has
-        less ink than a long Metronome). Read again while Vision misses it."""
+        """The model browser's selected line: the row drawn bold, told by its strokes' width, not its ink (a short bold Mono has
+        less ink than a long Metronome), and its text as Vision reads the screen, or that row alone enlarged. Read again while
+        the frame shows no one bold row."""
         for _ in range(tries):
             img = self.frame()
-            rows = [ln for ln in self.read(img) if 40 <= ln.y <= 230 and ln.w > 10]
+            rows = name_rows(img)
             if not rows:
                 raise Fail('no list on the screen')
-            bold = [ln for ln in rows if stroke(img, ln) >= BOLD]
-            if len(bold) == 1:
-                return bold[0]
-        raise Fail(f'no one bold line in the model browser; it shows {rows}')
+            bold = [r for r in rows if stroke(img, r) >= BOLD]
+            if len(bold) != 1:
+                continue
+            _, y, _, h = bold[0].box
+            # Vision may read a row's icon as a line of its own, left of the names
+            got = [ln for ln in self.read(img) if y <= ln.y + ln.h / 2 <= y + h and NAMES[0] <= ln.cx < NAMES[1]]
+            if got:
+                return got[0]
+            # Vision drops a short name on the whole screen (IR) but reads it alone
+            text = self.zoom((NAMES[0], max(0, y - 2), NAMES[1] - NAMES[0], h + 4))
+            if text:
+                return Line(text, bold[0].box)
+        raise Fail(f'no one bold line in the model browser; it shows {self.read(img)}')
 
     def browse(self, *path):
         """In the model browser, down to each name in path in turn and into it; the last one is the model, chosen."""
@@ -384,6 +395,17 @@ def named(text, name):
     them ('• ', '00: '), and Volume/Pan's bars icon ('ull •', 'ull1 ', 'ııl| •')."""
     t, n = norm(text), norm(name)
     return t.endswith(n) and len(t) - len(n) <= 5 and all(not c.isalpha() or c in 'uliı' for c in t[:len(t) - len(n)])
+
+
+def name_rows(img):
+    """The model browser's rows below its title, as Lines with no text: each band of lit pixels in the names' columns."""
+    lit = img[40:, NAMES[0]:NAMES[1]].max(axis=2) > 100
+    ys = np.nonzero(lit.any(axis=1))[0]
+    out = []
+    for band in np.split(ys, np.nonzero(np.diff(ys) > 3)[0] + 1) if ys.size else ():
+        xs = np.nonzero(lit[band[0]:band[-1] + 1].any(axis=0))[0]
+        out.append(Line('', (NAMES[0] + xs[0], 40 + band[0], xs[-1] - xs[0] + 1, band[-1] - band[0] + 1)))
+    return out
 
 
 def stroke(img, ln):
