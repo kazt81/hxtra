@@ -210,15 +210,15 @@ def test_firmware(usb):
 
 PHONES_BUILT_MD5 = {
     'HX_PHONES_BLOCK': '2f3e4e6975d8ed250624893607e1eb54',
-    'HX_PHONES_BLOCK HX_USB_MONITOR': 'da8691f099f806ebd45db353286078cc',
-    'HX_PHONES_BLOCK HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=2': '9c0920c2d1c9aefd435b51248b666254',  # every DSP option
+    'HX_PHONES_BLOCK HX_USB_MONITOR': '2ad5467952655d9383be0c4f9c7a26b4',
+    'HX_PHONES_BLOCK HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=2': '3d245de41483495f4b6d975c7083667c',  # every DSP option
 }
 
 
 @pytest.mark.firmware
 @pytest.mark.parametrize('flags', PHONES_BUILT_MD5)
 def test_phones_build(tmp_path, flags):
-    """build.py with the Phones block: ALL OK, beside USB monitoring its two wrappers stand for USB monitoring's, the image pinned."""
+    """build.py with the Phones block: ALL OK, beside USB monitoring its control wrapper stands for USB monitoring's, the image pinned."""
     stock = os.environ.get('HX_STOMP_HXF')
     if not stock:
         pytest.skip('HX_STOMP_HXF is not set')
@@ -229,5 +229,5 @@ def test_phones_build(tmp_path, flags):
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'ALL OK' in r.stdout
-    assert ("the phones' writer and the Level gain's control are the Phones block's wrappers" in r.stdout) == ('HX_USB_MONITOR' in flags)
+    assert ("the Level gain's control is the Phones block's wrapper" in r.stdout) == ('HX_USB_MONITOR' in flags)
     assert hashlib.md5(out.read_bytes()).hexdigest() == PHONES_BUILT_MD5[flags]

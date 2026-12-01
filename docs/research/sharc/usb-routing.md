@@ -196,7 +196,7 @@ How it was tested: the USB Monitor build (image `997d079e…`, boot usb-monitor-
 
   - The call order comes from post-send-6. Muting `0x2aab` ch 0 dropped input 1 (the phones) by 36.1 dB. The call order is each writer instance's place among the jack writers in a block, written digitally to USB 6.
   - Only those six jack-writer instances run. Send R follows because `0x2aaa` has just the two instances and ch 0 is Send L.
-  - In every block Main is written first, then Send, then the phones. So code in the phones' writer can add Main (kept by Main's writer) into the Send words in the same block: Main+Snd, `src/sharc/main_send.asm`.
+  - In every block Main is written first, then Send, then the phones, and USB out before all three ("The app's output section" below). Main+Snd (`src/sharc/main_send.asm`) first added Main, kept by Main's writer, into the Send words from the phones' writer; since #133 the Send writer adds USB out's USB 1/2 input, kept earlier in the same block.
   - Main's ch 1 is Main L: input 2 answered to ch 1, and its cable comes from Main L (2026-11-16).
   - The SP4A ch 7 dip in the first probe was the plucks (post-send's RMS shows none).
   - **Open:** in post-send-6's take, USB 7/8 to the computer was digital zero for the whole take, stock steps included. Its `0x2aac` wrapper changes ch 4 and 5. post-send-5 (ch 5 only) had the Return on 7/8. A take on plain `next` would rule the probe in or out.
@@ -230,6 +230,35 @@ So blob 1's contents are checked, not only its size: no feature may edit it.
 - Members 98 and 104 (slots 99 and 105), not overridden, are `0x80`, the Level gain (registry row `0x200298`, control `0x60f3e2`, process `0x8d7f5`), init (1, 0), (2, 0).
 - The list's most common types: `0x600004` ×16, `0x60000b` ×8, `0x600008` ×7, `0x2391` ×7, `0x2aac` ×6, `0x80` ×6.
 - **Where USB playback is mixed** [verified offline, 2026-11-20: the root member list's buffers traced from member 85 to 135]: USB 1/2's playback (`0x2a9b` ch 1 and 0, members 97 and 103) goes through the trims (98 and 104) and is added into Main after Global EQ (`0x2391`, 100 and 105), before Main's Level gains (118 and 122): those gains act on it as on the guitar (whether VOLUME drives them: masterVolume below [hypothesis]). USB 3/4's playback (`0x2a9b` ch 2 and 3, members 108 and 113) is added to the Send signal read from the bus (85 and 86, two `0x2618`, read mono buses 0 and 1; 111 and 116 add) with no gain and goes out the Send writer (127 and 128). USB out to the computer (89..92) is written before either is added.
+
+## The app's output section [verified offline, 2026-12-01: blob 0's root members 85..135 with their buffers; the jack writers' process code with `visa_dis.py --pm`; tests/test_usbmon.py checks the order]
+
+Asked by #133 (a front-of-house Send feed that skips Global EQ and the Volume knob). Buffers are the root's own (0..11), reused member by member. "cond." members have connection records, so a setting switches them.
+
+| member | primitive | what |
+|---|---|---|
+| 85, 86 | `0x2618` init 0, 1 | read mono buses 0, 1 (Send L/R) into bufs 3, 4 |
+| 87 | `0x600008` | a `0x2338` on each Send buf |
+| 88 | `0x261a` init 2 | reads stereo bus 2 (Main) into bufs 5, 6 |
+| 89, 90 | `0x2aac` ch 0, 1 | **USB 1/2 out: the Main bus as the paths left it** |
+| 91, 92 | `0x2aac` ch 2, 3 | USB 3/4 out: the Send bus |
+| 93 | `0x600012` | **Global EQ**: seven biquads `0x102` and a Level `0x80` a channel, bufs 5, 6 into 7, 8 |
+| 96, 102 | `0x84` | each channel's dry and EQ'd copies into one (applyEQ, [hypothesis] by its place) |
+| 97..105 | `0x2a9b`, `0x80`, `0x2391` | USB 1/2 playback, USB In 1/2 Trim, added into Main |
+| 107 | `0x25e8` init 1, cond. | Main into the phones' bus (phonesSelect = Main) |
+| 108..117 | `0x2a9b`, `0x2391`, `0x2390` | USB 3/4 playback added to Send L/R; meters |
+| 118, 122 | `0x80`, cond. | **Main's Level gains** (the Volume knob with Main+HP; masterVolume below) |
+| 124 | `0x84`, cond. | a two-input mix on Main ch 0, init -6 dB each ([hypothesis] a mono sum) |
+| 125, 126 | `0x2aa8` ch 0, 1 | the Main jacks |
+| 127, 128 | `0x2aaa` ch 0, 1 | the Send jacks |
+| 130, 131 | `0x25e8` init 1, cond.; `0x261a` init 1 | Send into the phones' bus (phonesSelect = FX Send); the phones' bus read |
+| 132, 133 | `0x80` | **the phones' Level gains** (the Volume knob in every mode) |
+| 134, 135 | `0x2aab` ch 0, 1 | the phones |
+
+- Global EQ is on the Main bus only; nothing on the Send bus is EQ'd.
+- **USB out's USB 1/2 input is Main before Global EQ, the USB 1/2 playback and the Volume knob, in every Volume Knob Controls mode**: 89 and 90 read the reader's own buffers, and every member that EQs, mixes or turns Main comes later and writes other buffers. Which gains the knob drives only switches 118 and 122 on or off. On the unit: USB 1/2 did not change with Global EQ's High Cut (post-send-9) nor with the knob on Phones (post-send-7); Main+HP not measured.
+- A path's Output adds its ch s into Main bus ch s (`0x25e8`) or mono bus s (`0x25e6`, Send). The jack writers' stock code writes ch 0 to word 0 and any other ch to word 1 of a stride-2 buffer (`0x8ce39..`), so the graph puts path ch s on Main's writer ch s, USB ch s+1 and Send's writer ch s. The unit note above has Main's writer ch 1 on Main L but Send's ch 0 on Send L; which side is which on Main's jacks is not settled.
+- USB out (89..92) runs before every jack writer, so a wrapper of the Send writer reads what USB out's wrapper kept in the same block: Main+Snd since #133 (`src/sharc/main_send.asm`).
 
 ## Open
 
