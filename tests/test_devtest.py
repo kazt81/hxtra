@@ -1,6 +1,7 @@
-"""tools/hx_devtest.py: reading the screen's text as Vision gives it, where the UI is, dialling a setting, taps on the clock, and a
-run's results and clean-up, against a fake mirror session and a fake OCR."""
+"""tools/hx_devtest.py: reading the screen's text as Vision gives it, where the UI is, the footswitch mode, dialling a setting, taps on
+the clock, and a run's results and clean-up, against a fake mirror session and a fake OCR."""
 import json
+import os
 import threading
 import time
 
@@ -20,7 +21,11 @@ MENU = [('007', 114, 3, 90, 34), ('BAS:Studio Jazz®', 17, 43, 270, 30), ('Menu'
 
 
 def ocr_reply(lines):
-    return json.dumps({'lines': [{'text': t, 'conf': 1, 'box': [x / hm.W, y / hm.H, w / hm.W, h / hm.H]} for t, x, y, w, h in lines]})
+    """lines as (text, x, y, w, h), and its words' (text, x, y, w, h) after them where a test needs them."""
+    def box(x, y, w, h):
+        return [x / hm.W, y / hm.H, w / hm.W, h / hm.H]
+    return json.dumps({'lines': [{'text': t, 'conf': 1, 'box': box(*b[:4]),
+                                  'words': [{'text': wt, 'box': box(*wb)} for wt, *wb in b[4:]]} for t, *b in lines]})
 
 
 class FakeOcr:
@@ -81,6 +86,9 @@ def test_text_is_compared_as_vision_reads_it():
     assert dt.norm('BAS:Studio Jazz®') == dt.norm('BAS:Studio Jazz#') == 'bas:studiojazz', 'the edited marker'
     assert dt.named('00: Metronome', 'Metronome') and dt.named('≥ Deluxe Comp', 'Deluxe Comp')
     assert not dt.named('Amp+Cab', 'Amp') and not dt.named('1x12 Mesa', 'Mesa')
+    assert dt.named('ull1 Metronome', 'Metronome') and dt.named('ull • Gain', 'Gain'), "Volume/Pan's bars icon"
+    assert dt.named('ııl| • Gain', 'Gain'), 'the bars icon read with dotless i'
+    assert not dt.named('Preamp', 'Amp') and not dt.named('Pull Gain', 'Gain')
 
 
 def test_lines_are_in_screen_pixels_and_found_by_text_pattern_and_region():
@@ -225,6 +233,25 @@ def test_a_run_reports_each_case_saves_a_failures_screen_and_reloads_the_preset_
     assert s.selected == [(0, 7)], 'the preset was saved when the run began and edited by its end: loaded again'
 
 
+def test_a_failures_screen_is_the_one_it_failed_on_not_the_one_after_its_clean_up(tmp_path, monkeypatch):
+    s = FakeSession()
+    monkeypatch.setattr(dt, 'OUT', str(tmp_path))
+    monkeypatch.setattr(hm, 'Session', lambda **kw: s)
+    real = dt.Unit
+    monkeypatch.setattr(dt, 'Unit', lambda session: real(session, FakeOcr(HOME)))
+    failed_on = np.full((hm.H, hm.W, 3), 200, np.uint8)
+
+    def bad(u):
+        s.last = failed_on
+        try:
+            raise dt.Fail('the camera icon did not change')
+        finally:
+            s.last = np.zeros((hm.H, hm.W, 3), np.uint8)
+    monkeypatch.setattr(dt, 'CASES', [('bad', '', bad)])
+    dt.run()
+    assert (tmp_path / 'bad.png').read_bytes() == hm.png(failed_on, dt.SCALE)
+
+
 def test_cases_that_add_blocks_skip_on_a_preset_with_unsaved_changes():
     u = unit(HOME, modified=(True,))
     u.start = u.saved()
@@ -240,3 +267,340 @@ def test_list_and_unknown_cases(capsys):
     assert 'more_snapshots' in capsys.readouterr().out
     with pytest.raises(SystemExit, match='no case nope'):
         dt.main(['--only', 'nope'])
+
+
+class Modes(dt.Unit):
+    """Home in footswitch mode Stomp, Scroll, Preset or Snapshot (0..3), PAGE◀ and PAGE▶ stepping it; a TAP label in the modes taps."""
+
+    def __init__(self, mode, taps=(0, 1), session=None):
+        super().__init__(session or FakeSession(), FakeOcr(HOME))
+        self.mode, self.taps = mode, taps
+
+    def press(self, name, settle=0):
+        self.mode = (self.mode + {'page_right': 1, 'page_left': -1}.get(name, 0)) % 4
+
+    def read(self, img=None):
+        return dt.lines_of(json.loads(ocr_reply(HOME if self.mode in self.taps else HOME[:3])))
+
+
+@pytest.mark.parametrize('taps', [(0, 1), (0,)], ids=['scroll-taps', 'scroll-no-tap'])
+@pytest.mark.parametrize('start', range(4))
+def test_stomp_mode_is_found_from_any_mode_and_the_mode_found_put_back(start, taps, monkeypatch):
+    monkeypatch.setattr(dt, 'MODE_WAIT', 0)
+    u = Modes(start, taps)
+    steps = u.stomp_mode()
+    assert u.mode == 0 and steps == -start % 4
+    u.mode = 3                                  # a case left it in Snapshot mode
+    u.restore_mode(steps)
+    assert u.mode == start
+
+
+def test_with_no_tap_label_in_any_mode_stomp_mode_fails_where_it_began(monkeypatch):
+    monkeypatch.setattr(dt, 'MODE_WAIT', 0)
+    u = Modes(2, taps=())
+    with pytest.raises(dt.Fail, match='no TAP/TUNER'):
+        u.stomp_mode()
+    assert u.mode == 2
+
+
+def test_the_tap_label_is_not_a_block_or_preset_named_tape():
+    assert [bool(dt.TAP.search(dt.norm(t))) for t in ('TАP/', 'TUNER', 'TAP/TUNER', 'Tape Echo', 'Tape')] == [True, True, True,
+                                                                                                          False, False]
+
+
+def test_a_run_puts_home_in_stomp_mode_for_each_case_and_back_after(tmp_path, monkeypatch):
+    s = FakeSession()
+    monkeypatch.setattr(dt, 'OUT', str(tmp_path))
+    monkeypatch.setattr(dt, 'MODE_WAIT', 0)
+    monkeypatch.setattr(hm, 'Session', lambda **kw: s)
+    units, modes = [], []
+    monkeypatch.setattr(dt, 'Unit', lambda session: units.append(Modes(3, session=session)) or units[-1])
+
+    def lost(u):
+        modes.append(u.mode)
+        u.press('page_left')
+        raise dt.Fail('the camera did not change')
+    monkeypatch.setattr(dt, 'CASES', [('a', '', lambda u: modes.append(u.mode)), ('lost', '', lost),
+                                      ('b', '', lambda u: modes.append(u.mode))])
+    assert [r['status'] for r in dt.run()] == ['PASS', 'FAIL', 'PASS']
+    assert modes == [0, 0, 0], 'Stomp mode for each case, again after one failed in another mode'
+    assert units[0].mode == 3, 'Snapshot mode, as the run found it'
+
+
+# Global Settings > Displays, page 1: LED Ring Brightness, then Tap LED Color in the stock Tap Tempo LED's slot (REPLACES = 26)
+DISPLAYS = [('Displays', 120, 118, 80, 20), ('5', 45, 160, 10, 16), ('Rainbow', 140, 160, 70, 16), ('LED Ring', 20, 200, 70, 16),
+            ('Brightness', 15, 218, 80, 16), ('Tap LED', 130, 200, 60, 16), ('Color', 135, 218, 50, 16)]
+
+
+def test_tap_led_color_is_found_by_its_label_on_knob_2():
+    assert dt.label_knob(unit(DISPLAYS), dt.TAP_LED) == 2
+    merged = DISPLAYS[:5] + [('Tap LED Color', 120, 205, 90, 16)]
+    assert dt.label_knob(unit(merged), dt.TAP_LED) == 2, 'its two lines read as one'
+    assert dt.tap_colours()[-3:] == ('Rainbow', 'Random', 'Off')
+
+
+class Displays(Dial):
+    """Global Settings > Displays with Tap LED Color, its value stepped a click at a time; the TAP ring (FS3) follows it."""
+
+    def __init__(self, value, page=DISPLAYS):
+        super().__init__(dt.tap_colours(), dt.tap_colours().index(value))
+        self.ocr, self.knobs, self.went = FakeOcr(page), [], []
+
+    def turn(self, name, clicks, settle=0):
+        self.knobs.append(name)
+        super().turn(name, clicks)
+
+    def global_settings(self, section):
+        self.went.append(section)
+
+    def home(self):
+        self.went.append('home')
+
+    def leds(self):
+        return [(0, 0), (0, 0), (0x00ff06 if self.values[self.at] == 'Green' else 0x0300ff, 2)]
+
+
+def test_tap_color_dials_the_knob_labelled_tap_led_and_puts_the_value_back(monkeypatch):
+    monkeypatch.setattr(dt, 'tap_footswitch', lambda u: 'fs3')
+    u = Displays('Off')
+    dt.t_tap_color(u)
+    assert set(u.knobs) == {'knob2'} and u.values[u.at] == 'Off'
+
+
+def test_a_changing_tap_ring_is_held_on_red_for_the_case_and_put_back_after_a_failure():
+    u = Displays('Rainbow')
+    seen = []
+    with pytest.raises(dt.Fail):
+        with dt.steady_tap(u):
+            seen.append(u.values[u.at])
+            raise dt.Fail('leaving Global EQ changed the rings')
+    assert seen == ['Red'] and u.values[u.at] == 'Rainbow' and set(u.knobs) == {'knob2'}
+    assert u.went == ['Displays', 'home', 'Displays', 'home']
+
+
+def test_a_fixed_tap_colour_or_none_is_left_alone():
+    u = Displays('Green')
+    with dt.steady_tap(u):
+        pass
+    assert u.knobs == [] and u.values[u.at] == 'Green' and u.went == ['Displays', 'home']
+    u = Displays('Random', page=DISPLAYS[:5])
+    with dt.steady_tap(u):
+        pass
+    assert u.knobs == [] and u.went == ['Displays', 'home'], 'a build without Tap LED Color'
+
+
+def test_the_dsp_total_is_read_through_the_small_fonts_misreads():
+    assert dt.meter_total("Ч5/'75") == 45 and dt.meter_total('007 BAS:Studio Jaz31/75') == 31
+    assert dt.meter_total('Amp 2 31/75') == 31, 'a title ending in a digit'
+    assert dt.meter_total('99/75') is None and dt.meter_total('MXR 10-Band EQ') is None
+    assert dt.meter_total("0,'75") == 0 and dt.meter_total('12|75') == 12, 'the slash read as a comma or a bar'
+
+
+EDIT_MISREAD = [('007 BAS:Studio Jaz', 6, 6, 250, 16), ("Ч5/'75", 270, 6, 46, 12)] + EDIT[1:]
+EDIT_NO_TOTAL = [('007 BAS:Studio Jaz', 6, 6, 250, 16)] + EDIT[1:]
+
+
+def test_dsp_meter_takes_a_misread_total_and_reads_the_corner_enlarged_when_the_screen_misses_it():
+    u = unit(HOME, EDIT_MISREAD, HOME)
+    dt.t_dsp_meter(u)
+    assert not any(a.endswith('zoom.png') for a in u.ocr.asked)
+    u = unit(HOME, EDIT_NO_TOTAL, [("Ч5/'75", 12, 12, 40, 14)], HOME)
+    dt.t_dsp_meter(u)
+    assert u.ocr.asked[2].endswith('zoom.png')
+    with pytest.raises(dt.Fail, match='no n/75'):
+        dt.t_dsp_meter(unit(HOME, *[EDIT_NO_TOTAL] * 6, HOME))
+
+
+# What Vision read on the unit (2026-11-30), neighbouring knobs' values or labels joined into one line, with its words' boxes
+DISPLAYS_JOINED = [('Global Settings', 5, 2, 188, 32), ('Displays', 41, 127, 106, 28),
+                   ('Dim/Brt Rainbow', 12, 159, 192, 19, ('Dim/Brt', 12, 159, 95, 19), ('Rainbow', 109, 159, 95, 19)),
+                   ('LED', 34, 196, 38, 18), ('Tap LED', 119, 195, 83, 22, ('Tap', 119, 195, 40, 22), ('LED', 162, 195, 40, 22)),
+                   ('Rings', 24, 217, 58, 21), ('Color', 132, 217, 55, 18)]
+FOOTSWITCHES_JOINED = [('Global Settings', 5, 2, 188, 32), ('Footswitches', 36, 127, 175, 24),
+                       ('Stomp 9 Stomp 10', 11, 160, 196, 20, ('Stomp', 11, 160, 68, 20), ('9', 81, 160, 10, 20),
+                        ('Stomp', 106, 160, 75, 20), ('10', 183, 160, 23, 20)),
+                       ('Hold', 245, 159, 44, 19), ('FS9', 34, 196, 39, 18), ('FS10', 136, 196, 48, 18),
+                       ('Snapshot', 217, 195, 102, 22),
+                       ('Function Function BankSel', 8, 216, 302, 18, ('Function', 8, 216, 99, 18),
+                        ('Function', 109, 216, 110, 18), ('BankSel', 222, 216, 88, 18))]
+
+
+def test_joined_values_are_read_by_each_words_own_column():
+    u = unit(FOOTSWITCHES_JOINED)
+    assert [u.value(k) for k in (1, 2, 3)] == ['Stomp 9', 'Stomp 10', 'Hold']
+    u = unit(DISPLAYS_JOINED)
+    assert [u.value(k) for k in (1, 2)] == ['Dim/Brt', 'Rainbow']
+    assert not any(a.endswith('zoom.png') for a in u.ocr.asked)
+
+
+def test_a_label_in_a_joined_line_is_under_its_own_knob():
+    assert dt.label_knob(unit(FOOTSWITCHES_JOINED), 'BankSel') == 3, 'not knob 2, under the joined line\'s centre'
+    assert dt.label_knob(unit(FOOTSWITCHES_JOINED), 'FS10') == 2
+    assert dt.label_knob(unit(DISPLAYS_JOINED), dt.TAP_LED) == 2
+
+
+def test_a_rainbow_tap_ring_read_from_a_joined_line_is_held_on_red():
+    u = unit(DISPLAYS_JOINED)
+    dialled = []
+    u.global_settings = lambda section: None
+    u.home = lambda: None
+    u.dial = lambda knob, want, values: dialled.append((knob, want)) or 'Rainbow'
+    with dt.steady_tap(u):
+        pass
+    assert dialled == [(2, 'Red'), (2, 'Rainbow')], 'global_eq compares the rings with the TAP ring steady'
+
+
+class Counts(Dial):
+    """A setting whose value steps every 4 knob counts, as Tap LED Color's does."""
+
+    def __init__(self, values, at):
+        super().__init__(values, at * 4)
+
+    def value(self, knob):
+        return self.values[self.at // 4]
+
+    def turn(self, name, clicks, settle=0):
+        self.turns.append(clicks)
+        self.at = max(0, min(4 * len(self.values) - 1, self.at + clicks))
+
+
+def test_dial_goes_the_whole_way_at_4_counts_a_value():
+    d = Counts(dt.tap_colours(), 0)
+    assert d.dial(2, 'Rainbow', d.values) == 'Red' and len(d.turns) == 40
+
+
+def test_a_tap_ring_held_on_red_is_put_back_when_the_dial_fails():
+    u = Displays('Rainbow')
+    dial = u.dial
+
+    def fails(knob, want, values):
+        if want == 'Red':
+            u.at = 0
+            raise dt.Fail('knob 2 did not reach Red')
+        return dial(knob, want, values)
+    u.dial = fails
+    with pytest.raises(dt.Fail, match='did not reach'):
+        with dt.steady_tap(u):
+            pass
+    assert u.values[u.at] == 'Rainbow'
+
+
+def test_the_dsp_total_is_also_read_dark_on_light(monkeypatch):
+    drawn = []
+    png = hm.png
+    monkeypatch.setattr(hm, 'png', lambda img, scale=1: drawn.append((img, scale)) or png(img, scale))
+    u = unit(HOME, EDIT_NO_TOTAL, [('22/75', 12, 12, 40, 14)], HOME)
+    dt.t_dsp_meter(u)
+    img, scale = drawn[2]
+    assert u.ocr.asked[2].endswith('zoom.png') and scale == 2 and img.min() == 255, 'the black screen drawn white'
+
+
+def test_global_eq_compares_every_ring_but_the_tap_rings_tempo_blink():
+    u = unit(HOME)
+    u.leds = lambda: [(0xcf006b, 0), (0xcf006b, 0), (0x0300ff, 1)]
+    assert dt.other_rings(u, 2) == [(0xcf006b, 0), (0xcf006b, 0)]
+    assert dt.other_rings(u, None) == u.leds()
+
+
+# The model browser in Volume/Pan, in its Mono and in Category on the HX Stomp (2026-11-30): what Vision read, and each list
+# line's name (no icons) as lit pixels with its top left, in tests/data/devtest_browser.npz
+VOLUME_PAN = [('Volume/Pan', 33, 7, 179, 23), ('11/15', 277, 8, 42, 11), ('• Мono', 0, 46, 132, 30),
+              ('Stereo', 49, 90, 97, 22), ('• Metronome', 37, 129, 169, 23)]
+MONO = [('Volume/Pan', 42, 7, 170, 23), ('.Ill • Volume Pedal', 7, 48, 222, 23), ('ııl| • Gain', 6, 88, 111, 26),
+        ('1115', 277, 8, 42, 12)]
+
+
+def browser(name):
+    """A frame of the model browser's names: 'mono' (Mono selected, in Volume/Pan), 'gain' (Gain selected, in Mono) or 'ir'
+    (IR selected, in Category)."""
+    img = np.zeros((hm.H, hm.W, 3), np.uint8)
+    with np.load(os.path.join(os.path.dirname(__file__), 'data', 'devtest_browser.npz')) as f:
+        for i, (x, y) in enumerate(f[name + '_at']):
+            lit = f[f'{name}{i}']
+            img[y:y + lit.shape[0], x:x + lit.shape[1]] = lit[:, :, None] * 255
+    return img
+
+
+def test_the_browsers_cursor_is_its_bold_line_not_the_line_with_the_most_ink():
+    assert dt.named(unit(VOLUME_PAN, img=browser('mono')).cursor().text, 'Mono'), 'a short bold Mono, a long Metronome'
+    assert dt.named(unit(MONO, img=browser('gain')).cursor().text, 'Gain')
+
+
+# Category with IR selected on an all-features build (2026-11-30): Vision left the bold IR out of the whole screen's read
+CATEGORY = [('Category', 43, 8, 121, 25), ('Amp+Cab', 58, 44, 125, 32), ('Amp', 56, 86, 62, 31), ('Preamp', 57, 126, 102, 28),
+            ('Cab', 58, 166, 50, 25), ('11/15', 277, 8, 42, 11)]
+
+
+def test_the_browsers_rows_are_found_by_their_pixels():
+    img = browser('ir')
+    rows = dt.name_rows(img)
+    assert [r.y for r in rows] == [47, 88, 128, 167, 208]
+    assert [dt.stroke(img, r) for r in rows] == [2, 2, 2, 2, 4]
+
+
+def test_a_bold_row_vision_leaves_out_is_read_alone():
+    u = unit(CATEGORY, [('IR', 60, 14, 40, 30)], img=browser('ir'))
+    ln = u.cursor()
+    assert ln.text == 'IR' and ln.y == 208
+    assert u.ocr.asked == [u.shot, os.path.join(dt.OUT, 'zoom.png')]
+
+
+def test_an_icon_vision_reads_as_a_line_of_its_own_is_not_the_cursor():
+    icon = ('￾ı||', 4, 50, 26, 20)                      # as Volume/Pan's bars icon read on the unit (2026-12-01)
+    u = unit([VOLUME_PAN[0], icon, ('Mono', 47, 46, 86, 30)] + VOLUME_PAN[3:], img=browser('mono'))
+    assert u.cursor().text == 'Mono'
+    u = unit([VOLUME_PAN[0], icon] + VOLUME_PAN[3:], [('Mono', 60, 14, 86, 30)], img=browser('mono'))
+    assert u.cursor().text == 'Mono' and u.ocr.asked[-1] == os.path.join(dt.OUT, 'zoom.png')
+
+
+def test_the_cursor_is_read_again_while_the_frame_has_no_one_bold_row():
+    plain = browser('ir')
+    plain[200:] = 0
+    u = unit(VOLUME_PAN, img=browser('mono'))
+    frames = iter([plain, browser('mono')])
+    u.frame = lambda: next(frames)
+    assert dt.named(u.cursor().text, 'Mono')
+    with pytest.raises(dt.Fail, match='no one bold line'):
+        unit(CATEGORY, img=plain).cursor()
+    with pytest.raises(dt.Fail, match='no list'):
+        unit(CATEGORY).cursor()
+
+
+def test_with_neither_read_holding_the_bold_row_the_cursor_fails():
+    with pytest.raises(dt.Fail, match='no one bold line'):
+        unit(CATEGORY, [], img=browser('ir')).cursor()
+
+
+class LateFlip(FakeSession):
+    """Snapshot mode, FS2 lit: each footswitch tap flips the camera icon's number late frames after it, or never (late None)."""
+
+    def __init__(self, late):
+        super().__init__()
+        self.leds, self.late, self.due = [(0, [(0xff, 0), (0xff, 1), (0, 0)])], late, None
+
+    def tap(self):
+        if self.late is not None:
+            self.due = self.frames + self.late
+
+    def wait(self, seconds):
+        super().wait(seconds)
+        if self.due is not None and self.frames >= self.due:
+            self.last = self.last.copy()
+            self.last[0:40, 262:320] = 255 - self.last[0:40, 262:320]
+            self.due = None
+
+
+def flips(u):
+    dt.snapshot_flips(u, lambda fs, unchanged: dt.foot_tap(u, fs), lambda fs: dt.foot_tap(u, fs))
+
+
+def test_a_snapshot_flip_drawn_late_is_waited_for(monkeypatch):
+    monkeypatch.setattr(dt, 'foot_tap', lambda u, fs, settle=0: u.s.tap())
+    flips(dt.Unit(LateFlip(late=12), FakeOcr(HOME)))
+
+
+def test_a_snapshot_flip_that_never_comes_fails(monkeypatch):
+    monkeypatch.setattr(dt, 'foot_tap', lambda u, fs, settle=0: u.s.tap())
+    monkeypatch.setattr(dt, 'FLIP_WAIT', 0.05)
+    with pytest.raises(dt.Fail, match='fs2 did not select in the other bank'):
+        flips(dt.Unit(LateFlip(late=None), FakeOcr(HOME)))

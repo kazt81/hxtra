@@ -33,6 +33,10 @@
 .equ RENAMED_GET, 0x28de3875        @ (manager, k) -> 1 when record k is renamed
 .equ ICON, 0x2812ade8               @ the top view's snapshot icon (image widget): a camera, its number in a circle
 .equ LABELS, 0x2812a4bc             @ the Home view's footswitch labels in Snapshot mode: the same cameras, 0x24 bytes apart
+.equ LIST_CAMERA, 0x2812ba9c        @ the preset list's Knob 2 snapshot (its view 0x2812b42c + 0x670): the same cameras again
+.equ LIST_CC_TEXTS, 0x28e3b658      @ the list's "CC69:000".."CC69:002" under it, 12 bytes apart, by the current snapshot
+.equ TEXT_SET, 0x28e24bc1           @ (text widget, text, length): copies the text
+.equ NUMBER_TEXT, 0x28daaf6d        @ (n, buffer): n in decimal
 .equ FS_FUNCTIONS, 0x28128a74       @ each footswitch's function, two bytes apart
 .equ FN_SNAPSHOT, 14                @ snapshot k for footswitch k: Snapshot mode; other modes keep stale cameras in LABELS
 .equ WIDGET_LOCK, 0x28e24971
@@ -500,8 +504,8 @@ snaps_ready:
     ldr r0, [sp]
     strb r0, [r6]
     cbnz r0, snaps_flipped
-    movs r1, #3
-    strb r1, [r6, #3]               @ back in bank A: the top icon (bit 0) and the labels (bit 1) drawn again over the numbers
+    movs r1, #7                     @ back in bank A: the top icon (bit 0), the labels (bit 1) and the preset list's (bit 2) redrawn
+    strb r1, [r6, #3]
 snaps_flipped:
     add.w r0, r4, #4
     ldr r3, =UNLOCK
@@ -538,8 +542,8 @@ snaps_loaded:                       @ before the preset parser fills the records
     ldrb r1, [r0]
     cmp r1, #0
     it ne
-    movne r1, #3
-    lsls r1, r1, #24                @ bank B or C was live: the cameras must be drawn again (byte 3)
+    movne r1, #7
+    lsls r1, r1, #24                @ bank B or C was live: the cameras must be drawn again (byte 3, bits 0..2)
     str r1, [r0]
     ldrb r1, [r0, #FILE_C]
     strb r1, [r0, #MADE_C]
@@ -734,6 +738,13 @@ snaps_key_none:
 snaps_paint:                        @ after the top view's paint (framebuffer, view): the live bank's number over its snapshot icon's
     movs r1, #1
     adr.w r2, snaps_top
+    adr.w r3, snaps_data
+    ldrb r3, [r3]
+    b snaps_cameras_paint
+
+snaps_list_paint:                   @ after the preset list's paint (framebuffer, view): the live bank's number over Knob 2's icon
+    movs r1, #4
+    adr.w r2, snaps_list
     adr.w r3, snaps_data
     ldrb r3, [r3]
     b snaps_cameras_paint
@@ -1331,6 +1342,31 @@ snaps_layout_renamed_other:
     movne r0, #1
     bx lr
 
+snaps_list_cc:                      @ in place of the preset list's Knob 2 CC 69 text (widget, text, length): 3..5 in bank B,
+    adr.w r3, snaps_data            @ 6, 7 and 10 in bank C
+    ldrb r3, [r3]
+    cbz r3, snaps_list_cc_stock
+    ldr r12, =LIST_CC_TEXTS
+    sub.w r12, r1, r12
+    cmp.w r12, #24
+    bhi snaps_list_cc_stock
+    subs r3, #1
+    add.w r3, r3, r3, lsl #3
+    add.w r12, r12, r3, lsl #2      @ bank C's three texts after bank B's
+    adr.w r1, snaps_cc_texts
+    add r1, r12
+snaps_list_cc_stock:
+    ldr r3, =TEXT_SET
+    bx r3
+
+snaps_clear_number:                 @ in place of Clear Snapshot Name's number (k + 1, buffer): SNAPSHOT 4..6 in bank B, 7..9 in C
+    adr.w r2, snaps_data
+    ldrb r2, [r2]
+    add.w r2, r2, r2, lsl #1
+    add r0, r2
+    ldr r2, =NUMBER_TEXT
+    bx r2
+
 snaps_viewed_record:                @ (-, k) -> r0 record k of the bank the footswitches select in, where it waits; keeps r1 and r12
     push {r1, lr}
     adr.w r0, snaps_data
@@ -1349,6 +1385,8 @@ snaps_top:
     .word ICON, 0
 snaps_labels:
     .word LABELS, LABELS + 0x24, LABELS + 0x48, 0
+snaps_list:
+    .word LIST_CAMERA, 0
 snaps_images:                       @ the stock cameras by style, then number: Icon_Snapshot1..3, 1Red..3Red, 1Sel..3Sel
     .hword 0x1a0, 0x71, 0x10f, 0x156, 0x105, 0x4f, 0x13, 0x202, 0x12a
 .balign 4
@@ -1365,6 +1403,19 @@ snaps_names:                        @ banks B's and C's default names, 16 bytes 
     .space 6
     .ascii "SNAPSHOT 9"
     .space 6
+snaps_cc_texts:                     @ the preset list's CC 69 values for snapshots 4..9, 12 bytes apart as stock's
+    .ascii "CC69:003"
+    .space 4
+    .ascii "CC69:004"
+    .space 4
+    .ascii "CC69:005"
+    .space 4
+    .ascii "CC69:006"
+    .space 4
+    .ascii "CC69:007"
+    .space 4
+    .ascii "CC69:010"
+    .space 4
 snaps_file_head:                    @ key 0x64, bin16 of FILE_LEN (big-endian), "HX6B", version 1, 3 spare
     .byte FILE_KEY, 0xc5, FILE_LEN >> 8, FILE_LEN & 0xff, 'H', 'X', '6', 'B', 1, 0, 0, 0
 snaps_file_head_c:                  @ key 0x66, the same with "HX9C"

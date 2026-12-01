@@ -5,7 +5,9 @@ is not the bank heard; the lit one with Reselect Snapshot set to go back goes ba
 snapshot footswitch again flips between 1-3 and 4-6. In 4-9 the snapshot icon at the top right and the footswitch labels show the
 number. The next and previous snapshot footswitches and MIDI CC 69 run through the banks a preset has, of those the footswitches
 reach: 1-9 on Hold, 1-6 on Tap (next on 3 goes to 4, next on 6 to 7, or to 1 without a bank C). MIDI CC 69's values 0..7 select
-snapshots 1..8 and 10 snapshot 9, from any bank, and on Hold 11, 12 and 13 point the footswitches at 1-3, 4-6 or 7-9."""
+snapshots 1..8 and 10 snapshot 9, from any bank, and on Hold 11, 12 and 13 point the footswitches at 1-3, 4-6 or 7-9. In 4-9 the
+preset list's Knob 2 shows the number and the CC 69 value that selects it, so they are renamed there as 1-3 are, and a cleared name is
+SNAPSHOT 4..9."""
 import patch_menu as pm
 from features import Setting
 
@@ -54,6 +56,12 @@ LAYOUT_RENAMED_CALL, RENAMED_GET = 0x28dc8a3e, 0x28de3874
 # The footswitch LED refresh 0x28dd0b3c's Snapshot case (function 14, 0x28dd0bae): its read of the current snapshot, and its read of
 # a snapshot's colour for a ring that is not the current one (the current one's, 0x28dd0daa, is the live bank's)
 LED_REFRESH, LED_CUR_CALL, LED_COLOUR_CALL = 0x28dd0b3c, 0x28dd0bb2, 0x28dd0bc2
+# The preset list's paint (Upper Knob press on Home, view 0x2812b42c), as registered
+LIST_PAINT_LIT, LIST_PAINT = 0x28d96e0c, 0x28dd0095
+# Its knob update 0x28dcfa3c's call that sets Knob 2's text, "CC69:000".."CC69:002" by the current snapshot
+LIST_CC_CALL, TEXT_SET = 0x28dcfb44, 0x28e24bc0
+# Clear Snapshot Name 0x28de38c8(manager, k)'s call that writes k + 1 into the default name "SNAPSHOT n"
+CLEAR_NUMBER_CALL, NUMBER_TEXT = 0x28de38e6, 0x28daaf6c
 
 
 def apply(p):
@@ -91,3 +99,6 @@ def apply(p):
     p.own_call(LED_CUR_CALL, CUR_GET, "the footswitch LED refresh's read of the current snapshot", m['snaps_layout_cur'])
     p.own_call(LED_COLOUR_CALL, COLOUR_GET, "the footswitch LED refresh's read of an unlit snapshot's colour",
                m['snaps_layout_colour'])
+    p.chain_ptr(LIST_PAINT_LIT, LIST_PAINT, after=m['snaps_list_paint'])
+    p.own_call(LIST_CC_CALL, TEXT_SET, "the preset list's Knob 2 CC 69 text", m['snaps_list_cc'])
+    p.own_call(CLEAR_NUMBER_CALL, NUMBER_TEXT, "Clear Snapshot Name's number for the default name", m['snaps_clear_number'])
