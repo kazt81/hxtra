@@ -2752,6 +2752,43 @@ def test_the_layout_reads_follow_the_bank_the_footswitches_select_in(hm):
     assert [layout(hm, i) for i in range(3)] == stock, 'Tap: the stock reads, whatever VIEW says'
 
 
+def marked_bank(m, at, bank):
+    """Three records at at with the bank's own colour (bank * 3 + i), name (X7..X9 for bank 2) and renamed flag (its last one)."""
+    for i in range(3):
+        r = bytearray(REC)
+        r[COLOUR], r[RENAMED] = bank * 3 + i, int(i == 2)
+        r[NAME:NAME + 2] = f'X{bank * 3 + i + 1}'.encode()
+        m.m.write(at + REC * i, r)
+
+
+def marked(bank):
+    return [(NONE, bank * 3 + i, f'X{bank * 3 + i + 1}'.encode(), int(i == 2)) for i in range(3)]
+
+
+@pytest.mark.parametrize('spare', [1, 2])
+def test_the_layout_reads_find_a_waiting_bank_in_snaps_spare_or_snaps_shadow(hm, spare):
+    """Of the two banks not live, the one SPARE names waits in snaps_spare and the other in snaps_shadow: the labels' and the
+    rings' reads of the bank the footswitches select in follow SPARE, with bank A live or with bank C live and bank A waiting."""
+    shadow = CODE + hm.sym['snaps_shadow']
+    spare_at = CODE + hm.sym['snaps_spare']
+    hm.data(MADE_B, 1)
+    hm.data(MADE_C, 1)
+    hm.data(SPARE, spare)
+    marked_bank(hm, spare_at, spare)
+    marked_bank(hm, shadow, 3 - spare)
+    for view in (1, 2):
+        hm.data(VIEW, view)
+        assert [layout(hm, i) for i in range(3)] == marked(view)
+    hm.data(0, 2)                                       # bank C live; bank A waits where bank C waited, as snaps_cross leaves it
+    if spare == 2:
+        hm.data(SPARE, 0)
+    marked_bank(hm, spare_at if spare == 2 else shadow, 0)
+    hm.data(VIEW, 0)
+    assert [layout(hm, i) for i in range(3)] == marked(0)
+    hm.data(VIEW, 1)
+    assert [layout(hm, i) for i in range(3)] == marked(1)
+
+
 def test_the_labels_show_the_bank_the_footswitches_select_in(hm):
     """Pointed at bank B with bank A live: 4..6 over the labels, none lit, and the top icon stays on the live snapshot; pointed at
     bank A with bank B live (CC 69 made it live, which leaves them there): no numbers over the labels, the top icon still 4..6."""
@@ -2919,6 +2956,16 @@ def test_on_tap_next_and_previous_stay_in_1_to_6_and_leave_bank_c(mgr, source):
     assert walk(mgr, 1, 6, source) == [2, 3, 4, 5, 6, 1]
     mgr.cc(6)
     assert walk(mgr, -1, 7, source) == [6, 5, 4, 3, 2, 1, 6], 'previous on 7 to 6'
+
+
+@pytest.mark.parametrize('source', ['fs', 'cc'])
+def test_on_tap_a_bank_c_without_a_bank_b_is_left_for_bank_a(mgr, source):
+    """With bank C made by CC 69 and no bank B, Tap's next and previous skip bank B (not made) and bank C (out of Tap's reach)."""
+    mgr.cc(6)
+    assert mgr.at_snapshot() == 7 and mgr.data(MADE_B) == 0
+    assert walk(mgr, 1, 6, source) == [8, 9, 1, 2, 3, 1]
+    mgr.cc(6)
+    assert walk(mgr, -1, 1, source) == [3], 'previous on 7 to 3'
 
 
 def test_on_tap_the_lit_one_in_bank_c_flips_to_bank_a(mgr):

@@ -144,7 +144,7 @@ def test_feature_settings():
     assert SETTING.values == (b'Red', b'DkOrange', b'LtOrange', b'Yellow', b'Green', b'Teal', b'Blue', b'Violet', b'Pink', b'White')
     assert THIS.label == b'Preset\nThis' and THIS.default == 0 and THIS.values == (b'None',) + SETTING.values
     assert pc.LEDS == tc.LEDS == LEDS and (pc.ICONS, pc.DIMS, pc.DIM_ICONS) == (ICONS, DIMS, DIM_ICONS), "Tap LED Color's palette"
-    assert pc.PRESET_KEY == 0x65 and ms.FILE_KEY < pc.PRESET_KEY
+    assert pc.PRESET_KEY == 0x65 and pc.PRESET_KEY not in (ms.FILE_KEY, ms.FILE_KEY_C), 'the order is the modules\' (below)'
 
 
 def test_its_key_is_the_last_a_save_writes():

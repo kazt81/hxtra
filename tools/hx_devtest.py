@@ -48,6 +48,7 @@ METER = (262, 2, 58, 22)            # the Edit view's Small DSP total, right-ali
 BOLD = 3                            # the model browser's selected line has 4 px strokes, the others 2 px
 NAMES = (40, 280)                   # the browser's names: right of the icons, left of the arrow and the scroll bar
 FLIP_WAIT = 2.0                     # for the camera icon after a snapshot footswitch: a bank flip may draw late
+CAMERA = (262, 0, 58, 40)           # the snapshot's number in the camera icon, which Vision does not read
 
 
 class Fail(AssertionError):
@@ -378,7 +379,7 @@ class Unit:
 
     def preset(self):
         """(setlist, preset) of the preset the run began on, which had no unsaved changes: a case that adds blocks loads it again
-        after, which also undoes what the cases before it left in the edit buffer (snapshots 4..6, a snapshot's tempo)."""
+        after, which also undoes what the cases before it left in the edit buffer (snapshots 4..9, a snapshot's tempo)."""
         if self.start is None:
             raise Skip('the preset had unsaved changes when the run began, which loading it again would lose')
         return self.start
@@ -847,6 +848,15 @@ def t_preset_color(u):
             u.press('page_right', settle=0.6)
 
 
+def within_flip_wait(ok):
+    """Whether ok() comes true within FLIP_WAIT."""
+    end = time.monotonic() + FLIP_WAIT
+    while not ok():
+        if time.monotonic() > end:
+            return False
+    return True
+
+
 def snapshot_flips(u, there, back):
     """In Snapshot footswitch mode, with fs the lit footswitch and unchanged() true while the camera icon's number is as it was:
     there(fs, unchanged) must change the number, then back(fs) must bring it back."""
@@ -857,24 +867,15 @@ def snapshot_flips(u, there, back):
         if not lit:
             raise Fail(f'no lit snapshot footswitch: {u.leds()}')
         fs = f'fs{lit[0] + 1}'
-        camera = (262, 0, 58, 40)               # the snapshot's number in the camera icon, which Vision does not read
-        a = u.pixels(camera)
+        a = u.pixels(CAMERA)
 
         def unchanged():
-            return np.array_equal(u.pixels(camera), a)
-
-        def until(same):
-            """Whether the camera icon's number becomes (same) or leaves (not same) what it was within FLIP_WAIT."""
-            end = time.monotonic() + FLIP_WAIT
-            while unchanged() != same:
-                if time.monotonic() > end:
-                    return False
-            return True
+            return np.array_equal(u.pixels(CAMERA), a)
         there(fs, unchanged)
-        if not until(False):
+        if not within_flip_wait(lambda: not unchanged()):
             raise Fail(f'the camera icon did not change: {fs} did not select in the other bank')
         back(fs)
-        if not until(True):
+        if not within_flip_wait(unchanged):
             raise Fail(f'{fs} did not bring snapshots 1..3 back')
     finally:
         u.press('page_right', settle=0.6)
@@ -906,24 +907,37 @@ def t_more_snapshots(u):
 @case('more_snapshots_c', 'More snapshots: in Snapshot mode, FS3 held then the lit footswitch tapped is 7..9; FS1 held and a tap, '
       'back')
 def t_more_snapshots_c(u):
-    def there(fs, unchanged):
-        foot_hold(u, 'fs3', settle=0.6)         # Snapshot BankSel on Hold: the footswitches select in 7..9
-        if not unchanged():
-            raise Fail('the camera icon changed when FS3 was held: a hold changes no snapshot')
-        foot_tap(u, fs, settle=0.6)
-
-    def back(fs):
-        foot_hold(u, 'fs1', settle=1.5)
-        foot_tap(u, fs, settle=0.6)
     sel = ('Hold', 'Tap')
     u.global_settings('Footswitches')
     was = u.dial(label_knob(u, 'BankSel'), 'Hold', sel)
     try:
-        snapshot_flips(u, there, back)
+        bank_c_flips(u)
     finally:
         u.global_settings('Footswitches')
         u.dial(label_knob(u, 'BankSel'), was, sel)
         u.home()
+
+
+def bank_c_flips(u):
+    """On Hold, in Snapshot mode: FS2 held and the lit footswitch tapped draws 4..6 in the camera icon; FS3 held and a tap then
+    draws a number unlike 4..6's and 1..3's, so a bank C taken for bank B fails; FS1 held and a tap, back to 1..3."""
+    def there(fs, unchanged):
+        foot_hold(u, 'fs2', settle=0.6)
+        foot_tap(u, fs, settle=0.6)
+        if not within_flip_wait(lambda: not unchanged()):
+            raise Fail(f'the camera icon did not change: {fs} did not select in 4..6 after FS2 was held')
+        b = u.pixels(CAMERA)
+        foot_hold(u, 'fs3', settle=0.6)         # Snapshot BankSel on Hold: the footswitches select in 7..9
+        if not np.array_equal(u.pixels(CAMERA), b):
+            raise Fail('the camera icon changed when FS3 was held: a hold changes no snapshot')
+        foot_tap(u, fs, settle=0.6)
+        if not within_flip_wait(lambda: not np.array_equal(u.pixels(CAMERA), b)):
+            raise Fail(f'the camera icon kept 4..6: {fs} did not select in 7..9 after FS3 was held')
+
+    def back(fs):
+        foot_hold(u, 'fs1', settle=1.5)
+        foot_tap(u, fs, settle=0.6)
+    snapshot_flips(u, there, back)
 
 
 @case('more_snapshots_tap', 'More snapshots, Snapshot BankSel on Tap: in Snapshot mode the lit footswitch again flips to 4..6 '

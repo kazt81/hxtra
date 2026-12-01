@@ -4,7 +4,7 @@ tap selects on its release, and they stay on that bank until a hold, a tap or a 
 is not the bank heard; the lit one with Reselect Snapshot set to go back goes back across the banks too. On Tap, pressing the lit
 snapshot footswitch again flips between 1-3 and 4-6. In 4-9 the snapshot icon at the top right and the footswitch labels show the
 number. The next and previous snapshot footswitches and MIDI CC 69 run through the banks a preset has, of those the footswitches
-reach: 1-9 on Hold, 1-6 on Tap (next on 3 goes to 4, next on 6 to 7, or to 1 without a bank C). MIDI CC 69's values 0..7 select
+reach: 1-9 on Hold, 1-6 on Tap (on Hold next on 3 goes to 4, next on 6 to 7, or to 1 without a bank C). MIDI CC 69's values 0..7 select
 snapshots 1..8 and 10 snapshot 9, from any bank, and on Hold 11, 12 and 13 point the footswitches at 1-3, 4-6 or 7-9. In 4-9 the
 preset list's Knob 2 shows the number and the CC 69 value that selects it, so they are renamed there as 1-3 are, and a cleared name is
 SNAPSHOT 4..9."""
@@ -13,8 +13,8 @@ from features import Setting
 
 FLAG = 'HX_MORE_SNAPSHOTS'
 MENU = 'Footswitches'
-# Hold: a 1 s hold of FS1 or FS2 picks the bank the snapshot footswitches select in, and a tap selects on its release; Tap: the lit
-# one again flips the bank, as before the setting (both in src/m4/more_snapshots.s)
+# Hold: a 1 s hold of FS1, FS2 or FS3 picks the bank the snapshot footswitches select in, and a tap selects on its release; Tap: the
+# lit one again flips between banks A and B, as before the setting (both in src/m4/more_snapshots.s)
 SETTINGS = (Setting('bank_switch', b'BankSel\nSnapshot', (b'Hold', b'Tap')),)
 
 SELECT = 0x28de2f90                 # (manager, index): recalls a snapshot; chained before, for the snapshot it leaves
@@ -45,7 +45,7 @@ HOME_PAINT_LIT, HOME_PAINT = 0x28d96e28, 0x28dc8d39            # the Home view's
 EVENT_CALL, SELECTED_BLOCK = 0x28dd1986, 0x28df0280
 # The footswitch tick (fspv-tick, class 3, in the key task), as registered: it lays the labels out after a move between the banks or a
 # click that moves the footswitches' bank, from any task (CC 69 and CC 49..51 come from the request task, where select's own layout
-# may run before the move is whole), after a hold away from Home, and after a preset load that takes Hold's footswitches off bank B
+# may run before the move is whole), after a hold away from Home, and after a preset load that takes Hold's footswitches back to bank A
 TICK_LIT, TICK = 0x28dd2944, 0x28dd1015
 # The Snapshot-mode label layout (0x28dc87cc's loop at 0x28dc89d4 and its coloured path at 0x28dc8c2c): its reads of the current
 # snapshot, and of snapshot k's colour (record +0x254), name (+0x255) and renamed flag (+0x24c)

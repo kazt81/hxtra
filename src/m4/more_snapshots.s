@@ -1263,7 +1263,7 @@ snaps_left:
     adr.w r0, snaps_data
     ldrb r1, [r0]
     ldrb r3, [r0, #SAVING]
-    orrs r1, r3                     @ bank B heard, while a serializer has bank A in the manager
+    orrs r1, r3                     @ bank B or C heard, while a serializer has bank A in the manager: byte 0 is 0 or SAVING then
     add.w r1, r1, r1, lsl #1
     add r1, r2
     strb r1, [r0, #PREV9]
