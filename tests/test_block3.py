@@ -176,7 +176,7 @@ def test_slots_build(tmp_path, flags):
     assert ('NAM A2 Lite' in stdout) == (slots != '0')
     assert hashlib.md5(out.read_bytes()).hexdigest() == SLOTS_BUILT_MD5[flags]
     got, want = entry2_of(out, flags)
-    assert got == want
+    assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: test_entry2_build names the number to update'
 
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
@@ -191,20 +191,24 @@ def test_entry2_has_every_features_bytes():
 
 def test_entry2_counts_usb_monitorings_rows_the_phones_block_takes_once():
     both = ['HX_USB_MONITOR', 'HX_PHONES_BLOCK']
-    assert block3.entry2(2, both) == block3.entry2(2, both[:1]) + block3.entry2(2, both[1:]) - block3.ENTRY2_BASE[2] - 88
+    assert block3.entry2(2, both) == (block3.entry2(2, both[:1]) + block3.entry2(2, both[1:]) - block3.ENTRY2_BASE[2]
+                                      - block3.ENTRY2_SHARED)
 
 
 def test_every_selection_that_fits_block3_fits_entry2():
     n, slots, flags = block3.entry2_worst()
     print(f'Entry 2: {block3.ENTRY2_MAX - n} of {block3.ENTRY2_MAX} bytes left ({slots} NAM slots, {" + ".join(flags)})')
-    assert n <= block3.ENTRY2_MAX
-    assert (block3.ENTRY2_MAX - n, slots, list(flags)) == (ENTRY2_LEFT, 2, EVERY)
+    assert n <= block3.ENTRY2_MAX, f'{" + ".join(flags)} beside {slots} NAM slots take {n} bytes of Entry 2\'s {block3.ENTRY2_MAX}'
+    assert block3.ENTRY2_MAX - n == ENTRY2_LEFT, \
+        f'update ENTRY2_LEFT in tests/test_block3.py and the Entry 2 row of docs/resource-limits.md to {block3.ENTRY2_MAX - n:,}'
+    assert (slots, list(flags)) == (2, EVERY)
 
 
 def test_resource_limits_states_entry2s_room():
     row = next(r for r in (ROOT / 'docs' / 'resource-limits.md').read_text().splitlines() if r.startswith('| Entry 2 partition'))
-    assert f'**{ENTRY2_LEFT:,} B**' in row
-    assert f'{block3.ENTRY2_MAX - block3.ENTRY2_BASE[3]:,} B' in row
+    assert f'**{ENTRY2_LEFT:,} B**' in row, f'the Entry 2 row of docs/resource-limits.md should read **{ENTRY2_LEFT:,} B**'
+    nam = block3.ENTRY2_MAX - block3.ENTRY2_BASE[3]
+    assert f'{nam:,} B' in row, f'the Entry 2 row of docs/resource-limits.md should give 3 NAM slots alone {nam:,} B'
 
 
 # each feature alone (with no NAM, the quickest build: its bytes are the same beside any slot count), and the worst case
@@ -217,4 +221,9 @@ def test_entry2_build(tmp_path, flags):
     _, out = build(tmp_path, flags)
     got, want = entry2_of(out, flags)
     print(f'Entry 2: {got} bytes, {block3.ENTRY2_MAX - got} left')
-    assert got == want
+    on = flags.split()[1:]
+    if len(on) == 1:
+        fix = f"block3.ENTRY2['{on[0]}'] to {got - block3.ENTRY2_BASE[0]}"
+    else:       # the single-feature builds checked each feature's bytes
+        fix = f'block3.ENTRY2_SHARED to {block3.ENTRY2_SHARED + want - got} (once every single-feature build passes)'
+    assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: update {fix}'

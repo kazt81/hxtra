@@ -34,5 +34,6 @@ def test_build(tmp_path, env):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "ALL OK" in r.stdout
     assert hashlib.md5(out.read_bytes()).hexdigest() == BUILT_MD5[env]
-    assert pa.l6ia.parse(pa.load_l6ia_from_any(str(out))[0])[2]["payload_len"] == block3.entry2(3, [])
+    e2 = pa.l6ia.parse(pa.load_l6ia_from_any(str(out))[0])[2]["payload_len"]
+    assert e2 == block3.entry2(3, []), f"update block3.ENTRY2_BASE[3] to {e2}"
 

@@ -41,6 +41,7 @@ ENTRY2_MAX = 0x80000
 ENTRY2_BASE = {3: 512260, 2: 512188, 1: 512164, 0: 490648}
 ENTRY2 = {'HX_CLICK': 908, 'HX_FX_GATE': 980, 'HX_GR': 3276, 'HX_USB_MONITOR': 1456, 'HX_GATE_SC': 1056, 'HX_MIDI_BLOCK': 236,
           'HX_PHONES_BLOCK': 1716}
+ENTRY2_SHARED = 88          # USB monitoring's registry rows the Phones block's wrappers take (2 x 44 bytes), counted once
 
 
 def nw(pm):
@@ -104,8 +105,8 @@ def fits(slots, flags):
 
 def entry2(slots, flags):
     """Entry 2's bytes in the build with `slots` NAM slots and the DSP features flags on."""
-    # the Phones block's wrappers take two of USB monitoring's registry rows (44 bytes each)
-    return ENTRY2_BASE[slots] + sum(ENTRY2[f] for f in flags) - 88 * ({'HX_USB_MONITOR', 'HX_PHONES_BLOCK'} <= set(flags))
+    shared = ENTRY2_SHARED * ({'HX_USB_MONITOR', 'HX_PHONES_BLOCK'} <= set(flags))
+    return ENTRY2_BASE[slots] + sum(ENTRY2[f] for f in flags) - shared
 
 
 def entry2_worst():
