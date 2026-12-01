@@ -219,7 +219,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 ### <img src="docs/assets/icons/midi-block.svg" width="28" height="28" align="top" alt=""> MIDI Block
 
-*New block: Modulation › MIDI. A DSP feature on the setup page*
+*New block: Modulation › MIDI. On the setup page: the DSP features' MIDI and Phones blocks box, off until ticked*
 
 Sends a MIDI message out of MIDI Out and USB when the block turns on or off (a footswitch, Bypass Assign, a snapshot) and when a preset loads with it. Your sound passes through unchanged.
 

@@ -6,8 +6,10 @@ All sends it on all 16 channels. The messages go out of MIDI Out and USB, as the
 preset each send their own.
 
 Twenty times a second, from the UI task's 100 Hz tick (class-3 events, seen before the key events' post), the module looks at the
-current preset's blocks; the sound passes the block unchanged. A checkbox in the web page's DSP features (WEB 'dsp': its kernel
-takes Block 3 room, tools/block3.py), ticked by default as the others are, and HX_MIDI_BLOCK for build.py."""
+current preset's blocks; the sound passes the block unchanged. Every block position is looked up when the preset changes and once
+a second; the looks between take only the positions a MIDI block held. On the web page it is the DSP features' "MIDI and Phones
+blocks" box (WEB 'dsp': its kernel takes Block 3 room, tools/block3.py), shared with the Phones block and off by default; for
+build.py, HX_MIDI_BLOCK."""
 FLAG = 'HX_MIDI_BLOCK'
 WEB = 'dsp'
 

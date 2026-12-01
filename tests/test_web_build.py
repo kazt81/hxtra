@@ -194,13 +194,16 @@ def test_page_lists_the_dsp_features_and_slot_counts():
     assert sorted([v for _, v in slots] + [0]) == sorted(block3.SLOTS)
 
 
+UNTICKED = {'HX_MIDI_BLOCK'}         # the MIDI and Phones blocks' box: ticked, with Phones the 2 NAM defaults wouldn't fit
+
+
 def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():
     # The default (issue #111): 2 NAM slots with the GR meter, the Metronome and the FX Loop gate
     import block3
     boxes, slots, nam = page_dsp()
     picked = slots[0][1]
     assert nam and slots[0][0] and not slots[1][0] and picked == 2
-    assert all(boxes.values())
+    assert {f for f, on in boxes.items() if not on} == UNTICKED
     assert block3.fits(picked, [f for f, on in boxes.items() if on])
 
 
