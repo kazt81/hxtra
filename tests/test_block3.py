@@ -140,10 +140,8 @@ SLOTS_BUILT_MD5 = {
 }
 
 
-@pytest.mark.firmware
-@pytest.mark.parametrize('flags', SLOTS_BUILT_MD5)
-def test_slots_build(tmp_path, flags):
-    import hashlib
+def build(tmp_path, flags):
+    """build.py's stdout and its .hxf with flags on ('VAR=value' ones set to their value) and no other HX_ variable."""
     import os
     import subprocess
     import sys
@@ -156,9 +154,67 @@ def test_slots_build(tmp_path, flags):
     r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
-    slots = flags.split()[0].split('=')[1]
-    assert f'NAM slots: {slots}\n' in r.stdout and 'ALL OK' in r.stdout and ' size 0x' in r.stdout
-    assert ('tools/sharc/nam_multi.py' in r.stdout) == (slots != '0')
-    assert ('NAM A2 Lite' in r.stdout) == (slots != '0')
-    assert hashlib.md5(out.read_bytes()).hexdigest() == SLOTS_BUILT_MD5[flags]
+    return r.stdout, out
 
+
+def entry2_of(hxf, flags):
+    """(Entry 2's bytes in the .hxf, block3.entry2's for the build flags describe)."""
+    import patch_amp as pa
+    ent = pa.l6ia.parse(pa.load_l6ia_from_any(str(hxf))[0])[2]
+    on = flags.split()
+    return ent['payload_len'], block3.entry2(int(on[0].split('=')[1]), [f for f in on[1:] if f in block3.ENTRY2])
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('flags', SLOTS_BUILT_MD5)
+def test_slots_build(tmp_path, flags):
+    import hashlib
+    stdout, out = build(tmp_path, flags)
+    slots = flags.split()[0].split('=')[1]
+    assert f'NAM slots: {slots}\n' in stdout and 'ALL OK' in stdout and ' size 0x' in stdout
+    assert ('tools/sharc/nam_multi.py' in stdout) == (slots != '0')
+    assert ('NAM A2 Lite' in stdout) == (slots != '0')
+    assert hashlib.md5(out.read_bytes()).hexdigest() == SLOTS_BUILT_MD5[flags]
+    got, want = entry2_of(out, flags)
+    assert got == want
+
+
+# ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
+
+ENTRY2_LEFT = 2560          # the worst case's room: a change that takes some of it changes this on purpose
+
+
+def test_entry2_has_every_features_bytes():
+    assert list(block3.ENTRY2) == EVERY and sorted(block3.ENTRY2_BASE) == sorted(block3.SLOTS)
+    assert all(n > 0 for n in block3.ENTRY2.values())
+
+
+def test_entry2_counts_usb_monitorings_rows_the_phones_block_takes_once():
+    both = ['HX_USB_MONITOR', 'HX_PHONES_BLOCK']
+    assert block3.entry2(2, both) == block3.entry2(2, both[:1]) + block3.entry2(2, both[1:]) - block3.ENTRY2_BASE[2] - 88
+
+
+def test_every_selection_that_fits_block3_fits_entry2():
+    n, slots, flags = block3.entry2_worst()
+    print(f'Entry 2: {block3.ENTRY2_MAX - n} of {block3.ENTRY2_MAX} bytes left ({slots} NAM slots, {" + ".join(flags)})')
+    assert n <= block3.ENTRY2_MAX
+    assert (block3.ENTRY2_MAX - n, slots, list(flags)) == (ENTRY2_LEFT, 2, EVERY)
+
+
+def test_resource_limits_states_entry2s_room():
+    row = next(r for r in (ROOT / 'docs' / 'resource-limits.md').read_text().splitlines() if r.startswith('| Entry 2 partition'))
+    assert f'**{ENTRY2_LEFT:,} B**' in row
+    assert f'{block3.ENTRY2_MAX - block3.ENTRY2_BASE[3]:,} B' in row
+
+
+# each feature alone (with no NAM, the quickest build: its bytes are the same beside any slot count), and the worst case
+ENTRY2_BUILDS = [f'HX_NAM_SLOTS=0 {f}' for f in EVERY] + [f'HX_NAM_SLOTS=2 {" ".join(EVERY)}']
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('flags', ENTRY2_BUILDS)
+def test_entry2_build(tmp_path, flags):
+    _, out = build(tmp_path, flags)
+    got, want = entry2_of(out, flags)
+    print(f'Entry 2: {got} bytes, {block3.ENTRY2_MAX - got} left')
+    assert got == want
