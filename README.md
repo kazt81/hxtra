@@ -228,6 +228,14 @@ Sends a MIDI message out of MIDI Out and USB when the block turns on or off (a f
 - **Num** (0 … 127): the CC or program number.
 - **On**, **Off** (0 … 127): the CC's value as the block turns on and off.
 
+### <img src="docs/assets/icons/phones-block.svg" width="28" height="28" align="top" alt=""> Phones Block
+
+*New block: Send/Return › Phones, and Global Settings › Ins/Outs › Phones Monitor. On the setup page: the DSP features' MIDI and Phones blocks box, off until ticked*
+
+- **Phones Monitor** (Main L/R, Send, HP Block): HP Block makes the phones play only what the Phones blocks send them, still through the Volume knob. Main L/R, the Send jacks and USB play as usual. Main L/R and Send are the stock choices.
+- **Level** (−60 … +6 dB): what the block sends to the phones. **Dry Thru** (−60 … +6 dB): what it passes on down the chain. −60 dB is off.
+- It works beside USB & Send Routing: both settings ride to the DSP in one word.
+
 ### <img src="docs/assets/icons/real-names.svg" width="28" height="28" align="top" alt=""> Real Block Names
 
 *No settings*
@@ -389,6 +397,7 @@ HXtra itself doesn't: it runs on the processor that drives the screen and footsw
 - **Noise Gate Input Sidechain**, on each Noise Gate block
 - **USB & Send Routing**, to move path A's output
 - **MIDI Block**, while the block is in a preset
+- **Phones Block**, while the block is in a preset, and on the phones' two gains while Phones Monitor is HP Block
 - **NAM A2 Lite** blocks, like any amp block
 
 If you hear crackling, leave those out on the setup page.
@@ -399,7 +408,7 @@ If you hear crackling, leave those out on the setup page.
 <td valign="top">
 
 ### <img src="docs/assets/icons/faq-choose.svg" width="28" height="28" align="top" alt=""> Can I choose which features I get?
-Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (3, 2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain and the MIDI block. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
+Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (3, 2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, and the MIDI and Phones blocks (one box). They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
 
 &nbsp;
 

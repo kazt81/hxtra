@@ -204,7 +204,25 @@ def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():
     picked = slots[0][1]
     assert nam and slots[0][0] and not slots[1][0] and picked == 2
     assert {f for f, on in boxes.items() if not on} == UNTICKED
-    assert block3.fits(picked, [f for f, on in boxes.items() if on])
+    assert block3.fits(picked, m4cache.with_riders([f for f, on in boxes.items() if on]))
+
+
+def test_worker_builds_a_boxs_riders_with_it():
+    # a feature with WEB_WITH (the Phones block) has no box: the worker adds it after the box's cost (which counts it) is checked
+    assert '(dsp.with || {})[f]' in WORKER
+    assert WORKER.index('(dsp.with || {})[f]') < WORKER.index('setFeatures(p, flags, slots);\n  post(')
+
+
+def test_every_language_has_the_dsp_boxes_strings():
+    # web/index.html: each translation keeps every feat.* key of EN, and none takes another box's text (the Phones title once
+    # replaced the MIDI box's in 9 languages)
+    page = (ROOT / "web/index.html").read_text()
+    en = json.loads(re.search(r"\nvar EN = (\{\n.*?\n\});", page, re.S).group(1))
+    langs = json.loads(re.search(r"\nvar LANGS = (\{\n.*?\n\});", page, re.S).group(1))
+    keys = sorted(k for k in en if k.startswith("feat."))
+    for code, strings in langs.items():
+        assert sorted(k for k in strings if k.startswith("feat.")) == keys, code
+        assert len({strings[k] for k in keys}) == len(keys), f"{code}: two boxes share a string"
 
 
 def test_download_is_named_by_the_release():
@@ -246,9 +264,9 @@ def test_site_root_keeps_the_anchor():
 def page_combo(slots, leave_out=()):
     """The flags of the page's combination with every feature and DSP feature that fits but leave_out, at slots NAM slots."""
     dsp = [f for f in m4cache.web_dsp() if f not in leave_out]
-    while not block3.fits(slots, dsp):
+    while not block3.fits(slots, m4cache.with_riders(dsp)):
         dsp.pop(0)
-    return m4cache.web_flags() + dsp + [m4cache.slots_flag(slots)]
+    return m4cache.web_flags() + m4cache.with_riders(dsp) + [m4cache.slots_flag(slots)]
 
 
 # the default selection, then one of each kind the v1.2.0 cache lacked a module for (issue #163)
