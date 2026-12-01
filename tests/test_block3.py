@@ -120,7 +120,8 @@ def test_slots_set_is_checked():
 
 
 def test_features_are_the_web_pages_dsp_features():
-    assert sorted(EVERY) == sorted(m4cache.web_dsp())
+    # each a box of its own, or built with one (WEB_WITH: the Phones block with the MIDI block's)
+    assert sorted(EVERY) == sorted(m4cache.with_riders(m4cache.web_dsp()))
 
 
 def test_build_py_kernel_takes_the_slot_count():

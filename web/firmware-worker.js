@@ -74,11 +74,14 @@ var SOURCES = [
   "tools/features/bpm.py",
   "tools/features/breathing_line.py",
   "tools/features/dsp_meter.py",
+  "tools/features/exp_display.py",
+  "tools/features/footswitch_view.py",
   "tools/features/fx_gate.py",
   "tools/features/gate_sidechain.py",
   "tools/features/gr.py",
   "tools/features/label_color.py",
   "tools/features/long_press.py",
+  "tools/features/looper.py",
   "tools/features/metronome.py",
   "tools/features/midi_block.py",
   "tools/features/more_snapshots.py",
@@ -105,12 +108,16 @@ var SOURCES = [
   "src/m4/bpm.s",
   "src/m4/breathing_line.s",
   "src/m4/dsp_meter.s",
+  "src/m4/exp_display.s",
+  "src/m4/footswitch_view.s",
   "src/m4/gr_meter.s",
   "src/m4/label_color.s",
   "src/m4/long_press.s",
+  "src/m4/looper.s",
   "src/m4/metronome.s",
   "src/m4/midi_block.s",
   "src/m4/more_snapshots.s",
+  "src/m4/page_mode_xl.s",
   "src/m4/phones_block.s",
   "src/m4/preset_color.s",
   "src/m4/preset_keys.s",
@@ -223,6 +230,7 @@ async function build(stock, flags, slots) {
   if (cache && need > dsp.room[slots]) {
     throw new Error("The DSP features take " + need + " words; " + slots + " NAM slots leave " + dsp.room[slots] + ".");
   }
+  flags = flags.reduce(function (a, f) { return a.concat([f], (dsp.with || {})[f] || []); }, []);   // a box's riders (WEB_WITH)
   setFeatures(p, flags, slots);
   post({ type: "log", text: "features: " + (flags.join(" ") || "none") + "\nNAM slots: " + slots + "\n" });
 

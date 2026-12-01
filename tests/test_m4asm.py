@@ -61,6 +61,14 @@ back:
 
 
 @CLANG
+@pytest.mark.parametrize('enabled', [0, 1])
+def test_conditional_adrs_are_checked_only_when_assembled(tmp_path, enabled):
+    src = module(tmp_path, f'.if {enabled}\nf:\n    adr.w r0, target\n.endif\n    bx lr\ntarget:\n    .space 4\n')
+    code, symbols = m4asm.assemble_module(src)
+    assert bool(code) and ('f' in symbols) is bool(enabled)
+
+
+@CLANG
 def test_an_adr_in_a_macro_is_refused(tmp_path):
     src = module(tmp_path, '.macro M\n    adr r0, x\n.endm\nx:\n    M\n')
     with pytest.raises(SystemExit, match='inside a .macro'):
@@ -74,13 +82,14 @@ def test_marks_go_before_each_adr_after_any_label():
 
 
 def test_hx_clang_names_the_clang(tmp_path, monkeypatch):
-    clang = tmp_path / 'my-clang'
+    name = 'my-clang.exe' if os.name == 'nt' else 'my-clang'    # shutil.which on Windows takes only a PATHEXT extension
+    clang = tmp_path / name
     clang.write_text('#!/bin/sh\n')
     clang.chmod(0o755)
     monkeypatch.setenv('HX_CLANG', str(clang))
     assert m4asm.find_clang() == str(clang)
     monkeypatch.setenv('PATH', str(tmp_path))
-    monkeypatch.setenv('HX_CLANG', 'my-clang')
+    monkeypatch.setenv('HX_CLANG', name)
     assert m4asm.find_clang() == str(clang)
 
 

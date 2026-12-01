@@ -44,7 +44,8 @@ def test_cached_module(tmp_path, monkeypatch):
 
 def test_web_flags_are_every_feature():
     assert set(m4cache.web_flags()) == {"HX_TUNER", "HX_BPM", "HX_DSP_METER", "HX_BREATHING_LINE", "HX_LONG_PRESS",
-                                        "HX_MORE_SNAPSHOTS", "HX_TAP_COLOR", "HX_PRESET_COLOR", "HX_CC_TAP", "HX_LABEL_COLOR"}
+                                        "HX_MORE_SNAPSHOTS", "HX_TAP_COLOR", "HX_PRESET_COLOR", "HX_CC_TAP", "HX_LABEL_COLOR",
+                                        "HX_LOOPER", "HX_EXP_DISPLAY", "HX_FOOTSWITCH_VIEW"}
 
 
 def test_web_options_are_the_opt_in_features():
@@ -52,7 +53,17 @@ def test_web_options_are_the_opt_in_features():
 
 
 def test_web_dsp_are_the_features_sharing_block_3():
-    assert m4cache.web_dsp() == ["HX_GR", "HX_FX_GATE", "HX_GATE_SC", "HX_CLICK", "HX_MIDI_BLOCK", "HX_USB_MONITOR", "HX_PHONES_BLOCK"]
+    assert m4cache.web_dsp() == ["HX_GR", "HX_FX_GATE", "HX_GATE_SC", "HX_CLICK", "HX_MIDI_BLOCK", "HX_USB_MONITOR"]
+
+
+def test_the_phones_block_rides_on_the_midi_box():
+    """No box of its own (WEB_WITH): every combination with the MIDI block has it, and the box's cost counts both."""
+    import block3
+    assert m4cache.web_with() == {"HX_MIDI_BLOCK": ["HX_PHONES_BLOCK"]}
+    assert m4cache.box_cost("HX_MIDI_BLOCK") == block3.cost("HX_MIDI_BLOCK") + block3.cost("HX_PHONES_BLOCK")
+    every = m4cache.combos()
+    assert all(("HX_MIDI_BLOCK" in c) == ("HX_PHONES_BLOCK" in c) for c in every)
+    assert all(block3.fits(int(m4cache.flag_env(c)[block3.VAR]), [f for f in c if f in dict(block3.FEATURES)]) for c in every)
 
 
 def test_make_pins_every_combination_that_fits(monkeypatch):
@@ -78,7 +89,7 @@ def test_make_pins_every_combination_that_fits(monkeypatch):
     cache = m4cache.make("stock.hxf", "v1")
     assert cache["features"] == ["HX_B", "HX_A"] and cache["options"] == ["HX_X"]
     assert cache["dsp"] == {"features": ["HX_D", "HX_E"], "slots": [2, 0], "room": {"2": 50, "0": 100},
-                            "cost": {"HX_D": 30, "HX_E": 40}}
+                            "cost": {"HX_D": 30, "HX_E": 40}, "with": {}}
     want = sorted(m4cache.combo_key(["HX_A", "HX_B", f"HX_NAM_SLOTS={s}"] + d + o) for s in (2, 0)
                   for d in ([], ["HX_D"], ["HX_E"], ["HX_D", "HX_E"]) if not (s == 2 and len(d) == 2) for o in ([], ["HX_X"]))
     assert sorted(cache["md5"]["HX_Stomp"]) == want

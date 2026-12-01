@@ -9,12 +9,13 @@ HP Block; src/m4/phones_block.s keeps the stock setting in step (HP Block sets i
 USB Input Trim (USB In 1/2 Trim, I/O setting 0x99), in the code word USB monitoring's mode rides in too: K = U + 5 * H. In a build
 with USB monitoring (ORDER after it), src/m4/usb_monitor.s sends the whole word after each send of path A's destination, which it
 owns, and this module asks it to send again at a turn (its um_resend); alone, this module chains that send and sends K = 5 * H.
-A checkbox in the web page's DSP features (WEB 'dsp': its DSP code takes Block 3 room, tools/block3.py) and HX_PHONES_BLOCK for
-build.py."""
+On the web page it comes with the MIDI block, in the DSP features' "MIDI and Phones blocks" box (WEB 'dsp': its DSP code takes
+Block 3 room, tools/block3.py; WEB_WITH: no box of its own, off by default); for build.py, HX_PHONES_BLOCK."""
 from features import Setting
 
 FLAG = 'HX_PHONES_BLOCK'
 WEB = 'dsp'
+WEB_WITH = 'HX_MIDI_BLOCK'          # the page builds it with the MIDI block's box
 ORDER = 110                         # after usb_monitor, whose um_resend it calls
 MENU = 'Ins/Outs'
 REPLACES = 0x9e                     # Phones Monitor (phonesSelect): HP Block is Main L/R there

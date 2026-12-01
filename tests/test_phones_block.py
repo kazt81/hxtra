@@ -108,6 +108,7 @@ def ph(m4emu):
 
 def test_feature_setting():
     assert pb.MENU == 'Ins/Outs' and pb.REPLACES == PHONES_ID
+    assert pb.WEB == 'dsp' and pb.WEB_WITH == 'HX_MIDI_BLOCK', 'on the page, in the MIDI block\'s box'
     assert pb.SETTINGS[0].values == (b'Main L/R', b'Send', b'HP Block')
     assert not getattr(pb, 'CONFLICTS', ()), 'builds beside USB monitoring'
     assert pb.ORDER > getattr(__import__('features.usb_monitor').usb_monitor, 'ORDER', 100), 'after usb_monitor: it calls um_resend'
@@ -209,8 +210,8 @@ def test_firmware(usb):
 
 PHONES_BUILT_MD5 = {
     'HX_PHONES_BLOCK': '2f3e4e6975d8ed250624893607e1eb54',
-    'HX_PHONES_BLOCK HX_USB_MONITOR': '4ae31e70e49fb5cef9f1ff2ea3cc32fb',
-    'HX_PHONES_BLOCK HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=2': '97f02f46d11633051b343b74bb681f21',  # the page's default
+    'HX_PHONES_BLOCK HX_USB_MONITOR': 'da8691f099f806ebd45db353286078cc',
+    'HX_PHONES_BLOCK HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=2': '9c0920c2d1c9aefd435b51248b666254',  # every DSP option
 }
 
 

@@ -154,6 +154,61 @@ def test_several_blocks_each_send(m4emu):
     assert u.ticks() == [(CC, 1, 1, 127), (CC, 1, 2, 0)]
 
 
+RESCAN = 20                         # midi_block.s: a full look once a second, at 20 looks a second
+
+
+def looked_at(u, looks=1):
+    """The block positions looked up over looks looks."""
+    u.m.log.clear()
+    u.ticks(5 * looks)
+    return [regs[1] for regs in u.m.calls(BLOCK)]
+
+
+def test_a_preset_without_a_midi_block_costs_no_lookups_between_full_looks(m4emu):
+    u = Unit(m4emu)
+    u.blocks[1] = [181, True, knobs()]
+    assert looked_at(u) == list(range(40)), 'the first look takes every position'
+    assert looked_at(u, RESCAN - 1) == [], 'then nothing until the next full look'
+    assert looked_at(u) == list(range(40))
+
+
+def test_between_full_looks_only_the_midi_blocks_are_looked_at(m4emu):
+    u = Unit(m4emu)
+    u.blocks[3] = [mb.MIDI_PID, True, knobs()]
+    u.blocks[7] = [181, True, knobs()]
+    looked_at(u)
+    assert looked_at(u, 3) == [3, 3, 3]
+    u.blocks[3][1] = False
+    assert u.ticks() == [(CC, 1, 20, 0)], 'a turn still sends at the next look'
+
+
+def test_a_block_added_sends_within_a_second(m4emu):
+    u = Unit(m4emu)
+    looked_at(u)
+    u.blocks[12] = [mb.MIDI_PID, True, knobs(number=9)]
+    assert u.ticks(5 * (RESCAN - 1)) == []
+    assert u.ticks() == [(CC, 1, 9, 127)], 'found by the next full look'
+
+
+def test_a_block_removed_is_no_longer_looked_at(m4emu):
+    u = Unit(m4emu)
+    u.blocks[4] = [mb.MIDI_PID, True, knobs()]
+    looked_at(u)
+    del u.blocks[4]
+    assert looked_at(u) == [4]
+    assert looked_at(u) == []
+
+
+def test_a_new_preset_looks_everywhere_at_once(m4emu):
+    u = Unit(m4emu)
+    u.blocks[4] = [mb.MIDI_PID, True, knobs()]
+    looked_at(u)
+    del u.blocks[4]
+    u.blocks[30] = [mb.MIDI_PID, True, knobs(number=5)]
+    u.preset(b'02A', b'Lead')
+    assert u.ticks() == [(CC, 1, 5, 127)], 'the next look, not a second later'
+
+
 def test_preset_id_matches_the_model():
     assert mb.MIDI_PID == patch_midi.PRESET_ID
 
@@ -171,8 +226,8 @@ def test_firmware():
 
 
 MIDI_BUILT_MD5 = {
-    'HX_MIDI_BLOCK': 'd869d90dfbf2d4309cc2b62aabdc392c',
-    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': '32093903958cd8e7624f23266556b374',  # beside every DSP option
+    'HX_MIDI_BLOCK': '90af7dd5eb0e826879708adfa060206e',
+    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': 'a816c8b73ba1d0d874b798a48abf350c',  # beside every DSP option
 }
 
 
