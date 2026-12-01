@@ -181,7 +181,7 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 2560          # the worst case's room: a change that takes some of it changes this on purpose
+ENTRY2_LEFT = 2548          # the worst case's room: a change that takes some of it changes this on purpose
 
 
 def test_entry2_has_every_features_bytes():
