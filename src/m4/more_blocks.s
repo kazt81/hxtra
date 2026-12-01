@@ -98,6 +98,7 @@
 .equ EDIT_SLOTS, 0x4a4              @ the Edit view top half's eight slot widgets, 0x24 each
 .equ IMG, 0x24
 .equ NODE, 0x28
+.equ NODE_DIRTY, 0x24               @ a widget is erased and drawn only while its node's byte is 1
 .equ SLOT_X0, 41                    @ column k at x 41 + 34k
 .equ SLOT_DX, 34
 .equ ROW_A_Y, 0xb5                  @ with a split; 0xa5 without
@@ -144,6 +145,9 @@
 .equ HOME_MERGE_ALT, 0x5c0
 .equ HOME_OUTPUT_ICON, 0x4dc        @ at (0xf8, 0x93)
 .equ HOME_OUTPUT_X, 0xf8
+.equ DSP_MODEL, 0x28449e78          @ the DSP model's pointer, as dsp_meter reads it
+.equ CURSOR_PICTURE, 0x67           @ every state of an empty slot's picture
+.equ METER_NO_BLOCKS, 1             @ dsp_meter's read_settings: Edit Blocks Off
 .equ Z_HIDDEN, 24                   @ in a desc: after the three places (x, top, w, h)
 .equ Z_ROW_B, 32                    @ row B's line: its offset in the view, x, top, w, h
 .equ Z_OUTPUT, 42                   @ the Output's picture: its offset, x, y
@@ -915,15 +919,93 @@ mb_rows_erase:                      @ before the Edit view top half's paint 0x28
     b paint_lines
 
 .thumb_func
-mb_rows_draw:                       @ after it: ours drawn over stock's
-    push {r0, lr}
+mb_rows_draw:                       @ after it: ours drawn over stock's, every paint: stock's erase of a widget it moves or hides
+    push {r4, lr}                   @ can blank ours, which would stay blank while nothing marks them dirty
+    mov r4, r0
+    adr r0, row_nodes
+    movs r1, #8
+    bl mark_dirty
+    adr r0, z_nodes
+    movs r1, #3
+    bl mark_dirty
+    mov r0, r4
     ldr r3, =IMG_DRAW
     adr r1, row_widgets
     bl paint_rows
-    pop {r0, lr}
+    mov r0, r4
     ldr r3, =RECT_DRAW
     adr r1, z_lines
-    b paint_lines
+    bl paint_lines
+    mov r0, r4
+    bl row_numbers
+    pop {r4, pc}
+
+row_numbers:                        @ (fb): dsp_meter's numbers on the row-A blocks ours show, as it draws them on stock's slots
+    push {r4-r8, lr}                @ (it draws only those: each column's row-B block when there is one); nothing without it
+    sub sp, #32                     @ the eight columns' costs, -1 for none
+    ldr r3, =DSP_NUMBER
+    cmp r3, #0
+    beq 9f
+    mov r4, r0                      @ its number() takes the framebuffer in r4, its cost_of() the DSP model in r7
+    ldr r7, =DSP_MODEL
+    ldr r7, [r7]
+    cmp r7, #0
+    beq 9f
+    mov r0, sp
+    movs r1, #0xff
+    movs r2, #32
+    ldr r3, =MEMSET
+    blx r3
+    movs r0, #0
+    ldr r3, =MODEL_LOCK             @ as dsp_meter costs its blocks: under the model's lock, not the widget lock
+    blx r3
+    adr r5, row_widgets
+    ldr r6, =SLOT_MODEL
+    movs r8, #0
+1:  ldrb r0, [r5, #0x1d]            @ shown
+    cbz r0, 2f
+    ldr r0, [r5]
+    cmp r0, #CURSOR_PICTURE
+    beq 2f
+    add r0, r6, r8
+    ldrb r0, [r0, #SLOT_CAT_B]      @ ours shows row A's block only under a row-B one
+    cbz r0, 2f
+    mov r0, r8                      @ row A's block record
+    ldr r3, =DSP_COST
+    blx r3
+    str.w r0, [sp, r8, lsl #2]
+2:  adds r5, #IMG
+    adds r8, #1
+    cmp r8, #8
+    blo 1b
+    movs r0, #0
+    ldr r3, =MODEL_UNLOCK
+    blx r3
+    ldr r3, =DSP_SETTINGS
+    blx r3
+    tst r0, #METER_NO_BLOCKS
+    bne 9f
+    ldr r3, =W_LOCK
+    blx r3
+    adr r5, row_widgets
+    movs r8, #0
+3:  ldr.w r1, [sp, r8, lsl #2]
+    cmp r1, #0
+    blt 4f
+    adds r1, #50                    @ per cent, rounded as dsp_meter shows them
+    movs r2, #100
+    udiv r1, r1, r2
+    mov r0, r5
+    ldr r3, =DSP_NUMBER
+    blx r3
+4:  adds r5, #IMG
+    adds r8, #1
+    cmp r8, #8
+    blo 3b
+    ldr r3, =W_UNLOCK
+    blx r3
+9:  add sp, #32
+    pop {r4-r8, pc}
 
 paint_lines:                        @ (fb, three rectangles with their ready word before them, -, the widget call)
     push {r4-r7, lr}
@@ -961,10 +1043,17 @@ mb_home_erase:                      @ before the top view's paint 0x28dca358 (fb
 9:  bx lr
 
 .thumb_func
-mb_home_draw:
+mb_home_draw:                       @ ours drawn every paint of the slots, as the Edit view's
     ldrb r2, [r1, #9]
     cbnz r2, 9f
     push {r0, lr}
+    adr r0, home_nodes
+    movs r1, #8
+    bl mark_dirty
+    adr r0, home_z_nodes
+    movs r1, #3
+    bl mark_dirty
+    ldr r0, [sp]
     ldr r3, =IMG_DRAW
     adr r1, home_widgets
     bl paint_rows
@@ -973,6 +1062,14 @@ mb_home_draw:
     adr r1, home_z_lines
     b paint_lines
 9:  bx lr
+
+mark_dirty:                         @ (nodes, count): each node's dirty byte set, so its widget is drawn again
+    movs r2, #1
+1:  strb.w r2, [r0, #NODE_DIRTY]
+    adds r0, #NODE
+    subs r1, #1
+    bne 1b
+    bx lr
 
 paint_rows:                         @ (fb, eight widgets with their ready word before them, -, the widget call)
     push {r4-r7, lr}

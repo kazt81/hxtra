@@ -1010,3 +1010,80 @@ def test_the_home_views_chain_is_painted_with_its_slots(patched, which, hidden):
         assert calls == []
     else:
         assert calls == ['lock'] + [(fb, fb, m['home_z_lines'] + 0x1c * k) for k in range(3)] + ['unlock']
+
+
+DSP_BASE = 0x28f50000                   # a stand-in dsp_meter: number() at +0, cost_of() at +0x10, read_settings() at +0x20
+
+
+@pytest.fixture(scope='module')
+def with_dsp(stock):
+    p = pm.Patch(stock, [more_blocks], {})
+    p.owner = 'more_blocks'
+    p.modules[more_blocks.DSP_METER] = pm.Module(DSP_BASE, {'number': 0, 'cost_of': 0x10, 'read_settings': 0x20})
+    more_blocks.apply(p)
+    p.finish_chains()
+    return p.entry0(), p.modules[more_blocks.MODULE]
+
+
+def numbers(built, columns, flags=0, model=0x28f60000):
+    """columns: {k: (shown, picture, row B's category)} for our widget k; returns the numbers drawn and the calls."""
+    e0, m = built
+    emu = fresh(e0, m)
+    emu.uc.mem_write(MODEL, b'\0' * 0xa0)
+    emu.w32(0x28449e78, model)
+    emu.w32(m['rows_ready'], 0)
+    emu.w32(m['z_ready'], 0)
+    for k, (shown, pic, cb) in columns.items():
+        w = m['row_widgets'] + 0x24 * k
+        emu.w32(w, pic)
+        emu.w8(w + 0x1d, shown)
+        emu.w8(MODEL + 0x3f + k, cb)
+    calls = []
+    emu.stub(DSP_BASE, lambda e: calls.append(('number', e.reg('r0'), e.reg('r1'), e.reg('r4'))))
+    emu.stub(DSP_BASE + 0x10, lambda e: (calls.append(('cost', e.reg('r0'), e.reg('r7'))),
+                                         e.setreg('r0', 1000 * (e.reg('r0') + 1) + 49)))
+    emu.stub(DSP_BASE + 0x20, lambda e: (calls.append('settings'), e.setreg('r0', flags), e.setreg('r1', 0)))
+    emu.stub(0x28e07844, lambda e: calls.append(('model_lock', e.reg('r0'))))
+    emu.stub(0x28e0785c, lambda e: calls.append(('model_unlock', e.reg('r0'))))
+    emu.stub(0x28e24970, lambda e: calls.append('lock'))
+    emu.stub(0x28e24ae8, lambda e: calls.append('unlock'))
+    fb = 0x28d1ce98
+    emu.call(m['mb_rows_draw'], fb, EDIT_TOP)
+    return calls, fb, m
+
+
+def test_the_row_a_blocks_get_dsp_meters_numbers(with_dsp):
+    cols = {0: (1, 0x21, 7), 1: (1, 0x67, 0), 2: (0, 0x21, 7), 3: (1, 0x21, 0), 5: (1, 0x30, 4)}
+    calls, fb, m = numbers(with_dsp, cols)
+    w = [m['row_widgets'] + 0x24 * k for k in range(8)]
+    assert calls == [('model_lock', 0), ('cost', 0, 0x28f60000), ('cost', 5, 0x28f60000), ('model_unlock', 0), 'settings',
+                     'lock', ('number', w[0], 10, fb), ('number', w[5], 60, fb), 'unlock'], \
+        'shown row-A blocks only (not the cursor, a hidden widget, or with row B empty), costed under the model lock'
+
+
+def test_the_numbers_follow_dsp_meters_settings(with_dsp):
+    calls, _, _ = numbers(with_dsp, {0: (1, 0x21, 7)}, flags=1)
+    assert 'lock' not in calls and not any(c[0] == 'number' for c in calls if isinstance(c, tuple)), 'Edit Blocks Off'
+    calls, _, _ = numbers(with_dsp, {0: (1, 0x21, 7)}, model=0)
+    assert calls == [], 'no DSP model yet'
+
+
+def test_no_numbers_without_the_dsp_meter(patched):
+    calls, _, _ = numbers(patched, {0: (1, 0x21, 7)})
+    assert calls == []
+
+
+@pytest.mark.parametrize('home', [False, True])
+def test_every_draw_draws_ours_again(patched, home):
+    """Stock's erase of a widget it moves or hides can blank ours: each draw marks all of ours dirty first."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    nodes = [(m['home_nodes' if home else 'row_nodes'], 8), (m['home_z_nodes' if home else 'z_nodes'], 3)]
+    for base, n in nodes:
+        for k in range(n):
+            emu.w8(base + 0x28 * k + 0x24, 0)
+    emu.w8(TOP_VIEW + 9, 0)
+    for fn in (0x28e24970, 0x28e24ae8, W['draw'], R['draw']):
+        emu.stub(fn, lambda e: None)
+    emu.call(m['mb_home_draw' if home else 'mb_rows_draw'], 0x28d1ce98, TOP_VIEW if home else EDIT_TOP)
+    assert all(emu.r8(base + 0x28 * k + 0x24) == 1 for base, n in nodes for k in range(n))
