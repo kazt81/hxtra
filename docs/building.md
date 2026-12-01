@@ -54,7 +54,7 @@ To add features, set their switches (the [features page](https://wisemandenny.gi
 | [Metronome](https://wisemandenny.github.io/hxtra/web/features.html#metronome) | `HX_CLICK=1` |
 | [USB & Send Routing](https://wisemandenny.github.io/hxtra/web/features.html#usb-monitoring) | `HX_USB_MONITOR=1` |
 | [Compressor Gain Reduction Meter](https://wisemandenny.github.io/hxtra/web/features.html#gr-meter) | `HX_GR=1` |
-| Hold Sustain block (experimental) | `HX_HOLD_SUSTAIN=1` |
+| [Hold Sustain](https://wisemandenny.github.io/hxtra/web/features.html#hold-sustain) | `HX_HOLD_SUSTAIN=1` |
 | [NAM A2 Lite](https://wisemandenny.github.io/hxtra/web/features.html#nam-a2-lite) | `HX_NAM_SLOTS=3`, `2`, `1`, `0` (off); unset, the most that fit |
 | [Boot screen](#boot-screen) | `--splash`, `--splash-text` |
 
