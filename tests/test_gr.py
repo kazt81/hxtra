@@ -30,15 +30,17 @@ def u2f(u):
 
 CORE, CTRL, FRAME = 0x90100, 0x90300, 0xa0000           # the stand-in core and control function; one frame, the whole scan
 IN1, OUT, IN3, PMW = 0x7000, 0x7100, 0x7200, 0x7300     # the core's buffers (I1, I2, I3) and pm words (I8)
-SCALE = 0.25                                            # the stand-in core: I2 = I1 * SCALE
+SCALE = 0.25                                            # the stand-in core: I2 = I1 * SCALE * its state word 10, as 0x8d342 scales
 
 
-def probe(span=256):
-    """(sim, symbol lookup) of frame_probe.asm, with a stand-in core and control function and the scan over `span` words from FRAME."""
+def probe(span=256, image=None):
+    """(sim, symbol lookup) of frame_probe.asm, with a stand-in core and control function and the scan over `span` words from FRAME;
+    with the stock Entry 2 `image` (visa_dis.Image), the stock cores' own code instead of the stand-in core."""
     src = pc.dsp_asm(0xe4850, 0xc4ef8)
-    for k, v in (('ORIG', CORE), ('ORIG_2719', CORE), ('ORIG_CTRL_271A', CTRL), ('ORIG_CTRL_2719', CTRL),
-                 ('ORIG_CTRL_2710', CTRL), ('SCAN_A', FRAME), ('SCAN_B', FRAME + span), ('SCAN_C', FRAME + span),
-                 ('SCAN_D', FRAME + span)):
+    cores = (('ORIG', CORE), ('ORIG_2719', CORE)) if image is None else ()
+    for k, v in cores + (('ORIG_CTRL_271A', CTRL), ('ORIG_CTRL_2719', CTRL),
+                         ('ORIG_CTRL_2710', CTRL), ('SCAN_A', FRAME), ('SCAN_B', FRAME + span), ('SCAN_C', FRAME + span),
+                         ('SCAN_D', FRAME + span)):
         src, n = re.subn(r'(\.equ %s,\s*)0x[0-9a-fA-F]+' % k, r'\g<1>%#x' % v, src)
         assert n == 1, k
     ret = 'fc_ret:\n    I12 = DM(M7, I6);\n    JUMP (M14, I12) (DB);\n    NOP;\n    RFRAME;'
@@ -52,6 +54,8 @@ FAKE_CORE:
     I4 = I1;
     I5 = I2;
     R2 = {f2u(SCALE):#x};
+    F3 = DM(10, I0);
+    F2 = F2 * F3;
     LCNTR = 16, DO fk UNTIL LCE;
       F0 = DM(I4, 1);
       F0 = F0 * F2;
@@ -64,6 +68,9 @@ fk:   DM(I5, 1) = F0;
 """
     secs, syms = sasm.assemble(src, 'frame_probe_test')
     s = ssim.Sim()
+    if image is not None:
+        s.pm.update(image.pm)
+        s.dm.update(image.dm)
     s.load(secs)
     s.wr(FRAME, 0xFACEF00D)
     s.wr(FRAME + 255, 0xD00FECAF)
@@ -79,8 +86,9 @@ def ctrl(s, sym, entry, state, pid, value):
     assert s.u[3] == 0x1234
 
 
-def block(s, sym, entry, state, peak, gain=1.0):
-    """One block of 16 samples peaking at `peak` through the wrapped core."""
+def block(s, sym, entry, state, peak, gain=1.0, out_gain=1.0):
+    """One block of 16 samples peaking at `peak` through the wrapped core; out_gain is its state word 10 (pid 6 as a gain)."""
+    s.wr(state + 10, f2u(out_gain))
     for k in range(16):
         s.wr(IN1 + k, f2u(peak * (-1) ** k * (1 - k / 32)))
         s.wr(IN3 + k, f2u(peak))
@@ -219,6 +227,27 @@ def test_probe_red_squeeze_meter_takes_la_release_without_any():
     assert u2f(s.rd(FRAME + 251)) == pytest.approx(rel ** 1024, rel=1e-3)
 
 
+@pytest.mark.parametrize('entry', ['ENTRY_2710', 'ENTRY_2719'])
+def test_probe_core_output_gain_is_no_reduction(entry):
+    """Issue #184: the shared code scales its output by state word 10, pid 6 in dB (Red Squeeze -10 dB); the meter showed it as
+    10 dB of reduction at any level. The window's input peak takes the same gain, so only the core's own reduction is left."""
+    s, sym = probe()
+    knobs(s, sym, entry.replace('ENTRY', 'CTRL'), 0x96000, 0, 0, 20)
+    for _ in range(64):
+        block(s, sym, entry, 0x96000, 0.5, out_gain=10 ** (-10 / 20))
+    assert u2f(s.rd(FRAME + 217)) / u2f(s.rd(FRAME + 216)) == pytest.approx(SCALE)
+
+
+def test_probe_deluxe_ignores_state_word_10():
+    """The Deluxe core's reading is its gain alone, whatever its state word 10 holds."""
+    s, sym = probe()
+    knobs(s, sym, 'CTRL_271A', 0x96000, 0, 0, 20)
+    for _ in range(64):
+        block(s, sym, 'ENTRY_271A', 0x96000, 0.5, gain=0.25, out_gain=10 ** (-10 / 20))
+    assert u2f(s.rd(FRAME + 216)) == pytest.approx(4.0, rel=1 / 64)
+    assert u2f(s.rd(FRAME + 217)) == 1.0
+
+
 def test_probe_writes_only_the_words_the_m4_reads():
     """Frame words 200, 216..218, 250 and 251 (src/m4/gr_meter.s's); the rest of the tail is left as it was."""
     s, sym = probe()
@@ -336,6 +365,69 @@ def test_wraps_call_the_stock_code_the_wrapper_calls():
     assert dict(pc.WRAPS) == {0x271a: syms['ORIG'], 0x2719: syms['ORIG_2719'], 0x2710: syms['ORIG_2719']}
     assert {prim for _, prim in pc.COMP_MODELS} == set(dict(pc.WRAPS))
 
+
+# ---- the stock 0x2710 core behind the wrapper, on the stock firmware
+
+STATE, STACK = 0x7400, 0x7800                           # the core's state (I0), free of stock data; the C stack (I7)
+
+
+def core_state(init):
+    """State words 0..16 of a 0x2710 core as the stock init and control functions (0x60cf8e, VISA, which ssim does not run) leave
+    them after the blob's init values: the control function takes pids 1..9 only."""
+    lin = lambda v: 10 ** (v / 20) if v > -119 else 0.0     # noqa: E731
+    coef = lambda ms: math.exp(-1 / (96 * ms))               # noqa: E731
+    w = {0: -18.0, 1: 0.001, 5: coef(5), 6: coef(5), 7: coef(1000), 8: coef(1000), 9: coef(10), 10: 1.0, 12: 1.0, 13: 1.0,
+         15: coef(20)}
+    for pid, v in init.items():
+        if pid == 1:
+            w[0] = v
+        elif pid in (2, 3, 7):
+            w[{2: 5, 3: 7, 7: 9}[pid]] = coef(v)
+        elif pid == 4:
+            w[1] = max(0.001, lin(v))
+        elif pid == 5:
+            w[11] = lin(v)
+        elif pid == 6:
+            w[10] = lin(v)
+        elif pid == 8:
+            w[2] = 1 - v
+        elif pid == 9:
+            w[3], w[4] = v / 2, 1 / (2 * v) if v > 0 else 2 * v
+    return [f2u(w.get(k, 0.0)) for k in range(16)] + [300]
+
+
+@pytest.fixture(scope='module')
+def stock_code():
+    """(the stock Entry 2 as visa_dis.Image, the stock models as pmap.Firmware)."""
+    import pmap
+    import visa_dis
+    stock_l6ia()
+    return visa_dis.load(), pmap.Firmware(os.environ['HX_STOMP_HXF'])
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('model', [m for m, prim in pc.COMP_MODELS if prim == 0x2710])
+def test_stock_0x2710_core_reads_no_reduction_below_threshold(model, stock_code):
+    """Issue #184: the Red Squeeze's core has init pid 6 = -10 dB, its output gain, and the meter read it as 10 dB of reduction
+    from -75 dBFS up. The stock core with each model's init values, a -60 dBFS 220 Hz sine on both inputs: no reduction."""
+    import pmap
+    image, fw = stock_code
+    init = next(c['init'] for c in pmap.model_report(fw, pa.find_model(fw.e3, model))['chain'] if c['type'] == '0x2710')
+    s, sym = probe(image=image)
+    for k, v in enumerate(core_state(init)):
+        s.wr(STATE + k, v)
+    s.wr(PMW, f2u(1.0))
+    s.wr(PMW + 1, f2u(1.0))
+    knobs(s, sym, 'CTRL_2710', STATE, 0, 0, 20)
+    ctrl(s, sym, 'CTRL_2710', STATE, 103, 1)
+    for b in range(128):
+        for k in range(16):
+            x = f2u(10 ** (-60 / 20) * math.sin(2 * math.pi * 220 * (16 * b + k) / 48000))
+            s.wr(IN1 + k, x)
+            s.wr(IN1 + 16 + k, x)                         # the core reads its second input 16 words on, from B1
+        s.u[0x10], s.u[0x11], s.u[0x12], s.u[0x18], s.u[0x41], s.u[0x17] = STATE, IN1, IN1, PMW, IN1, STACK
+        s.call(sym('ENTRY_2710'))
+    assert u2f(s.rd(FRAME + 217)) / u2f(s.rd(FRAME + 216)) == pytest.approx(1.0, abs=0.012)   # within 0.1 dB
 
 # ---- the compressor knobs, on the stock firmware
 
