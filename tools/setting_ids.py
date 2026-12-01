@@ -74,6 +74,13 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xe3, 107, 4, 4, 'dsp_meter.blocks', "past 0xd1's bits, which units may hold the removed DSP Display in"),
     (0xe4, 107, 8, 4, 'dsp_meter.total', ''),
     (0xe5, 107, 12, 4, 'dsp_meter.browser', ''),
+    (0xe6, 114, 0, 2, 'more_snapshots.bank_switch', ''),
+    (0xf0, 105, 4, 2, 'tuner.notes', ''),
+    (0xe7, 115, 0, 2, 'looper.stop_play', ''),
+    (0xe8, 115, 2, 2, 'looper.dbl_press', ''),
+    (0xe9, 113, 8, 4, 'exp_display.left', "past Preset LED Color's bits 0..7"),
+    (0xea, 113, 12, 4, 'exp_display.right', ''),
+    (0xeb, 112, 2, 2, 'phones_block.monitor', 'container 112 bits 2..3, beside usb_monitor.path_a (bits 0..1)'),
 )
 
 

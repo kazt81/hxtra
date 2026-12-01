@@ -2,7 +2,8 @@
 """hx_devtest.py - an automated test of each HXtra feature on the HX Stomp, pressing its controls over USB and reading its screen.
 
 It tests the build already running on the unit and never boots, flashes or restarts it. Boot a build with the features to test and
-HX_SCREEN_MIRROR=1 HX_USB_INPUT=1 (hxboot), close HX Edit, put the unit on its Home screen in Stomp footswitch mode, then:
+HX_SCREEN_MIRROR=1 HX_USB_INPUT=1 (hxboot), close HX Edit, put the unit on its Home screen (the run puts it in Stomp footswitch
+mode, and back in the mode it found at the end), then:
 
   hx_devtest.py                     # every case
   hx_devtest.py --only bpm,tuner    # by case name
@@ -10,10 +11,12 @@ HX_SCREEN_MIRROR=1 HX_USB_INPUT=1 (hxboot), close HX Edit, put the unit on its H
   hx_devtest.py --record devtest    # also records the run (build/recordings/devtest.mov, as hx_mirror.py view --record)
 
 Each case starts and ends on the Home screen and puts back every setting it changes; nothing is saved to the unit. A failed case
-saves the screen as build/devtest/<case>.png, and the run its results as build/devtest/report.json. Exit status 0 when nothing
-failed. macOS only: the screen is read with Vision (tools/mac/ocr_mac.swift, built into build/ocr_mac on first use).
+saves the screen as it was when the check failed as build/devtest/<case>.png, and the run its results as
+build/devtest/report.json. Exit status 0 when nothing failed. macOS only: the screen is read with Vision (tools/mac/ocr_mac.swift,
+built into build/ocr_mac on first use).
 """
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -35,10 +38,26 @@ OUT = os.path.join(ROOT, 'build', 'devtest')
 SCALE = 2                           # Vision reads the screen's small fonts better at twice its size
 SETTLE = 0.4                        # after a control, for the UI to redraw
 LOOKALIKE = str.maketrans('АВСЕНКМОРТХаеорсху®#', 'ABCEHKMOPTXaeopcxy  ')   # Vision's Cyrillic reads of Latin capitals
+DIGITS = str.maketrans('ЧчЗзбОо', '4433600')      # Vision's Cyrillic reads of the DSP meter's small digits
+TAP = re.compile(r'^(tap[/|il1]?(tuner)?|tuner)$')    # the TAP/TUNER label's lines, not a block or preset named Tape
+TAP_LABELS = (0, 130, 320, 60)      # Home's footswitch labels
+TAP_LED = re.compile(r'tapled(color)?$')            # Tap LED Color's label, its lines read apart or as one
+MODE_WAIT = 1.0                     # for the TAP label after a footswitch mode change
+FS_COLUMNS, FS_ROWS = (54, 162, 270), (113, 197)       # Footswitch View's tiles' middles
+METER = (262, 2, 58, 22)            # the Edit view's Small DSP total, right-aligned at x 316
+BOLD = 3                            # the model browser's selected line has 4 px strokes, the others 2 px
+NAMES = (40, 280)                   # the browser's names: right of the icons, left of the arrow and the scroll bar
+FLIP_WAIT = 2.0                     # for the camera icon after a snapshot footswitch: a bank flip may draw late
 
 
 class Fail(AssertionError):
-    pass
+    """A failed check, with the screen as it was when raised (screen), before the case's clean-up moves on."""
+    session = None                  # run()'s
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        last = Fail.session.last if Fail.session else None
+        self.screen = None if last is None else last.copy()
 
 
 class Skip(Exception):
@@ -51,10 +70,10 @@ def norm(text):
 
 
 class Line:
-    """A line of text on the screen: its box in screen pixels (x, y, w, h) from the top left."""
+    """A line of text on the screen: its box in screen pixels (x, y, w, h) from the top left, and its words as Lines."""
 
-    def __init__(self, text, box):
-        self.text, self.box = text, box
+    def __init__(self, text, box, words=()):
+        self.text, self.box, self.words = text, box, list(words)
         self.x, self.y, self.w, self.h = box
 
     @property
@@ -67,8 +86,26 @@ class Line:
 
 def lines_of(found):
     """Lines from ocr_mac's reply, in screen pixels."""
-    return [Line(x['text'], (x['box'][0] * hm.W, x['box'][1] * hm.H, x['box'][2] * hm.W, x['box'][3] * hm.H))
-            for x in found['lines']]
+    def px(b):
+        return b[0] * hm.W, b[1] * hm.H, b[2] * hm.W, b[3] * hm.H
+    return [Line(x['text'], px(x['box']), [Line(w['text'], px(w['box'])) for w in x.get('words', ())]) for x in found['lines']]
+
+
+def columns(lines):
+    """lines split at the knobs' three columns by their words' own boxes: Vision may read neighbouring knobs' values or labels as
+    one line (Stomp 9 Stomp 10), whose centre is under the wrong knob."""
+    out = []
+    for ln in lines:
+        by = {}
+        for w in ln.words or [ln]:
+            by.setdefault(knob_under(w.cx), []).append(w)
+        if len(by) == 1:
+            out.append(ln)
+            continue
+        for ws in by.values():
+            x, y = min(w.x for w in ws), min(w.y for w in ws)
+            out.append(Line(' '.join(w.text for w in ws), (x, y, max(w.x + w.w for w in ws) - x, max(w.y + w.h for w in ws) - y), ws))
+    return out
 
 
 class Unit:
@@ -103,11 +140,14 @@ class Unit:
         self.ocr.stdin.flush()
         return lines_of(json.loads(self.ocr.stdout.readline()))
 
-    def zoom(self, region, scale=6, pad=12):
-        """The text in region (x, y, w, h), read enlarged on a black margin: Vision misses a lone character at the screen's size."""
+    def zoom(self, region, scale=6, pad=12, invert=False):
+        """The text in region (x, y, w, h), read enlarged on a black margin, or dark on light with invert: Vision misses a lone
+        character at the screen's size."""
         x, y, w, h = region
         img = np.zeros((h + 2 * pad, w + 2 * pad, 3), np.uint8)
         img[pad:pad + h, pad:pad + w] = self.frame()[y:y + h, x:x + w]
+        if invert:
+            img = 255 - img
         path = os.path.join(OUT, 'zoom.png')
         with open(path, 'wb') as f:
             f.write(hm.png(img, scale))
@@ -171,11 +211,21 @@ class Unit:
 
     # -- where the UI is
 
-    def at_home(self, lines=None):
-        """The Home screen: the preset number large at the top, the Menu's panel not over the bottom half."""
-        lines = self.read() if lines is None else lines
+    def at_home(self, lines=None, img=None):
+        """The Home screen: the preset number large at the top, the Menu's panel not over the bottom half, and not Footswitch View's
+        screen, which shows the preset number too."""
+        img = self.frame() if img is None else img
+        lines = self.read(img) if lines is None else lines
         big = any(re.fullmatch(r'\d{3}', norm(ln.text)) and ln.h > 24 and ln.y < 40 for ln in lines)
-        return big and not self.find('menu', (0, 120, 160, 30), lines)
+        return big and not self.find('menu', (0, 120, 160, 30), lines) and not self.footswitches(img)
+
+    def footswitches(self, img=None):
+        """Footswitch View's screen: two rows of three filled tiles (screen y 74..153 and 158..237, x 2, 110, 218, 104 wide) on
+        black, so the 4-pixel gaps between them are black from top to bottom and every tile's middle is not."""
+        img = self.frame() if img is None else img
+        gaps = [self.pixels((x, 76, 2, 160), img) for x in (107, 215)] + [self.pixels((4, 154, 312, 3), img)]
+        middles = [self.pixels((x - 2, y - 2, 4, 4), img) for y in FS_ROWS for x in FS_COLUMNS]
+        return all(g.max() < 24 for g in gaps) and all(m.max() >= 24 for m in middles)
 
     def home(self):
         """Back to the Home screen from the Edit view, the Menu, Global Settings or the tuner."""
@@ -223,17 +273,17 @@ class Unit:
         """The value shown above knob 1..3's label, as text."""
         x0 = (knob - 1) * hm.W // 3
         lines = self.read()
-        vals = [ln for ln in lines if x0 <= ln.cx < x0 + hm.W / 3 and 150 <= ln.y + ln.h / 2 <= 185]
+        vals = [ln for ln in columns(lines) if x0 <= ln.cx < x0 + hm.W / 3 and 150 <= ln.y + ln.h / 2 <= 185]
         text = vals[0].text if vals else self.zoom((x0, 150, hm.W // 3, 36))
         if not text:
             raise Fail(f'no value above knob {knob}; the screen shows {lines}')
         return text
 
-    def dial(self, knob, want, values, steps=40):
+    def dial(self, knob, want, values, steps=None):
         """Turns knob 1..3 a click at a time until its value reads want, values being the setting's values in order; returns the
         value it had."""
         before = self.value(knob)
-        for _ in range(steps):
+        for _ in range(steps or 4 * len(values) + 4):      # a value may take 4 knob counts (Tap LED Color does)
             now = self.value(knob)
             if norm(now) == norm(want):
                 return before
@@ -246,18 +296,28 @@ class Unit:
 
     # -- blocks and the model browser (knob code 4: its press opens the browser; a turn there changes the block at once)
 
-    def cursor(self):
-        """The model browser's selected line: it is drawn bold, so its box has the most lit pixels."""
-        img = self.frame()
-        rows = [ln for ln in self.read(img) if 40 <= ln.y <= 230 and ln.w > 10]
-
-        def ink(ln):
-            x, y, w, h = (max(0, int(v)) for v in ln.box)
-            px = img[y:y + h, x:x + w]
-            return (px.max(axis=2) > 100).mean() if px.size else 0
-        if not rows:
-            raise Fail('no list on the screen')
-        return max(rows, key=ink)
+    def cursor(self, tries=3):
+        """The model browser's selected line: the row drawn bold, told by its strokes' width, not its ink (a short bold Mono has
+        less ink than a long Metronome), and its text as Vision reads the screen, or that row alone enlarged. Read again while
+        the frame shows no one bold row."""
+        for _ in range(tries):
+            img = self.frame()
+            rows = name_rows(img)
+            if not rows:
+                raise Fail('no list on the screen')
+            bold = [r for r in rows if stroke(img, r) >= BOLD]
+            if len(bold) != 1:
+                continue
+            _, y, _, h = bold[0].box
+            # Vision may read a row's icon as a line of its own, left of the names
+            got = [ln for ln in self.read(img) if y <= ln.y + ln.h / 2 <= y + h and NAMES[0] <= ln.cx < NAMES[1]]
+            if got:
+                return got[0]
+            # Vision drops a short name on the whole screen (IR) but reads it alone
+            text = self.zoom((NAMES[0], max(0, y - 2), NAMES[1] - NAMES[0], h + 4))
+            if text:
+                return Line(text, bold[0].box)
+        raise Fail(f'no one bold line in the model browser; it shows {self.read(img)}')
 
     def browse(self, *path):
         """In the model browser, down to each name in path in turn and into it; the last one is the model, chosen."""
@@ -280,6 +340,37 @@ class Unit:
             self.turn('knob4', 1, settle=0.4)
         raise Fail('no empty block in this preset')
 
+    def tap_shown(self):
+        """A TAP/TUNER footswitch label on Home: Stomp mode, or Scroll, which also taps."""
+        try:
+            self.see(TAP, TAP_LABELS, timeout=MODE_WAIT)
+            return True
+        except Fail:
+            return False
+
+    def stomp_mode(self):
+        """Home in Stomp footswitch mode, told by its TAP label: PAGE◀ and PAGE▶ step Stomp, Scroll, Preset, Snapshot round, so
+        PAGE◀ takes Stomp to Snapshot, which has none, and Scroll to Stomp, and Stomp is the first with one PAGE▶ from a mode
+        without. Returns the PAGE▶ steps from the mode it was in to Stomp, 0..3."""
+        self.home()
+        if self.tap_shown():
+            self.press('page_left', settle=0.6)
+            if self.tap_shown():
+                return 3
+            self.press('page_right', settle=0.6)
+            return 0
+        for n in range(1, 5):
+            self.press('page_right', settle=0.6)
+            if n < 4 and self.tap_shown():
+                return n
+        raise Fail('no TAP/TUNER footswitch label in any footswitch mode, so none can be told as Stomp mode')
+
+    def restore_mode(self, steps):
+        """Back to the footswitch mode stomp_mode found, steps PAGE▶ steps short of Stomp."""
+        self.stomp_mode()
+        for _ in range(-steps % 4):
+            self.press('page_right', settle=0.6)
+
     def saved(self):
         """(setlist, preset) of the preset loaded if it has no unsaved changes, else None."""
         cur = self.s.ctl.current()
@@ -301,9 +392,29 @@ class Unit:
 
 def named(text, name):
     """A browser line is name: whole, so Amp is not Amp+Cab, after the icon's bullet and the model's DSP share as Vision reads
-    them ('• ', '00: ')."""
+    them ('• ', '00: '), and Volume/Pan's bars icon ('ull •', 'ull1 ', 'ııl| •')."""
     t, n = norm(text), norm(name)
-    return t.endswith(n) and len(t) - len(n) <= 4 and not any(c.isalpha() for c in t[:len(t) - len(n)])
+    return t.endswith(n) and len(t) - len(n) <= 5 and all(not c.isalpha() or c in 'uliı' for c in t[:len(t) - len(n)])
+
+
+def name_rows(img):
+    """The model browser's rows below its title, as Lines with no text: each band of lit pixels in the names' columns."""
+    lit = img[40:, NAMES[0]:NAMES[1]].max(axis=2) > 100
+    ys = np.nonzero(lit.any(axis=1))[0]
+    out = []
+    for band in np.split(ys, np.nonzero(np.diff(ys) > 3)[0] + 1) if ys.size else ():
+        xs = np.nonzero(lit[band[0]:band[-1] + 1].any(axis=0))[0]
+        out.append(Line('', (NAMES[0] + xs[0], 40 + band[0], xs[-1] - xs[0] + 1, band[-1] - band[0] + 1)))
+    return out
+
+
+def stroke(img, ln):
+    """The width of ln's strokes in img: the median run of lit pixels across its box's rows."""
+    x, y, w, h = (max(0, int(v)) for v in ln.box)
+    lit = np.pad(img[y:y + h, x:x + w].max(axis=2) > 100, ((0, 0), (1, 1))).astype(np.int8)
+    edges = np.diff(lit, axis=1)
+    runs = np.nonzero(edges == -1)[1] - np.nonzero(edges == 1)[1]
+    return float(np.median(runs)) if runs.size else 0.0
 
 
 def knob_under(x):
@@ -325,7 +436,7 @@ def case(name, what):
 
 def tap_footswitch(u):
     """The footswitch whose Home label is TAP/TUNER."""
-    ln = u.see('tap', (0, 130, 320, 60), what='a TAP/TUNER footswitch label (Stomp footswitch mode)')
+    ln = u.see(TAP, TAP_LABELS, what='a TAP/TUNER footswitch label (Stomp footswitch mode)')
     return f'fs{int(ln.cx // (hm.W / 3)) + 1}'
 
 
@@ -340,6 +451,18 @@ def t_harness(u):
     if u.at_home():
         raise Fail('VIEW did not leave the Home screen')
     u.home()
+
+
+@case('footswitch_view', 'Footswitch View: VIEW goes Home -> Edit -> the Footswitches screen -> Home')
+def t_footswitch_view(u):
+    u.home()
+    u.press('view', settle=0.6)                 # Edit
+    u.press('view', settle=0.8)
+    if not u.footswitches():
+        raise Fail(f'no Footswitches screen after VIEW in the Edit view; it shows {u.read()}')
+    u.press('view', settle=0.8)
+    if not u.at_home():
+        raise Fail(f'VIEW on the Footswitches screen did not go Home; it shows {u.read()}')
 
 
 def taps(u, fs, bpm, n=4):
@@ -392,10 +515,9 @@ def t_tap_color(u):
     k = int(tap_footswitch(u)[2]) - 1
     if k > 2:
         raise Skip('TAP is on FS4/FS5, which have no ring')
-    colours = ('Red', 'DkOrange', 'LtOrange', 'Yellow', 'Green', 'Teal', 'Blue', 'Violet', 'Pink', 'White', 'Rainbow', 'Random')
+    colours = tap_colours()
     u.global_settings('Displays')
-    u.page_to('Tap LED')
-    was = u.dial(3, 'Green', colours)
+    was = u.dial(label_knob(u, TAP_LED), 'Green', colours)
     try:
         u.home()
         end = time.monotonic() + 3
@@ -409,8 +531,7 @@ def t_tap_color(u):
             u.s.wait(0.1)
     finally:
         u.global_settings('Displays')
-        u.page_to('Tap LED')
-        u.dial(3, was, colours)
+        u.dial(label_knob(u, TAP_LED), was, colours)
         u.home()
 
 
@@ -439,12 +560,28 @@ def t_breathing_line(u):
         u.home()
 
 
+def meter_total(text):
+    """The n of the DSP total's n/75 in text as Vision reads the small font (Ч5/'75 for 45/75, 0,'75 for 0/75), or None: Cyrillic
+    lookalikes as digits, stray marks dropped, the slash read as a comma or a bar, and n no more than 75."""
+    m = re.search(r'(\d{1,2})[/,|\\]75(?!\d)', re.sub(r'[\s\'`‘’".:;]', '', text.translate(DIGITS)))
+    return int(m.group(1)) if m and int(m.group(1)) <= 75 else None
+
+
 @case('dsp_meter', 'DSP usage display: the Edit view shows the blocks\' total out of 75 at the top right')
 def t_dsp_meter(u):
     u.home()
     u.press('view', settle=0.6)
     try:
-        u.see(re.compile(r'\d+/75'), what='n/75 in the Edit view')     # Vision reads it on the title's line
+        for _ in range(3):
+            texts = [ln.text for ln in u.read()]        # Vision reads it on the title's line
+            for scale in (2, 3):                        # dark on light: Vision reads 22/75 in the small font as zer15
+                if not any(meter_total(t) is not None for t in texts):
+                    texts.append(u.zoom(METER, scale, invert=True))
+            if not any(meter_total(t) is not None for t in texts):
+                texts.append(u.zoom(METER))
+            if any(meter_total(t) is not None for t in texts):
+                return
+        raise Fail(f'no n/75 in the Edit view; it reads {texts}')
     finally:
         u.home()
 
@@ -475,7 +612,7 @@ def t_real_names(u):
         raise Skip(f'no renamed model in this preset (titles {sorted(set(titles))})')
 
 
-@case('tuner', 'Tuner settings: the tuner\'s third page has Activate and Lock')
+@case('tuner', 'Tuner settings: the tuner\'s third page has Activate, Lock and Notes')
 def t_tuner(u):
     u.home()
     u.hold(tap_footswitch(u), 1.3, settle=0.8)
@@ -486,6 +623,7 @@ def t_tuner(u):
             u.press('page_right')
         u.see('activate', what='the tuner page with Activate')
         u.see('lock')
+        u.see('notes')
     finally:
         u.home()
 
@@ -514,17 +652,63 @@ def foot_hold(u, fs, seconds=1.5, look=None, settle=SETTLE):
     u.s.wait(settle)
 
 
+def foot_tap(u, fs, settle=SETTLE):
+    """fs tapped as a foot taps it, its touch sensor with the press and let go with the release (hx_input.press sends no touch)."""
+    i = u.input
+    i.send(hx_input.key(fs, hx_input.PRESS, 'touch'), hx_input.key(fs, hx_input.PRESS))
+    u.s.wait(hx_input.CLICK_S)
+    i.send(hx_input.key(fs, hx_input.RELEASE), hx_input.key(fs, hx_input.RELEASED), hx_input.key(fs, hx_input.RELEASE, 'touch'))
+    u.s.wait(settle)
+
+
 def label_knob(u, label, steps=6):
-    """Pages a Global Settings section to the knob labelled label, matched on the label's last line so a value that reads the same
-    (FS1 Hold's FS6) is not it; returns the knob's number."""
-    want = re.compile(re.escape(norm(label)) + '$')
+    """Pages a Global Settings section to the knob labelled label (a string, or a compiled pattern matched on the normalised line),
+    matched on the label's last line so a value that reads the same (FS1 Hold's FS6) is not it; returns the knob's number."""
+    want = label if isinstance(label, re.Pattern) else re.compile(re.escape(norm(label)) + '$')
     for direction in ('page_right', 'page_left'):
         for _ in range(steps):
-            ln = u.find(want, (0, 186, 320, 54))
+            ln = u.find(want, (0, 186, 320, 54), columns(u.read()))
             if ln:
                 return int(knob_under(ln.cx)[4])
             u.press(direction)
     raise Fail(f'no knob labelled {label!r}')
+
+
+def tap_colours():
+    from features import tap_color
+    return tuple(v.decode() for v in tap_color.SETTINGS[0].values)
+
+
+@contextlib.contextmanager
+def steady_tap(u):
+    """Tap LED Color on Red for the with block when it is Rainbow or Random, which change the TAP ring's colour each beat, and back
+    after; a build without it has the stock ring."""
+    u.global_settings('Displays')
+    try:
+        knob = label_knob(u, TAP_LED)
+    except Fail:
+        knob = None
+    colours = tap_colours()
+    was = u.value(knob) if knob else None
+    was = was if was and norm(was) in ('rainbow', 'random') else None
+    try:
+        if was:
+            u.dial(knob, 'Red', colours)
+        u.home()
+        yield
+    finally:
+        if was:
+            u.global_settings('Displays')
+            u.dial(label_knob(u, TAP_LED), was, colours)
+            u.home()
+
+
+def steadied(fn):
+    """A case run with the TAP ring on one colour (steady_tap), for a case that compares the rings."""
+    def run(u):
+        with steady_tap(u):
+            fn(u)
+    return run
 
 
 def own_value(u, knob):
@@ -545,6 +729,11 @@ def step_to(u, knob, want, way, steps=16):
     raise Fail(f'knob {knob} did not reach {want!r}; it reads {own_value(u, knob)!r}')
 
 
+def other_rings(u, tap):
+    """The rings now but TAP's (its index, or None), which blinks with the tempo whatever its colour."""
+    return [r for k, r in enumerate(u.leds()) if k != tap]
+
+
 def until_home(u, timeout=3.0):
     end = time.monotonic() + timeout
     while not u.at_home():
@@ -554,12 +743,14 @@ def until_home(u, timeout=3.0):
 
 @case('global_eq', 'Long press GlobalEQ: a hold opens Global EQ with no "Assign block to FS?" and any footswitch press goes Home, '
                    'toggling nothing; a touch alone still asks')
+@steadied
 def t_global_eq(u):
     from features import long_press
     holds = [v.decode() for v in long_press.VALUES]
     u.home()
-    tap = u.find('tap', (0, 130, 320, 60))      # a hold of TAP opens the tuner, so the case holds another footswitch
-    fs = next(f'fs{k}' for k in (1, 2, 3) if not tap or k != int(tap.cx // (hm.W / 3)) + 1)
+    tap = u.find(TAP, TAP_LABELS)               # a hold of TAP opens the tuner, so the case holds another footswitch
+    tap = int(tap.cx // (hm.W / 3)) if tap else None
+    fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
     u.global_settings('Footswitches')
     knob = label_knob(u, f'FS{fs[2]} Hold')
     hold_was = u.dial(knob, 'FS6', holds)
@@ -569,13 +760,13 @@ def t_global_eq(u):
         step_to(u, fn, 'GlobalEQ', 1)
         for leave in ('fs1', 'fs2', 'fs3'):
             u.home()
-            rings = u.leds()
+            rings = other_rings(u, tap)
             foot_hold(u, fs)
             u.see('global eq', what=f'Global EQ after a hold of {fs}')
             u.press(leave, settle=0.6)
             until_home(u)
-            if u.leds() != rings:
-                raise Fail(f'leaving Global EQ with {leave} changed the rings: {rings} -> {u.leds()}')
+            if other_rings(u, tap) != rings:
+                raise Fail(f'leaving Global EQ with {leave} changed the rings: {rings} -> {other_rings(u, tap)}')
         u.press('view', settle=0.6)
         i = u.input
         for _ in range(8):                      # the stock prompt is only for a block a footswitch can take: not Input or Output
@@ -620,6 +811,7 @@ def t_global_eq(u):
 
 @case('preset_color', 'Preset LED Color: in Preset footswitch mode the current preset\'s ring takes the colour picked in '
       'Displays, and follows a change made there')
+@steadied
 def t_preset_color(u):
     colours = ('Red', 'DkOrange', 'LtOrange', 'Yellow', 'Green', 'Teal', 'Blue', 'Violet', 'Pink', 'White')
     green = lambda c, mode: mode == 1 and (c >> 8 & 0xff) > 2 * max(c & 0xff, c >> 16)
@@ -655,8 +847,9 @@ def t_preset_color(u):
             u.press('page_right', settle=0.6)
 
 
-@case('more_snapshots', 'More snapshots: in Snapshot mode the lit footswitch again flips to snapshots 4..6 and back')
-def t_more_snapshots(u):
+def snapshot_flips(u, there, back):
+    """In Snapshot footswitch mode, with fs the lit footswitch and unchanged() true while the camera icon's number is as it was:
+    there(fs, unchanged) must change the number, then back(fs) must bring it back."""
     u.home()
     u.press('page_left', settle=0.6)            # the footswitch mode, from Stomp to Snapshot
     try:
@@ -666,24 +859,71 @@ def t_more_snapshots(u):
         fs = f'fs{lit[0] + 1}'
         camera = (262, 0, 58, 40)               # the snapshot's number in the camera icon, which Vision does not read
         a = u.pixels(camera)
-        u.press(fs, settle=0.6)
-        if np.array_equal(u.pixels(camera), a):
-            raise Fail(f'the camera icon did not change when the lit {fs} was pressed again')
-        u.press(fs, settle=0.6)
-        if not np.array_equal(u.pixels(camera), a):
-            raise Fail(f'pressing {fs} once more did not bring snapshots 1..3 back')
+
+        def unchanged():
+            return np.array_equal(u.pixels(camera), a)
+
+        def until(same):
+            """Whether the camera icon's number becomes (same) or leaves (not same) what it was within FLIP_WAIT."""
+            end = time.monotonic() + FLIP_WAIT
+            while unchanged() != same:
+                if time.monotonic() > end:
+                    return False
+            return True
+        there(fs, unchanged)
+        if not until(False):
+            raise Fail(f'the camera icon did not change: {fs} did not select in snapshots 4..6')
+        back(fs)
+        if not until(True):
+            raise Fail(f'{fs} did not bring snapshots 1..3 back')
     finally:
         u.press('page_right', settle=0.6)
         u.home()
 
 
-@case('metronome', 'Metronome: Looper > Metronome > Metronome adds the block, Time 1/4, Level -14.0 dB, Accent Off')
+@case('more_snapshots', 'More snapshots: in Snapshot mode, FS2 held then the lit footswitch tapped is 4..6; FS1 held and a tap, back')
+def t_more_snapshots(u):
+    def there(fs, unchanged):
+        foot_hold(u, 'fs2', settle=0.6)         # Snapshot BankSel on Hold: the footswitches select in 4..6
+        if not unchanged():
+            raise Fail('the camera icon changed when FS2 was held: a hold changes no snapshot')
+        foot_tap(u, fs, settle=0.6)
+
+    def back(fs):
+        foot_hold(u, 'fs1', settle=1.5)         # in 4..6: the footswitches stay on 1..3 until the tap, not just after the hold
+        foot_tap(u, fs, settle=0.6)
+    sel = ('Hold', 'Tap')
+    u.global_settings('Footswitches')
+    was = u.dial(label_knob(u, 'BankSel'), 'Hold', sel)
+    try:
+        snapshot_flips(u, there, back)
+    finally:
+        u.global_settings('Footswitches')
+        u.dial(label_knob(u, 'BankSel'), was, sel)
+        u.home()
+
+
+@case('more_snapshots_tap', 'More snapshots, Snapshot BankSel on Tap: in Snapshot mode the lit footswitch again flips to 4..6 '
+      'and back')
+def t_more_snapshots_tap(u):
+    sel = ('Hold', 'Tap')
+    u.global_settings('Footswitches')
+    was = u.dial(label_knob(u, 'BankSel'), 'Tap', sel)
+    try:
+        snapshot_flips(u, lambda fs, unchanged: foot_tap(u, fs, settle=0.6), lambda fs: foot_tap(u, fs, settle=0.6))
+    finally:
+        u.global_settings('Footswitches')
+        u.dial(label_knob(u, 'BankSel'), was, sel)
+        u.home()
+
+
+@case('metronome', 'Metronome: Volume/Pan > Metronome > Metronome adds the block, Time 1/4, Level -14.0 dB, Accent Off')
 def t_metronome(u):
     at = u.preset()
     try:
         u.empty_slot()
         u.press('knob5', settle=0.8)
-        u.browse('Looper', 'Metronome', 'Metronome')
+        u.browse('Volume/Pan', 'Metronome', 'Metronome')
         u.see('metronome', (0, 115, 320, 30), what='the Metronome block in the Edit view')
         for knob, want in ((1, '1/4'), (2, '-14.0dB'), (3, 'Off')):
             if norm(u.value(knob)) != norm(want):
@@ -715,7 +955,7 @@ def t_metronome_bypass(u):
     try:
         u.empty_slot()
         u.press('knob5', settle=0.8)
-        u.browse('Looper', 'Metronome', 'Metronome')
+        u.browse('Volume/Pan', 'Metronome', 'Metronome')
         u.see('metronome', (0, 115, 320, 30), what='the Metronome block in the Edit view')
         u.both_pages()
         u.see('menu', (0, 120, 160, 30), what='the Menu')
@@ -807,33 +1047,50 @@ def t_gr(u):
 def run(names=None, record=None, stop=False):
     results = []
     with hm.Session(window=False, record=record, render=False) as s:
+        Fail.session = s
         u = Unit(s)
         s.wait(0.5)
         u.start = u.saved()
-        for name, what, fn in CASES:
-            if names and name not in names:
-                continue
-            t0 = time.monotonic()
-            try:
-                fn(u)
-                status, why = 'PASS', ''
-            except Skip as e:
-                status, why = 'SKIP', str(e)
-            except Exception as e:  # noqa: BLE001 (every failure is reported, the run goes on)
-                status, why = 'FAIL', str(e) if isinstance(e, Fail) else traceback.format_exc(limit=3)
-                with open(os.path.join(OUT, f'{name}.png'), 'wb') as f:
-                    f.write(hm.png(s.last, SCALE))
+        try:
+            mode = u.stomp_mode()
+        except Fail as e:
+            mode = None
+            os.write(1, f'WARN  {"footswitch mode":16s} {e}\n'.encode())
+        try:
+            for name, what, fn in CASES:
+                if names and name not in names:
+                    continue
+                t0 = time.monotonic()
                 try:
-                    u.home()
-                except Fail:
-                    pass
-            results.append({'case': name, 'status': status, 'why': why, 'seconds': round(time.monotonic() - t0, 1)})
-            os.write(1, f'{status}  {name:16s} {why}\n'.encode())
-            if stop and status == 'FAIL':
-                break
+                    fn(u)
+                    status, why = 'PASS', ''
+                except Skip as e:
+                    status, why = 'SKIP', str(e)
+                except Exception as e:  # noqa: BLE001 (every failure is reported, the run goes on)
+                    status, why = 'FAIL', str(e) if isinstance(e, Fail) else traceback.format_exc(limit=3)
+                    shot = e.screen if isinstance(e, Fail) and e.screen is not None else s.last
+                    with open(os.path.join(OUT, f'{name}.png'), 'wb') as f:
+                        f.write(hm.png(shot, SCALE))
+                    try:
+                        u.home()
+                        if mode is not None:
+                            u.stomp_mode()      # a case that failed in another footswitch mode
+                    except Fail:
+                        pass
+                results.append({'case': name, 'status': status, 'why': why, 'seconds': round(time.monotonic() - t0, 1)})
+                os.write(1, f'{status}  {name:16s} {why}\n'.encode())
+                if stop and status == 'FAIL':
+                    break
+        finally:
+            if mode is not None:
+                try:
+                    u.restore_mode(mode)
+                except Fail as e:
+                    os.write(1, f'WARN  {"footswitch mode":16s} not put back: {e}\n'.encode())
         if u.start and not u.saved():
             u.reload(u.start)                   # the preset as saved, as the run found it
         u.ocr.stdin.close()
+        Fail.session = None
     with open(os.path.join(OUT, 'report.json'), 'w') as f:
         json.dump(results, f, indent=1)
     return results
