@@ -4,11 +4,14 @@
 @ or a PC of Number on turning on. The messages go out where the stock sends MIDI: the MIDI Out jack and USB.
 @ What the preset is comes from the Play view's preset number and name texts: the current-preset call (0x28df024c) froze the unit
 @ when called from this task [verified on unit].
+@ Every block position is looked up when the preset changes and once a second (RESCAN); the looks between take only the positions
+@ a MIDI block held, so a preset without one costs a text compare, and a block added in Edit sends within a second.
 .syntax unified
 .thumb
 .include "midi_block.inc"
 
 .equ TICKS, 5                       @ 20 looks a second
+.equ RESCAN, 20                     @ every position looked at once a second; the looks between take only the MIDI blocks' positions
 .equ SLOTS, 40                      @ the block positions looked at: path A's and B's grids (path A's Output is 9)
 .equ SENDER, 0x281252f0             @ the Command Center + 0x38: the MIDI sender's object
 .equ KIND_CC, 3
@@ -69,12 +72,33 @@ midi_tick:
 1:  strb r3, [r2], #1
     subs r1, #1
     bne 1b
+    movs r3, #0
+    strb r3, [r11, #1]              @ and every position looked at now
 md_same:
+    ldrb r0, [r11, #1]              @ looks left before the next full one
+    cbz r0, md_full
+    subs r0, #1
+    strb r0, [r11, #1]
+    movs r0, #0
+    b md_count
+md_full:
+    movs r0, #RESCAN - 1
+    strb r0, [r11, #1]
+    movs r0, #1
+md_count:
+    str r0, [sp, #0x60]             @ 1: every position this look
     movs r4, #0                     @ the slot
 md_slot:
     mov r5, r4                      @ its block position (0x28df0280's kind): every one, 0..SLOTS-1
     add r6, r11, #12
-    add r6, r4                      @ its last state: 0 off, 1 on, UNKNOWN
+    add r6, r4                      @ its last state: 0 off, 1 on, UNKNOWN; SLOTS on, 1 if a MIDI block was there
+    ldr r0, [sp, #0x60]
+    cmp r0, #0
+    bne md_look
+    ldrb r0, [r6, #SLOTS]
+    cmp r0, #0
+    beq md_next                     @ no lookups for a preset without a MIDI block until the next full look
+md_look:
     add r0, sp, #0x10
     movs r1, #0
     movs r2, #0x34
@@ -91,6 +115,8 @@ md_slot:
     movw r1, #MIDI_PID
     cmp r0, r1
     bne md_none
+    movs r0, #1
+    strb r0, [r6, #SLOTS]
     movs r0, #UNKNOWN
     strb r0, [sp]
     CALL 0x28d92a98
@@ -167,6 +193,8 @@ md_ch:
 md_none:
     movs r0, #UNKNOWN               @ no MIDI block here: when one comes, its message
     strb r0, [r6]
+    movs r0, #0
+    strb r0, [r6, #SLOTS]
 md_next:
     adds r4, #1
     cmp r4, #SLOTS
@@ -245,6 +273,6 @@ md_param_done:
 
 .ltorg
 .align 2
-md_data:                            @ +0 the tick count, +4 the preset seen (its number and name's first 4 bytes), +12 each slot's last state
-    .word 0, 0xffffffff, 0xffffffff
-    .space SLOTS
+md_data:                            @ +0 the tick count, +1 looks to the next full one, +4 the preset seen (its number and name's first 4
+    .word 0, 0xffffffff, 0xffffffff @ bytes), +12 each slot's last state, +12 + SLOTS whether a MIDI block was there
+    .space 2 * SLOTS
