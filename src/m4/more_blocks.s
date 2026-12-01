@@ -148,6 +148,11 @@
 .equ DSP_MODEL, 0x28449e78          @ the DSP model's pointer, as dsp_meter reads it
 .equ CURSOR_PICTURE, 0x67           @ every state of an empty slot's picture
 .equ METER_NO_BLOCKS, 1             @ dsp_meter's read_settings: Edit Blocks Off
+.equ RECORD, 0x54                   @ the DSP model's block records: A k at k, B k at 8 + k; [+0x14] the block's node, above
+.equ RECORD_NODE, 0x14              @ NODE_MAX when the cell is empty
+.equ NODE_MAX, 0x4b
+.equ REFUSED, 0xfffffed0            @ -304, stock's refusal
+.equ HX_MAX, 8                      @ the blocks HX Edit knows
 .equ Z_HIDDEN, 24                   @ in a desc: after the three places (x, top, w, h)
 .equ Z_ROW_B, 32                    @ row B's line: its offset in the view, x, top, w, h
 .equ Z_OUTPUT, 42                   @ the Output's picture: its offset, x, y
@@ -1376,6 +1381,77 @@ move_empty:                         @ (-, from, to) with r6 the engine: HX Edit'
     blx r3
 1:  add sp, #20
     pop {r4, r5, pc}
+
+.thumb_func
+mb_hx_load:                         @ the bl at 0x28e1c1c2, 0x15's load of a whole preset (blob, length): refused while the preset
+    push {r0, r1, r4, lr}           @ is serial or holds more than 8 blocks. HX Edit knows 8 blocks and no serial flag, and some
+    adr r2, bound                   @ of its drags write back its own 8-block copy, which drops row B and the flag
+    ldrb r2, [r2]
+    cbnz r2, 8f
+    bl count_blocks
+    cmp r0, #HX_MAX
+    bhi 8f
+    pop {r0, r1, r4, lr}
+    ldr r12, =LOAD_EDIT_BUFFER
+    bx r12
+8:  ldr r0, =REFUSED
+    add sp, #8
+    pop {r4, pc}
+
+.thumb_func
+mb_hx_move:                         @ the bl at 0x28e1c4b2, HX Edit's move 0x2b (engine, from, to): refused onto a taken cell,
+    push {r0-r2, lr}                @ whose block the move would overwrite; HX Edit does not see row B's blocks behind row A's
+    subs r3, r2, #1
+    cmp r3, #8
+    blo 1f
+    subs r3, r2, #11
+    cmp r3, #8
+    bhs 7f
+    adds r3, #8
+1:  mov r0, r3
+    bl record_taken
+    cbnz r0, 8f
+7:  pop {r0-r2, lr}
+    ldr r12, =BLOCK_MOVE
+    bx r12
+8:  ldr r0, =REFUSED
+    add sp, #12
+    pop {pc}
+
+count_blocks:                       @ -> r0 the blocks the DSP model holds, under its lock
+    push {r4, r5, lr}
+    movs r4, #0
+    movs r5, #0
+1:  mov r0, r5
+    bl record_taken
+    add r4, r0
+    adds r5, #1
+    cmp r5, #16
+    blo 1b
+    mov r0, r4
+    pop {r4, r5, pc}
+
+record_taken:                       @ (record index) -> r0 1 when the DSP model's record holds a block, under the model's lock
+    push {r4, lr}
+    ldr r1, =DSP_MODEL
+    ldr r1, [r1]
+    cbz r1, 9f
+    movs r2, #RECORD
+    mla r4, r0, r2, r1
+    movs r0, #0
+    ldr r3, =MODEL_LOCK
+    blx r3
+    ldr r4, [r4, #RECORD_NODE]
+    movs r0, #0
+    ldr r3, =MODEL_UNLOCK
+    blx r3
+    movs r0, #0
+    cmp r4, #NODE_MAX
+    it ls
+    movls r0, #1
+    pop {r4, pc}
+9:  movs r0, #0
+    pop {r4, pc}
 
 .ltorg
 

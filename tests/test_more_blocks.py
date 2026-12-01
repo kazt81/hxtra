@@ -312,7 +312,8 @@ def test_writes_stay_inside_the_hooked_sites(stock, patched):
              (more_blocks.MERGE_FN, 4), (more_blocks.KNOB_SITE, 8), (more_blocks.TITLE_CALL, 4), (more_blocks.STEP_FN, 4),
              (more_blocks.LAYOUT_FN, 4), (more_blocks.PICTURES_FN, 4), (more_blocks.EDIT_PAINT_FN, 4),
              (more_blocks.HOME_LAYOUT_FN, 4), (more_blocks.HOME_PICTURES_FN, 4), (more_blocks.HOME_PAINT_FN, 4),
-             (more_blocks.MOVE_FN, 4), (more_blocks.PATH_KNOB_FN, 4), (more_blocks.SET_BLOCK_FN, 4)] + \
+             (more_blocks.MOVE_FN, 4), (more_blocks.PATH_KNOB_FN, 4), (more_blocks.SET_BLOCK_FN, 4),
+             (more_blocks.HX_LOAD_CALL, 4), (more_blocks.HX_MOVE_CALL, 4)] + \
         [(c, 4) for c in more_blocks.PATH_ROW_CALLS]
     segs_s, segs_p = pa._parse_e0_segments(bytearray(stock)), pa._parse_e0_segments(bytearray(e0))
     _, ps, ls, dst, _ = segs_s[6]
@@ -1087,3 +1088,64 @@ def test_every_draw_draws_ours_again(patched, home):
         emu.stub(fn, lambda e: None)
     emu.call(m['mb_home_draw' if home else 'mb_rows_draw'], 0x28d1ce98, TOP_VIEW if home else EDIT_TOP)
     assert all(emu.r8(base + 0x28 * k + 0x24) == 1 for base, n in nodes for k in range(n))
+
+
+DSP_RECORDS = 0x28f70000
+
+
+def hx_guard(patched, taken, bound=0, model=DSP_RECORDS):
+    """taken: the DSP model's record indices that hold a block (A k at k, B k at 8 + k)."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w32(0x28449e78, model)
+    for i in range(16):
+        emu.w32(DSP_RECORDS + 0x54 * i + 0x14, (3 + i) if i in taken else 0xff)
+    emu.w8(m['bound'], bound)
+    calls = []
+    emu.stub(0x28e07844, lambda e: calls.append('lock'))
+    emu.stub(0x28e0785c, lambda e: calls.append('unlock'))
+    return emu, m, calls
+
+
+@pytest.mark.parametrize('taken, bound, refused', [
+    (range(8), 0, False), (range(16), 0, True), (list(range(8)) + [8], 0, True), ([0, 8, 1, 9], 0, False),
+    ([0], 1, True), ((), 1, True), ((), 0, False)])
+def test_hx_edits_whole_preset_write_is_refused_for_what_it_cannot_hold(patched, taken, bound, refused):
+    emu, m, calls = hx_guard(patched, set(taken), bound)
+    loaded = []
+    emu.stub(0x28df03a8, lambda e: (loaded.append((e.reg('r0'), e.reg('r1'))), e.setreg('r0', 0)))
+    emu.stop_at(more_blocks.HX_LOAD_CALL + 4)
+    emu.call(more_blocks.HX_LOAD_CALL - 4, regs={'r7': 0x28225170, 'r3': 0x1234})     # mov r1, r3; mov r0, r7; bl
+    assert emu.stopped == more_blocks.HX_LOAD_CALL + 4
+    if refused:
+        assert loaded == [] and emu.reg('r0') == 0xfffffed0
+    else:
+        assert loaded == [(0x28225170, 0x1234)] and emu.reg('r0') == 0
+    assert calls.count('lock') == calls.count('unlock')
+
+
+@pytest.mark.parametrize('to, taken, refused', [(2, {1}, True), (2, {0}, False), (12, {9}, True), (12, {1}, False),
+                                                (18, {15}, True), (18, set(), False), (10, set(range(16)), False),
+                                                (9, set(range(16)), False)])
+def test_hx_edits_move_is_refused_onto_a_taken_cell(patched, to, taken, refused):
+    emu, m, calls = hx_guard(patched, taken)
+    emu.uc.mem_write(0x28f20000, b'\0' * 0x20)
+    emu.w32(0x28f20000 + 0x14, to)
+    moved = []
+    emu.stub(0x28e030bc, lambda e: (moved.append((e.reg('r0'), e.reg('r1'), e.reg('r2'))), e.setreg('r0', 0)))
+    emu.stop_at(more_blocks.HX_MOVE_CALL + 4)
+    emu.call(more_blocks.HX_MOVE_CALL - 4, regs={'r0': 0x5a5a, 'r6': 3, 'r4': 0x28f20000})   # ldr r2, [r4, #0x14]; mov r1, r6; bl
+    assert emu.stopped == more_blocks.HX_MOVE_CALL + 4
+    if refused:
+        assert moved == [] and emu.reg('r0') == 0xfffffed0
+    else:
+        assert moved == [(0x5a5a, 3, to)] and emu.reg('r0') == 0
+
+
+def test_no_dsp_model_no_refusal(patched):
+    emu, m, calls = hx_guard(patched, set(range(16)), model=0)
+    loaded = []
+    emu.stub(0x28df03a8, lambda e: (loaded.append(1), e.setreg('r0', 0)))
+    emu.stop_at(more_blocks.HX_LOAD_CALL + 4)
+    emu.call(more_blocks.HX_LOAD_CALL - 4, regs={'r7': 0x28225170, 'r3': 0x10})
+    assert loaded == [1]
