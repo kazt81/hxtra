@@ -11,7 +11,7 @@ FLAG = 'HX_HOLD_SUSTAIN'
 WEB = 'dsp'
 ORDER = 200
 MODULE = 'src/m4/hold_sustain.s'
-PRESET_ID = 380                     # fixed for ever: presets store it (tools/patch_hold_sustain.py takes it from here)
+PRESET_ID = 382                     # fixed for ever: presets store it (tools/patch_hold_sustain.py takes it from here)
 
 APPLY_SITE, APPLY_RECORD = 0x28e0e7d4, 0x28e0cc80   # a preset load applying each block record (0x28e0e5d0)
 FS_ADD_SITE, LIST_ADD = 0x28dddb18, 0x28db9cc4      # its footswitch section putting each node it loaded in its list (0x28ddd720)

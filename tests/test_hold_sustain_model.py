@@ -148,7 +148,7 @@ def test_hold_follows_the_blocks_on_off_as_the_stock_feedbackers_enable(built):
 def test_entry0_shows_four_knobs_follows_the_on_off_and_names_preset_id_380(built):
     data, out, info = built
     m = kit.parse_entry3_full(kit.get_entry_swapped(out, 3))['models'][info['model_id']]
-    assert table1(out)[m['words'][2]] == (380, phs.DSP_COST) and 380 not in {pid for pid, _ in table1(data).values()}
+    assert table1(out)[m['words'][2]] == (382, phs.DSP_COST) and 382 not in {pid for pid, _ in table1(data).values()}
     e0 = kit.get_entry_swapped(out, 0)
     segs = kit._parse_e0_segments(e0)
     A = kit.e0_device(segs)
@@ -228,8 +228,8 @@ def test_a_second_run_is_refused(built):
 
 
 HOLD_SUSTAIN_BUILT_MD5 = {
-    'HX_HOLD_SUSTAIN': 'f6f458bc1dde2b6239c01806cb34cf8d',                                      # beside 1 NAM slot
-    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': '6b114087ffe869488435cf0d4ffe3228',  # every DSP step, no NAM
+    'HX_HOLD_SUSTAIN': '181c409a31dc8f8d895bfd2ef2aa50c7',                                      # beside 1 NAM slot
+    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': '78580f81305414d790946f95aecd906d',  # every DSP step, no NAM
 }
 
 
@@ -244,7 +244,7 @@ def test_hold_sustain_build(tmp_path, flags):
     r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert 'ALL OK' in r.stdout and '[+] Entry 0: preset_id 380' in r.stdout
+    assert 'ALL OK' in r.stdout and '[+] Entry 0: preset_id 382' in r.stdout
     assert hashlib.md5(out.read_bytes()).hexdigest() == HOLD_SUSTAIN_BUILT_MD5[flags]
     data = pa.load_l6ia_from_any(str(out))[0]
     name_idx = kit.find_model(kit.parse_entry3_full(pa.get_entry_swapped(data, 3)), phs.NAME)['words'][2]

@@ -79,7 +79,7 @@ def hd(m4emu):
 
 
 def test_the_preset_id_is_the_models():
-    assert phs.PRESET_ID == feature.PRESET_ID == 380
+    assert phs.PRESET_ID == feature.PRESET_ID == 382
 
 
 def test_a_hold_sustain_record_saved_on_reads_off(hd):

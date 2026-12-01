@@ -4,7 +4,7 @@
 usage: patch_hold_sustain.py <in .hxf | L6IA> <out .hxf | L6IA> [--donor stock.hxf]
 
 Run after tools/patch_click.py and before the tools that add knobs (build.py does it for HX_HOLD_SUSTAIN=1 builds). It adds:
-  - the model Pitch/Synth > Mono > Hold Sustain (Entries 0, 3, 4; preset ID 380): a copy of the mono effect host whose
+  - the model Pitch/Synth > Mono > Hold Sustain (Entries 0, 3, 4; preset ID 382): a copy of the mono effect host whose
     one member is the primitive 0x012e, with the knobs Attack, Release, FX Level and Dry Level (pids 5..8) and Hold (pid
     9), hidden, which the block's on/off drives as the stock Feedbacker's Enable: Table 2's followEnable flag and the
     parameter's followEnable meta. Its browser item is Poly Pitch's, block kind 24, so turning the block off does not
@@ -40,7 +40,7 @@ import patch_comp
 FLAG = 'HX_HOLD_SUSTAIN'
 ASM = os.path.join(SCRIPT_DIR, '..', 'src', 'sharc', 'hold_sustain.asm')
 NAME, DISPLAY = 'HD2_PitchHoldSustainMono', 'Hold Sustain'
-PRESET_ID = feature.PRESET_ID      # 380 (147 and 148 were an early NAM build's)
+PRESET_ID = feature.PRESET_ID      # 382 (147 and 148 were an early NAM build's)
 DSP_COST = 800                      # 8.0%: its heaviest call measured on the unit, two voices and an analysis, is 7.6%
 CLONE = 'L6SPB_PolyPitch'           # Pitch/Synth > Mono, block kind 24: never bypassed, as Feedbacker and Poly Sustain
 CATEGORY = 8                        # Pitch/Synth
