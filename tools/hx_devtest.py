@@ -309,7 +309,8 @@ class Unit:
             if len(bold) != 1:
                 continue
             _, y, _, h = bold[0].box
-            got = [ln for ln in self.read(img) if y <= ln.y + ln.h / 2 <= y + h]
+            # Vision may read a row's icon as a line of its own, left of the names
+            got = [ln for ln in self.read(img) if y <= ln.y + ln.h / 2 <= y + h and NAMES[0] <= ln.cx < NAMES[1]]
             if got:
                 return got[0]
             # Vision drops a short name on the whole screen (IR) but reads it alone

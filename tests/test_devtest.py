@@ -544,6 +544,14 @@ def test_a_bold_row_vision_leaves_out_is_read_alone():
     assert u.ocr.asked == [u.shot, os.path.join(dt.OUT, 'zoom.png')]
 
 
+def test_an_icon_vision_reads_as_a_line_of_its_own_is_not_the_cursor():
+    icon = ('￾ı||', 4, 50, 26, 20)                      # as Volume/Pan's bars icon read on the unit (2026-12-01)
+    u = unit([VOLUME_PAN[0], icon, ('Mono', 47, 46, 86, 30)] + VOLUME_PAN[3:], img=browser('mono'))
+    assert u.cursor().text == 'Mono'
+    u = unit([VOLUME_PAN[0], icon] + VOLUME_PAN[3:], [('Mono', 60, 14, 86, 30)], img=browser('mono'))
+    assert u.cursor().text == 'Mono' and u.ocr.asked[-1] == os.path.join(dt.OUT, 'zoom.png')
+
+
 def test_the_cursor_is_read_again_while_the_frame_has_no_one_bold_row():
     plain = browser('ir')
     plain[200:] = 0
