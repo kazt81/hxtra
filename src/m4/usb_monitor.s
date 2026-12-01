@@ -47,6 +47,10 @@ um_send_call:
     cmp r0, #0
     blt um_send_done                @ the stock send gave up before reading the app: so does the mode
     mov r7, r0                      @ the stock send's result
+.ifdef UM_PHONES
+    adr r1, um_ctx
+    strd r4, r5, [r1]               @ for um_resend: the trim's handle is found only with this send's context and app
+.endif
     mov r0, r4
     mov r1, r5
     bl um_mode
@@ -149,23 +153,16 @@ um_apply:                           @ sends path A's destination again when it i
 um_apply_done:
     pop {r4, r5, r6, pc}
 
+.ifdef UM_PHONES
 .thumb_func
-um_resend:                          @ the code word again, as a turn of a setting it carries asks (src/m4/phones_block.s's Phones Monitor):
-    push {r4, lr}                   @ path A's destination sent again, whose send sends it; nothing while path A's Output is off
-    adr r1, um_sent
-    ldrb r4, [r1]
-    cmp r4, #MAIN
-    it ne
-    cmpne r4, #SEND
-    bne um_resend_done
-    ldr r3, =ENGINE
-    blx r3
-    movs r1, #OUTPUT_A
-    movs r2, #MAIN
-    ldr r3, =SET_OUTPUT
-    blx r3
-um_resend_done:
-    pop {r4, pc}
+um_resend:                          @ the code word again, as a turn of the Phones block's Phones Monitor asks (src/m4/phones_block.s), with
+    adr r12, um_ctx                 @ the last path A send's context and app; path A's destination is left as the preset has it
+    ldrd r0, r1, [r12]
+    cmp r0, #0
+    it eq
+    bxeq lr                         @ no send yet: the boot's carries it
+    b um_mode
+.endif
 
 um_wanted:                          @ -> r0 path A's destination for a preset's Main: SEND for Send/USB and USB Only, else MAIN (Main+Snd too)
     push {r3, lr}
@@ -190,3 +187,7 @@ HXTRA_SETTING_GET
 .ltorg
 um_sent:                            @ what um_send last sent for path A: its destination in byte 0, the mode in byte 1
     .word 0xffff
+.ifdef UM_PHONES
+um_ctx:                             @ the last path A send's context and app
+    .word 0, 0
+.endif

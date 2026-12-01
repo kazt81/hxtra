@@ -275,17 +275,51 @@ def test_with_the_phones_block_one_word_carries_both_modes(m4emu, value, phones)
     assert mon.modes == [(TRIM_TYPE, value, 1 if phones == 2 else 0, -12.5)]
 
 
-def test_um_resend_sends_path_a_again(m4emu):
-    """Phones Monitor's turn (src/m4/phones_block.s) asks for the word again: path A's destination is sent again."""
+@pytest.mark.parametrize('value, dest', [(0, SEND), (0, MAIN), (SEND_USB, MAIN)])
+def test_um_resend_sends_the_word_and_leaves_path_a_alone(m4emu, value, dest):
+    """Phones Monitor's turn (src/m4/phones_block.s) sends the word again with the last path A send's context and app; path A's
+    destination isn't sent again, so a preset whose path A goes to Send L/R keeps it."""
     mon = WithPhones(m4emu)
-    mon.value = SEND_USB
-    mon.send(CTX, APP, 0, MAIN)
-    assert mon.apply('um_resend') == [(0x2844adcc, 9, MAIN)]
-
-
-def test_um_resend_sends_nothing_while_path_a_is_unsent(m4emu):
-    mon = WithPhones(m4emu)
+    mon.value = value
+    mon.send(CTX, APP, 0, dest)
+    mon.modes.clear()
+    mon.phones = 2
     assert mon.apply('um_resend') == []
+    assert mon.modes == [(TRIM_TYPE, value, 1, -12.5)]
+
+
+def test_um_resend_sends_nothing_before_a_send(m4emu):
+    mon = WithPhones(m4emu)
+    assert mon.apply('um_resend') == [] and mon.modes == []
+
+
+def test_without_the_phones_block_no_resend(mon):
+    """um_resend and its context are the Phones block's alone: other builds keep next's bytes."""
+    assert 'um_resend' not in mon.sym and 'um_ctx' not in mon.sym
+
+
+class Stop(Exception):
+    pass
+
+
+@pytest.mark.parametrize('phones', (False, True))
+def test_um_phones_only_with_the_phones_block_built(phones):
+    """UM_PHONES (the Phones block's word) only when the Phones block is built, not whenever its module exists: alone, USB
+    monitoring's own control wrapper takes K = U + 5 * H as no mode of its own and hands trim + 6000 dB to the stock trim."""
+    class P:
+        mods = features.load()
+        values = {'usb_monitor': {}} | ({'phones_block': {}} if phones else {})
+
+        def own_entry(self, *a):
+            return None
+
+        def module(self, path, inc):
+            self.inc = inc
+            raise Stop
+    p = P()
+    with pytest.raises(Stop):
+        um.apply(p)
+    assert ('.equ UM_PHONES, 1' in p.inc['usb_monitor.inc']) == phones
 
 
 def test_off_unless_asked_for():
