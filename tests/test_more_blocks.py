@@ -700,6 +700,12 @@ def test_rows_take_the_loopers_state_from_the_looper(patched, looper_on):
     assert ours[0]['picture'] == pic(0x12, not looper_on, 0)
 
 
+def held(which, inner):
+    """The calls of a paint hook: the erase takes the widget lock and keeps it, the draw gives it back at its end, around the
+    calls inner makes under their own lock."""
+    return ['lock'] + inner if which == 'erase' else inner + ['unlock']
+
+
 @pytest.mark.parametrize('which', ['erase', 'draw'])
 @pytest.mark.parametrize('ready', [0, 1])
 def test_rows_are_painted_with_the_edit_view(patched, which, ready):
@@ -713,9 +719,9 @@ def test_rows_are_painted_with_the_edit_view(patched, which, ready):
     fb = 0x28d1ce98
     emu.call(m['mb_rows_' + which], fb, EDIT_TOP)
     if ready:
-        assert calls == ['lock'] + [(fb, fb, m['row_widgets'] + 0x24 * k) for k in range(8)] + ['unlock']
+        assert calls == held(which, ['lock'] + [(fb, fb, m['row_widgets'] + 0x24 * k) for k in range(8)] + ['unlock'])
     else:
-        assert calls == []
+        assert calls == held(which, [])
 
 
 @pytest.mark.parametrize('split, y', [(1, 0x93), (0, 0x8d)])
@@ -745,9 +751,9 @@ def test_home_rows_are_painted_with_the_top_views_slots(patched, which, ready, h
     fb = 0x28d1ce98
     emu.call(m['mb_home_' + which], fb, TOP_VIEW)
     if ready and not hidden:
-        assert calls == ['lock'] + [(fb, fb, m['home_widgets'] + 0x24 * k) for k in range(8)] + ['unlock']
+        assert calls == held(which, ['lock'] + [(fb, fb, m['home_widgets'] + 0x24 * k) for k in range(8)] + ['unlock'])
     else:
-        assert calls == []
+        assert calls == held(which, [])
 
 
 
@@ -970,9 +976,9 @@ def test_the_chains_lines_are_painted_with_the_edit_view(patched, which, ready):
     fb = 0x28d1ce98
     emu.call(m['mb_rows_' + which], fb, EDIT_TOP)
     if ready:
-        assert calls == ['lock'] + [(fb, fb, m['z_lines'] + 0x1c * k) for k in range(3)] + ['unlock']
+        assert calls == held(which, ['lock'] + [(fb, fb, m['z_lines'] + 0x1c * k) for k in range(3)] + ['unlock'])
     else:
-        assert calls == []
+        assert calls == held(which, [])
 
 
 def test_the_home_view_draws_a_serial_preset_as_one_chain(patched):
@@ -1008,9 +1014,36 @@ def test_the_home_views_chain_is_painted_with_its_slots(patched, which, hidden):
     fb = 0x28d1ce98
     emu.call(m['mb_home_' + which], fb, TOP_VIEW)
     if hidden:
-        assert calls == []
+        assert calls == held(which, [])
     else:
-        assert calls == ['lock'] + [(fb, fb, m['home_z_lines'] + 0x1c * k) for k in range(3)] + ['unlock']
+        assert calls == held(which, ['lock'] + [(fb, fb, m['home_z_lines'] + 0x1c * k) for k in range(3)] + ['unlock'])
+
+
+@pytest.mark.parametrize('home, hidden', [(False, 0), (True, 0), (True, 1)])
+def test_the_widget_lock_is_held_from_our_erase_to_our_draw(patched, home, hidden):
+    """A layout on the UI task between our erase and our draw would hide one of ours, and the draw would clear its dirty mark
+    with its picture still on the screen: the lock is held through stock's paint, as stock holds it through its own."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    for ready in ('rows_ready', 'z_ready', 'home_ready', 'home_z_ready'):
+        emu.w32(m[ready], 1)
+    emu.w8(TOP_VIEW + 9, hidden)
+    depth, seen = [0], []
+
+    def unlock(e):
+        depth[0] -= 1
+        assert depth[0] >= 0
+
+    emu.stub(0x28e24970, lambda e: depth.__setitem__(0, depth[0] + 1))
+    emu.stub(0x28e24ae8, unlock)
+    for fn in (W['erase'], W['draw'], R['erase'], R['draw']):
+        emu.stub(fn, lambda e: seen.append(depth[0]))
+    view, name = (TOP_VIEW, 'mb_home_') if home else (EDIT_TOP, 'mb_rows_')
+    emu.call(m[name + 'erase'], 0x28d1ce98, view)
+    assert depth[0] == 1, 'held while stock paints'
+    emu.call(m[name + 'draw'], 0x28d1ce98, view)
+    assert depth[0] == 0
+    assert seen == ([] if hidden else [2] * 2 * (8 + 3))
 
 
 DSP_BASE = 0x28f50000                   # a stand-in dsp_meter: number() at +0, cost_of() at +0x10, read_settings() at +0x20
@@ -1027,7 +1060,8 @@ def with_dsp(stock):
 
 
 def numbers(built, columns, flags=0, model=0x28f60000):
-    """columns: {k: (shown, picture, row B's category)} for our widget k; returns the numbers drawn and the calls."""
+    """columns: {k: (shown, picture, row B's category)} for our widget k; returns the calls after mb_rows_draw gives back the
+    widget lock mb_rows_erase took, which comes first: the numbers take the model's lock outside it."""
     e0, m = built
     emu = fresh(e0, m)
     emu.uc.mem_write(MODEL, b'\0' * 0xa0)
@@ -1050,7 +1084,8 @@ def numbers(built, columns, flags=0, model=0x28f60000):
     emu.stub(0x28e24ae8, lambda e: calls.append('unlock'))
     fb = 0x28d1ce98
     emu.call(m['mb_rows_draw'], fb, EDIT_TOP)
-    return calls, fb, m
+    assert calls[0] == 'unlock'
+    return calls[1:], fb, m
 
 
 def test_the_row_a_blocks_get_dsp_meters_numbers(with_dsp):

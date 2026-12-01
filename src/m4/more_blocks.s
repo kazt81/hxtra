@@ -913,15 +913,19 @@ picture:                            @ (pictures, category, off, selected offset)
     pop {r4-r7, pc}
 
 .thumb_func
-mb_rows_erase:                      @ before the Edit view top half's paint 0x28dc27f8 (fb, view): ours erased before stock draws
-    push {r0, lr}
+mb_rows_erase:                      @ before the Edit view top half's paint 0x28dc27f8 (fb, view): ours erased before stock draws. The
+    push {r0, r1, r4, lr}           @ widget lock stays held to the end of mb_rows_draw, as stock holds it through its paint: a layout
+    ldr r3, =W_LOCK                 @ from another task between our erase and our draw would hide one of ours, whose draw would then
+    blx r3                          @ clear its dirty mark with its picture still on the screen
+    ldr r0, [sp]
     ldr r3, =IMG_ERASE
     adr r1, row_widgets
     bl paint_rows
-    pop {r0, lr}
+    ldr r0, [sp]
     ldr r3, =RECT_ERASE
     adr r1, z_lines
-    b paint_lines
+    bl paint_lines
+    pop {r0, r1, r4, pc}
 
 .thumb_func
 mb_rows_draw:                       @ after it: ours drawn over stock's, every paint: stock's erase of a widget it moves or hides
@@ -941,6 +945,8 @@ mb_rows_draw:                       @ after it: ours drawn over stock's, every p
     ldr r3, =RECT_DRAW
     adr r1, z_lines
     bl paint_lines
+    ldr r3, =W_UNLOCK               @ mb_rows_erase's; row_numbers takes the model's lock, outside the widget lock
+    blx r3
     mov r0, r4
     bl row_numbers
     pop {r4, pc}
@@ -1034,24 +1040,28 @@ paint_lines:                        @ (fb, three rectangles with their ready wor
 2:  pop {r4-r7, pc}
 
 .thumb_func
-mb_home_erase:                      @ before the top view's paint 0x28dca358 (fb, view), which paints its slots while view[9] is 0
+mb_home_erase:                      @ before the top view's paint 0x28dca358 (fb, view), which paints its slots while view[9] is 0;
+    push {r0, r1, r4, lr}           @ the widget lock held to the end of mb_home_draw, as the Edit view's
+    ldr r3, =W_LOCK
+    blx r3
+    ldr r1, [sp, #4]
     ldrb r2, [r1, #9]
     cbnz r2, 9f
-    push {r0, lr}
+    ldr r0, [sp]
     ldr r3, =IMG_ERASE
     adr r1, home_widgets
     bl paint_rows
-    pop {r0, lr}
+    ldr r0, [sp]
     ldr r3, =RECT_ERASE
     adr r1, home_z_lines
-    b paint_lines
-9:  bx lr
+    bl paint_lines
+9:  pop {r0, r1, r4, pc}
 
 .thumb_func
 mb_home_draw:                       @ ours drawn every paint of the slots, as the Edit view's
+    push {r0, r1, r4, lr}
     ldrb r2, [r1, #9]
     cbnz r2, 9f
-    push {r0, lr}
     adr r0, home_nodes
     movs r1, #8
     bl mark_dirty
@@ -1062,11 +1072,13 @@ mb_home_draw:                       @ ours drawn every paint of the slots, as th
     ldr r3, =IMG_DRAW
     adr r1, home_widgets
     bl paint_rows
-    pop {r0, lr}
+    ldr r0, [sp]
     ldr r3, =RECT_DRAW
     adr r1, home_z_lines
-    b paint_lines
-9:  bx lr
+    bl paint_lines
+9:  ldr r3, =W_UNLOCK               @ mb_home_erase's
+    blx r3
+    pop {r0, r1, r4, pc}
 
 mark_dirty:                         @ (nodes, count): each node's dirty byte set, so its widget is drawn again
     movs r2, #1
