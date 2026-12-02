@@ -231,6 +231,14 @@ So blob 1's contents are checked, not only its size: no feature may edit it.
 - The list's most common types: `0x600004` ×16, `0x60000b` ×8, `0x600008` ×7, `0x2391` ×7, `0x2aac` ×6, `0x80` ×6.
 - **Where USB playback is mixed** [verified offline, 2026-11-20: the root member list's buffers traced from member 85 to 135]: USB 1/2's playback (`0x2a9b` ch 1 and 0, members 97 and 103) goes through the trims (98 and 104) and is added into Main after Global EQ (`0x2391`, 100 and 105), before Main's Level gains (118 and 122): those gains act on it as on the guitar (whether VOLUME drives them: masterVolume below [hypothesis]). USB 3/4's playback (`0x2a9b` ch 2 and 3, members 108 and 113) is added to the Send signal read from the bus (85 and 86, two `0x2618`, read mono buses 0 and 1; 111 and 116 add) with no gain and goes out the Send writer (127 and 128). USB out to the computer (89..92) is written before either is added.
 
+## The Input blocks [verified offline, 2026-12-02: blob 0's root list and `0x600000`'s members; blob 1's parameter map]
+
+- The root list's members 0 and 26 are both the Input block `0x600000`: `inputSelect.1` writes `[1]` pid 4 (member 0, **path B**, buffers 0 and 1) and `inputSelect.0` writes `[27]` pid 4 (member 26, **path A**, buffers 3 and 4). Each is followed by a `0x600008` (members 1 and 27): two `0x2338` calls on its output, its right buffer first. Both run before the output section below, so in the same block as the phones' gains.
+- In `0x600000`: jack readers `0x2a94` (members 0, 13), USB out `0x2aac` ch 4 and 5 (members 12 and 18: USB 5/6, the dry jacks, fed through taps that handle one cable or two), the selected source `0x23a1` (33, 36), meters `0x2390` (34, 37), Level gains `0x80` (35, 38), the gate `0x600014` (39) and the out port (40). No `0x2338` in it.
+- `0x2aac` ch 4 and 5 run only there: elsewhere `0x2aac` is root members 15/16 (ch 6/7) and 89..92 (ch 0..3).
+- `0x2338` (registry row `0x200290`, process `0x8d7cb`, ctrl `0x60f33c`) is a ramped gain: out = in × g, g stepped towards a target and clamped, a callback when it gets there (`visa_dis.py --pm`). [hypothesis] The app's mute ramp. Used by `0x600008` (root members 1, 19, 24, 27, 69, 81, 87) and some effect composites.
+- Phones Monitor's Dry and Input wrap both ([features/phones-block.md](../features/phones-block.md)).
+
 ## The app's output section [verified offline, 2026-12-01: blob 0's root members 85..135 with their buffers; the jack writers' process code with `visa_dis.py --pm`; tests/test_usbmon.py checks the order]
 
 Asked by #133 (a front-of-house Send feed that skips Global EQ and the Volume knob). Buffers are the root's own (0..11), reused member by member. "cond." members have connection records, so a setting switches them.
