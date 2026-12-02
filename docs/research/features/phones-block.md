@@ -19,6 +19,7 @@ Send/Return > Phones > Phones sends its input to the headphones only, and Phones
 - In a build with USB monitoring, `0x2aac`'s wrapper is this one, which goes on to `main_send.asm`'s (`tools/patch_usbmon.py` leaves `0x2aac` to it, as it leaves 0x80's control); `block3.ENTRY2_SHARED` counts both rows once.
 - Cost: Block 3 453 → 555 words (74 data, 320 instructions with the kernel); Entry 2 1,716 → 2,176 B. Beside the MIDI block that no longer fits 3 NAM slots (Block 3) nor 1 NAM slot with Hold Sustain (Entry 2): the setup page offers 548 combinations instead of 552.
 - Each unarmed `0x2338` call costs 9 more instructions, each `0x2aac` call a few; Static Model Table costs are unchanged.
+- On the unit [verified on unit, phones-dry-1 `1d5873a0…`, 2026-12-02]: plucks on USB 5/6 into path A's Input, Output A at −20 dB, phones on Volt 1 and Main on Volt 2. Main L/R: phones −42.2, Main −32.4. Input: phones −20.8 (ahead of path A's blocks and Output level), Main −31.8. Input with Input Gate On at 0 dB: phones −32.2, Main −40.8, so the tap is after the gate. Dry with nothing in Guitar In: phones at the floor (−92) while Main plays. HP Block and Send as before. With Input, the phones stay at −20.8 in every Path A Out mode, and Send/USB and Main+Snd route as before (USB monitoring through the chained `0x2aac` wrapper). Every value switches live. Dry with a guitar in Guitar In and the Volume knob in Dry and Input checked by ear: pass.
 
 ## The setting [verified offline, unicorn: tests/test_phones_block.py]
 
