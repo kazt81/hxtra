@@ -258,13 +258,14 @@ def test_mode1_is_restored_before_the_core():
 
 
 def test_dsp_sits_at_the_bottom_of_the_room():
-    env = {'HX_CLICK': '1', 'HX_FX_GATE': '1', 'HX_GR': '1', 'HX_USB_MONITOR': '1', 'HX_GATE_SC': '1'}
+    env = {'HX_CLICK': '1', 'HX_FX_GATE': '1', 'HX_GR': '1', 'HX_USB_MONITOR': '1', 'HX_GATE_SC': '1'}   # the MIDI block off
     dm, pm = block3.place('HX_GATE_SC', env)
     n_dm, n_pm = sc.dsp_size()
     assert dm + n_dm == pg.nw(pm) and pm % 2 == 0
     usb_dm, _ = block3.place('HX_USB_MONITOR', env)
     assert pg.nw(pm + n_pm) <= usb_dm and dm >= block3.room(2)[0]
-    assert block3.FEATURES[-1] == ('HX_GATE_SC', 'patch_sidechain')
+    after = block3.FEATURES[block3.FEATURES.index(('HX_GATE_SC', 'patch_sidechain')) + 1:]
+    assert [f for f, _ in after] == ['HX_MIDI_BLOCK', 'HX_PHONES_BLOCK'], 'only the added blocks below it'
 
 
 # ---- the firmware tools/patch_sidechain.py builds
@@ -302,7 +303,7 @@ def test_the_core_enters_the_wrapper(sided):
     assert jack[-1][5] == syms['ENTRY_2A94'] and jack[-1][4] == 0x60a5b9, 'the jack reader\'s control function stays stock'
     meter = [b for t, a, b in ldr_blocks(new) if t == 4 and len(b) == 8 and b[0] == sc.METER]
     assert meter[-1][5] == syms['ENTRY_2390'] and meter[-1][4] == 0x610441, 'the meter\'s control function stays stock'
-    assert any(t == 5 and a == pm for t, a, _ in ldr_blocks(new)) and any(t == 4 and a == dm for t, a, _ in ldr_blocks(new))
+    assert any(t == 5 and a == pm for t, a, _ in ldr_blocks(new)) and any(t in (1, 4) and a == dm for t, a, _ in ldr_blocks(new))
 
 
 @pytest.mark.firmware
@@ -411,8 +412,8 @@ def test_after_the_fx_gate_and_before_the_gr_knobs():
 
 
 SC_BUILT_MD5 = {
-    'HX_GATE_SC': '5bd503454014fe311fb583561eb4ee53',
-    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': '147adba6b06f0271f9b051bc272f2558',  # every DSP step
+    'HX_GATE_SC': 'd77b54023ee0732a8cd56052c962523a',
+    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': 'b6441a43fa75a5c32903b540b958ab51',  # every DSP step
 }
 
 

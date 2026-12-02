@@ -10,13 +10,16 @@ from pathlib import Path
 
 import pytest
 
+import block3
+import patch_amp as pa
+
 ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.firmware
 
 # The ten-knob NAM A2 Lite with its tone stack in Amp > NAM on Xenomorph Fuzz Mono's ID 555 (build.py's STEPS),
 # the kernel's --mid-sweep, DSP cost 2275, tools/patch_menu.py's HXtra entry and boot screen.
 BUILT_MD5 = {
-    "HX_STOMP_HXF": "9d804d5e99f19b0223f2f3d866e60807",
+    "HX_STOMP_HXF": "a070c1ddaf5d656d195f16d3e784a540",
 }
 
 
@@ -31,4 +34,6 @@ def test_build(tmp_path, env):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "ALL OK" in r.stdout
     assert hashlib.md5(out.read_bytes()).hexdigest() == BUILT_MD5[env]
+    e2 = pa.l6ia.parse(pa.load_l6ia_from_any(str(out))[0])[2]["payload_len"]
+    assert e2 == block3.entry2(3, []), f"update block3.ENTRY2_BASE[3] to {e2}"
 

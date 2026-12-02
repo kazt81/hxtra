@@ -9,9 +9,13 @@ A feature module may have:
   WEB        True (the default): every web page build has it; 'opt-in': a checkbox on the page, off until ticked; 'dsp': a checkbox in
              the page's DSP features, which share Block 3 with NAM A2 Lite's slots (tools/block3.py FEATURES places its code); False:
              never on the page or in a release, built only from a checkout
+  WEB_WITH   with WEB 'dsp': the switch of another DSP box the page builds it with, so it has no box of its own and that box's
+             cost counts its Block 3 words too (tools/m4cache.py web_with)
   REPLACES   with MENU a stock category: the stock setting ID its first setting takes the slot of, which leaves the menu (the
              stock setting keeps its value, and the feature keeps it in step); one replacer per stock ID, claimed with
              @hxtra-coordinator first
+  BESIDE     with MENU a stock category: a stock setting ID whose page's empty slots its settings take (the page of the setting
+             that REPLACES it, when one does), so the settings added after keep their pages
   SETTINGS   Setting()s in its own Global Settings section, after Displays, three to a page; each takes the ID tools/setting_ids.py gives '<feature>.<key>'
              (a virtual ID, which the engine serves from a bit field: see tools/setting_ids.py VIRTUAL)
   TITLE      the title of its Global Settings section, on each of its pages (default: its name in words, breathing_line ->

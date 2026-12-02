@@ -258,8 +258,11 @@ def pack_init_l48(addr48, insn_words):
 
 
 def pack_init_l32(addr32, data_words):
-    """Build an ADSP-21469 LDR INIT_L32 (tag=4) block as little-endian 32-bit words."""
+    """Build an ADSP-21469 LDR INIT_L32 (tag=4) block as little-endian 32-bit words; for data that is all zeros, a zero-fill
+    (tag=1) block instead, three words whatever the length, as stock loads its own zeroed arrays."""
     dw = [int(x) & 0xffffffff for x in data_words]
+    if dw and not any(dw):
+        return [1, len(dw), addr32]
     return [4, len(dw), addr32] + dw
 
 
@@ -289,7 +292,7 @@ def inject_sharc_ldr_blocks(e2_raw_bytes, new_blocks_words):
 
 
 # Registered primitives in Entry 2 (0x200000..0x20060f) that no stock model, composite or root graph uses, as kit_patch_amp's.
-# 0x2aa8, 0x2aaa and 0x2aab are the phones', Send's and Main's writers [verified on unit], 0x261a and 0x238f root-graph members.
+# 0x2aa8, 0x2aaa and 0x2aab are the Main, Send and phones' writers [verified on unit], 0x261a and 0x238f root-graph members.
 UNUSED_SHARC_PRIMS = (
     (0x9c75, 0x200590),
     (0x0128, 0x200050),
@@ -1698,6 +1701,12 @@ MODEL_INT = {
         LOAD=0x28dfea54,                    # vldr s16, [r9, #4]: the float's value
         NO_DECIMALS=0x28dff684,             # movs r1, #0; b.w the print (the >= 50 case)
         STOCK={0x28dfeab4: 'dfe813f0', 0x28dfeace: '0b01', 0x28dfea54: '99ed018a', 0x28dff684: '0021fff73bbb'}),
+    0x28d92230: types.SimpleNamespace(
+        FORMAT=0x28e04a60,
+        TBH=0x28e04bd8,
+        LOAD=0x28e04b74,
+        NO_DECIMALS=0x28e057a4,
+        STOCK={0x28e04bd4: 'dfe813f0', 0x28e04bee: '0b01', 0x28e04b74: '99ed018a', 0x28e057a4: '0021fff73bbb'}),
 }
 DISPLAY_DYNAMIC_LIST = 12               # "dynamicList" as the display type getter 0x28dfe520 returns it at [sp, #11]
 
@@ -2026,7 +2035,7 @@ def main():
     p_irt = sub.add_parser('ir-title', help="A NAM block's title shows its User IR's name")
     p_irt.add_argument('input', help='Input .hxf or L6IA (after add-model)')
     p_irt.add_argument('output', help='Output .hxf or L6IA')
-    p_irt.add_argument('--preset-id', type=int, action='append', 
+    p_irt.add_argument('--preset-id', type=int, action='append',
                        help="the model's preset_id (add-model --preset-id); repeat for several models")
     p_irt.add_argument('--fx-preset-id', type=int, action='append',
                        help="a model added as an effect (add-fx-model): no cab-half test; repeatable")

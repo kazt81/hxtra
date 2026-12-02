@@ -10,7 +10,8 @@
 //
 // Every other core (other compressors, the 3-Band Comp's nine, the Busy One amps, the Sweep Echo) goes straight to the stock
 // code: a preset near the DSP limit has no room for this wrapper's work on each of them (issue #84 froze the unit). With no
-// metered core the frames carry no marker, and the M4 turns the meter off after 1024 frames.
+// metered core running nothing writes the tail, but the stock sender keeps sending the last words written, marker included: the
+// M4 turns the meter off once word 250 has not changed for 1024 frames.
 
 .equ MAGIC1,  0xFACEF00D
 .equ MAGIC2,  0xF00DFACE
@@ -100,9 +101,11 @@ fp_mine:
     DM(FP_SAVE + 9) = I4;
     I4 = DM(FP_I1);                     // the input's peak, before
     CALL fp_max;
-    DM(FP_A) = R1;
     R0 = DM(FP_KIND);
     R0 = PASS R0;
+    F0 = DM(10, I0);                    // 0x2719/0x2710 scale their output by state word 10 (pid 6; Red Squeeze -10 dB): not reduction
+    IF NE F1 = F1 * F0;
+    DM(FP_A) = R1;
     R0 = DM(FP_SAVE + 1);
     R1 = DM(FP_SAVE + 2);
     I4 = DM(FP_SAVE + 9);
