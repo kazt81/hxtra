@@ -23,9 +23,8 @@ class Dsp:
         ksecs, self.K = pa.sasm.assemble(kernel, 'phones_send.asm')
         self.log, self.rnd = [], random.Random(7)
         usb = pp.usb_monitoring(env)
-        nxt = usb[1] if usb else pp.PHONES_W_PROC
-        self.usb_mode = usb[0] if usb else self.S['C_SINK']
-        self.sim = ssim.Sim(hle={self.S['ORIG_80']: self.stub('gain'), nxt: self.stub('writer'),
+        self.usb_mode = usb if usb else self.S['C_SINK']
+        self.sim = ssim.Sim(hle={self.S['ORIG_80']: self.stub('gain'), pp.PHONES_W_PROC: self.stub('writer'),
                                  self.S['ORIG_CTRL_80']: self.stub('ctrl')})
         self.sim.load(secs)
         self.sim.load(ksecs)
@@ -169,7 +168,6 @@ def test_mode_off_again_the_phones_get_their_stock_input():
     assert [round(g[0], 4) for g in d.block()] == [0.5, 0.25]
 
 
-def test_with_usb_monitoring_the_writer_calls_its_wrapper():
-    usb = pp.usb_monitoring(USB_ENV)
-    _, S, _, _ = pp.layout(DM, PM, USB_ENV)
-    assert S['NEXT_2AAB'] == usb[1] and pp.layout(DM, PM, {})[1]['NEXT_2AAB'] == pp.PHONES_W_PROC
+@pytest.mark.parametrize('env', [{}, USB_ENV])
+def test_the_writer_calls_the_stock_writer_with_or_without_usb_monitoring(env):
+    assert pp.layout(DM, PM, env)[1]['ORIG_2AAB'] == pp.PHONES_W_PROC
