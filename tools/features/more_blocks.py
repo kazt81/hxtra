@@ -38,6 +38,7 @@ PATH_ROW_CALLS, ROW_FN = (0x28dbf4e6, 0x28dbf502), 0x28dd2a74          # the Pat
 SET_BLOCK_FN, SET_BLOCK_STOCK = 0x28e0fba0, bytes.fromhex('2de9f043')  # push.w {r4-r9,lr}: a block set on a cell (UI, HX Edit)
 HX_LOAD_CALL, LOAD_FN = 0x28e1c1c2, 0x28df03a8                         # 0x15's load of a whole preset, once gathered
 HX_MOVE_CALL, MOVE_BLOCK_FN = 0x28e1c4b2, 0x28e030bc                   # 0x2b's move
+HX_SELECT_CALL, SELECT_FN = 0x28e1b308, 0x28df02fc                     # 0x14's select of a stored preset, on the USB task
 
 
 DSP_METER = 'src/m4/dsp_meter.s'    # built before this one (same ORDER, name first): its numbers go on the row-A blocks too
@@ -77,6 +78,7 @@ def apply(p):
     p.chain_entry(SET_BLOCK_FN, SET_BLOCK_STOCK, after=m['mb_added'])
     p.own_call(HX_LOAD_CALL, LOAD_FN, 'block objects: HX Edit\'s whole-preset write refused for a preset it cannot hold', m['mb_hx_load'])
     p.own_call(HX_MOVE_CALL, MOVE_BLOCK_FN, 'block objects: HX Edit\'s move refused onto a taken cell', m['mb_hx_move'])
+    p.own_call(HX_SELECT_CALL, SELECT_FN, 'block objects: HX Edit\'s preset select run by the UI task', m['mb_hx_select'])
     for site in PATH_ROW_CALLS:
         p.own_call(site, ROW_FN, 'block objects: the Path knob shows the selected block\'s row', m['mb_path_row'])
     detour(p, INIT_SITE, INIT_STOCK, m['mb_init'], 'block objects: init binds the added ones after the looper')

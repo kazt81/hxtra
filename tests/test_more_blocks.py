@@ -313,7 +313,7 @@ def test_writes_stay_inside_the_hooked_sites(stock, patched):
              (more_blocks.LAYOUT_FN, 4), (more_blocks.PICTURES_FN, 4), (more_blocks.EDIT_PAINT_FN, 4),
              (more_blocks.HOME_LAYOUT_FN, 4), (more_blocks.HOME_PICTURES_FN, 4), (more_blocks.HOME_PAINT_FN, 4),
              (more_blocks.MOVE_FN, 4), (more_blocks.PATH_KNOB_FN, 4), (more_blocks.SET_BLOCK_FN, 4),
-             (more_blocks.HX_LOAD_CALL, 4), (more_blocks.HX_MOVE_CALL, 4)] + \
+             (more_blocks.HX_LOAD_CALL, 4), (more_blocks.HX_MOVE_CALL, 4), (more_blocks.HX_SELECT_CALL, 4)] + \
         [(c, 4) for c in more_blocks.PATH_ROW_CALLS]
     segs_s, segs_p = pa._parse_e0_segments(bytearray(stock)), pa._parse_e0_segments(bytearray(e0))
     _, ps, ls, dst, _ = segs_s[6]
@@ -1175,6 +1175,56 @@ def test_hx_edits_move_is_refused_onto_a_taken_cell(patched, to, taken, refused)
         assert moved == [] and emu.reg('r0') == 0xfffffed0
     else:
         assert moved == [(0x5a5a, 3, to)] and emu.reg('r0') == 0
+
+
+UI_BUSY, REQ_SETLIST, REQ_PRESET, REQ_FLAG, REQ_EVENT = 0x2812b401, 0x281ccaf8, 0x281ccaf4, 0x281ccb7f, 0x281ccb84
+
+
+def hx_select(patched, busy=0, done_after=None, setlist=0, preset=117):
+    """HX Edit's 0x14 select of (setlist, preset) from its call site, with the UI task stood in for: it clears the request flag
+    at the sleep number done_after (never with None). Returns the calls, the emulator and r0."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w8(UI_BUSY, busy)
+    emu.w32(REQ_SETLIST, 0x77)
+    emu.w32(REQ_PRESET, 0x66)
+    emu.w8(REQ_FLAG, 0)
+    calls = []
+
+    def sleep(e):
+        calls.append(('sleep', e.reg('r0')))
+        if done_after is not None and sum(c[0] == 'sleep' for c in calls) == done_after:
+            e.w8(REQ_FLAG, 0)
+
+    emu.stub(0x28e24a90, lambda e: (calls.append('enter'), e.setreg('r0', 0x5a)))
+    emu.stub(0x28e249a8, lambda e: calls.append(('exit', e.reg('r0'), e.r32(REQ_SETLIST), e.r32(REQ_PRESET))))
+    emu.stub(0x28d96800, lambda e: calls.append(('post', e.reg('r0'), e.r8(REQ_FLAG))))
+    emu.stub(0x28e24c58, sleep)
+    emu.stub(0x28df02fc, lambda e: calls.append('select on the USB task'))
+    emu.stop_at(more_blocks.HX_SELECT_CALL + 4)
+    emu.call(more_blocks.HX_SELECT_CALL, regs={'r0': setlist, 'r1': preset})
+    assert emu.stopped == more_blocks.HX_SELECT_CALL + 4
+    return calls, emu, emu.reg('r0')
+
+
+def test_hx_edits_select_is_asked_of_the_ui_task_and_waited_for(patched):
+    """On the USB task a big stored preset hangs the unit within a minute of power-on: the UI task selects it, as for MIDI."""
+    calls, emu, r0 = hx_select(patched, done_after=3, setlist=0, preset=117)
+    assert calls == ['enter', ('exit', 0x5a, 0, 117), ('post', REQ_EVENT, 1)] + [('sleep', 10000)] * 3, \
+        'written under the critical section, the flag set before the post'
+    assert r0 == 0 and emu.r8(REQ_FLAG) == 0
+
+
+def test_hx_edits_select_is_refused_while_the_ui_is_busy(patched):
+    calls, emu, r0 = hx_select(patched, busy=1)
+    assert calls == [] and r0 == 0xfffffed0
+    assert (emu.r32(REQ_SETLIST), emu.r32(REQ_PRESET), emu.r8(REQ_FLAG)) == (0x77, 0x66, 0), 'nothing asked'
+
+
+def test_hx_edits_select_is_taken_back_when_not_done_in_3_s(patched):
+    calls, emu, r0 = hx_select(patched)
+    assert [c for c in calls if c[0] == 'sleep'] == [('sleep', 10000)] * 300
+    assert r0 == 0xfffffed0 and emu.r8(REQ_FLAG) == 0, 'the UI task does not select it later'
 
 
 def test_no_dsp_model_no_refusal(patched):
