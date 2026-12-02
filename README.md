@@ -238,6 +238,12 @@ Sends a MIDI message out of MIDI Out and USB when the block turns on or off (a f
 - **Level** (−60 … +6 dB): what the block sends to the phones. **Dry Thru** (−60 … +6 dB): what it passes on down the chain. −60 dB is off.
 - It works beside USB & Send Routing: both settings ride to the DSP in one word.
 
+### <img src="docs/assets/icons/volume-off.svg" width="28" height="28" align="top" alt=""> Volume Off
+
+*Global Settings › Ins/Outs › Volume Controls*
+
+- **Volume Controls** (Phones, Main+HP, Off): Off makes the VOLUME knob do nothing. The phones and Main L/R both play at unity (0 dB), the level of the knob fully up, from power-up on. With Phones Monitor it makes the HX Stomp a signal splitter with no block. Phones and Main+HP are the stock choices; switching back from Off returns to where the knob is. HX Edit shows Off as Phones.
+
 ### <img src="docs/assets/icons/real-names.svg" width="28" height="28" align="top" alt=""> Real Block Names
 
 *No settings*

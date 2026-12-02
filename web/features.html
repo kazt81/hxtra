@@ -264,6 +264,12 @@
     <td data-i18n="virtual-footswitches.floc">A block's Bypass Assign &gt; MIDI In, or Controller Assign</td>
     <td data-i18n="virtual-footswitches.where">Global Settings &gt; Footswitches, pages 4 and 5</td>
     </tr>
+    <tr>
+    <td><a href="#volume-off" data-i18n="volume-off.name">Volume Off</a></td>
+    <td data-i18n="volume-off.desc">A third Volume Controls choice, Off: the VOLUME knob does nothing, and the phones and Main play at unity, as with the knob fully up.</td>
+    <td data-i18n="volume-off.floc">The VOLUME knob, the phones and Main L/R</td>
+    <td data-i18n="volume-off.where">Global Settings &gt; Ins/Outs &gt; Volume Controls</td>
+    </tr>
 </tbody>
     </table></div>
   </section>
@@ -1152,6 +1158,36 @@
         </table></div>
       </div>
     </section>
+
+    <section class="card feat" id="volume-off">
+      <h2><img class="ico" src="../docs/assets/icons/volume-off.svg" width="28" height="28" alt=""><span data-i18n="volume-off.name">Volume Off</span></h2>
+      <p data-i18n="volume-off.p1">Set <strong>Volume Controls</strong> (Global Settings &gt; Ins/Outs) to <strong>Off</strong> and the VOLUME knob does nothing: the phones and Main L/R both play at unity (0 dB), the level they have with the knob fully up. With Phones Monitor it makes the HX Stomp a signal splitter that needs no block, and a bumped knob can't change your levels on stage.</p>
+  <ul>
+  <li data-i18n="volume-off.li1"><strong>Phones and Main+HP</strong> are the stock choices and work as before. Switching back from Off brings the level back to where the knob is.</li>
+  <li data-i18n="volume-off.li2"><strong>At power-up</strong> Off holds: the knob is ignored from the start, wherever it is.</li>
+  <li data-i18n="volume-off.li3"><strong>HX Edit</strong> shows Volume Controls as Phones while it is Off; choosing Main+HP there ends Off.</li>
+  </ul>
+      <div class="settings">
+        <h3 data-i18n="settings">Settings</h3>
+        <p class="where" data-i18n="volume-off.where">Global Settings &gt; Ins/Outs &gt; Volume Controls</p>
+        <div class="tbl"><table>
+        <thead>
+        <tr>
+        <th data-i18n="th.setting">Setting</th>
+        <th data-i18n="th.values">Values</th>
+        <th data-i18n="th.what">What it does</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+        <td><strong>Volume Controls</strong></td>
+        <td>Phones, <strong>Main+HP</strong>, Off</td>
+        <td data-i18n="volume-off.what1">What the VOLUME knob sets: the phones only (Phones), the phones and Main (Main+HP), or nothing, with both at unity (Off).</td>
+        </tr>
+        </tbody>
+        </table></div>
+      </div>
+    </section>
   </section>
 
   <footer><a href="./" data-i18n="footer.1">Build and install HXtra on the setup page</a> · <a href="https://github.com/wisemandenny/hxtra" data-i18n="footer.2">HXtra on GitHub</a></footer>
@@ -1466,7 +1502,16 @@ var LANGS = {
     "phones-block.li3": "<strong>Con Enrutamiento de USB y Send</strong> ambos funcionan como por separado: sus ajustes llegan al DSP en una sola palabra. En la página de instalación está en la casilla Bloques MIDI y Phones de las funciones DSP, desmarcada hasta que la marques.",
     "phones-block.what1": "Lo que el bloque envía a los auriculares.",
     "phones-block.what2": "Lo que deja pasar por la cadena.",
-    "phones-block.what3": "Lo que reproducen los auriculares: Main L/R o Send como de fábrica, o con HP Block solo los bloques Phones."
+    "phones-block.what3": "Lo que reproducen los auriculares: Main L/R o Send como de fábrica, o con HP Block solo los bloques Phones.",
+    "volume-off.name": "Volume Off",
+    "volume-off.desc": "Una tercera opción de Volume Controls, Off: el mando VOLUME no hace nada, y los auriculares y Main suenan a ganancia unitaria, como con el mando al máximo.",
+    "volume-off.floc": "El mando VOLUME, los auriculares y Main L/R",
+    "volume-off.where": "Global Settings &gt; Ins/Outs &gt; Volume Controls",
+    "volume-off.p1": "Pon <strong>Volume Controls</strong> (Global Settings &gt; Ins/Outs) en <strong>Off</strong> y el mando VOLUME no hace nada: los auriculares y Main L/R suenan a ganancia unitaria (0 dB), el nivel que tienen con el mando al máximo. Con Phones Monitor convierte el HX Stomp en un divisor de señal que no necesita ningún bloque, y un golpe al mando no cambia tus niveles en el escenario.",
+    "volume-off.li1": "<strong>Phones y Main+HP</strong> son las opciones de fábrica y funcionan como antes. Al volver desde Off, el nivel vuelve a donde está el mando.",
+    "volume-off.li2": "<strong>Al encender</strong> Off se mantiene: el mando se ignora desde el principio, esté donde esté.",
+    "volume-off.li3": "<strong>HX Edit</strong> muestra Volume Controls como Phones mientras está en Off; elegir Main+HP allí termina Off.",
+    "volume-off.what1": "Lo que ajusta el mando VOLUME: solo los auriculares (Phones), los auriculares y Main (Main+HP), o nada, con ambos a ganancia unitaria (Off)."
   },
   "pt": {
     "title": "Tour pelos recursos",
@@ -1774,7 +1819,16 @@ var LANGS = {
     "phones-block.li3": "<strong>Com Roteamento para USB e Send</strong> os dois funcionam como sozinhos: seus ajustes chegam ao DSP numa só palavra. Na página de instalação fica na caixa Blocos MIDI e Phones dos recursos de DSP, desmarcada até você marcá-la.",
     "phones-block.what1": "O que o bloco envia aos fones.",
     "phones-block.what2": "O que ele passa adiante na cadeia.",
-    "phones-block.what3": "O que os fones tocam: Main L/R ou Send como no original, ou com HP Block só os blocos Phones."
+    "phones-block.what3": "O que os fones tocam: Main L/R ou Send como no original, ou com HP Block só os blocos Phones.",
+    "volume-off.name": "Volume Off",
+    "volume-off.desc": "Uma terceira opção do Volume Controls, Off: o knob VOLUME não faz nada, e os fones e o Main tocam em ganho unitário, como com o knob no máximo.",
+    "volume-off.floc": "O knob VOLUME, os fones e o Main L/R",
+    "volume-off.where": "Global Settings &gt; Ins/Outs &gt; Volume Controls",
+    "volume-off.p1": "Coloque o <strong>Volume Controls</strong> (Global Settings &gt; Ins/Outs) em <strong>Off</strong> e o knob VOLUME não faz nada: os fones e o Main L/R tocam em ganho unitário (0 dB), o nível que têm com o knob no máximo. Com o Phones Monitor isso faz do HX Stomp um divisor de sinal que não precisa de bloco, e um esbarrão no knob não muda seus níveis no palco.",
+    "volume-off.li1": "<strong>Phones e Main+HP</strong> são as opções originais e funcionam como antes. Ao sair do Off, o nível volta para onde o knob está.",
+    "volume-off.li2": "<strong>Ao ligar</strong> o Off continua valendo: o knob é ignorado desde o início, onde quer que esteja.",
+    "volume-off.li3": "O <strong>HX Edit</strong> mostra o Volume Controls como Phones enquanto está em Off; escolher Main+HP nele encerra o Off.",
+    "volume-off.what1": "O que o knob VOLUME ajusta: só os fones (Phones), os fones e o Main (Main+HP), ou nada, com os dois em ganho unitário (Off)."
   },
   "fr": {
     "title": "Visite des fonctions",
@@ -2082,7 +2136,16 @@ var LANGS = {
     "phones-block.li3": "<strong>Avec le Routage USB &amp; Send</strong>, les deux fonctionnent comme seuls : leurs réglages arrivent au DSP dans un seul mot. Sur la page d'installation, il est dans la case Blocs MIDI et Phones des fonctions DSP, décochée tant que vous ne la cochez pas.",
     "phones-block.what1": "Ce que le bloc envoie au casque.",
     "phones-block.what2": "Ce qu'il transmet à la suite de la chaîne.",
-    "phones-block.what3": "Ce que joue le casque : Main L/R ou Send comme d'origine, ou avec HP Block les blocs Phones seuls."
+    "phones-block.what3": "Ce que joue le casque : Main L/R ou Send comme d'origine, ou avec HP Block les blocs Phones seuls.",
+    "volume-off.name": "Volume Off",
+    "volume-off.desc": "Un troisième choix de Volume Controls, Off : le bouton VOLUME ne fait plus rien, et le casque et Main jouent au gain unitaire, comme avec le bouton à fond.",
+    "volume-off.floc": "Le bouton VOLUME, le casque et Main L/R",
+    "volume-off.where": "Global Settings &gt; Ins/Outs &gt; Volume Controls",
+    "volume-off.p1": "Réglez <strong>Volume Controls</strong> (Global Settings &gt; Ins/Outs) sur <strong>Off</strong> et le bouton VOLUME ne fait plus rien : le casque et Main L/R jouent tous deux au gain unitaire (0 dB), le niveau qu'ils ont avec le bouton à fond. Avec Phones Monitor, le HX Stomp devient un séparateur de signal sans aucun bloc, et un bouton heurté ne change pas vos niveaux sur scène.",
+    "volume-off.li1": "<strong>Phones et Main+HP</strong> sont les choix d'origine et fonctionnent comme avant. En quittant Off, le niveau revient là où est le bouton.",
+    "volume-off.li2": "<strong>À la mise sous tension</strong>, Off tient : le bouton est ignoré dès le départ, quelle que soit sa position.",
+    "volume-off.li3": "<strong>HX Edit</strong> affiche Volume Controls sur Phones tant qu'il est sur Off ; y choisir Main+HP met fin à Off.",
+    "volume-off.what1": "Ce que règle le bouton VOLUME : le casque seul (Phones), le casque et Main (Main+HP), ou rien, les deux au gain unitaire (Off)."
   },
   "de": {
     "title": "Funktionsübersicht",
@@ -2390,7 +2453,16 @@ var LANGS = {
     "phones-block.li3": "<strong>Mit USB- &amp; Send-Routing</strong> funktionieren beide wie allein: Ihre Einstellungen gehen in einem Wort an den DSP. Auf der Setup-Seite steckt er im Kästchen MIDI- und Phones-Blöcke der DSP-Funktionen, das nicht angehakt ist, bis du es anhakst.",
     "phones-block.what1": "Was der Block an die Kopfhörer schickt.",
     "phones-block.what2": "Was er in der Kette weitergibt.",
-    "phones-block.what3": "Was die Kopfhörer spielen: Main L/R oder Send wie ab Werk, oder mit HP Block nur die Phones-Blöcke."
+    "phones-block.what3": "Was die Kopfhörer spielen: Main L/R oder Send wie ab Werk, oder mit HP Block nur die Phones-Blöcke.",
+    "volume-off.name": "Volume Off",
+    "volume-off.desc": "Eine dritte Option für Volume Controls, Off: Der VOLUME-Regler tut nichts, und Kopfhörer und Main spielen mit Unity-Gain, wie mit dem Regler ganz aufgedreht.",
+    "volume-off.floc": "Der VOLUME-Regler, die Kopfhörer und Main L/R",
+    "volume-off.where": "Global Settings &gt; Ins/Outs &gt; Volume Controls",
+    "volume-off.p1": "Stelle <strong>Volume Controls</strong> (Global Settings &gt; Ins/Outs) auf <strong>Off</strong>, und der VOLUME-Regler tut nichts: Kopfhörer und Main L/R spielen beide mit Unity-Gain (0 dB), dem Pegel, den sie mit dem Regler ganz aufgedreht haben. Mit Phones Monitor wird der HX Stomp so zum Signalsplitter, der keinen Block braucht, und ein angestoßener Regler ändert deine Pegel auf der Bühne nicht.",
+    "volume-off.li1": "<strong>Phones und Main+HP</strong> sind die Werksoptionen und funktionieren wie bisher. Zurück von Off kehrt der Pegel dorthin zurück, wo der Regler steht.",
+    "volume-off.li2": "<strong>Beim Einschalten</strong> bleibt Off bestehen: Der Regler wird von Anfang an ignoriert, wo auch immer er steht.",
+    "volume-off.li3": "<strong>HX Edit</strong> zeigt Volume Controls als Phones, solange es auf Off steht; dort Main+HP zu wählen beendet Off.",
+    "volume-off.what1": "Was der VOLUME-Regler einstellt: nur die Kopfhörer (Phones), Kopfhörer und Main (Main+HP) oder nichts, beide mit Unity-Gain (Off)."
   },
   "it": {
     "title": "Tour delle funzioni",
@@ -2698,7 +2770,16 @@ var LANGS = {
     "phones-block.li3": "<strong>Con Instradamento USB e Send</strong> funzionano entrambi come da soli: le loro impostazioni arrivano al DSP in un'unica parola. Nella pagina di installazione è nella casella Blocchi MIDI e Phones delle funzioni DSP, non spuntata finché non la spunti.",
     "phones-block.what1": "Ciò che il blocco manda alle cuffie.",
     "phones-block.what2": "Ciò che passa avanti nella catena.",
-    "phones-block.what3": "Ciò che suonano le cuffie: Main L/R o Send come in origine, o con HP Block solo i blocchi Phones."
+    "phones-block.what3": "Ciò che suonano le cuffie: Main L/R o Send come in origine, o con HP Block solo i blocchi Phones.",
+    "volume-off.name": "Volume Off",
+    "volume-off.desc": "Una terza opzione di Volume Controls, Off: la manopola VOLUME non fa nulla, e cuffie e Main suonano a guadagno unitario, come con la manopola al massimo.",
+    "volume-off.floc": "La manopola VOLUME, le cuffie e Main L/R",
+    "volume-off.where": "Global Settings &gt; Ins/Outs &gt; Volume Controls",
+    "volume-off.p1": "Imposta <strong>Volume Controls</strong> (Global Settings &gt; Ins/Outs) su <strong>Off</strong> e la manopola VOLUME non fa nulla: cuffie e Main L/R suonano entrambe a guadagno unitario (0 dB), il livello che hanno con la manopola al massimo. Con Phones Monitor fa dell'HX Stomp uno splitter di segnale che non richiede alcun blocco, e una manopola urtata non cambia i tuoi livelli sul palco.",
+    "volume-off.li1": "<strong>Phones e Main+HP</strong> sono le opzioni di fabbrica e funzionano come prima. Tornando da Off, il livello torna dov'è la manopola.",
+    "volume-off.li2": "<strong>All'accensione</strong> Off resta: la manopola è ignorata fin dall'inizio, ovunque si trovi.",
+    "volume-off.li3": "<strong>HX Edit</strong> mostra Volume Controls come Phones finché è su Off; scegliere lì Main+HP termina Off.",
+    "volume-off.what1": "Ciò che regola la manopola VOLUME: solo le cuffie (Phones), cuffie e Main (Main+HP), o niente, con entrambe a guadagno unitario (Off)."
   },
   "ja": {
     "title": "機能ツアー",
@@ -3006,7 +3087,16 @@ var LANGS = {
     "phones-block.li3": "<strong>USB &amp; Send Routing と一緒でも</strong>、どちらも単独のときと同じように動作します。両方の設定は1つのワードで DSP に届きます。セットアップページでは DSP 機能の「MIDI ブロックと Phones ブロック」の項目に含まれ、チェックを入れるまではオフです。",
     "phones-block.what1": "ブロックがヘッドホンに送る量。",
     "phones-block.what2": "チェーンの先へ渡す量。",
-    "phones-block.what3": "ヘッドホンで鳴らすもの：元どおりの Main L/R か Send、または HP Block で Phones ブロックだけ。"
+    "phones-block.what3": "ヘッドホンで鳴らすもの：元どおりの Main L/R か Send、または HP Block で Phones ブロックだけ。",
+    "volume-off.name": "Volume Off",
+    "volume-off.desc": "Volume Controls の3つ目の選択肢 Off：VOLUME ノブは何もせず、ヘッドホンと Main はノブを最大にしたときと同じユニティ・ゲインで鳴ります。",
+    "volume-off.floc": "VOLUME ノブ、ヘッドホン、Main L/R",
+    "volume-off.where": "Global Settings &gt; Ins/Outs &gt; Volume Controls",
+    "volume-off.p1": "<strong>Volume Controls</strong>（Global Settings &gt; Ins/Outs）を <strong>Off</strong> にすると VOLUME ノブは何もしなくなり、ヘッドホンと Main L/R はどちらもユニティ・ゲイン（0 dB）、つまりノブを最大にしたときのレベルで鳴ります。Phones Monitor と組み合わせれば、ブロックを使わないシグナル・スプリッターになり、ステージでノブに触れてしまってもレベルは変わりません。",
+    "volume-off.li1": "<strong>Phones と Main+HP</strong> は純正の選択肢で、これまでどおり動きます。Off から戻すと、レベルはノブの位置に戻ります。",
+    "volume-off.li2": "<strong>電源投入時</strong>も Off は保たれます：ノブがどこにあっても、最初から無視されます。",
+    "volume-off.li3": "<strong>HX Edit</strong> では Off の間 Volume Controls は Phones と表示されます。そこで Main+HP を選ぶと Off は解除されます。",
+    "volume-off.what1": "VOLUME ノブが調整するもの：ヘッドホンのみ（Phones）、ヘッドホンと Main（Main+HP）、または何もなし（両方ユニティ・ゲイン、Off）。"
   },
   "zh": {
     "title": "功能导览",
@@ -3314,7 +3404,16 @@ var LANGS = {
     "phones-block.li3": "<strong>与 USB 和 Send 路由一起使用时</strong>，两者都和单独使用时一样工作：它们的设置以同一个字传给 DSP。在设置页面上，它位于 DSP 功能的“MIDI 和 Phones 模块”复选框中，默认不勾选。",
     "phones-block.what1": "模块送往耳机的量。",
     "phones-block.what2": "传给信号链下游的量。",
-    "phones-block.what3": "耳机播放的内容：与原厂相同的 Main L/R 或 Send，或选 HP Block 时只播放 Phones 模块。"
+    "phones-block.what3": "耳机播放的内容：与原厂相同的 Main L/R 或 Send，或选 HP Block 时只播放 Phones 模块。",
+    "volume-off.name": "Volume Off",
+    "volume-off.desc": "Volume Controls 的第三个选项 Off：VOLUME 旋钮不起任何作用，耳机和 Main 以单位增益输出，与旋钮开到最大时相同。",
+    "volume-off.floc": "VOLUME 旋钮、耳机和 Main L/R",
+    "volume-off.where": "Global Settings &gt; Ins/Outs &gt; Volume Controls",
+    "volume-off.p1": "把 <strong>Volume Controls</strong>（Global Settings &gt; Ins/Outs）设为 <strong>Off</strong>，VOLUME 旋钮就不起任何作用：耳机和 Main L/R 都以单位增益（0 dB）输出，即旋钮开到最大时的电平。配合 Phones Monitor，HX Stomp 就成了无需任何模块的信号分配器，演出时碰到旋钮也不会改变你的电平。",
+    "volume-off.li1": "<strong>Phones 和 Main+HP</strong> 是原厂选项，照常工作。从 Off 切回时，电平回到旋钮所在的位置。",
+    "volume-off.li2": "<strong>开机时</strong> Off 依然有效：无论旋钮在哪里，从一开始就被忽略。",
+    "volume-off.li3": "<strong>HX Edit</strong> 在 Off 时把 Volume Controls 显示为 Phones；在那里选择 Main+HP 会结束 Off。",
+    "volume-off.what1": "VOLUME 旋钮调节的对象：仅耳机（Phones）、耳机和 Main（Main+HP），或什么都不调，两者均为单位增益（Off）。"
   },
   "ko": {
     "title": "기능 둘러보기",
@@ -3622,7 +3721,16 @@ var LANGS = {
     "phones-block.li3": "<strong>USB 및 Send 라우팅과 함께 써도</strong> 둘 다 따로 쓸 때처럼 동작합니다. 두 설정은 한 워드로 DSP에 전달됩니다. 설정 페이지에서는 DSP 기능의 'MIDI 및 Phones 블록' 항목에 들어 있으며, 체크하기 전에는 꺼져 있습니다.",
     "phones-block.what1": "블록이 헤드폰으로 보내는 양입니다.",
     "phones-block.what2": "체인 뒤로 넘기는 양입니다.",
-    "phones-block.what3": "헤드폰에서 나오는 소리: 원래처럼 Main L/R 또는 Send, 또는 HP Block이면 Phones 블록만."
+    "phones-block.what3": "헤드폰에서 나오는 소리: 원래처럼 Main L/R 또는 Send, 또는 HP Block이면 Phones 블록만.",
+    "volume-off.name": "Volume Off",
+    "volume-off.desc": "Volume Controls의 세 번째 선택지 Off: VOLUME 노브는 아무 일도 하지 않고, 헤드폰과 Main은 노브를 끝까지 올렸을 때처럼 유니티 게인으로 나옵니다.",
+    "volume-off.floc": "VOLUME 노브, 헤드폰, Main L/R",
+    "volume-off.where": "Global Settings &gt; Ins/Outs &gt; Volume Controls",
+    "volume-off.p1": "<strong>Volume Controls</strong>(Global Settings &gt; Ins/Outs)를 <strong>Off</strong>로 두면 VOLUME 노브는 아무 일도 하지 않습니다: 헤드폰과 Main L/R 모두 유니티 게인(0 dB), 즉 노브를 끝까지 올렸을 때의 레벨로 나옵니다. Phones Monitor와 함께 쓰면 HX Stomp가 블록이 필요 없는 신호 분배기가 되고, 무대에서 노브를 건드려도 레벨이 바뀌지 않습니다.",
+    "volume-off.li1": "<strong>Phones와 Main+HP</strong>는 순정 선택지이며 예전처럼 동작합니다. Off에서 되돌리면 레벨이 노브 위치로 돌아갑니다.",
+    "volume-off.li2": "<strong>전원을 켤 때</strong>도 Off는 유지됩니다: 노브가 어디에 있든 처음부터 무시됩니다.",
+    "volume-off.li3": "<strong>HX Edit</strong>은 Off인 동안 Volume Controls를 Phones로 표시합니다. 거기서 Main+HP를 고르면 Off가 끝납니다.",
+    "volume-off.what1": "VOLUME 노브가 조절하는 것: 헤드폰만(Phones), 헤드폰과 Main(Main+HP), 또는 아무것도 없음, 둘 다 유니티 게인(Off)."
   },
   "ru": {
     "title": "Обзор функций",
@@ -3930,7 +4038,16 @@ var LANGS = {
     "phones-block.li3": "<strong>Вместе с маршрутизацией USB и Send</strong> обе функции работают, как по отдельности: их настройки уходят в DSP одним словом. На странице установки он входит в пункт «Блоки MIDI и Phones» среди функций DSP и выключен, пока вы его не отметите.",
     "phones-block.what1": "То, что блок отправляет в наушники.",
     "phones-block.what2": "То, что он передаёт дальше по цепи.",
-    "phones-block.what3": "Что играют наушники: Main L/R или Send, как в заводской прошивке, или с HP Block только блоки Phones."
+    "phones-block.what3": "Что играют наушники: Main L/R или Send, как в заводской прошивке, или с HP Block только блоки Phones.",
+    "volume-off.name": "Volume Off",
+    "volume-off.desc": "Третий вариант Volume Controls, Off: ручка VOLUME ничего не делает, а наушники и Main звучат с единичным усилением, как с ручкой на максимуме.",
+    "volume-off.floc": "Ручка VOLUME, наушники и Main L/R",
+    "volume-off.where": "Global Settings &gt; Ins/Outs &gt; Volume Controls",
+    "volume-off.p1": "Поставьте <strong>Volume Controls</strong> (Global Settings &gt; Ins/Outs) на <strong>Off</strong>, и ручка VOLUME ничего не делает: наушники и Main L/R звучат с единичным усилением (0 дБ), с уровнем, как при ручке на максимуме. Вместе с Phones Monitor это превращает HX Stomp в разветвитель сигнала без единого блока, а задетая ручка не изменит ваши уровни на сцене.",
+    "volume-off.li1": "<strong>Phones и Main+HP</strong> — заводские варианты, они работают как прежде. При выходе из Off уровень возвращается к положению ручки.",
+    "volume-off.li2": "<strong>При включении</strong> Off сохраняется: ручка игнорируется с самого начала, где бы она ни стояла.",
+    "volume-off.li3": "<strong>HX Edit</strong> показывает Volume Controls как Phones, пока выбран Off; выбор Main+HP там отменяет Off.",
+    "volume-off.what1": "Что задаёт ручка VOLUME: только наушники (Phones), наушники и Main (Main+HP) или ничего, оба с единичным усилением (Off)."
   }
 };
 // LANGS-END
