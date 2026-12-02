@@ -1,8 +1,9 @@
-@ phones_block.s - Global Settings > Ins/Outs > Phones Monitor with a third value, HP Block: the phones carry only what the Phones
-@ blocks send them (tools/patch_phones.py, src/sharc/phones.asm). This Phones Monitor is a virtual setting in the stock one's slot
-@ (tools/features/phones_block.py REPLACES): Main L/R and Send set the stock Phones Monitor as its knob would, HP Block sets it to
-@ Main L/R (what the phones play if the DSP never hears of the mode) and turns the mode on. The mode rides to the DSP inside USB
-@ Input Trim (USB In 1/2 Trim, I/O setting 0x99) as trim + 1000 * K, K = U + 5 * H: H = HP Block + 1, U = USB monitoring's
+@ phones_block.s - Global Settings > Ins/Outs > Phones Monitor with HP Block, Dry and Input: the phones carry only what the Phones
+@ blocks send them, the guitar jacks, or path A's Input block (tools/patch_phones.py, src/sharc/phones.asm). This Phones Monitor is a
+@ virtual setting in the stock one's slot (tools/features/phones_block.py REPLACES): Main L/R and Send set the stock Phones Monitor
+@ as its knob would, the other three set it to Main L/R (what the phones play if the DSP never hears of the mode) and turn the mode
+@ on. The mode rides to the DSP inside USB Input Trim (USB In 1/2 Trim, I/O setting 0x99) as trim + 1000 * K, K = U + 5 * H:
+@ H = 1 for Main L/R and Send, else this setting (2 HP Block, 3 Dry, 4 Input), U = USB monitoring's
 @ mode + 1, or 0 in a build without it. With USB monitoring, src/m4/usb_monitor.s sends the whole K after each send of path A's
 @ destination, and a turn here asks it to send again (UM_RESEND). Alone, this module sends K = 5 * H with the context and app the
 @ stock send of a path's destination (0x28df5760) has: after each such send (the boot, a preset load) and at each turn of the
@@ -14,8 +15,7 @@
 .equ PHONES_ID, 0x9e                @ the stock Phones Monitor: 1 Main L/R, 2 Send
 .equ STOCK_MAIN, 1
 .equ STOCK_SEND, 2
-.equ SEND_V, 1                      @ this setting: 0 Main L/R, 1 Send, 2 HP Block
-.equ HP_BLOCK, 2
+.equ SEND_V, 1                      @ this setting: 0 Main L/R, 1 Send, 2 HP Block, 3 Dry, 4 Input
 .equ UNSEEN, 0xff
 .equ GET_VALUE, 0x28e1f845          @ (ID, &{type, value}): a Global Setting, < 0 when it has none
 .equ SETTER_CONTEXT, 0x28e007ed     @ () -> the setter's context
@@ -25,7 +25,7 @@
 .equ TRIM_NAME, 4209                @ usbInGain0_1, USB Input Trim
 .equ TRIM_ID, 0x99                  @ its Global Setting, USB In 1/2 Trim (an I/O setting): GET_VALUE gives what the stock last sent
 .equ CODE_STEP, 1000
-.equ H_STEP, 5                      @ K = U + 5 * H (src/sharc/phones.asm): H = HP Block + 1, U = USB monitoring's mode + 1 or 0
+.equ H_STEP, 5                      @ K = U + 5 * H (src/sharc/phones.asm): H as above, U = USB monitoring's mode + 1 or 0
 
 .thumb_func
 phones_block_dest_before:                     @ before 0x28df5760(ctx, app, path, value): its context and app, for the mode's sends
@@ -51,7 +51,7 @@ phones_block_page:                            @ after the Global Settings page r
     b ph_sync
 
 ph_sync:                            @ the stock Phones Monitor kept in step. A turn of this one sets it; otherwise it sets this one (the
-    push {r4, r5, r6, lr}           @ first paint, a change from HX Edit): Send is Send, Main L/R is Main L/R unless this is HP Block
+    push {r4, r5, r6, lr}           @ first paint, a change from HX Edit): Send is Send, Main L/R is Main L/R unless this is above Send
     sub sp, #8
     bl ph_setting
     mov r4, r0
@@ -124,7 +124,7 @@ ph_setting:                         @ -> r0 this setting, 0..its max
     movs r2, #SETTING_PHONES_BLOCK_MONITOR_DEFAULT
     b hxtra_setting_get
 
-ph_mode:                            @ the mode (H 2 for HP Block, else 1) to the DSP inside USB Input Trim
+ph_mode:                            @ the mode (H) to the DSP inside USB Input Trim
 .ifdef UM_RESEND
     ldr r3, =UM_RESEND              @ USB monitoring sends the code word for both (usb_monitor.s um_resend): K = U + 5 * H
     bx r3
@@ -175,13 +175,14 @@ ph_mode_done:
     add sp, #20
     pop {r4-r7, pc}
 
-ph_code:                            @ -> r0 5 * H: 10 for HP Block, else 5
+ph_code:                            @ -> r0 5 * H: 5 for Main L/R and Send, else 5 * this setting
     push {r3, lr}
     bl ph_setting
-    cmp r0, #HP_BLOCK
-    ite eq
-    moveq r0, #2 * H_STEP
-    movne r0, #H_STEP
+    cmp r0, #SEND_V
+    it lo
+    movlo r0, #SEND_V
+    movs r1, #H_STEP
+    muls r0, r1, r0
     pop {r3, pc}
 
 HXTRA_SETTING_GET

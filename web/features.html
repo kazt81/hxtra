@@ -254,7 +254,7 @@
     </tr>
   <tr>
     <td><a href="#phones-block" data-i18n="phones-block.name">Phones Block</a></td>
-    <td data-i18n="phones-block.desc">A block that sends its input to the headphones only, and a Phones Monitor choice, HP Block, with which the phones play the Phones blocks and nothing else.</td>
+    <td data-i18n="phones-block.desc">A block that sends its input to the headphones only, and Phones Monitor choices: HP Block, with which the phones play the Phones blocks and nothing else, Dry, the guitar inputs, and Input, path A's Input block.</td>
     <td data-i18n="phones-block.floc">Model browser: Send/Return &gt; Phones</td>
     <td data-i18n="phones-block.where">The block's Level and Dry Thru knobs; Global Settings &gt; Ins/Outs &gt; Phones Monitor</td>
     </tr>
@@ -631,7 +631,7 @@
   <li data-i18n="hold-sustain.li3"><strong>The held sound</strong> is up to 32 steady sines: the strongest pitches the block finds in what you played, from about 60 Hz to 2.75 kHz. Nothing above that is held.</li>
   <li data-i18n="hold-sustain.li4"><strong>Presets</strong> store the block as preset ID 382. A preset saved with the block on opens with it off and its footswitch unlit, so your first press grabs a sound. A snapshot saved with it on still turns it on, and grabs what is playing at that moment. HX Edit has its own list of models and isn't expected to know the block, so an edit in HX Edit that writes the whole preset back may drop it, as it did NAM's earlier preset IDs. Opening such a preset in HX Edit or on stock firmware is not tested yet.</li>
   <li data-i18n="hold-sustain.li5"><strong>DSP:</strong> the block counts 8.0% toward the DSP limit, whether it is on or off.</li>
-  <li data-i18n="hold-sustain.li6"><strong>Beside NAM A2 Lite:</strong> it fits in a build with 1 NAM A2 Lite block or none. With 1, it leaves room for any two of the Metronome, the FX Loop gate, Input Sidechain and USB &amp; Send Routing, or for the MIDI and Phones blocks alone, but not the gain reduction meter; with none, for every DSP feature.</li>
+  <li data-i18n="hold-sustain.li6"><strong>Beside NAM A2 Lite:</strong> it fits in a build with 1 NAM A2 Lite block or none. With 1, it leaves room for any two of the Metronome, the FX Loop gate, Input Sidechain and USB &amp; Send Routing, but not the gain reduction meter or the MIDI and Phones blocks; with none, for every DSP feature.</li>
   <li data-i18n="hold-sustain.li7"><strong>A shared footswitch:</strong> with Hold Sustain and another block on one footswitch, both saved on, the preset opens with Hold Sustain off and the other on, so each press swaps them. Save the preset with that footswitch off to keep them together.</li>
   <li data-i18n="hold-sustain.li8"><strong>Moving the block</strong> while it holds (tried from HX Edit) lets go of the held sound, though the block stays on: turn it off and on again to grab a new one.</li>
   </ul>
@@ -1087,6 +1087,7 @@
   <li data-i18n="phones-block.li1"><strong>Level</strong> is what the block sends to the phones, on both sides; <strong>Dry Thru</strong> is what it passes on down the chain. At −60 dB each is off: with Dry Thru off the block is a dead end, as a Send block is.</li>
   <li data-i18n="phones-block.li2"><strong>Main L/R and Send</strong> are the stock choices and work as before; the Phones blocks then send nowhere. Several Phones blocks add up.</li>
   <li data-i18n="phones-block.li3"><strong>With USB &amp; Send Routing</strong> both work as they do alone: their settings ride to the DSP in one word. On the setup page it's in the DSP features' MIDI and Phones blocks box, off until you tick it.</li>
+  <li data-i18n="phones-block.li4"><strong>Dry and Input</strong> make the HX Stomp a splitter without a block: with <strong>Dry</strong> the phones play the guitar inputs as they come in (what USB 5/6 carries: mono with one cable, stereo with two), with <strong>Input</strong> path A's Input block, after its noise gate. Both go through the Volume knob; Main L/R, the Send jacks and USB play as usual, and the Phones blocks send nowhere.</li>
   </ul>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
@@ -1112,8 +1113,8 @@
         </tr>
         <tr>
         <td><strong>Phones Monitor</strong></td>
-        <td><strong>Main L/R</strong>, Send, HP Block</td>
-        <td data-i18n="phones-block.what3">What the phones play: Main L/R or Send as stock, or with HP Block the Phones blocks alone.</td>
+        <td><strong>Main L/R</strong>, Send, HP Block, Dry, Input</td>
+        <td data-i18n="phones-block.what3">What the phones play: Main L/R or Send as stock, with HP Block the Phones blocks alone, with Dry the guitar inputs, with Input path A's Input block.</td>
         </tr>
         </tbody>
         </table></div>
@@ -1328,7 +1329,7 @@ var LANGS = {
     "hold-sustain.li3": "<strong>El sonido sostenido</strong> se compone de hasta 32 senoides constantes: las frecuencias más fuertes que el bloque encuentra en lo que tocaste, de unos 60 Hz a 2,75 kHz. Nada por encima de eso se sostiene.",
     "hold-sustain.li4": "<strong>Los presets</strong> guardan el bloque como ID de preset 382. Un preset guardado con el bloque activado se abre con él desactivado y su footswitch apagado, así que tu primera pulsación captura un sonido. Un snapshot guardado con él activado lo activa igualmente, y captura lo que esté sonando en ese momento. HX Edit tiene su propia lista de modelos y no se espera que conozca el bloque, así que una edición en HX Edit que vuelva a escribir el preset entero puede eliminarlo, como pasaba con los IDs de preset anteriores de NAM. Aún no se ha probado abrir un preset así en HX Edit ni con el firmware original.",
     "hold-sustain.li5": "<strong>DSP:</strong> el bloque ocupa un 8,0 % del límite de DSP, esté activado o no.",
-    "hold-sustain.li6": "<strong>Junto a NAM A2 Lite:</strong> cabe en un build con 1 bloque NAM A2 Lite o ninguno. Con 1, deja sitio para dos cualesquiera de entre el metrónomo, la puerta del FX Loop, Input Sidechain y USB &amp; Send Routing, o solo para los bloques MIDI y Phones, pero no para el medidor de reducción de ganancia; sin ninguno, para todas las funciones de DSP.",
+    "hold-sustain.li6": "<strong>Junto a NAM A2 Lite:</strong> cabe en un build con 1 bloque NAM A2 Lite o ninguno. Con 1, deja sitio para dos cualesquiera de entre el metrónomo, la puerta del FX Loop, Input Sidechain y USB &amp; Send Routing, pero no para el medidor de reducción de ganancia ni para los bloques MIDI y Phones; sin ninguno, para todas las funciones de DSP.",
     "hold-sustain.li7": "<strong>Un footswitch compartido:</strong> con Hold Sustain y otro bloque en un mismo footswitch, ambos guardados activados, el preset se abre con Hold Sustain desactivado y el otro activado, así que cada pulsación los alterna. Guarda el preset con ese footswitch desactivado para que vayan juntos.",
     "hold-sustain.li8": "<strong>Mover el bloque</strong> mientras sostiene un sonido (probado desde HX Edit) hace que suelte el sonido sostenido, aunque el bloque sigue activado: desactívalo y vuelve a activarlo para capturar un sonido nuevo.",
     "hold-sustain.what1": "Cuánto tarda en entrar el sonido sostenido.",
@@ -1457,16 +1458,17 @@ var LANGS = {
     "midi-block.what4": "El valor del CC cuando el bloque se activa.",
     "midi-block.what5": "El valor del CC cuando el bloque se apaga.",
     "phones-block.name": "Bloque Phones",
-    "phones-block.desc": "Un bloque que envía su entrada solo a los auriculares, y una opción de Phones Monitor, HP Block, con la que los auriculares reproducen los bloques Phones y nada más.",
+    "phones-block.desc": "Un bloque que envía su entrada solo a los auriculares, y opciones de Phones Monitor: HP Block, con la que los auriculares reproducen los bloques Phones y nada más, Dry, las entradas de guitarra, e Input, el bloque Input de la ruta A.",
     "phones-block.floc": "Navegador de modelos: Send/Return &gt; Phones",
     "phones-block.where": "Los mandos Level y Dry Thru del bloque; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
     "phones-block.p1": "Pon <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) en <strong>HP Block</strong> y coloca un bloque Phones (Send/Return &gt; Phones &gt; Phones) donde los auriculares deban escuchar. Los auriculares reproducen entonces lo que les envían los bloques Phones y nada más, aún a través del mando Volume, mientras Main L/R, las salidas Send y USB suenan como siempre: por ejemplo, un clic o una pista de acompañamiento que solo oyes tú, o tu ampli antes de los efectos que recibe el público.",
     "phones-block.li1": "<strong>Level</strong> es lo que el bloque envía a los auriculares, por ambos lados; <strong>Dry Thru</strong> es lo que deja pasar por la cadena. A −60 dB cada uno está apagado: con Dry Thru apagado, el bloque es un callejón sin salida, como un bloque Send.",
     "phones-block.li2": "<strong>Main L/R y Send</strong> son las opciones de fábrica y funcionan como antes; los bloques Phones no envían entonces a ningún sitio. Varios bloques Phones se suman.",
     "phones-block.li3": "<strong>Con Enrutamiento de USB y Send</strong> ambos funcionan como por separado: sus ajustes llegan al DSP en una sola palabra. En la página de instalación está en la casilla Bloques MIDI y Phones de las funciones DSP, desmarcada hasta que la marques.",
+    "phones-block.li4": "<strong>Dry e Input</strong> convierten el HX Stomp en un divisor sin gastar un bloque: con <strong>Dry</strong> los auriculares reproducen las entradas de guitarra tal como llegan (lo que lleva USB 5/6: mono con un cable, estéreo con dos), con <strong>Input</strong> el bloque Input de la ruta A, después de su noise gate. Ambos pasan por el mando Volume; Main L/R, las salidas Send y USB suenan como siempre, y los bloques Phones no envían a ningún sitio.",
     "phones-block.what1": "Lo que el bloque envía a los auriculares.",
     "phones-block.what2": "Lo que deja pasar por la cadena.",
-    "phones-block.what3": "Lo que reproducen los auriculares: Main L/R o Send como de fábrica, o con HP Block solo los bloques Phones."
+    "phones-block.what3": "Lo que reproducen los auriculares: Main L/R o Send como de fábrica, con HP Block solo los bloques Phones, con Dry las entradas de guitarra, con Input el bloque Input de la ruta A."
   },
   "pt": {
     "title": "Tour pelos recursos",
@@ -1636,7 +1638,7 @@ var LANGS = {
     "hold-sustain.li3": "<strong>O som sustentado</strong> é formado por até 32 senoides constantes: as frequências mais fortes que o bloco encontra no que você tocou, de cerca de 60 Hz a 2,75 kHz. Nada acima disso é sustentado.",
     "hold-sustain.li4": "<strong>Presets</strong> guardam o bloco como ID de preset 382. Um preset salvo com o bloco ligado abre com ele desligado e o footswitch apagado, então a primeira pressão captura um som. Um snapshot salvo com ele ligado ainda assim o liga, e captura o que estiver tocando naquele momento. O HX Edit tem sua própria lista de modelos e não se espera que ele reconheça o bloco, então uma edição no HX Edit que regrave o preset inteiro pode descartá-lo, como acontecia com os IDs de preset anteriores do NAM. Abrir um preset assim no HX Edit ou no firmware original ainda não foi testado.",
     "hold-sustain.li5": "<strong>DSP:</strong> o bloco ocupa 8,0% do limite de DSP, ligado ou desligado.",
-    "hold-sustain.li6": "<strong>Ao lado do NAM A2 Lite:</strong> cabe numa build com 1 bloco NAM A2 Lite ou nenhum. Com 1, deixa espaço para quaisquer dois entre o metrônomo, o gate do FX Loop, o Input Sidechain e o USB &amp; Send Routing, ou só para os blocos MIDI e Phones, mas não para o medidor de redução de ganho; sem nenhum, para todas as funções de DSP.",
+    "hold-sustain.li6": "<strong>Ao lado do NAM A2 Lite:</strong> cabe numa build com 1 bloco NAM A2 Lite ou nenhum. Com 1, deixa espaço para quaisquer dois entre o metrônomo, o gate do FX Loop, o Input Sidechain e o USB &amp; Send Routing, mas não para o medidor de redução de ganho nem para os blocos MIDI e Phones; sem nenhum, para todas as funções de DSP.",
     "hold-sustain.li7": "<strong>Um footswitch compartilhado:</strong> com o Hold Sustain e outro bloco no mesmo footswitch, ambos salvos ligados, o preset abre com o Hold Sustain desligado e o outro ligado, então cada pressão alterna os dois. Salve o preset com esse footswitch desligado para mantê-los juntos.",
     "hold-sustain.li8": "<strong>Mover o bloco</strong> enquanto ele segura um som (testado pelo HX Edit) faz com que ele solte o som sustentado, embora o bloco continue ligado: desligue-o e ligue-o de novo para capturar um som novo.",
     "hold-sustain.what1": "Quanto tempo o som sustentado leva para entrar.",
@@ -1765,16 +1767,17 @@ var LANGS = {
     "midi-block.what4": "O valor do CC quando o bloco liga.",
     "midi-block.what5": "O valor do CC quando o bloco desliga.",
     "phones-block.name": "Bloco Phones",
-    "phones-block.desc": "Um bloco que envia sua entrada só para os fones, e uma opção do Phones Monitor, HP Block, com a qual os fones tocam os blocos Phones e mais nada.",
+    "phones-block.desc": "Um bloco que envia sua entrada só para os fones, e opções do Phones Monitor: HP Block, com a qual os fones tocam os blocos Phones e mais nada, Dry, as entradas de guitarra, e Input, o bloco Input do caminho A.",
     "phones-block.floc": "Navegador de modelos: Send/Return &gt; Phones",
     "phones-block.where": "Os knobs Level e Dry Thru do bloco; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
     "phones-block.p1": "Coloque o <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) em <strong>HP Block</strong> e ponha um bloco Phones (Send/Return &gt; Phones &gt; Phones) onde os fones devem ouvir. Os fones então tocam o que os blocos Phones lhes enviam e mais nada, ainda pelo knob Volume, enquanto Main L/R, as saídas Send e o USB tocam como sempre: por exemplo, um clique ou uma faixa de apoio que só você ouve, ou seu amp antes dos efeitos que o público recebe.",
     "phones-block.li1": "<strong>Level</strong> é o que o bloco envia aos fones, nos dois lados; <strong>Dry Thru</strong> é o que ele passa adiante na cadeia. Em −60 dB cada um fica desligado: com Dry Thru desligado o bloco é um beco sem saída, como um bloco Send.",
     "phones-block.li2": "<strong>Main L/R e Send</strong> são as opções originais e funcionam como antes; os blocos Phones então não enviam para lugar nenhum. Vários blocos Phones se somam.",
     "phones-block.li3": "<strong>Com Roteamento para USB e Send</strong> os dois funcionam como sozinhos: seus ajustes chegam ao DSP numa só palavra. Na página de instalação fica na caixa Blocos MIDI e Phones dos recursos de DSP, desmarcada até você marcá-la.",
+    "phones-block.li4": "<strong>Dry e Input</strong> fazem do HX Stomp um divisor sem gastar um bloco: com <strong>Dry</strong> os fones tocam as entradas de guitarra como chegam (o que o USB 5/6 leva: mono com um cabo, estéreo com dois), com <strong>Input</strong> o bloco Input do caminho A, depois do seu noise gate. Os dois passam pelo botão Volume; Main L/R, as saídas Send e o USB tocam como sempre, e os blocos Phones não enviam para lugar nenhum.",
     "phones-block.what1": "O que o bloco envia aos fones.",
     "phones-block.what2": "O que ele passa adiante na cadeia.",
-    "phones-block.what3": "O que os fones tocam: Main L/R ou Send como no original, ou com HP Block só os blocos Phones."
+    "phones-block.what3": "O que os fones tocam: Main L/R ou Send como no original, com HP Block só os blocos Phones, com Dry as entradas de guitarra, com Input o bloco Input do caminho A."
   },
   "fr": {
     "title": "Visite des fonctions",
@@ -1944,7 +1947,7 @@ var LANGS = {
     "hold-sustain.li3": "<strong>Le son tenu</strong> se compose d'au plus 32 sinusoïdes stables : les fréquences les plus fortes que le bloc trouve dans ce que vous avez joué, d'environ 60 Hz à 2,75 kHz. Rien au-dessus n'est tenu.",
     "hold-sustain.li4": "<strong>Les presets</strong> stockent le bloc sous l'ID de preset 382. Un preset enregistré avec le bloc actif s'ouvre avec le bloc désactivé et son footswitch éteint : votre premier appui capture donc un son. Un snapshot enregistré avec le bloc actif l'active quand même, et capture ce qui joue à ce moment-là. HX Edit a sa propre liste de modèles et ne devrait pas connaître le bloc : une modification dans HX Edit qui réécrit tout le preset peut donc le supprimer, comme c'était le cas pour les anciens ID de preset de NAM. L'ouverture d'un tel preset dans HX Edit ou sur le firmware d'origine n'a pas encore été testée.",
     "hold-sustain.li5": "<strong>DSP :</strong> le bloc compte pour 8,0 % dans la limite de DSP, qu'il soit activé ou non.",
-    "hold-sustain.li6": "<strong>À côté de NAM A2 Lite :</strong> il tient dans un build avec 1 bloc NAM A2 Lite ou aucun. Avec 1, il laisse de la place à deux au choix parmi le métronome, le gate de la boucle d'effets, Input Sidechain et USB &amp; Send Routing, ou aux seuls blocs MIDI et Phones, mais pas à l'indicateur de réduction de gain ; sans aucun, à toutes les fonctions DSP.",
+    "hold-sustain.li6": "<strong>À côté de NAM A2 Lite :</strong> il tient dans un build avec 1 bloc NAM A2 Lite ou aucun. Avec 1, il laisse de la place à deux au choix parmi le métronome, le gate de la boucle d'effets, Input Sidechain et USB &amp; Send Routing, mais pas à l'indicateur de réduction de gain ni aux blocs MIDI et Phones ; sans aucun, à toutes les fonctions DSP.",
     "hold-sustain.li7": "<strong>Un footswitch partagé :</strong> avec Hold Sustain et un autre bloc sur un même footswitch, tous deux enregistrés actifs, le preset s'ouvre avec Hold Sustain désactivé et l'autre actif, si bien que chaque appui les intervertit. Enregistrez le preset avec ce footswitch désactivé pour qu'ils restent ensemble.",
     "hold-sustain.li8": "<strong>Déplacer le bloc</strong> pendant qu'il tient un son (essayé depuis HX Edit) lui fait lâcher le son tenu, bien que le bloc reste actif : désactivez-le puis réactivez-le pour capturer un nouveau son.",
     "hold-sustain.what1": "Le temps que met le son tenu à monter.",
@@ -2073,16 +2076,17 @@ var LANGS = {
     "midi-block.what4": "La valeur du CC quand le bloc s'active.",
     "midi-block.what5": "La valeur du CC quand le bloc se coupe.",
     "phones-block.name": "Bloc Phones",
-    "phones-block.desc": "Un bloc qui envoie son entrée au casque seulement, et un choix de Phones Monitor, HP Block, avec lequel le casque joue les blocs Phones et rien d'autre.",
+    "phones-block.desc": "Un bloc qui envoie son entrée au casque seulement, et des choix de Phones Monitor : HP Block, avec lequel le casque joue les blocs Phones et rien d'autre, Dry, les entrées guitare, et Input, le bloc Input du chemin A.",
     "phones-block.floc": "Navigateur de modèles : Send/Return &gt; Phones",
     "phones-block.where": "Les boutons Level et Dry Thru du bloc ; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
     "phones-block.p1": "Réglez <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) sur <strong>HP Block</strong> et placez un bloc Phones (Send/Return &gt; Phones &gt; Phones) là où le casque doit écouter. Le casque joue alors ce que les blocs Phones lui envoient et rien d'autre, toujours via le bouton Volume, pendant que Main L/R, les sorties Send et USB jouent comme d'habitude : par exemple un clic ou une piste d'accompagnement que vous seul entendez, ou votre ampli avant les effets que reçoit le public.",
     "phones-block.li1": "<strong>Level</strong> est ce que le bloc envoie au casque, des deux côtés ; <strong>Dry Thru</strong> est ce qu'il transmet à la suite de la chaîne. À −60 dB chacun est coupé : avec Dry Thru coupé, le bloc est une impasse, comme un bloc Send.",
     "phones-block.li2": "<strong>Main L/R et Send</strong> sont les choix d'origine et fonctionnent comme avant ; les blocs Phones n'envoient alors nulle part. Plusieurs blocs Phones s'additionnent.",
     "phones-block.li3": "<strong>Avec le Routage USB &amp; Send</strong>, les deux fonctionnent comme seuls : leurs réglages arrivent au DSP dans un seul mot. Sur la page d'installation, il est dans la case Blocs MIDI et Phones des fonctions DSP, décochée tant que vous ne la cochez pas.",
+    "phones-block.li4": "<strong>Dry et Input</strong> font du HX Stomp un séparateur sans bloc : avec <strong>Dry</strong>, le casque joue les entrées guitare telles qu'elles arrivent (ce que porte l'USB 5/6 : mono avec un câble, stéréo avec deux), avec <strong>Input</strong>, le bloc Input du chemin A, après son noise gate. Les deux passent par le bouton Volume ; Main L/R, les sorties Send et l'USB jouent comme d'habitude, et les blocs Phones n'envoient nulle part.",
     "phones-block.what1": "Ce que le bloc envoie au casque.",
     "phones-block.what2": "Ce qu'il transmet à la suite de la chaîne.",
-    "phones-block.what3": "Ce que joue le casque : Main L/R ou Send comme d'origine, ou avec HP Block les blocs Phones seuls."
+    "phones-block.what3": "Ce que joue le casque : Main L/R ou Send comme d'origine, avec HP Block les blocs Phones seuls, avec Dry les entrées guitare, avec Input le bloc Input du chemin A."
   },
   "de": {
     "title": "Funktionsübersicht",
@@ -2252,7 +2256,7 @@ var LANGS = {
     "hold-sustain.li3": "<strong>Der gehaltene Klang</strong> besteht aus bis zu 32 gleichbleibenden Sinustönen: den stärksten Tonhöhen, die der Block in deinem Spiel findet, von etwa 60 Hz bis 2,75 kHz. Was darüber liegt, wird nicht gehalten.",
     "hold-sustain.li4": "<strong>Presets</strong> speichern den Block unter der Preset-ID 382. Ein Preset, das mit eingeschaltetem Block gespeichert wurde, öffnet sich mit ausgeschaltetem Block und dunklem Fußschalter, sodass dein erster Druck einen Klang einfängt. Ein Snapshot, der mit eingeschaltetem Block gespeichert wurde, schaltet ihn trotzdem ein und fängt ein, was in diesem Moment klingt. HX Edit hat eine eigene Liste der Modelle und kennt den Block voraussichtlich nicht; eine Bearbeitung in HX Edit, die das ganze Preset zurückschreibt, kann ihn daher entfernen, wie es mit den früheren Preset-IDs von NAM geschah. Wie sich ein solches Preset in HX Edit oder mit Original-Firmware öffnet, ist noch nicht getestet.",
     "hold-sustain.li5": "<strong>DSP:</strong> Der Block wird mit 8,0 % auf das DSP-Limit angerechnet, ob er an oder aus ist.",
-    "hold-sustain.li6": "<strong>Neben NAM A2 Lite:</strong> Er hat Platz in einem Build mit 1 NAM-A2-Lite-Block oder ohne NAM. Mit 1 lässt er Platz für zwei beliebige der Funktionen Metronom, FX-Loop-Gate, Input Sidechain und USB &amp; Send Routing oder für den MIDI- und den Phones-Block allein, aber nicht für die Gain-Reduction-Anzeige; ohne NAM für alle DSP-Funktionen.",
+    "hold-sustain.li6": "<strong>Neben NAM A2 Lite:</strong> Er hat Platz in einem Build mit 1 NAM-A2-Lite-Block oder ohne NAM. Mit 1 lässt er Platz für zwei beliebige der Funktionen Metronom, FX-Loop-Gate, Input Sidechain und USB &amp; Send Routing, aber nicht für die Gain-Reduction-Anzeige oder den MIDI- und den Phones-Block; ohne NAM für alle DSP-Funktionen.",
     "hold-sustain.li7": "<strong>Ein gemeinsamer Fußschalter:</strong> Liegen Hold Sustain und ein anderer Block auf einem Fußschalter und sind beide eingeschaltet gespeichert, öffnet sich das Preset mit Hold Sustain aus und dem anderen an, sodass jeder Druck den einen ein- und den anderen ausschaltet. Speichere das Preset mit diesem Fußschalter aus, damit beide gemeinsam schalten.",
     "hold-sustain.li8": "<strong>Verschiebst du den Block</strong>, während er hält (mit HX Edit ausprobiert), lässt er den gehaltenen Klang los, obwohl der Block eingeschaltet bleibt: Schalt ihn aus und wieder ein, um einen neuen Klang einzufangen.",
     "hold-sustain.what1": "Wie lange das Einblenden des gehaltenen Klangs dauert.",
@@ -2381,16 +2385,17 @@ var LANGS = {
     "midi-block.what4": "Der Wert des CC, wenn der Block angeht.",
     "midi-block.what5": "Der Wert des CC, wenn der Block ausgeht.",
     "phones-block.name": "Phones-Block",
-    "phones-block.desc": "Ein Block, der sein Eingangssignal nur an die Kopfhörer schickt, und eine Phones-Monitor-Option, HP Block, mit der die Kopfhörer nur die Phones-Blöcke spielen.",
+    "phones-block.desc": "Ein Block, der sein Eingangssignal nur an die Kopfhörer schickt, und Phones-Monitor-Optionen: HP Block, mit der die Kopfhörer nur die Phones-Blöcke spielen, Dry, die Gitarreneingänge, und Input, der Input-Block von Pfad A.",
     "phones-block.floc": "Modell-Browser: Send/Return &gt; Phones",
     "phones-block.where": "Die Regler Level und Dry Thru des Blocks; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
     "phones-block.p1": "Stelle <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) auf <strong>HP Block</strong> und setze einen Phones-Block (Send/Return &gt; Phones &gt; Phones) dorthin, wo die Kopfhörer zuhören sollen. Die Kopfhörer spielen dann, was die Phones-Blöcke ihnen schicken, und sonst nichts, weiterhin über den Volume-Regler, während Main L/R, die Send-Ausgänge und USB wie gewohnt spielen: zum Beispiel ein Klick oder ein Backing-Track, den nur du hörst, oder dein Amp vor den Effekten, die das Publikum bekommt.",
     "phones-block.li1": "<strong>Level</strong> ist, was der Block an die Kopfhörer schickt, auf beide Seiten; <strong>Dry Thru</strong> ist, was er in der Kette weitergibt. Bei −60 dB ist jeweils aus: Mit Dry Thru aus ist der Block eine Sackgasse, wie ein Send-Block.",
     "phones-block.li2": "<strong>Main L/R und Send</strong> sind die Werksoptionen und funktionieren wie bisher; die Phones-Blöcke senden dann nirgendwohin. Mehrere Phones-Blöcke addieren sich.",
     "phones-block.li3": "<strong>Mit USB- &amp; Send-Routing</strong> funktionieren beide wie allein: Ihre Einstellungen gehen in einem Wort an den DSP. Auf der Setup-Seite steckt er im Kästchen MIDI- und Phones-Blöcke der DSP-Funktionen, das nicht angehakt ist, bis du es anhakst.",
+    "phones-block.li4": "<strong>Dry und Input</strong> machen den HX Stomp ohne Block zum Splitter: Mit <strong>Dry</strong> spielen die Kopfhörer die Gitarreneingänge, wie sie hereinkommen (was USB 5/6 trägt: mono mit einem Kabel, stereo mit zwei), mit <strong>Input</strong> den Input-Block von Pfad A, nach seinem Noise Gate. Beide laufen über den Volume-Regler; Main L/R, die Send-Buchsen und USB spielen wie gewohnt, und die Phones-Blöcke senden nirgendwohin.",
     "phones-block.what1": "Was der Block an die Kopfhörer schickt.",
     "phones-block.what2": "Was er in der Kette weitergibt.",
-    "phones-block.what3": "Was die Kopfhörer spielen: Main L/R oder Send wie ab Werk, oder mit HP Block nur die Phones-Blöcke."
+    "phones-block.what3": "Was die Kopfhörer spielen: Main L/R oder Send wie ab Werk, mit HP Block nur die Phones-Blöcke, mit Dry die Gitarreneingänge, mit Input den Input-Block von Pfad A."
   },
   "it": {
     "title": "Tour delle funzioni",
@@ -2560,7 +2565,7 @@ var LANGS = {
     "hold-sustain.li3": "<strong>Il suono tenuto</strong> è fatto di un massimo di 32 sinusoidi costanti: le altezze più forti che il blocco trova in ciò che hai suonato, da circa 60 Hz a 2.75 kHz. Nulla al di sopra viene tenuto.",
     "hold-sustain.li4": "<strong>I preset</strong> memorizzano il blocco con l'ID preset 382. Un preset salvato con il blocco acceso si apre con il blocco spento e la luce del suo footswitch spenta, così la tua prima pressione cattura un suono. Uno snapshot salvato con il blocco acceso lo accende comunque, e cattura ciò che suona in quel momento. HX Edit ha un proprio elenco di modelli e presumibilmente non conosce il blocco, quindi una modifica in HX Edit che riscrive l'intero preset potrebbe eliminarlo, come è successo con i precedenti ID preset di NAM. L'apertura di un preset del genere in HX Edit o con il firmware originale non è ancora stata testata.",
     "hold-sustain.li5": "<strong>DSP:</strong> il blocco conta per l'8.0% ai fini del limite DSP, che sia acceso o spento.",
-    "hold-sustain.li6": "<strong>Accanto a NAM A2 Lite:</strong> trova posto in una build con 1 blocco NAM A2 Lite o senza NAM. Con 1, lascia spazio a due a scelta tra il Metronomo, il gate dell'FX Loop, Input Sidechain e USB &amp; Send Routing, o ai soli blocchi MIDI e Phones, ma non all'indicatore di riduzione del guadagno; senza NAM, a tutte le funzioni DSP.",
+    "hold-sustain.li6": "<strong>Accanto a NAM A2 Lite:</strong> trova posto in una build con 1 blocco NAM A2 Lite o senza NAM. Con 1, lascia spazio a due a scelta tra il Metronomo, il gate dell'FX Loop, Input Sidechain e USB &amp; Send Routing, ma non all'indicatore di riduzione del guadagno né ai blocchi MIDI e Phones; senza NAM, a tutte le funzioni DSP.",
     "hold-sustain.li7": "<strong>Un footswitch condiviso:</strong> con Hold Sustain e un altro blocco sullo stesso footswitch, entrambi salvati accesi, il preset si apre con Hold Sustain spento e l'altro acceso, così ogni pressione accende l'uno e spegne l'altro. Salva il preset con quel footswitch spento perché si accendano e si spengano insieme.",
     "hold-sustain.li8": "<strong>Spostare il blocco</strong> mentre tiene il suono (provato da HX Edit) fa sì che rilasci il suono tenuto, anche se il blocco resta acceso: spegnilo e riaccendilo per catturare un suono nuovo.",
     "hold-sustain.what1": "Quanto ci mette il suono tenuto a entrare.",
@@ -2689,16 +2694,17 @@ var LANGS = {
     "midi-block.what4": "Il valore del CC quando il blocco si attiva.",
     "midi-block.what5": "Il valore del CC quando il blocco si spegne.",
     "phones-block.name": "Blocco Phones",
-    "phones-block.desc": "Un blocco che invia il suo ingresso solo alle cuffie, e una scelta di Phones Monitor, HP Block, con cui le cuffie suonano i blocchi Phones e nient'altro.",
+    "phones-block.desc": "Un blocco che invia il suo ingresso solo alle cuffie, e scelte di Phones Monitor: HP Block, con cui le cuffie suonano i blocchi Phones e nient'altro, Dry, gli ingressi chitarra, e Input, il blocco Input del percorso A.",
     "phones-block.floc": "Browser dei modelli: Send/Return &gt; Phones",
     "phones-block.where": "Le manopole Level e Dry Thru del blocco; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
     "phones-block.p1": "Imposta <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) su <strong>HP Block</strong> e metti un blocco Phones (Send/Return &gt; Phones &gt; Phones) dove le cuffie devono ascoltare. Le cuffie suonano allora ciò che i blocchi Phones mandano loro e nient'altro, sempre tramite la manopola Volume, mentre Main L/R, le uscite Send e USB suonano come sempre: per esempio un click o una base che senti solo tu, o il tuo ampli prima degli effetti che riceve il pubblico.",
     "phones-block.li1": "<strong>Level</strong> è ciò che il blocco manda alle cuffie, su entrambi i lati; <strong>Dry Thru</strong> è ciò che passa avanti nella catena. A −60 dB ciascuno è spento: con Dry Thru spento il blocco è un vicolo cieco, come un blocco Send.",
     "phones-block.li2": "<strong>Main L/R e Send</strong> sono le scelte originali e funzionano come prima; i blocchi Phones allora non mandano da nessuna parte. Più blocchi Phones si sommano.",
     "phones-block.li3": "<strong>Con Instradamento USB e Send</strong> funzionano entrambi come da soli: le loro impostazioni arrivano al DSP in un'unica parola. Nella pagina di installazione è nella casella Blocchi MIDI e Phones delle funzioni DSP, non spuntata finché non la spunti.",
+    "phones-block.li4": "<strong>Dry e Input</strong> fanno dell'HX Stomp uno splitter senza usare un blocco: con <strong>Dry</strong> le cuffie suonano gli ingressi chitarra come arrivano (ciò che porta l'USB 5/6: mono con un cavo, stereo con due), con <strong>Input</strong> il blocco Input del percorso A, dopo il suo noise gate. Entrambi passano per la manopola Volume; Main L/R, le uscite Send e l'USB suonano come sempre, e i blocchi Phones non inviano da nessuna parte.",
     "phones-block.what1": "Ciò che il blocco manda alle cuffie.",
     "phones-block.what2": "Ciò che passa avanti nella catena.",
-    "phones-block.what3": "Ciò che suonano le cuffie: Main L/R o Send come in origine, o con HP Block solo i blocchi Phones."
+    "phones-block.what3": "Ciò che suonano le cuffie: Main L/R o Send come in origine, con HP Block solo i blocchi Phones, con Dry gli ingressi chitarra, con Input il blocco Input del percorso A."
   },
   "ja": {
     "title": "機能ツアー",
@@ -2868,7 +2874,7 @@ var LANGS = {
     "hold-sustain.li3": "<strong>保持した音</strong>は、最大 32 個の揺れのないサイン波です。弾いた音の中からブロックが見つけた、約 60 Hz〜2.75 kHz の範囲で最も強いピッチです。それより高い音は保持しません。",
     "hold-sustain.li4": "<strong>プリセット</strong>にはブロックがプリセット ID 382 として保存されます。ブロックをオンにして保存したプリセットは、ブロックがオフでフットスイッチも消灯した状態で開くので、最初に押したときに音をつかみます。一方、ブロックをオンにして保存したスナップショットでは、ブロックはオンになり、その時点で鳴っている音をつかみます。HX Edit は独自のモデル一覧を持っていて、このブロックを認識しないと考えられます。そのため、HX Edit でプリセット全体を書き戻す編集をすると、以前の NAM のプリセット ID のときと同じように、ブロックが消えることがあります。そのようなプリセットを HX Edit や純正ファームウェアで開いた場合の動作は、まだテストしていません。",
     "hold-sustain.li5": "<strong>DSP：</strong>ブロックは、オン・オフにかかわらず DSP を 8.0% 使います。",
-    "hold-sustain.li6": "<strong>NAM A2 Lite との併用：</strong>NAM A2 Lite ブロックが 1 つのビルドか、NAM A2 Lite のないビルドに入ります。1 つの場合は、メトロノーム、FX Loop ゲート、Input Sidechain、USB &amp; Send Routing のうち任意の 2 つ、または MIDI ブロックと Phones ブロックだけを一緒に入れられますが、ゲインリダクション・メーターは入りません。NAM A2 Lite がなければ、すべての DSP 機能が入ります。",
+    "hold-sustain.li6": "<strong>NAM A2 Lite との併用：</strong>NAM A2 Lite ブロックが 1 つのビルドか、NAM A2 Lite のないビルドに入ります。1 つの場合は、メトロノーム、FX Loop ゲート、Input Sidechain、USB &amp; Send Routing のうち任意の 2 つを一緒に入れられますが、ゲインリダクション・メーターと MIDI ブロック・Phones ブロックは入りません。NAM A2 Lite がなければ、すべての DSP 機能が入ります。",
     "hold-sustain.li7": "<strong>フットスイッチの共有：</strong>Hold Sustain と別のブロックを 1 つのフットスイッチに割り当て、両方オンで保存すると、プリセットは Hold Sustain がオフ、もう一方がオンの状態で開きます。そのため、押すたびに 2 つのオン・オフが入れ替わります。2 つを揃えて切り替えるには、そのフットスイッチをオフにしてプリセットを保存してください。",
     "hold-sustain.li8": "保持中に<strong>ブロックを移動する</strong>と（HX Edit から試しました）、ブロックはオンのままですが、保持した音を手放します。新しい音をつかむには、オフにしてからオンに戻してください。",
     "hold-sustain.what1": "保持した音が入ってくるまでの時間。",
@@ -2997,16 +3003,17 @@ var LANGS = {
     "midi-block.what4": "ブロックがオンになったときの CC の値。",
     "midi-block.what5": "ブロックがオフになったときの CC の値。",
     "phones-block.name": "Phones ブロック",
-    "phones-block.desc": "入力をヘッドホンだけに送るブロックと、Phones Monitor の選択肢 HP Block。HP Block ではヘッドホンから Phones ブロックの音だけが鳴ります。",
+    "phones-block.desc": "入力をヘッドホンだけに送るブロックと、Phones Monitor の選択肢。HP Block ではヘッドホンから Phones ブロックの音だけが、Dry ではギター入力が、Input ではパス A の Input ブロックが鳴ります。",
     "phones-block.floc": "モデルブラウザ：Send/Return &gt; Phones",
     "phones-block.where": "ブロックの Level と Dry Thru ノブ、Global Settings &gt; Ins/Outs &gt; Phones Monitor",
     "phones-block.p1": "<strong>Phones Monitor</strong>（Global Settings &gt; Ins/Outs）を <strong>HP Block</strong> にして、ヘッドホンで聴きたい位置に Phones ブロック（Send/Return &gt; Phones &gt; Phones）を置きます。するとヘッドホンからは Phones ブロックが送った音だけが、これまでどおり Volume ノブを通して鳴り、Main L/R、Send 端子、USB はいつもどおりに鳴ります。たとえば自分だけに聞こえるクリックやバッキングトラック、観客に届くエフェクトの前のアンプの音などに使えます。",
     "phones-block.li1": "<strong>Level</strong> はブロックがヘッドホンの左右に送る量、<strong>Dry Thru</strong> はチェーンの先へ渡す量です。どちらも −60 dB でオフになります。Dry Thru をオフにすると、Send ブロックのようにそこで音が止まります。",
     "phones-block.li2": "<strong>Main L/R と Send</strong> は元からの選択肢で、これまでどおり動作します。そのとき Phones ブロックの音はどこにも送られません。Phones ブロックを複数置くと足し合わされます。",
     "phones-block.li3": "<strong>USB &amp; Send Routing と一緒でも</strong>、どちらも単独のときと同じように動作します。両方の設定は1つのワードで DSP に届きます。セットアップページでは DSP 機能の「MIDI ブロックと Phones ブロック」の項目に含まれ、チェックを入れるまではオフです。",
+    "phones-block.li4": "<strong>Dry と Input</strong> で、ブロックを使わずに HX Stomp をスプリッターにできます。<strong>Dry</strong> ではヘッドホンからギター入力がそのまま（USB 5/6 と同じ信号：ケーブル 1 本ならモノ、2 本ならステレオ）、<strong>Input</strong> ではパス A の Input ブロックの音がノイズゲートの後で鳴ります。どちらも Volume ノブを通ります。Main L/R、Send 端子、USB はいつもどおりで、Phones ブロックはどこにも送りません。",
     "phones-block.what1": "ブロックがヘッドホンに送る量。",
     "phones-block.what2": "チェーンの先へ渡す量。",
-    "phones-block.what3": "ヘッドホンで鳴らすもの：元どおりの Main L/R か Send、または HP Block で Phones ブロックだけ。"
+    "phones-block.what3": "ヘッドホンで鳴らすもの：元どおりの Main L/R か Send、HP Block で Phones ブロックだけ、Dry でギター入力、Input でパス A の Input ブロック。"
   },
   "zh": {
     "title": "功能导览",
@@ -3176,7 +3183,7 @@ var LANGS = {
     "hold-sustain.li3": "<strong>保持的声音</strong>最多由 32 个稳定的正弦波组成：它们是模块在你弹奏的内容中找到的最强的音高，范围约 60 Hz 到 2.75 kHz。高于此范围的部分不会被保持。",
     "hold-sustain.li4": "<strong>预设</strong>将该模块存为预设 ID 382。模块开启时保存的预设，打开时模块为关闭状态，脚踏开关的灯也不亮，因此第一次按下时会捕捉声音。模块开启时保存的快照仍会打开它，并捕捉那一刻正在发出的声音。HX Edit 有自己的模型列表，预计无法识别该模块，因此在 HX Edit 中进行会写回整个预设的编辑时，可能会丢掉该模块，就像以前 NAM 使用早期预设 ID 时那样。在 HX Edit 或原厂固件中打开这样的预设，尚未经过测试。",
     "hold-sustain.li5": "<strong>DSP：</strong>无论模块开或关，都会占用 8.0% 的 DSP。",
-    "hold-sustain.li6": "<strong>与 NAM A2 Lite 并存：</strong>它可以放进含 1 个 NAM A2 Lite 模块或不含 NAM A2 Lite 的版本。有 1 个时，还能放下节拍器、FX Loop 噪声门、Input Sidechain 和 USB &amp; Send Routing 中的任意两项，或者只放 MIDI 模块和 Phones 模块，但放不下增益衰减表；没有 NAM A2 Lite 时，所有 DSP 功能都能放下。",
+    "hold-sustain.li6": "<strong>与 NAM A2 Lite 并存：</strong>它可以放进含 1 个 NAM A2 Lite 模块或不含 NAM A2 Lite 的版本。有 1 个时，还能放下节拍器、FX Loop 噪声门、Input Sidechain 和 USB &amp; Send Routing 中的任意两项，但放不下增益衰减表，也放不下 MIDI 模块和 Phones 模块；没有 NAM A2 Lite 时，所有 DSP 功能都能放下。",
     "hold-sustain.li7": "<strong>共用脚踏开关：</strong>如果 Hold Sustain 和另一个模块共用一个脚踏开关，并且保存时两者都开启，预设打开时会是 Hold Sustain 关闭、另一个开启，于是每按一次两者就会互换开关状态。要让它们保持同步，请在该脚踏开关关闭时保存预设。",
     "hold-sustain.li8": "在模块保持声音时<strong>移动模块</strong>（用 HX Edit 试过），模块会放开保持的声音，但仍然是开启的：要捕捉新的声音，请关闭后再打开。",
     "hold-sustain.what1": "保持的声音进入所需的时间。",
@@ -3305,16 +3312,17 @@ var LANGS = {
     "midi-block.what4": "模块开启时 CC 的值。",
     "midi-block.what5": "模块关闭时 CC 的值。",
     "phones-block.name": "Phones 模块",
-    "phones-block.desc": "一个只把输入送到耳机的模块，以及 Phones Monitor 的一个选项 HP Block：选它时耳机只播放 Phones 模块的声音。",
+    "phones-block.desc": "一个只把输入送到耳机的模块，以及 Phones Monitor 的选项：选 HP Block 时耳机只播放 Phones 模块的声音，选 Dry 时播放吉他输入，选 Input 时播放路径 A 的 Input 模块。",
     "phones-block.floc": "模型浏览器：Send/Return &gt; Phones",
     "phones-block.where": "模块的 Level 和 Dry Thru 旋钮；Global Settings &gt; Ins/Outs &gt; Phones Monitor",
     "phones-block.p1": "把 <strong>Phones Monitor</strong>（Global Settings &gt; Ins/Outs）设为 <strong>HP Block</strong>，并在希望耳机听到的位置放一个 Phones 模块（Send/Return &gt; Phones &gt; Phones）。这样耳机只播放 Phones 模块送来的声音，仍经过 Volume 旋钮，而 Main L/R、Send 接口和 USB 照常播放：例如只有你听得到的节拍声或伴奏，或观众听到的效果之前的音箱声音。",
     "phones-block.li1": "<strong>Level</strong> 是模块送往耳机（左右两侧）的量，<strong>Dry Thru</strong> 是它传给信号链下游的量。两者在 −60 dB 时关闭：Dry Thru 关闭时，模块像 Send 模块一样成为终点。",
     "phones-block.li2": "<strong>Main L/R 和 Send</strong> 是原厂选项，工作方式不变；此时 Phones 模块不送往任何地方。多个 Phones 模块会叠加。",
     "phones-block.li3": "<strong>与 USB 和 Send 路由一起使用时</strong>，两者都和单独使用时一样工作：它们的设置以同一个字传给 DSP。在设置页面上，它位于 DSP 功能的“MIDI 和 Phones 模块”复选框中，默认不勾选。",
+    "phones-block.li4": "<strong>Dry 和 Input</strong> 让 HX Stomp 不占模块就能当分路器用：选 <strong>Dry</strong> 时耳机播放原样进来的吉他输入（与 USB 5/6 相同：插一根线为单声道，两根为立体声），选 <strong>Input</strong> 时播放路径 A 的 Input 模块经过其噪声门之后的声音。两者都经过 Volume 旋钮；Main L/R、Send 接口和 USB 照常工作，Phones 模块不送往任何地方。",
     "phones-block.what1": "模块送往耳机的量。",
     "phones-block.what2": "传给信号链下游的量。",
-    "phones-block.what3": "耳机播放的内容：与原厂相同的 Main L/R 或 Send，或选 HP Block 时只播放 Phones 模块。"
+    "phones-block.what3": "耳机播放的内容：与原厂相同的 Main L/R 或 Send，选 HP Block 时只播放 Phones 模块，选 Dry 时播放吉他输入，选 Input 时播放路径 A 的 Input 模块。"
   },
   "ko": {
     "title": "기능 둘러보기",
@@ -3484,7 +3492,7 @@ var LANGS = {
     "hold-sustain.li3": "<strong>잡아 둔 소리</strong>는 최대 32개의 일정한 사인파입니다. 연주한 소리에서 블록이 찾은 가장 강한 음높이들로, 약 60 Hz ~ 2.75 kHz 범위입니다. 그보다 높은 소리는 잡아 두지 않습니다.",
     "hold-sustain.li4": "<strong>프리셋</strong>에는 이 블록이 프리셋 ID 382로 저장됩니다. 블록을 켠 채 저장한 프리셋은 블록이 꺼지고 풋스위치 불도 꺼진 상태로 열리므로, 처음 누를 때 소리를 잡습니다. 반면 블록을 켠 채 저장한 스냅샷은 블록을 켜고, 그 순간 울리고 있는 소리를 잡습니다. HX Edit는 자체 모델 목록을 갖고 있어 이 블록을 알지 못할 것으로 보입니다. 그래서 HX Edit에서 프리셋 전체를 다시 쓰는 편집을 하면, 이전 NAM 프리셋 ID 때처럼 이 블록이 사라질 수 있습니다. 그런 프리셋을 HX Edit나 순정 펌웨어에서 여는 것은 아직 테스트하지 않았습니다.",
     "hold-sustain.li5": "<strong>DSP:</strong> 이 블록은 켜든 끄든 DSP를 8.0% 씁니다.",
-    "hold-sustain.li6": "<strong>NAM A2 Lite와 함께:</strong> NAM A2 Lite 블록이 1개이거나 없는 빌드에 들어갑니다. 1개일 때는 메트로놈, FX Loop 게이트, Input Sidechain, USB &amp; Send Routing 중 아무거나 두 가지, 또는 MIDI 블록과 Phones 블록만 함께 넣을 수 있으며, 게인 리덕션 미터는 넣을 수 없습니다. NAM A2 Lite가 없으면 모든 DSP 기능을 넣을 수 있습니다.",
+    "hold-sustain.li6": "<strong>NAM A2 Lite와 함께:</strong> NAM A2 Lite 블록이 1개이거나 없는 빌드에 들어갑니다. 1개일 때는 메트로놈, FX Loop 게이트, Input Sidechain, USB &amp; Send Routing 중 아무거나 두 가지를 함께 넣을 수 있으며, 게인 리덕션 미터와 MIDI·Phones 블록은 넣을 수 없습니다. NAM A2 Lite가 없으면 모든 DSP 기능을 넣을 수 있습니다.",
     "hold-sustain.li7": "<strong>풋스위치 공유:</strong> Hold Sustain과 다른 블록을 한 풋스위치에 두고 둘 다 켠 채 저장하면, 프리셋은 Hold Sustain이 꺼지고 다른 블록은 켜진 상태로 열립니다. 그래서 누를 때마다 둘이 서로 엇갈려 켜지고 꺼집니다. 둘을 함께 켜고 끄려면 그 풋스위치를 끈 상태로 프리셋을 저장하세요.",
     "hold-sustain.li8": "소리를 잡아 두고 있을 때 <strong>블록을 옮기면</strong>(HX Edit에서 해 봤습니다) 블록은 켜진 채로 있지만 잡아 둔 소리를 놓습니다. 새 소리를 잡으려면 껐다가 다시 켜세요.",
     "hold-sustain.what1": "잡아 둔 소리가 들어오는 데 걸리는 시간.",
@@ -3613,16 +3621,17 @@ var LANGS = {
     "midi-block.what4": "블록이 켜질 때 CC 값입니다.",
     "midi-block.what5": "블록이 꺼질 때 CC 값입니다.",
     "phones-block.name": "Phones 블록",
-    "phones-block.desc": "입력을 헤드폰으로만 보내는 블록과 Phones Monitor의 선택지 HP Block입니다. HP Block이면 헤드폰에서 Phones 블록 소리만 나옵니다.",
+    "phones-block.desc": "입력을 헤드폰으로만 보내는 블록과 Phones Monitor의 선택지입니다. HP Block이면 헤드폰에서 Phones 블록 소리만, Dry면 기타 입력이, Input이면 경로 A의 Input 블록이 나옵니다.",
     "phones-block.floc": "모델 브라우저: Send/Return &gt; Phones",
     "phones-block.where": "블록의 Level, Dry Thru 노브; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
     "phones-block.p1": "<strong>Phones Monitor</strong>(Global Settings &gt; Ins/Outs)를 <strong>HP Block</strong>으로 하고, 헤드폰으로 듣고 싶은 위치에 Phones 블록(Send/Return &gt; Phones &gt; Phones)을 놓습니다. 그러면 헤드폰에서는 Phones 블록이 보낸 소리만 여전히 Volume 노브를 거쳐 나오고, Main L/R, Send 단자, USB는 평소처럼 나옵니다. 예를 들어 나만 듣는 클릭이나 반주, 관객에게 가는 이펙트 앞의 앰프 소리에 씁니다.",
     "phones-block.li1": "<strong>Level</strong>은 블록이 헤드폰 양쪽으로 보내는 양이고, <strong>Dry Thru</strong>는 체인 뒤로 넘기는 양입니다. 둘 다 −60 dB에서 꺼집니다. Dry Thru를 끄면 Send 블록처럼 신호가 거기서 끝납니다.",
     "phones-block.li2": "<strong>Main L/R와 Send</strong>는 원래 있던 선택지로 전과 같이 동작하며, 이때 Phones 블록은 아무 데도 보내지 않습니다. Phones 블록을 여러 개 두면 합쳐집니다.",
     "phones-block.li3": "<strong>USB 및 Send 라우팅과 함께 써도</strong> 둘 다 따로 쓸 때처럼 동작합니다. 두 설정은 한 워드로 DSP에 전달됩니다. 설정 페이지에서는 DSP 기능의 'MIDI 및 Phones 블록' 항목에 들어 있으며, 체크하기 전에는 꺼져 있습니다.",
+    "phones-block.li4": "<strong>Dry와 Input</strong>을 쓰면 블록 없이 HX Stomp를 스플리터로 쓸 수 있습니다. <strong>Dry</strong>면 헤드폰에서 기타 입력이 들어온 그대로(USB 5/6과 같은 신호: 케이블 1개면 모노, 2개면 스테레오), <strong>Input</strong>이면 경로 A의 Input 블록 소리가 노이즈 게이트 뒤에서 나옵니다. 둘 다 Volume 노브를 거칩니다. Main L/R, Send 단자, USB는 평소처럼 나오고, Phones 블록은 어디에도 보내지 않습니다.",
     "phones-block.what1": "블록이 헤드폰으로 보내는 양입니다.",
     "phones-block.what2": "체인 뒤로 넘기는 양입니다.",
-    "phones-block.what3": "헤드폰에서 나오는 소리: 원래처럼 Main L/R 또는 Send, 또는 HP Block이면 Phones 블록만."
+    "phones-block.what3": "헤드폰에서 나오는 소리: 원래처럼 Main L/R 또는 Send, HP Block이면 Phones 블록만, Dry면 기타 입력, Input이면 경로 A의 Input 블록."
   },
   "ru": {
     "title": "Обзор функций",
@@ -3792,7 +3801,7 @@ var LANGS = {
     "hold-sustain.li3": "<strong>Удерживаемый звук</strong> — это до 32 ровных синусоид: самые сильные частоты, которые блок находит в том, что вы сыграли, примерно от 60 Hz до 2.75 kHz. Всё, что выше, не удерживается.",
     "hold-sustain.li4": "<strong>Пресеты</strong> хранят блок под ID пресета 382. Пресет, сохранённый с включённым блоком, открывается с выключенным блоком и погасшим футсвичем, так что ваше первое нажатие захватывает звук. Снапшот, сохранённый с включённым блоком, всё равно его включает и захватывает то, что звучит в этот момент. У HX Edit свой список моделей, и этот блок он, скорее всего, не знает, поэтому правка в HX Edit, которая записывает весь пресет обратно, может его удалить, как это было с прежними ID пресетов NAM. Открытие такого пресета в HX Edit или на стоковой прошивке пока не проверено.",
     "hold-sustain.li5": "<strong>DSP:</strong> блок засчитывается в лимит DSP как 8.0%, включён он или нет.",
-    "hold-sustain.li6": "<strong>Рядом с NAM A2 Lite:</strong> блок помещается в сборку с 1 блоком NAM A2 Lite или без NAM. С 1 блоком NAM остаётся место для любых двух из четырёх функций — метронома, гейта FX Loop, Input Sidechain и USB &amp; Send Routing — или только для блоков MIDI и Phones, но не для индикатора компрессии; без NAM — для всех функций DSP.",
+    "hold-sustain.li6": "<strong>Рядом с NAM A2 Lite:</strong> блок помещается в сборку с 1 блоком NAM A2 Lite или без NAM. С 1 блоком NAM остаётся место для любых двух из четырёх функций — метронома, гейта FX Loop, Input Sidechain и USB &amp; Send Routing, — но не для индикатора компрессии и не для блоков MIDI и Phones; без NAM — для всех функций DSP.",
     "hold-sustain.li7": "<strong>Общий футсвич:</strong> если Hold Sustain и другой блок назначены на один футсвич и оба сохранены включёнными, пресет открывается с выключенным Hold Sustain и включённым другим блоком, так что каждое нажатие включает один и выключает другой. Сохраните пресет с выключенным футсвичем, чтобы они переключались вместе.",
     "hold-sustain.li8": "<strong>Если переместить блок</strong>, пока он держит звук (проверено через HX Edit), он отпускает удерживаемый звук, хотя сам остаётся включённым: выключите его и снова включите, чтобы захватить новый.",
     "hold-sustain.what1": "За какое время нарастает удерживаемый звук.",
@@ -3921,16 +3930,17 @@ var LANGS = {
     "midi-block.what4": "Значение CC при включении блока.",
     "midi-block.what5": "Значение CC при выключении блока.",
     "phones-block.name": "Блок Phones",
-    "phones-block.desc": "Блок, который отправляет свой вход только в наушники, и вариант Phones Monitor — HP Block, при котором наушники играют только блоки Phones.",
+    "phones-block.desc": "Блок, который отправляет свой вход только в наушники, и варианты Phones Monitor: HP Block, при котором наушники играют только блоки Phones, Dry — гитарные входы и Input — блок Input пути A.",
     "phones-block.floc": "Браузер моделей: Send/Return &gt; Phones",
     "phones-block.where": "Ручки блока Level и Dry Thru; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
     "phones-block.p1": "Установите <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) в <strong>HP Block</strong> и поставьте блок Phones (Send/Return &gt; Phones &gt; Phones) туда, откуда должны слушать наушники. Тогда наушники играют только то, что им отправляют блоки Phones, по-прежнему через ручку Volume, а Main L/R, выходы Send и USB звучат как обычно: например, клик или минусовка, которые слышите только вы, или ваш усилитель до эффектов, которые получает зал.",
     "phones-block.li1": "<strong>Level</strong> — то, что блок отправляет в наушники, на обе стороны; <strong>Dry Thru</strong> — то, что он передаёт дальше по цепи. При −60 дБ каждый выключен: с выключенным Dry Thru блок становится тупиком, как блок Send.",
     "phones-block.li2": "<strong>Main L/R и Send</strong> — заводские варианты, они работают как раньше; блоки Phones тогда никуда не отправляют. Несколько блоков Phones складываются.",
     "phones-block.li3": "<strong>Вместе с маршрутизацией USB и Send</strong> обе функции работают, как по отдельности: их настройки уходят в DSP одним словом. На странице установки он входит в пункт «Блоки MIDI и Phones» среди функций DSP и выключен, пока вы его не отметите.",
+    "phones-block.li4": "<strong>Dry и Input</strong> превращают HX Stomp в сплиттер без лишнего блока: с <strong>Dry</strong> наушники играют гитарные входы как есть (то, что идёт по USB 5/6: моно с одним кабелем, стерео с двумя), с <strong>Input</strong> — блок Input пути A после его нойз-гейта. Оба идут через ручку Volume; Main L/R, гнёзда Send и USB звучат как обычно, а блоки Phones никуда не отправляют.",
     "phones-block.what1": "То, что блок отправляет в наушники.",
     "phones-block.what2": "То, что он передаёт дальше по цепи.",
-    "phones-block.what3": "Что играют наушники: Main L/R или Send, как в заводской прошивке, или с HP Block только блоки Phones."
+    "phones-block.what3": "Что играют наушники: Main L/R или Send, как в заводской прошивке, с HP Block только блоки Phones, с Dry гитарные входы, с Input блок Input пути A."
   }
 };
 // LANGS-END
