@@ -63,7 +63,7 @@ def test_room_ends_at_an_even_instruction():
 
 
 def test_costs_are_whole_instruction_pairs():
-    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 780, 'HX_USB_MONITOR': 282,
+    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 783, 'HX_USB_MONITOR': 282,
                                                         'HX_GATE_SC': 324, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 453}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
@@ -115,7 +115,7 @@ def test_slots_set_is_checked():
     assert block3.slots(env_of(EVERY, 0)) == 0
     with pytest.raises(SystemExit, match='HX_NAM_SLOTS is one of 3, 2, 1, 0'):
         block3.slots({block3.VAR: '4'})
-    with pytest.raises(SystemExit, match='HX_GR take 780 words of Block 3; 3 NAM slots leave 512'):
+    with pytest.raises(SystemExit, match='HX_GR take 783 words of Block 3; 3 NAM slots leave 512'):
         block3.slots(env_of(['HX_GR'], 3))
 
 
@@ -132,10 +132,10 @@ def test_build_py_kernel_takes_the_slot_count():
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '6ded235936dab049eb6e25fd3d92b887',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '1fb6fe4d415542523f993e7206a60424',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': 'b36359b456bbfaac5d5af50775668cf7',               # no add-model before patch_comp: its strings grow at the tail
-    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'fb1c893834d3deccd943420a0ebe8bec',
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '65592b4e2810d48501f9558b706d8f0a',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '6c5e10d93a5d2fabbc666ca1daa3fdce',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '84132a738126ef58ff4ce1b3b27a2010',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': '9b4e3cd579d3009bf80d062e2700b57e',
     'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '389dd4985d1234eca9b2b6022be112a9',      # patch_sidechain.py's strings, after patch_gate.py's
 }
 
@@ -181,7 +181,7 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 2976          # the worst case's room: a change that takes some of it changes this on purpose
+ENTRY2_LEFT = 2964          # the worst case's room: a change that takes some of it changes this on purpose
 
 
 def test_entry2_has_every_features_bytes():
