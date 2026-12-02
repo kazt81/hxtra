@@ -84,6 +84,7 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xf1, 111, 4, 4, 'label_color.color', "beside Tap LED Color's bits 0..3; units that stored it read 0 here, so 0 is the default"),
     (0xf2, 115, 4, 4, 'gr.seg_size', "beside looper's bits 0..3"),
     (0xf3, 115, 8, 2, 'gr.show_db', ''),
+    (0xf4, 105, 6, 2, 'volume_off.controls', "beside tuner.notes' bits 4..5"),
 )
 
 
