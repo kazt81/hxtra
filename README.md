@@ -250,7 +250,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 - Turn the block on and the sound you just played rings on, as if frozen; turn it off and it fades out.
 - **Attack** (0.01 … 4 s) and **Release** (0.05 … 10 s): how long the held sound takes to come in and to fade out.
-- **FX Level** and **Dry Level** (Off … +6 dB): the held sound's volume, and your signal's while it plays.
+- **FX Level** and **Dry Level** (−60 … +6 dB): the held sound's volume, and your signal's while it plays.
 - The block counts 8.0% toward the DSP limit, whether it is on or off, and fits in a build with 1 NAM A2 Lite block or none.
 
 ### <img src="docs/assets/icons/nam.svg" width="28" height="28" align="top" alt=""> NAM A2 Lite
