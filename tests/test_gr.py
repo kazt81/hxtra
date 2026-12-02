@@ -967,7 +967,7 @@ def test_m4_widgets_change_only_in_the_paint_under_the_widget_lock(m4emu, pos):
         m.frame(1.0, b, window=window, pos=pos)
         seq = [at for at, _ in m.m.log if at in widget_calls]
         assert seq[0] == LOCK and seq[-1] == UNLOCK and seq.count(LOCK) == seq.count(UNLOCK) == 1
-        assert [at for at, _ in m.m.log if at in (GET_VALUE, LOCK)] == [GET_VALUE, LOCK], 'the setting is read outside the lock'
+        assert [at for at, _ in m.m.log if at in (GET_VALUE, LOCK)] == [GET_VALUE] * 3 + [LOCK], 'the settings are read outside the lock'
     m.m.log.clear()
     w = [0] * 256
     w[200], w[218], w[216], w[217], w[250] = 0xf00d600d, rot16(0x6B000000 | pos << 16 | 20), swapped(1.0), swapped(0.1), 9
@@ -1286,9 +1286,10 @@ def test_edit_handlers_through_the_chain_stubs(m4emu):
         lights(e, 1, 20, 7)
 
 
-# ---- the Edit view's Segments: Global Settings > GR Meter > Edit Mtr
+# ---- Global Settings > GR Meter: Segment Size (Large: the ten lights; Small: 24 segments of 1 dB) and Show dB (a -NNdb readout),
+# drawn into the framebuffer after the Edit view's paints and, for Small and the readout, after the Home paint
 
-STYLE = setting_ids.by_name()['gr.edit_style']
+SEG, SHOW = (setting_ids.by_name()[f'gr.{k}'] for k in ('seg_size', 'show_db'))
 DB = 20 * math.log10(2) / 256                           # dB per 1/256 octave
 FONT = {'0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001',
         '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111',
@@ -1302,25 +1303,33 @@ def across(pos, t):
 
 
 def segment_rects(pos, t, dir_):
-    """Each segment's (x, bottom row, w, h), 1 dB first, then the readout's 2 x 2 px pixels, character by character, rows top down."""
-    out, up = [], pos in (2, 4)
+    """Small's 24 segments, 1 dB first: (x, bottom row, w, h)."""
+    out = []
     for j in range(24):
         gaps = 2 * sum(j >= i for i in (3, 6, 12, 18))
-        if up:
+        if pos in (2, 4):
             a = 2 + 9 * j + gaps
             out.append((0 if pos == 2 else 320 - t, a if dir_ else 233 - a, t, 7))
         else:
             x = 8 + 10 * j + gaps
             out.append((312 - x if dir_ else x, across(pos, t), 8, t))
-    if up:
-        x0, top = 2 if pos == 2 else 280, 236 if dir_ else 10
-    else:
-        x0, top = 18 if dir_ else 264, {0: across(0, t) + t // 2 + 3, 1: 238, 3: 8}[pos]
-    for c in range(5):
-        for p in range(15):
-            row, col = divmod(p, 3)
-            out.append((x0 + 8 * c + 2 * col, top - 2 * row, 2, 2))
     return out
+
+
+def readout_rects(pos, t, dir_, small):
+    """The readout's 2 x 2 px pixels, character by character, rows top down: at the end of Small's segments, or beside Large's lights
+    at the end they fill toward."""
+    up = pos in (2, 4)
+    if small:
+        if up:
+            x0, top = 2 if pos == 2 else 280, 236 if dir_ else 10
+        else:
+            x0, top = 18 if dir_ else 264, {0: across(0, t) + t // 2 + 3, 1: 238, 3: 8}[pos]
+    elif up:
+        x0, top = t + 2 if pos == 2 else 280 - t, 235 if dir_ else 8
+    else:
+        x0, top = 2 if dir_ else 280, 236 - t if pos == 1 else across(pos, t) + t + 10
+    return [(x0 + 8 * c + 2 * (p % 3), top - 2 * (p // 3), 2, 2) for c in range(5) for p in range(15)]
 
 
 def readout(db):
@@ -1328,33 +1337,48 @@ def readout(db):
 
 
 def segments(e, pos, t, db, dir_=0):
-    """db segments lit in their colours, the rest leaving the screen as it was, and the readout showing -NNdb on dark cells."""
+    """db segments lit in their colours, the rest leaving the screen as it was."""
     colours = struct.unpack_from('<24H', e.m.read(MODULE + e.sym['segcolours'], 48))
-    text = readout(db)
     for j, (x, y, w, h) in enumerate(segment_rects(pos, t, dir_)):
-        if j < 24:
-            want = [colours[j]] * (w * h) if j < db else [e.stock(x + dx, y + dy) for dx in range(w) for dy in range(h)]
-        else:
-            c, p = divmod(j - 24, 15)
-            want = [WHITE if FONT[text[c]][p] == '1' else DARK] * 4
-        got = [e.px(x + dx, y + dy) for dx in range(w) for dy in range(h)]
-        assert got == want, (j, x, y)
+        want = [colours[j]] * (w * h) if j < db else [e.stock(x + dx, y + dy) for dx in range(w) for dy in range(h)]
+        assert [e.px(x + dx, y + dy) for dx in range(w) for dy in range(h)] == want, (j, x, y)
 
 
-def segmented(m4emu):
-    """An Edit view with Edit Mtr at Segments, read by a first paint, as the Edit view's paint reads it before the frames come."""
+def shows(e, rects, db):
+    """The readout shows -NNdb, white on dark cells."""
+    text = readout(db)
+    for k, (x, y, w, h) in enumerate(rects):
+        c, p = divmod(k, 15)
+        want = WHITE if FONT[text[c]][p] == '1' else DARK
+        assert [e.px(x + dx, y + dy) for dx in range(w) for dy in range(h)] == [want] * 4, (k, x, y)
+
+
+def untouched(e, *areas, step=3):
+    """Every pixel outside the rectangles is as the stock paint left it."""
+    inside = {(x + dx, y + dy) for rects in areas for x, y, w, h in rects for dx in range(w) for dy in range(h)}
+    assert all(e.px(x, y) == e.stock(x, y) for x in range(0, 320, step) for y in range(0, 240, step) if (x, y) not in inside)
+
+
+def meter(m4emu, small=0, show=0):
+    """An Edit view with GR Meter's settings read by a first paint, before the frames come."""
     e = Edit(m4emu)
-    e.values[STYLE] = 1
+    e.values[SEG], e.values[SHOW] = small, show
     e.paint()
     return e
 
 
-def test_edit_mtr_setting():
+def home(e):
+    """The Home paint's after-handler, with the stock divider shown."""
+    e.m.u32(MODULE + e.sym['data'] + 60, 1)
+    e.m.log.clear()
+    e.call('home_fb', FB, 0)
+
+
+def test_gr_meter_settings():
     import features.gr as gr
-    s, = gr.SETTINGS
-    assert (s.key, s.values, s.default) == ('edit_style', (b'Lights', b'Segments'), 0)
-    assert setting_ids.packing()[STYLE] == (115, 4, 4)
-    assert gr.TITLE == 'GR Meter'
+    assert [(s.key, s.values, s.default) for s in gr.SETTINGS] == [('seg_size', (b'Large', b'Small'), 0), ('show_db', (b'Off', b'On'), 0)]
+    assert (setting_ids.packing()[SEG], setting_ids.packing()[SHOW]) == ((115, 4, 4), (115, 8, 2))
+    assert gr.TITLE == 'GR Meter' and gr.XL_SETTINGS == ()
 
 
 def test_segments_font_and_colours(m4emu):
@@ -1371,9 +1395,10 @@ def test_segments_font_and_colours(m4emu):
 @pytest.mark.parametrize('pos', range(5))
 @pytest.mark.parametrize('dir_', [0, 1])
 @pytest.mark.parametrize('t', [5, 10, 15, 20])
-def test_segments_fit_the_screen_apart(pos, dir_, t):
+@pytest.mark.parametrize('small', [0, 1])
+def test_meter_and_readout_fit_the_screen_apart(pos, dir_, t, small):
     seen = set()
-    for x, y, w, h in segment_rects(pos, t, dir_):
+    for x, y, w, h in (segment_rects(pos, t, dir_) if small else rects(pos, t)) + readout_rects(pos, t, dir_, small):
         assert 0 <= x < x + w <= 320 and 0 <= y < y + h <= 240
         px = {(x + dx, y + dy) for dx in range(w) for dy in range(h)}
         assert seen.isdisjoint(px)
@@ -1382,37 +1407,62 @@ def test_segments_fit_the_screen_apart(pos, dir_, t):
 
 @pytest.mark.parametrize('pos', range(5))
 @pytest.mark.parametrize('dir_', [0, 1])
-def test_edit_segments_follow_mtr_pos_and_dir(m4emu, pos, dir_):
-    e = segmented(m4emu)
+def test_edit_small_with_readout_follows_mtr_pos_and_dir(m4emu, pos, dir_):
+    e = meter(m4emu, small=1, show=1)
     e.frame(1.0, 10 ** (-12 / 20), window=1, pos=pos, dir_=dir_, thk=3)
     e.paint()
     segments(e, pos, 15, 12, dir_)
-    inside = {(x + dx, y + dy) for x, y, w, h in segment_rects(pos, 15, dir_) for dx in range(w) for dy in range(h)}
-    assert all(e.px(x, y) == e.stock(x, y) for x in range(0, 320, 3) for y in range(0, 240, 3) if (x, y) not in inside)
+    shows(e, readout_rects(pos, 15, dir_, 1), 12)
+    untouched(e, segment_rects(pos, 15, dir_), readout_rects(pos, 15, dir_, 1))
+
+
+@pytest.mark.parametrize('pos', range(5))
+@pytest.mark.parametrize('dir_', [0, 1])
+def test_edit_large_readout_sits_beside_the_lights_at_their_far_end(m4emu, pos, dir_):
+    e = meter(m4emu, small=0, show=1)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=pos, dir_=dir_, thk=3)
+    e.paint()
+    lights(e, pos, 15, 7, dir_)
+    shows(e, readout_rects(pos, 15, dir_, 0), 12)
+    untouched(e, rects(pos, 15), readout_rects(pos, 15, dir_, 0))
+
+
+@pytest.mark.parametrize('small', [0, 1])
+def test_edit_without_show_db_draws_no_readout(m4emu, small):
+    e = meter(m4emu, small=small, show=0)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=3)
+    e.paint()
+    if small:
+        segments(e, 1, 15, 12)
+    else:
+        lights(e, 1, 15, 7)
+    untouched(e, segment_rects(1, 15, 0) if small else rects(1, 15), step=1)
 
 
 @pytest.mark.parametrize('thk, t', [(1, 5), (2, 10), (4, 20)])
-def test_edit_segments_follow_mtr_size(m4emu, thk, t):
-    e = segmented(m4emu)
+def test_edit_small_follows_mtr_size(m4emu, thk, t):
+    e = meter(m4emu, small=1, show=1)
     e.frame(1.0, 10 ** (-7 / 20), window=1, pos=0, thk=thk)
     e.paint()
     segments(e, 0, t, 7)
+    shows(e, readout_rects(0, t, 0, 1), 7)
 
 
 @pytest.mark.parametrize('db, lit', [(0.0, 0), (0.3, 0), (0.8, 1), (5.0, 5), (23.7, 24), (30.0, 24)])
-def test_edit_segments_light_one_a_db_to_24(m4emu, db, lit):
-    e = segmented(m4emu)
+def test_small_lights_one_segment_a_db_to_24(m4emu, db, lit):
+    e = meter(m4emu, small=1, show=1)
     e.frame(1.0, 10 ** (-db / 20), window=1, pos=1, thk=2)
     e.paint()
     shown = (e.word('data', 10) >> 18) & 63
     assert shown == round(db)
     segments(e, 1, 10, shown)
-    assert sum(e.px(x, y) != e.stock(x, y) for x, y, _, _ in segment_rects(1, 10, 0)[:24]) == lit
+    shows(e, readout_rects(1, 10, 0, 1), shown)
+    assert sum(e.px(x, y) != e.stock(x, y) for x, y, _, _ in segment_rects(1, 10, 0)) == lit
 
 
-def test_segments_db_is_the_reduction_rounded(m4emu):
+def test_db_is_the_reduction_rounded(m4emu):
     """The readout is the measured reduction (1/256 octaves) in dB, rounded; within 0.01 dB of a half it may go either way."""
-    e = segmented(m4emu)
+    e = meter(m4emu, show=1)
     for k, db in enumerate((0.49, 0.51, 1.0, 9.6, 14.5, 25.0, 35.0)):
         e.frame(1.0, 10 ** (-db / 20), window=k + 1, pos=1, thk=2)
         g = e.word('data') >> 16
@@ -1420,78 +1470,130 @@ def test_segments_db_is_the_reduction_rounded(m4emu):
         assert shown == round(g * DB) or abs(g * DB % 1 - 0.5) < 0.01
 
 
-def test_lights_layout_has_no_segments(m4emu):
-    """With Edit Mtr at Lights the layout word is as before Segments: lights, Position, Direction, Mtr Size and shown."""
+def test_default_settings_leave_the_layout_word_as_before(m4emu):
+    """Large and Show dB Off: lights, Position, Direction, Mtr Size and shown, as before these settings."""
     m = Meter(m4emu)
-    m.frame(1.0, 10 ** (-12 / 20), window=1, pos=2, dir_=1, thk=3)
-    assert m.word('data', 10) == 0x80000000 | 15 << 24 | 1 << 16 | 2 << 8 | 7
+    for window in (1, 2):
+        m.frame(1.0, 10 ** (-12 / 20), window=window, pos=2, dir_=1, thk=3)
+        assert m.word('data', 10) == 0x80000000 | 15 << 24 | 1 << 16 | 2 << 8 | 7
 
 
-def test_segments_need_the_edit_paint_to_read_the_setting(m4emu):
-    """The frame packs the dB only once an Edit-view paint has read Segments, and stops once it reads Lights."""
-    e = Edit(m4emu)
-    e.values[STYLE] = 1
-    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=4)
-    assert not e.word('data', 10) & 0x20000
-    e.paint()
-    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=1, thk=4)
-    assert e.word('data', 10) & 0xfe0000 == 0x20000 | 12 << 18
-    e.values[STYLE] = 0
-    e.paint()
-    e.frame(1.0, 10 ** (-12 / 20), window=3, pos=1, thk=4)
-    assert not e.word('data', 10) & 0xfe0000
+def test_settings_reach_the_frame_through_a_paint(m4emu):
+    """The frame packs Small, Show dB and the dB once a paint (here the Home layout) has read the settings, and stops once it reads
+    them back at their defaults."""
+    m = Meter(m4emu)
+    m.values[SEG], m.values[SHOW] = 1, 1
+    m.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=4)
+    assert not m.word('data', 10) & 0xfe0010
+    m.frame(1.0, 10 ** (-12 / 20), window=2, pos=1, thk=4)
+    assert m.word('data', 10) & 0xfe0030 == 0x20000 | 0x10 | 12 << 18
+    m.values[SEG], m.values[SHOW] = 0, 0
+    m.frame(1.0, 10 ** (-12 / 20), window=3, pos=1, thk=4)
+    m.frame(1.0, 10 ** (-12 / 20), window=4, pos=1, thk=4)
+    assert not m.word('data', 10) & 0xfe0030
 
 
-def test_home_lights_with_segments(m4emu):
+@pytest.mark.parametrize('dir_', [0, 1])
+def test_home_lights_with_show_db(m4emu, dir_):
     """The dB packed beside Direction leaves the Home lights as they are, Normal and Reverse."""
-    e = segmented(m4emu)
-    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, dir_=0, thk=4)
-    assert [bool(c) for c in e.colours(1)] == [True] * 7 + [False] * 3
-    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=1, dir_=1, thk=4)
-    assert [bool(c) for c in e.colours(1)] == [False] * 3 + [True] * 7
+    e = meter(m4emu, show=1)
+    for window in (1, 2):
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=1, dir_=dir_, thk=4)
+    assert [bool(c) for c in e.colours(1)] == ([True] * 7 + [False] * 3)[::-1 if dir_ else 1]
 
 
-def test_edit_switches_between_lights_and_segments(m4emu):
-    """A change of Edit Mtr takes the old meter off whole before the new one draws, and back."""
-    e = Edit(m4emu)
-    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=3, thk=4)
+@pytest.mark.parametrize('pos', range(5))
+@pytest.mark.parametrize('dir_', [0, 1])
+def test_home_small_draws_segments_and_readout_into_the_framebuffer(m4emu, pos, dir_):
+    e = meter(m4emu, small=1, show=1)
+    for window in (1, 2):
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=pos, dir_=dir_, thk=3)
+    if pos:
+        assert not any(e.colours(pos)), 'Small leaves the Home widgets parked'
+    else:
+        divider = e.colours(0)
+        assert set(divider[:4]) <= {0x666666, 0xffffff} and not any(divider[4:]), 'at Middle the divider stays stock'
+    home(e)
+    segments(e, pos, 15, 12, dir_)
+    shows(e, readout_rects(pos, 15, dir_, 1), 12)
+    untouched(e, segment_rects(pos, 15, dir_), readout_rects(pos, 15, dir_, 1))
+
+
+@pytest.mark.parametrize('pos', range(5))
+@pytest.mark.parametrize('dir_', [0, 1])
+def test_home_large_with_show_db_draws_the_readout_alone(m4emu, pos, dir_):
+    """The Home widgets light the lights; the after-handler adds only the readout beside them."""
+    e = meter(m4emu, small=0, show=1)
+    for window in (1, 2):
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=pos, dir_=dir_, thk=3)
+    assert sum(1 for c in e.colours(pos) if c and c != 0x666666 and c != 0xffffff) == 7
+    home(e)
+    shows(e, readout_rects(pos, 15, dir_, 0), 12)
+    untouched(e, readout_rects(pos, 15, dir_, 0), step=1)
+
+
+@pytest.mark.parametrize('show, shown', [(0, 1), (1, 0)])
+def test_home_draws_nothing_without_small_or_readout_or_while_hidden(m4emu, show, shown):
+    e = meter(m4emu, small=0, show=show)
+    for window in (1, 2):
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=1, thk=3)
+    e.m.u32(MODULE + e.sym['data'] + 60, shown)
+    e.call('home_fb', FB, 0)
+    assert e.screen() == e.pattern
+
+
+def test_a_view_change_forgets_the_other_views_drawing(m4emu):
+    """Home's paint after the Edit view drew Small repaints the whole screen: what the Edit view saved is not this screen's, so
+    Home never writes it back, even where Home's own pixels happen to be in the segments' colours."""
+    e = meter(m4emu, small=1, show=1)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=3)
     e.paint()
-    lights(e, 3, 20, 7)
-    e.values[STYLE] = 1
-    e.paint()
-    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=3, thk=4)
-    e.paint()
-    segments(e, 3, 20, 12)
-    inside = {(x + dx, y + dy) for x, y, w, h in segment_rects(3, 20, 0) for dx in range(w) for dy in range(h)}
-    assert all(e.px(x, y) == e.stock(x, y) for x in range(320) for y in range(24) if (x, y) not in inside)
-    e.values[STYLE] = 0
-    e.paint()
-    e.frame(1.0, 10 ** (-12 / 20), window=3, pos=3, thk=4)
-    e.paint()
-    lights(e, 3, 20, 7)
-    e.frame(1.0, 10 ** (-12 / 20), window=4, pos=3, thk=0)
+    home_screen = e.screen()                    # Home's paint, drawn where the segments were, in their colours
+    e.values[SEG], e.values[SHOW] = 0, 0
+    e.call('layout')
+    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=1, thk=3)
+    home(e)
+    assert e.screen() == home_screen
+
+
+def test_edit_switches_sizes_and_readout_whole(m4emu):
+    """A change of Segment Size or Show dB takes the old drawing off whole before the new one draws."""
+    e = meter(m4emu)
+    steps = ((0, 0), (1, 1), (0, 1), (1, 0), (0, 0))
+    for window, (small, show) in enumerate(steps, 1):
+        e.values[SEG], e.values[SHOW] = small, show
+        e.paint()
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=3, thk=4)
+        e.paint()
+        bars = segment_rects(3, 20, 0) if small else rects(3, 20)
+        segments(e, 3, 20, 12) if small else lights(e, 3, 20, 7)
+        if show:
+            shows(e, readout_rects(3, 20, 0, small), 12)
+        untouched(e, bars, readout_rects(3, 20, 0, small) if show else [])
+    e.frame(1.0, 10 ** (-12 / 20), window=9, pos=3, thk=0)
     e.paint()
     assert e.screen() == e.pattern
 
 
-def test_edit_segments_go_and_leave_the_screen_as_it_was(m4emu):
-    e = segmented(m4emu)
+def test_edit_small_goes_and_leaves_the_screen_as_it_was(m4emu):
+    e = meter(m4emu, small=1, show=1)
     e.frame(1.0, 10 ** (-20 / 20), window=1, pos=4, dir_=1, thk=2)
     e.paint()
     e.frame(1.0, 10 ** (-3 / 20), window=2, pos=4, dir_=1, thk=2)      # fewer lit, another readout
     e.paint()
     segments(e, 4, 10, 3, dir_=1)
+    shows(e, readout_rects(4, 10, 1, 1), 3)
     e.id, e.name = 5, 1234                                          # another block selected
     e.paint()
     assert e.screen() == e.pattern
 
 
-def test_edit_segments_keep_what_a_stock_paint_drew_under_them(m4emu):
-    e = segmented(m4emu)
+def test_edit_small_keeps_what_a_stock_paint_drew_under_it(m4emu):
+    e = meter(m4emu, small=1, show=1)
     e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=4)
     e.paint()
     x, y = segment_rects(1, 20, 0)[3][:2]
-    gx, gy = segment_rects(1, 20, 0)[24 + 15][:2]                   # the tens' top left pixel
+    gx, gy = readout_rects(1, 20, 0, 1)[15][:2]                     # the tens' top left pixel
     e.m.write(FB + 2 * (240 * x + y), b'\x34\x12')                   # a stock paint draws over segment 4
     e.m.write(FB + 2 * (240 * gx + gy), b'\x78\x56')                 # and over the readout
     e.paint()

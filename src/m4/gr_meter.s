@@ -9,8 +9,8 @@
 @ Handlers on shared hooks (tools/features/gr.py): frame before the DSP stream's receive callback, construct after the Home view's
 @ constructor, erase before and draw after its paint function, and edit_top and edit_params after the Edit view's two paints, which
 @ draw the same lights straight into the framebuffer while the selected block is a compressor the meter measures (gr.inc).
-@ Global Settings > GR Meter > Edit Mtr at Segments draws the Edit view's meter as 24 segments of 1 dB and a -NNdb readout instead
-@ (HX Stomp only: an XL build assembles the lights alone).
+@ Global Settings > GR Meter (HX Stomp only: an XL build assembles the lights alone): Segment Size Small draws 24 segments of 1 dB
+@ instead of the lights, on Home and in the Edit view, straight into the framebuffer after each paint; Show dB adds a -NNdb readout.
 @ Position independent, assembled by tools/m4asm.py at build time.
 @ Integer maths only: the thread has no FPU context of its own.
 .syntax unified
@@ -140,14 +140,19 @@ lit:                                @ the paint lays the lights out (layout): a 
     orr.w r5, r5, r0, lsl #24
     orr r5, r5, #0x80000000
 .if !GR_XL
-    ldr r0, [r4, #52]
+    ldr r0, [r4, #52]               @ GR Meter's settings as a paint last read them: bit 0 Small, bit 1 Show dB
     cbz r0, post
-    movw r1, #1541                  @ Segments: the reduction in whole dB, rounded, 6.0206 / 256 in Q16
+    tst r0, #1
+    it ne
+    orrne r5, r5, #0x20000
+    tst r0, #2
+    it ne
+    orrne r5, r5, #0x10
+    movw r1, #1541                  @ the reduction in whole dB, rounded, 6.0206 / 256 in Q16
     mul r2, r2, r1
     add.w r2, r2, #0x8000
     lsrs r2, r2, #16
     orr.w r5, r5, r2, lsl #18
-    orr r5, r5, #0x20000
 .endif
     b post
 
@@ -220,6 +225,9 @@ layout:                             @ from the paint, under the widget lock: the
     push {r4-r7, lr}
     sub sp, #20
     adr.w r4, data
+.if !GR_XL
+    bl settings
+.endif
     movs r0, #0x15                  @ the setting the stock layout selects a divider segment by, read before the lock
     mov r1, sp
     ldr r3, =0x28e1f845
@@ -229,6 +237,11 @@ layout:                             @ from the paint, under the widget lock: the
     ldr r3, =0x28e24971             @ the widget lock, as the stock paint takes it
     blx r3
     ldr r5, [r4, #40]
+.if !GR_XL
+    tst r5, #0x20000                @ Small: the widgets stay stock, and draw (home_fb) puts the segments into the framebuffer
+    it ne
+    movne r5, #0
+.endif
     cmp r5, #0
     bne shown
     bl stockdiv
@@ -247,7 +260,11 @@ shown:
     str r0, [sp, #16]               @ Direction
     ubfx r0, r5, #24, #7
     str r0, [sp, #8]                @ Thickness
+.if GR_XL
     uxtb r5, r5                     @ the lights lit
+.else
+    and r5, r5, #15                 @ the lights lit
+.endif
     adr.w r7, want                  @ slot j counts left to right or top to bottom; it shows light j, or 9 - j in Reverse
     ldr r0, [sp, #12]
     cbz r0, midwide
@@ -506,6 +523,10 @@ laidout:
     cmp r0, #0
     it eq
     moveq r7, #0
+.if !GR_XL
+    adr.w r0, data
+    str r7, [r0, #60]               @ for home_fb: the framebuffer meter shows when the widgets would
+.endif
     adr.w r6, widgets
     ldrb r0, [r6, #0x15]
     cmp r0, r7
@@ -530,6 +551,10 @@ draw:                               @ r0 the framebuffer
     mov r4, r0
     ldr r3, =0x28e24b59             @ draw(context, context, widget): in its colour
     bl each
+.if !GR_XL
+    mov r0, r4
+    bl home_fb
+.endif
     pop {r4, pc}
 
 each:                               @ r3 a function (context, context, widget) for our 46 widgets, r4 the context
@@ -611,11 +636,9 @@ edit:                               @ list B paints after list A into the same b
     mov r11, r0
     adr.w r10, data
 .if !GR_XL
-    movs r0, #SETTING_GR_EDIT_STYLE
-    movs r1, #SETTING_GR_EDIT_STYLE_MAX
-    movs r2, #SETTING_GR_EDIT_STYLE_DEFAULT
-    bl hxtra_setting_get
-    str r0, [r10, #52]              @ for the frame, which packs the dB in while it is Segments
+    bl settings
+    movs r0, #1
+    bl claim
 .endif
     ldr r4, [r10, #40]              @ the layout the frame last set
     cmp r4, #0
@@ -633,7 +656,7 @@ ewant:
 .if GR_XL
     ldr r1, =0x7f00ff00             @ Position and Thickness: the rectangles
 .else
-    ldr r1, =0x7f03ff00             @ Position, Direction, Segments and Thickness: the rectangles
+    ldr r1, =0x7f03ff30             @ Position, Direction, Small, Show dB, readout alone and Thickness: the rectangles
 .endif
     tst r0, r1
     beq drawn
@@ -651,6 +674,60 @@ drawn:
 edone:
     pop {r4-r6, r10, r11, pc}
 
+.if !GR_XL
+.thumb_func
+home_fb:                            @ r0 the framebuffer, after the Home paint: Small's segments and Show dB's readout, as edit draws
+    push {r4-r6, r10, r11, lr}
+    mov r11, r0
+    adr.w r10, data
+    movs r0, #2
+    bl claim
+    ldr r4, [r10, #40]
+    ldr r0, [r10, #60]
+    cbz r0, hnone                   @ the stock divider is hidden or the meter off: as the widgets
+    tst r4, #0x20000
+    bne ewant                       @ Small: the segments, and the readout with Show dB
+    tst r4, #0x10
+    beq hnone
+    orr r4, r4, #0x20               @ Large with Show dB: the widgets light the lights, so the readout alone
+    b ewant
+hnone:
+    movs r4, #0
+    b ewant
+
+claim:                              @ r0 the view painting, 1 Edit or 2 Home; r10 data: a change of view repainted the whole screen,
+    ldr r1, [r10, #56]              @ so what the other view drew is gone and its saved pixels are not this screen's
+    cmp r1, r0
+    it eq
+    bxeq lr
+    str r0, [r10, #56]
+    movs r0, #0
+    str r0, [r10, #48]
+    adr.w r1, eprev
+    movs r2, #EPREV_SPACE / 4
+cforget:
+    str r0, [r1], #4
+    subs r2, #1
+    bne cforget
+    bx lr
+
+settings:                           @ GR Meter's settings into data + 52 for the frame: bit 0 Segment Size Small, bit 1 Show dB On
+    push {r4, lr}
+    movs r0, #SETTING_GR_SEG_SIZE
+    movs r1, #SETTING_GR_SEG_SIZE_MAX
+    movs r2, #SETTING_GR_SEG_SIZE_DEFAULT
+    bl hxtra_setting_get
+    mov r4, r0
+    movs r0, #SETTING_GR_SHOW_DB
+    movs r1, #SETTING_GR_SHOW_DB_MAX
+    movs r2, #SETTING_GR_SHOW_DB_DEFAULT
+    bl hxtra_setting_get
+    orr.w r0, r4, r0, lsl #1
+    adr.w r1, data
+    str r0, [r1, #52]
+    pop {r4, pc}
+.endif
+
 slots:                              @ r0 a layout, r1 0 to take every light off, 1 to draw it; r11 the framebuffer
     push {r4-r9, lr}
     sub sp, #12
@@ -659,8 +736,14 @@ slots:                              @ r0 a layout, r1 0 to take every light off,
     movs r9, #0                     @ slot j, counting left to right or top to bottom
 eslot:
 .if !GR_XL
+    cmp r9, #24
+    bhs eseg                        @ the readout's pixels
+    tst r7, #0x20
+    bne eslotdone                   @ the readout alone
     tst r7, #0x20000
-    bne eseg
+    bne eseg                        @ Small's segments
+    cmp r9, #10
+    bhs eslotdone                   @ Large: ten lights
 .endif
     ubfx r0, r7, #8, #8             @ Position, as layout places it
     ubfx r1, r7, #24, #7            @ Thickness
@@ -707,7 +790,11 @@ erect:                              @ x r4, bottom row r3, w r6, h r5
     rsb.w r0, r9, #9
 eforward:
     movs r1, #0                     @ an unlit light draws nothing: the text under it shows whole
+.if GR_XL
     uxtb r2, r7
+.else
+    and r2, r7, #15
+.endif
     cmp r0, r2
     bhs ecolour
     adr.w r3, colours               @ 0xRRGGBB to the screen's 5-6-5, blue high and red low
@@ -737,18 +824,20 @@ ecolour:
 .else
     adr.w r12, eprev                @ this slot's saved pixels: 600 for a 30 x 20 light at most
     addw r12, r12, #EPREV_SPACE + 46 * (0x1c + 0x28)    @ esave, past eprev, widgets and nodes: beyond an adr's reach
+    cmp r9, #24
+    bhs esegglyph
     tst r7, #0x20000
     bne esegsave
     mov.w r0, #1200
     mla r12, r9, r0, r12
     b ecol
-esegsave:                           @ 160 for a segment, then 4 for each readout pixel
-    movw r0, #24 * 320 - 24 * 8
-    add.w r0, r0, r9, lsl #3
-    cmp r9, #24
-    bhs esegat
+esegsave:                           @ 160 for a segment
     mov.w r0, #320
     mul r0, r9, r0
+    b esegat
+esegglyph:                          @ 4 for each readout pixel, after the lights'
+    movw r0, #10 * 1200 - 24 * 8
+    add.w r0, r0, r9, lsl #3
 esegat:
     add r12, r0
 .endif
@@ -789,18 +878,14 @@ eslotdone:
 .if GR_XL
     cmp.w r9, #10
 .else
-    tst r7, #0x20000
-    ite eq
-    moveq r0, #10
-    movne r0, #24 + 75
-    cmp r9, r0
+    cmp r9, #24 + 75
 .endif
     bne eslot
     add sp, #12
     pop {r4-r9, pc}
 
 .if !GR_XL
-eseg:                               @ Segments: slots 0..23 the 1 dB bars, 24..98 the readout's 2 x 2 px pixels
+eseg:                               @ Small: slots 0..23 the 1 dB segments; either size: 24..98 the readout's 2 x 2 px pixels
     ubfx r0, r7, #8, #8             @ Position
     ubfx r1, r7, #24, #7            @ Thickness
     cmp r9, #24
@@ -855,6 +940,8 @@ ebarlit:
     ldrh.w r1, [r0, r9, lsl #1]
     b ecolour
 eglyph:                             @ the readout at the end the bar fills toward: sign, tens, units, d, b
+    tst r7, #0x10
+    beq eslotdone                   @ Show dB Off
     sub.w r2, r9, #24
     movs r3, #15
     udiv r12, r2, r3                @ the character
@@ -865,6 +952,8 @@ eglyph:                             @ the readout at the end the bar fills towar
     lsl.w r4, r12, #3
     add.w r4, r4, r6, lsl #1        @ 8 px a character
     lsls r5, r5, #1
+    tst r7, #0x20000
+    beq eglarge
     cmp r0, #2
     beq eglyphup
     cmp r0, #4
@@ -927,6 +1016,40 @@ eglyphbits:
     movs r5, #2
     movs r6, #2
     b ecolour
+
+eglarge:                            @ Large: beside the lights, 2 px in from them, at the end they fill toward
+    cmp r0, #2
+    beq eglup
+    cmp r0, #4
+    beq eglup
+    tst r7, #0x10000
+    ite eq
+    addeq.w r4, r4, #280
+    addne r4, #2
+    cmp r0, #1
+    beq egltop
+    bl eacross                      @ Bottom, Middle: above the band
+    add r3, r1
+    adds r3, #10
+    b eglyphy
+egltop:                             @ Top: under it
+    rsb.w r3, r1, #236
+    b eglyphy
+eglup:                              @ Left, Right: inside the column, at its bottom or, in Reverse, its top
+    cmp r0, #2
+    bne eglright
+    add r4, r1
+    adds r4, #2
+    b eglrows
+eglright:
+    add.w r4, r4, #280
+    subs r4, r4, r1
+eglrows:
+    tst r7, #0x10000
+    ite eq
+    moveq r3, #8
+    movne r3, #235
+    b eglyphy
 
 eacross:                            @ r0 Position Middle, Top or Bottom, r1 Thickness -> r3 the band's bottom row, as the lights'
     cmp r0, #3
@@ -1056,9 +1179,9 @@ comps:                              @ the compressor models' names, from gr.inc
 .balign 4
 data:                               @ 0 shown reduction (Q16), 4 frames since a new window, 8 marker, 12 latch, 16 repaint,
     .space 52                       @ 20 ours shown, 24 the last window seen, 28 frames, 32 the block's knobs (word 218), 36 relayout at frame, 40 layout,
-                                    @ 44 the selected divider segment, 48 the layout the Edit view shows, 52 the Edit view's GR Meter > Edit Mtr
-.if !GR_XL
-    .space 4
+                                    @ 44 the selected divider segment, 48 the layout drawn into the framebuffer, 52 GR Meter's settings,
+.if !GR_XL                          @ 56 the view that drew it (1 Edit, 2 Home), 60 the Home widgets shown
+    .space 12
 .endif
 .if GR_XL
 .balign 4
@@ -1127,5 +1250,9 @@ nodes:                              @ their backing nodes
 eprev:                              @ the colour each Edit-view light was drawn in
     .space 20
 .endif
-esave:                              @ the pixels under each Edit-view light
+esave:                              @ the pixels under each light drawn into the framebuffer, then under the readout's
+.if GR_XL
     .space 10 * 1200
+.else
+    .space 10 * 1200 + 75 * 8
+.endif
