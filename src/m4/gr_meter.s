@@ -9,7 +9,7 @@
 @ Handlers on shared hooks (tools/features/gr.py): frame before the DSP stream's receive callback, construct after the Home view's
 @ constructor, erase before and draw after its paint function, and edit_top and edit_params after the Edit view's two paints, which
 @ draw the same lights straight into the framebuffer while the selected block is a compressor the meter measures (gr.inc).
-@ Global Settings > GR Meter > Edit Mtr at Segments draws the Edit view's meter as 24 segments of 1 dB and a -NNdB readout instead.
+@ Global Settings > GR Meter > Edit Mtr at Segments draws the Edit view's meter as 24 segments of 1 dB and a -NNdb readout instead.
 @ Position independent, assembled by tools/m4asm.py at build time.
 @ Integer maths only: the thread has no FPU context of its own.
 .syntax unified
@@ -811,7 +811,7 @@ ebarlit:
     adr.w r0, segcolours
     ldrh.w r1, [r0, r9, lsl #1]
     b ecolour
-eglyph:                             @ the readout at the end the bar fills toward: sign, tens, units, d, B
+eglyph:                             @ the readout at the end the bar fills toward: sign, tens, units, d, b
     sub.w r2, r9, #24
     movs r3, #15
     udiv r12, r2, r3                @ the character
@@ -872,7 +872,7 @@ enotsign:
     mls r0, r0, r3, r6              @ units
     b eglyphbits
 eletters:
-    add.w r0, r12, #9               @ d, B
+    add.w r0, r12, #9               @ d, b
 eglyphbits:
     adr.w r3, glyphs
     ldrh.w r0, [r3, r0, lsl #1]
@@ -1001,8 +1001,8 @@ colours:                            @ lights 1..10
 segcolours:                         @ Segments 1..24 dB, green to red, in the screen's 5-6-5
     .hword 0x26e3, 0x26e5, 0x26e7, 0x26e9, 0x26ec, 0x26ee, 0xef2, 0xef4, 0xef6, 0xef8, 0xefb, 0xefd, 0x67f, 0x5bf, 0x4ff, 0x45f
     .hword 0x39f, 0x2df, 0x21f, 0x1bf, 0x15f, 0x11f, 0xbf, 0x5f
-glyphs:                             @ the readout's 3 x 5 font, bit 0 the top left pixel, rows of 3 bits: 0..9, minus, blank, d, B
-    .hword 0x7b6f, 0x749a, 0x73e7, 0x79e7, 0x49ed, 0x79cf, 0x7bcf, 0x24a7, 0x7bef, 0x79ef, 0x1c0, 0x0, 0x7be4, 0x3aeb
+glyphs:                             @ the readout's 3 x 5 font, bit 0 the top left pixel, rows of 3 bits: 0..9, minus, blank, d, b (a capital B reads as 8)
+    .hword 0x7b6f, 0x749a, 0x73e7, 0x79e7, 0x49ed, 0x79cf, 0x7bcf, 0x24a7, 0x7bef, 0x79ef, 0x1c0, 0x0, 0x7be4, 0x7bc9
 comps:                              @ the compressor models' names, from gr.inc
     COMP_NAMES
 .balign 4

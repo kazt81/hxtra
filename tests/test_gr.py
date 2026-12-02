@@ -1186,7 +1186,7 @@ STYLE = setting_ids.by_name()['gr.edit_style']
 DB = 20 * math.log10(2) / 256                           # dB per 1/256 octave
 FONT = {'0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001',
         '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111',
-        '-': '000000111000000', ' ': '000000000000000', 'd': '001001111101111', 'B': '110101110101110'}   # rows top down
+        '-': '000000111000000', ' ': '000000000000000', 'd': '001001111101111', 'b': '100100111101111'}   # rows top down
 DARK, WHITE = 0x0841, 0xffff
 
 
@@ -1218,11 +1218,11 @@ def segment_rects(pos, t, dir_):
 
 
 def readout(db):
-    return (' ' if db == 0 else '-') + f'{db:02d}dB'
+    return (' ' if db == 0 else '-') + f'{db:02d}db'
 
 
 def segments(e, pos, t, db, dir_=0):
-    """db segments lit in their colours, the rest leaving the screen as it was, and the readout showing -NNdB on dark cells."""
+    """db segments lit in their colours, the rest leaving the screen as it was, and the readout showing -NNdb on dark cells."""
     colours = struct.unpack_from('<24H', e.m.read(MODULE + e.sym['segcolours'], 48))
     text = readout(db)
     for j, (x, y, w, h) in enumerate(segment_rects(pos, t, dir_)):
@@ -1254,7 +1254,7 @@ def test_edit_mtr_setting():
 def test_segments_font_and_colours(m4emu):
     e = Edit(m4emu)
     glyphs = struct.unpack_from('<14H', e.m.read(MODULE + e.sym['glyphs'], 28))
-    for code, ch in zip(glyphs, '0123456789- dB'):
+    for code, ch in zip(glyphs, '0123456789- db'):
         assert ''.join('1' if code >> p & 1 else '0' for p in range(15)) == FONT[ch], ch
     colours = struct.unpack_from('<24H', e.m.read(MODULE + e.sym['segcolours'], 48))
     red, green = [c & 31 for c in colours], [c >> 5 & 63 for c in colours]     # 5-6-5, red low
