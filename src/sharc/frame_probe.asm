@@ -101,9 +101,11 @@ fp_mine:
     DM(FP_SAVE + 9) = I4;
     I4 = DM(FP_I1);                     // the input's peak, before
     CALL fp_max;
-    DM(FP_A) = R1;
     R0 = DM(FP_KIND);
     R0 = PASS R0;
+    F0 = DM(10, I0);                    // 0x2719/0x2710 scale their output by state word 10 (pid 6; Red Squeeze -10 dB): not reduction
+    IF NE F1 = F1 * F0;
+    DM(FP_A) = R1;
     R0 = DM(FP_SAVE + 1);
     R1 = DM(FP_SAVE + 2);
     I4 = DM(FP_SAVE + 9);

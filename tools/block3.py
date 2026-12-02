@@ -39,7 +39,7 @@ FEATURES = (('HX_CLICK', 'patch_click'), ('HX_FX_GATE', 'patch_gate'), ('HX_GR',
 # feature's LDR blocks add (measured; tests/test_block3.py's firmware tests build them)
 ENTRY2_MAX = 0x80000
 ENTRY2_BASE = {3: 512260, 2: 512188, 1: 512164, 0: 490648}
-ENTRY2 = {'HX_CLICK': 908, 'HX_FX_GATE': 980, 'HX_GR': 3276, 'HX_USB_MONITOR': 1456, 'HX_GATE_SC': 1056, 'HX_MIDI_BLOCK': 236,
+ENTRY2 = {'HX_CLICK': 908, 'HX_FX_GATE': 980, 'HX_GR': 3288, 'HX_USB_MONITOR': 1456, 'HX_GATE_SC': 1056, 'HX_MIDI_BLOCK': 236,
           'HX_PHONES_BLOCK': 1716}
 ENTRY2_SHARED = 88          # USB monitoring's registry rows the Phones block's wrappers take (2 x 44 bytes), counted once
 
