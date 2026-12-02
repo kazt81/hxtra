@@ -442,7 +442,7 @@ def knob(patched, ident, steps, serial=0, row_b=(), split=0, wrote=0, loaded=0):
     def append(e, n):
         """The writer's callback, as 0x28de905c and the others call it: {state, callback}, state {length, buffer, size}."""
         state = e.r32(e.reg('r0'))
-        pos, buf, size = e.r32(state), e.r32(state + 4), e.r32(state + 8)
+        pos, buf = e.r32(state), e.r32(state + 4)
         e.uc.mem_write(buf + pos, bytes([0x40 + len(calls)]) * n)
         e.w32(state, pos + n)
         return pos
