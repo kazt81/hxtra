@@ -470,6 +470,7 @@ Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite bl
 
 - With the breathing line on, the BPM beat dot sometimes draws half lit.
 - Tapping the tempo doesn't yet move the Metronome's beat onto your taps.
+- With HX Edit connected, snapshots 4–6 can chop any block that differs from snapshots 1–3, which sounds like a buzz on a reverb. Each time HX Edit reads the preset, the HX Stomp briefly switches to 1–3 and back. Quit HX Edit completely (closing its window isn't enough) before playing on snapshots 4–6.
 - A preset made before 1.2 (on stock firmware or an earlier HXtra) that is close to the DSP limit may open empty. With FX Loop Noise Gate in your build, each FX Loop and Return block counts 0.2% more (0.4% stereo); with Input Sidechain, each Noise Gate block counts 0.1% more (0.2% stereo). To fix it, remove a block from the preset on stock firmware, or untick those features on the setup page.
 
 Found something else? [Open an issue](https://github.com/wisemandenny/hxtra/issues/new/choose).
