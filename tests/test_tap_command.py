@@ -2,6 +2,7 @@
 the Command knob's places and turns on an FS slot, which rings blink, the stock beat kept going and its turns, the period from the
 BPM), the stock code and tables they rely on (type 9 is complete and inert on stock, the FS list, the beat's sites), and the firmware
 it builds."""
+import hashlib
 import os
 import struct
 
@@ -12,7 +13,7 @@ import patch_amp as pa
 import patch_menu as pm
 import setting_ids
 from features import tap_color as tc, tap_command as cmd
-from firmware import branch_target, built, reader, stock_e0
+from firmware import branch_target, built, menu_entry0, reader, stock_e0
 
 MODS = features.load()
 IDS = setting_ids.by_name()
@@ -122,6 +123,14 @@ def test_xl_tap_command_hooks_cover_all_assignable_slots(xl_tap):
         xl_tap.m.u8(xl_tap.profile.cc + 0x74 + slot, 9)
         xl_tap.call('tc_fire', xl_tap.profile.cc, slot, 1, 0)
         assert xl_tap.calls(xl_tap.profile.tap_core, xl_tap.profile.fire)[-1][0] == xl_tap.profile.tap_core
+
+
+@pytest.mark.parametrize('slot', [0, 5, 14, 15])
+def test_xl_a_type_9_outside_the_fs_slots_fires_as_stock(xl_tap, slot):
+    xl_tap.m.u8(xl_tap.profile.cc + 0x74 + slot, 9)
+    xl_tap.call('tc_fire', xl_tap.profile.cc, slot, 1, 0)
+    assert xl_tap.calls(xl_tap.profile.tap_core, xl_tap.profile.fire) == [(xl_tap.profile.fire, (xl_tap.profile.cc, slot, 1, 0))]
+
 
 @pytest.mark.firmware
 def test_xl_build_installs_all_tap_command_hooks_and_tables():
@@ -495,3 +504,17 @@ def test_builds_alongside_every_other_feature():
     env = {f: '1' for m in MODS for f in features.flags(m)}
     _, on = built(env)
     assert {'tap_command', 'tap_color', 'bpm', 'long_press', 'metronome', 'preset_color', 'tuner'} <= set(on)
+
+
+# HX Stomp Entry 0 with Tap Command as before the XL port: its XL code sits under .if XL_TAP_COMMAND, so re-pin only on purpose
+STOMP_E0_MD5 = {
+    ('HX_CC_TAP',): '8db5c0aa70e85750833c1305a73a56ac',
+    ('HX_CC_TAP', 'HX_TAP_COLOR'): 'ac3eb86d76a8de05ac1ae6b6961083ef',
+}
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('flags', STOMP_E0_MD5)
+def test_the_xl_port_leaves_the_hx_stomp_entry_0_unchanged(flags):
+    new, _ = menu_entry0(stock_e0(), MODS, {f: '1' for f in flags}, IDS)
+    assert hashlib.md5(new).hexdigest() == STOMP_E0_MD5[flags]

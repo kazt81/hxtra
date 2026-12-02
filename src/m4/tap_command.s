@@ -18,9 +18,11 @@
 .thumb_func
 .global tc_fire
 tc_fire:                            @ the stomp toggle's fire (cc, slot, state, momentary): Tap taps, any other command fires as stock
+.if XL_TAP_COMMAND                  @ XL only, so the HX Stomp's tc_fire stays byte-identical
     sub.w r12, r1, #FS_SLOT
     cmp r12, #FOOTSWITCHES - 1
     bhi fire_stock
+.endif
     add.w r12, r0, r1
     ldrb.w r12, [r12, #CC_TYPE]
     cmp r12, #TAP
