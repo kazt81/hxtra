@@ -224,7 +224,8 @@ PHONES_BUILT_MD5 = {
 @pytest.mark.firmware
 @pytest.mark.parametrize('flags', PHONES_BUILT_MD5)
 def test_phones_build(tmp_path, flags):
-    """build.py with the Phones block: ALL OK, beside USB monitoring its control wrapper stands for USB monitoring's, the image pinned."""
+    """build.py with the Phones block: ALL OK, beside USB monitoring its control and USB out wrappers stand in front of USB monitoring's,
+    the image pinned."""
     stock = os.environ.get('HX_STOMP_HXF')
     if not stock:
         pytest.skip('HX_STOMP_HXF is not set')
@@ -236,4 +237,6 @@ def test_phones_build(tmp_path, flags):
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'ALL OK' in r.stdout
     assert ("the Level gain's control is the Phones block's wrapper" in r.stdout) == ('HX_USB_MONITOR' in flags)
+    assert ("USB out enters the Phones block's wrapper" in r.stdout) == ('HX_USB_MONITOR' in flags)
+    assert r.stdout.count('primitive 0x2aac @') == 1 and r.stdout.count('primitive 0x2338 @') == 1, 'one wrapper each'
     assert hashlib.md5(out.read_bytes()).hexdigest() == PHONES_BUILT_MD5[flags]
