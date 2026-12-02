@@ -91,11 +91,6 @@ def dsp_size():
     return tuple(sum(len(s.words) for s in secs if s.kind == k) for k in ('dm', 'pm'))
 
 
-def e2_size():
-    """The bytes add_hold_sustain adds to Entry 2: hold_sustain.asm and its primitive record."""
-    return pa.ldr_size(assembled()[0], records=1)
-
-
 def instance():
     """The instance's DM, PM and SDRAM words: the kernel's own DM_WORDS, and its SDR_NEED in whole 0x400 words, as NAM's."""
     _, syms = assembled()

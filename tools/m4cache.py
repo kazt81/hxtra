@@ -8,9 +8,10 @@ features that fits beside it, tools/block3.py, with each set of the other opt-in
 file with NAM A2 Lite added, and without it for HX_NAM_SLOTS=0: the features' code reads addresses in it), keeping what every
 module assembled to (keyed by m4asm.key: a module's .inc differs with the other features built). Then it builds each
 combination with build.py through those modules, as the page does, to pin its MD5, so a module missing fails here, not on
-the page. The page reads the room and the costs from "dsp", in Block 3 (words) and in Entry 2 (bytes: "e2_room", "e2_cost"; a
-page that finds no "e2_room" counts Block 3 alone). tools/release.py attaches the file to the GitHub release, and
-the Pages workflow publishes it next to the page; m4asm reads it when HX_M4_CACHE names it.
+the page. The page reads the room and the costs from "dsp", in Block 3 (words: "room", "cost") and in Entry 2 (bytes: "e2_room",
+"e2_cost"; a page that finds no "e2_room" counts Block 3 alone). tools/release.py attaches the file to the GitHub release, and
+the Pages workflow publishes it next to the page; m4asm reads it when HX_M4_CACHE names it. A feature with WEB_WITH rides on
+another's box: "dsp" "with" lists it for the page's worker, and the box's cost counts it.
 """
 import argparse
 import contextlib
@@ -45,8 +46,34 @@ def web_options():
 
 
 def web_dsp():
-    """The switch of every feature the page offers among its DSP features, off until ticked (WEB 'dsp'), in feature order."""
-    return _web('dsp')
+    """The switch of every box among the page's DSP features, off until ticked (WEB 'dsp'), in feature order: a feature with
+    WEB_WITH has no box of its own."""
+    return [f for f in _web('dsp') if f not in sum(web_with().values(), [])]
+
+
+def web_with():
+    """{a DSP box's switch: the switches of the features the page builds with it (their WEB_WITH)}, in feature order."""
+    out = {}
+    for m in features.load():
+        if features.flags(m) and getattr(m, 'WEB', True) == 'dsp' and getattr(m, 'WEB_WITH', None):
+            out.setdefault(m.WEB_WITH, []).append(features.flags(m)[0])
+    return out
+
+
+def with_riders(dsp):
+    """The DSP boxes' switches dsp, each followed by those of the features built with it."""
+    w = web_with()
+    return [g for f in dsp for g in [f] + w.get(f, [])]
+
+
+def box_cost(flag):
+    """The Block 3 words a DSP box takes: its feature's and those of the features built with it."""
+    return sum(block3.cost(f) for f in with_riders([flag]))
+
+
+def box_e2(flag):
+    """The Entry 2 bytes a DSP box takes: its feature's and those of the features built with it."""
+    return block3.entry2(0, with_riders([flag])) - block3.ENTRY2_BASE[0]
 
 
 def _web(kind):
@@ -151,7 +178,7 @@ def combos():
     """The flags of every combination the page offers: each NAM slot count with each set of DSP features that fits beside it,
     with each set of the other opt-ins."""
     flags, options, dsp = web_flags(), web_options(), web_dsp()
-    return [flags + d + o + [slots_flag(s)] for s in block3.SLOTS for d in subsets(dsp) if block3.fits(s, d)
+    return [flags + d + o + [slots_flag(s)] for s in block3.SLOTS for d in map(with_riders, subsets(dsp)) if block3.fits(s, d)
             for o in subsets(options)]
 
 
@@ -170,8 +197,9 @@ def make(stock, release=None):
         md5 = {combo_key(c): built_md5(stock, c, cache) for c in every}
     return {'release': release, 'unit': UNIT, 'features': flags, 'options': options,
             'dsp': {'features': dsp, 'slots': list(block3.SLOTS), 'room': {str(s): block3.words(s) for s in block3.SLOTS},
-                    'cost': {f: block3.cost(f) for f in dsp}, 'e2_room': {str(s): block3.e2_room(s) for s in block3.SLOTS},
-                    'e2_cost': {f: block3.e2(f) for f in dsp}},
+                    'cost': {f: box_cost(f) for f in dsp}, 'with': {f: w for f, w in web_with().items() if f in dsp},
+                    'e2_room': {str(s): block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in block3.SLOTS},
+                    'e2_cost': {f: box_e2(f) for f in dsp}},
             'md5': {UNIT: md5}, 'modules': mods}
 
 

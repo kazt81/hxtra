@@ -115,7 +115,7 @@
   </header>
 
   <section id="overview">
-    <p data-i18n="overview.labels">HXtra's settings and block knobs have teal labels, so you can tell them from the stock ones at a glance.</p>
+    <p data-i18n="overview.labels">HXtra's settings and block knobs have teal labels, so you can tell them from the stock ones at a glance. Label Color (Global Settings &gt; Displays, beside Tap LED Color) picks another colour, or White for stock labels.</p>
     <div class="tbl"><table>
     <thead>
     <tr>
@@ -196,7 +196,7 @@
     <td><a href="#more-snapshots" data-i18n="more-snapshots.name">More Snapshots (4&#8209;6)</a></td>
     <td data-i18n="more-snapshots.desc">Six snapshots per preset: hold FS1 or FS2 for 1 s and the snapshot footswitches select snapshots 1–3 or 4–6, then tap one to select it. Next, previous and MIDI CC 69 reach all six.</td>
     <td data-i18n="more-snapshots.floc">The snapshot footswitches, in Snapshot footswitch mode</td>
-    <td data-i18n="more-snapshots.where">Global Settings &gt; Footswitches, page 5 (page 2 in a build without Foot Switch Long Press)</td>
+    <td data-i18n="more-snapshots.where">Global Settings &gt; Footswitches, page 6 (page 3 in a build without Foot Switch Long Press)</td>
     </tr>
     <tr>
     <td><a href="#nam-a2-lite" data-i18n="nam-a2-lite.name">NAM A2 Lite</a></td>
@@ -245,6 +245,18 @@
     <td data-i18n="footswitch-view.desc">A third screen on VIEW that shows your footswitches as the HX Stomp XL does: FS1–FS3 and the virtual FS6–FS8, each with its block's name and colour, lit when on.</td>
     <td data-i18n="footswitch-view.floc">The VIEW button</td>
     <td data-i18n="footswitch-view.where">No settings</td>
+    </tr>
+    <tr>
+    <td><a href="#midi-block" data-i18n="midi-block.name">MIDI Block</a></td>
+    <td data-i18n="midi-block.desc">A block that sends a MIDI CC or PC out of MIDI Out and USB when it turns on or off, or when a preset loads with it.</td>
+    <td data-i18n="midi-block.floc">Model browser: Modulation &gt; MIDI</td>
+    <td data-i18n="midi-block.where">The block's Chan, Type, Num, On and Off knobs</td>
+    </tr>
+  <tr>
+    <td><a href="#phones-block" data-i18n="phones-block.name">Phones Block</a></td>
+    <td data-i18n="phones-block.desc">A block that sends its input to the headphones only, and a Phones Monitor choice, HP Block, with which the phones play the Phones blocks and nothing else.</td>
+    <td data-i18n="phones-block.floc">Model browser: Send/Return &gt; Phones</td>
+    <td data-i18n="phones-block.where">The block's Level and Dry Thru knobs; Global Settings &gt; Ins/Outs &gt; Phones Monitor</td>
     </tr>
     <tr>
     <td><a href="#virtual-footswitches" data-i18n="virtual-footswitches.name">Virtual Footswitches (FS6&#8209;10)</a></td>
@@ -742,7 +754,7 @@
       <div class="demos">
         <figure><img src="https://github.com/user-attachments/assets/03f0b74e-2b60-4abf-936d-90660fc1d9f7" width="480" height="360" alt="Snapshots 1 to 3, the lit footswitch again for 4 to 6, and again back to 1 to 3 (Snapshot BankSel on Tap)" data-i18n-alt="more-snapshots.alt1" loading="lazy"></figure>
       </div>
-      <p data-i18n="more-snapshots.p1">With Footswitch Mode on Snapshot, the three footswitches select snapshots 1–3 as usual, and the same footswitches can select a second bank of three, snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, page 5; page 2 in a build without <a href="#long-press">Foot Switch Long Press</a>) sets how you get to them:</p>
+      <p data-i18n="more-snapshots.p1">With Footswitch Mode on Snapshot, the three footswitches select snapshots 1–3 as usual, and the same footswitches can select a second bank of three, snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, page 6; page 3 in a build without <a href="#long-press">Foot Switch Long Press</a>) sets how you get to them:</p>
   <ul>
   <li data-i18n="more-snapshots.li1"><strong>Hold</strong> (the default): hold FS1 for 1 s and the footswitches select snapshots 1–3; hold FS2 and they select 4–6. A hold changes no sound: the footswitch labels show that bank's snapshots, with no label or footswitch ring lit, while the camera icon at the top right stays on the snapshot you hear. Holding the footswitch for the bank you hear shows that bank as usual, its snapshot lit. Then tap a footswitch to select its snapshot in that bank. A tap selects when you let go of the footswitch, not when you press it, since a press can still become a hold; a press you let go of before 1 s is a tap. Tapping the lit snapshot does what Reselect Snapshot says (below). Holding FS3 does nothing.</li>
   <li data-i18n="more-snapshots.li2"><strong>Tap:</strong> press the lit footswitch again and the same footswitches select snapshots 4–6; press the lit one again to come back. Taps select as stock does, a moment after the press, and the lit footswitch never does what Reselect Snapshot says. This is how the footswitches worked before the setting.</li>
@@ -768,7 +780,7 @@
   </ul>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
-        <p class="where" data-i18n="more-snapshots.where">Global Settings &gt; Footswitches, page 5 (page 2 in a build without Foot Switch Long Press)</p>
+        <p class="where" data-i18n="more-snapshots.where">Global Settings &gt; Footswitches, page 6 (page 3 in a build without Foot Switch Long Press)</p>
         <div class="tbl"><table>
         <thead>
         <tr>
@@ -968,7 +980,7 @@
   <li data-i18n="usb-monitoring.li2"><strong>The Send jacks</strong> carry the same sound as USB 3/4: on the HX Stomp they are one output. Leave them unplugged, or expect the sound there too.</li>
   <li data-i18n="usb-monitoring.li3"><strong>Send and FX Loop blocks</strong> add their send to that output, so the computer gets it with path A's sound. <strong>Don't use Send/USB with an FX Loop block</strong> (or the 4-cable method): path A's output would go out the Send jacks, through the loop and back in, and feed back.</li>
   <li data-i18n="usb-monitoring.li4"><strong>USB Only</strong> sends path A to the computer alone. The Send jacks stay silent, so nothing goes out of them at all: not path A, and not the send of any Send or FX Loop block either. That makes it safe with an FX Loop block in the preset (nothing can feed back), but the loop gets no signal. Choose it when you only monitor through the DAW.</li>
-  <li data-i18n="usb-monitoring.li5"><strong>Main+Snd</strong> keeps path A on Main L/R and sends what Main plays to the Send jacks and USB 3/4 as well, at 0 dB, without a split or a block of its own: for a second amp, a front-of-house feed or recording the whole chain. Anything a Send or FX Loop block sends is added to it. With the Volume knob on the phones only (Global Settings &gt; Ins/Outs), the knob doesn't change it. Global EQ applies to it on the Send jacks, as it does to Main, but not on USB 3/4. <strong>Don't use Main+Snd with an FX Loop block</strong> either: Main carries the loop's return, which would go back out the Send jacks and feed back.</li>
+  <li data-i18n="usb-monitoring.li5"><strong>Main+Snd</strong> keeps path A on Main L/R and sends the same sound to the Send jacks and USB 3/4 as well, at 0 dB, without a split or a block of its own: for a front-of-house feed, a second amp or recording the whole chain. It's taken before Global EQ and the Volume knob, so neither changes it, whatever Volume Knob Controls is set to. What the computer plays on USB 1/2 isn't in it; what it plays on USB 3/4 goes to the Send jacks, as stock. Anything a Send or FX Loop block sends is added to it. <strong>Don't use Main+Snd with an FX Loop block</strong> either: Main carries the loop's return, which would go back out the Send jacks and feed back.</li>
   <li data-i18n="usb-monitoring.li7"><strong>Saving a preset</strong> with Send/USB or USB Only on stores Send for path A. A stock HX Stomp refuses that value when it loads the preset and keeps path A on Main L/R.</li>
   <li data-i18n="usb-monitoring.li8">The stock firmware can reach the same output only from path B: put a block on path B, move the merge to the end (its output is then Send L/R) and turn path A's Output Level down.</li>
   </ul>
@@ -1005,6 +1017,95 @@
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
         <p class="where" data-i18n="nosettings">No settings</p>
+
+    <section class="card feat" id="midi-block">
+      <h2><img class="ico" src="../docs/assets/icons/midi-block.svg" width="28" height="28" alt=""><span data-i18n="midi-block.name">MIDI Block</span></h2>
+      <p data-i18n="midi-block.p1">Add it from the model browser, Modulation &gt; MIDI &gt; MIDI. Your sound passes through it unchanged. When the block turns on or off (with a footswitch, Bypass Assign or a snapshot), and when you load a preset that has it, it sends a MIDI message out of the MIDI Out jack and USB, the way the HX Stomp's own MIDI goes out: to switch another pedal or an amp's channel along with your blocks.</p>
+  <ul>
+  <li data-i18n="midi-block.li1"><strong>CC</strong>: turning on sends CC Num with the On value, turning off sends it with the Off value.</li>
+  <li data-i18n="midi-block.li2"><strong>PC</strong>: turning on sends program change Num; turning off sends nothing.</li>
+  <li data-i18n="midi-block.li3"><strong>All</strong> on Chan sends the message on all 16 channels. Each MIDI block in a preset sends its own message.</li>
+  <li data-i18n="midi-block.li4"><strong>On the setup page</strong> it's in the DSP features' MIDI and Phones blocks box, off until you tick it: its pass-through code takes a little of the DSP room NAM A2 Lite shares.</li>
+  </ul>
+      <div class="settings">
+        <h3 data-i18n="settings">Settings</h3>
+        <p class="where" data-i18n="midi-block.where">The block's Chan, Type, Num, On and Off knobs</p>
+        <div class="tbl"><table>
+        <thead>
+        <tr>
+        <th data-i18n="th.knob">Knob</th>
+        <th data-i18n="th.values">Values</th>
+        <th data-i18n="th.what">What it does</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+        <td><strong>Chan</strong></td>
+        <td>All, <strong>1</strong> … 16</td>
+        <td data-i18n="midi-block.what1">The MIDI channel the message goes out on. All sends it on every channel.</td>
+        </tr>
+        <tr>
+        <td><strong>Type</strong></td>
+        <td><strong>CC</strong>, PC</td>
+        <td data-i18n="midi-block.what2">A control change or a program change.</td>
+        </tr>
+        <tr>
+        <td><strong>Num</strong></td>
+        <td><strong>0</strong> … 127</td>
+        <td data-i18n="midi-block.what3">The CC number or the program number.</td>
+        </tr>
+        <tr>
+        <td><strong>On</strong></td>
+        <td>0 … <strong>127</strong></td>
+        <td data-i18n="midi-block.what4">The CC's value when the block turns on.</td>
+        </tr>
+        <tr>
+        <td><strong>Off</strong></td>
+        <td><strong>0</strong> … 127</td>
+        <td data-i18n="midi-block.what5">The CC's value when the block turns off.</td>
+        </tr>
+        </tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <section class="card feat" id="phones-block">
+      <h2><img class="ico" src="../docs/assets/icons/phones-block.svg" width="28" height="28" alt=""><span data-i18n="phones-block.name">Phones Block</span></h2>
+      <p data-i18n="phones-block.p1">Set <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) to <strong>HP Block</strong> and put a Phones block (Send/Return &gt; Phones &gt; Phones) where the headphones should hear from. The phones then play what the Phones blocks send them and nothing else, still through the Volume knob, while Main L/R, the Send jacks and USB play as usual: for example a click or a backing track only you hear, or your amp before the effects the audience gets.</p>
+  <ul>
+  <li data-i18n="phones-block.li1"><strong>Level</strong> is what the block sends to the phones, on both sides; <strong>Dry Thru</strong> is what it passes on down the chain. At −60 dB each is off: with Dry Thru off the block is a dead end, as a Send block is.</li>
+  <li data-i18n="phones-block.li2"><strong>Main L/R and Send</strong> are the stock choices and work as before; the Phones blocks then send nowhere. Several Phones blocks add up.</li>
+  <li data-i18n="phones-block.li3"><strong>With USB &amp; Send Routing</strong> both work as they do alone: their settings ride to the DSP in one word. On the setup page it's in the DSP features' MIDI and Phones blocks box, off until you tick it.</li>
+  </ul>
+      <div class="settings">
+        <h3 data-i18n="settings">Settings</h3>
+        <p class="where" data-i18n="phones-block.where">The block's Level and Dry Thru knobs; Global Settings &gt; Ins/Outs &gt; Phones Monitor</p>
+        <div class="tbl"><table>
+        <thead>
+        <tr>
+        <th data-i18n="th.setting">Setting</th>
+        <th data-i18n="th.values">Values</th>
+        <th data-i18n="th.what">What it does</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+        <td><strong>Level</strong></td>
+        <td>−60 … <strong>0</strong> … +6 dB</td>
+        <td data-i18n="phones-block.what1">What the block sends to the phones.</td>
+        </tr>
+        <tr>
+        <td><strong>Dry Thru</strong></td>
+        <td>−60 … <strong>0</strong> … +6 dB</td>
+        <td data-i18n="phones-block.what2">What it passes on down the chain.</td>
+        </tr>
+        <tr>
+        <td><strong>Phones Monitor</strong></td>
+        <td><strong>Main L/R</strong>, Send, HP Block</td>
+        <td data-i18n="phones-block.what3">What the phones play: Main L/R or Send as stock, or with HP Block the Phones blocks alone.</td>
+        </tr>
+        </tbody>
+        </table></div>
       </div>
     </section>
 
@@ -1108,7 +1209,7 @@ var LANGS = {
     "more-snapshots.name": "Más snapshots (4&#8209;6)",
     "more-snapshots.desc": "Seis snapshots por preset: mantén FS1 o FS2 1 s y los footswitches de snapshot seleccionan los snapshots 1–3 o 4–6; luego toca uno para seleccionarlo. Siguiente, anterior y MIDI CC 69 llegan a los seis.",
     "more-snapshots.floc": "Los footswitches de snapshot, en el modo de footswitch Snapshot",
-    "more-snapshots.where": "Global Settings &gt; Footswitches, página 5 (página 2 en un build sin Pulsación larga de footswitch)",
+    "more-snapshots.where": "Global Settings &gt; Footswitches, página 6 (página 3 en un build sin Pulsación larga de footswitch)",
     "nam-a2-lite.name": "NAM A2 Lite",
     "nam-a2-lite.desc": "Reproduce capturas de Neural Amp Modeler en el propio DSP del HX Stomp, hasta tres a la vez; la página de instalación convierte tus archivos .nam.",
     "nam-a2-lite.floc": "Navegador de modelos: Amp &gt; NAM",
@@ -1144,7 +1245,7 @@ var LANGS = {
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In de un bloque, o Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, páginas 4 y 5",
     "overview.name": "Demos",
-    "overview.labels": "Los ajustes y las perillas de bloque de HXtra tienen etiquetas de color verde azulado, para distinguirlos de los de serie de un vistazo.",
+    "overview.labels": "Los ajustes y las perillas de bloque de HXtra tienen etiquetas de color verde azulado, para distinguirlos de los de serie de un vistazo. Label Color (Global Settings &gt; Displays, junto a Tap LED Color) elige otro color, o White para etiquetas de serie.",
     "demos.note": "Las demos se grabaron de la pantalla de un HX Stomp real, junto con su audio y las pulsaciones de los botones, y luego se superpusieron sobre un HX Stomp simulado.",
     "bpm.alt1": "La pantalla Home a 90 BPM: Font Size S, con el punto de pulso a la derecha del número de preset",
     "bpm.p1": "La pantalla de inicio muestra el tempo arriba a la izquierda y, junto al número de preset, un punto de pulso que se enciende con el anillo del footswitch TAP, en rojo al pulsarlo.",
@@ -1239,7 +1340,7 @@ var LANGS = {
     "metronome.what3": "Cada n pulsos hay un tiempo fuerte, un clic más agudo (2 kHz en vez de 1 kHz).",
     "metronome.what4": "On deja pasar tu señal con el clic debajo; Off da solo el clic.",
     "more-snapshots.alt1": "Snapshots 1 a 3, otra vez el footswitch encendido para 4 a 6, y otra vez para volver a 1 a 3 (Snapshot BankSel en Tap)",
-    "more-snapshots.p1": "Con Footswitch Mode en Snapshot, los tres footswitches seleccionan los snapshots 1–3 como siempre, y los mismos footswitches pueden seleccionar un segundo banco de tres, los snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, página 5; página 2 en un build sin <a href=\"#long-press\">Pulsación larga de footswitch</a>) define cómo llegar a ellos:",
+    "more-snapshots.p1": "Con Footswitch Mode en Snapshot, los tres footswitches seleccionan los snapshots 1–3 como siempre, y los mismos footswitches pueden seleccionar un segundo banco de tres, los snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, página 6; página 3 en un build sin <a href=\"#long-press\">Pulsación larga de footswitch</a>) define cómo llegar a ellos:",
     "more-snapshots.li1": "<strong>Hold</strong> (el valor por defecto): mantén FS1 1 s y los footswitches seleccionan los snapshots 1–3; mantén FS2 y seleccionan los 4–6. Mantener no cambia el sonido: las etiquetas de los footswitches muestran los snapshots de ese banco, sin ninguna etiqueta ni anillo de footswitch encendido, mientras el icono de la cámara arriba a la derecha sigue en el snapshot que oyes. Mantener el footswitch del banco que oyes muestra ese banco como siempre, con su snapshot encendido. Después toca un footswitch para seleccionar su snapshot en ese banco. Un toque selecciona al soltar el footswitch, no al pulsarlo, porque una pulsación aún puede convertirse en una pulsación larga; una pulsación que sueltas antes de 1 s es un toque. Tocar el snapshot encendido hace lo que indique Reselect Snapshot (más abajo). Mantener FS3 no hace nada.",
     "more-snapshots.li2": "<strong>Tap:</strong> vuelve a pulsar el footswitch encendido y los mismos footswitches seleccionan los snapshots 4–6; pulsa otra vez el encendido para volver. Los toques seleccionan como en el original, un instante después de pulsar, y el footswitch encendido nunca hace lo que indique Reselect Snapshot. Así funcionaban los footswitches antes de este ajuste.",
     "more-snapshots.p2": "En Hold:",
@@ -1306,7 +1407,7 @@ var LANGS = {
     "usb-monitoring.li2": "<strong>Las salidas Send</strong> llevan el mismo sonido que USB 3/4: en el HX Stomp son una misma salida. Déjalas desconectadas, o cuenta con que el sonido salga también por ahí.",
     "usb-monitoring.li3": "<strong>Los bloques Send y FX Loop</strong> añaden su envío a esa salida, así que el ordenador lo recibe junto con el sonido del path A. <strong>No uses Send/USB con un bloque FX Loop</strong> (ni con el método de 4 cables): la salida del path A saldría por las salidas Send, pasaría por el loop, volvería a entrar y se realimentaría.",
     "usb-monitoring.li4": "<strong>USB Only</strong> envía el path A solo al ordenador. Las salidas Send quedan en silencio, así que no sale nada por ellas: ni el path A ni el envío de ningún bloque Send o FX Loop. Eso lo hace seguro con un bloque FX Loop en el preset (nada puede realimentarse), pero el loop no recibe señal. Elígelo cuando solo monitorices a través del DAW.",
-    "usb-monitoring.li5": "<strong>Main+Snd</strong> mantiene el path A en Main L/R y envía lo que suena por Main también a las salidas Send y a USB 3/4, a 0 dB, sin un split ni un bloque propio: para un segundo ampli, una señal para la mesa de sala o grabar toda la cadena. Se le suma lo que envíe cualquier bloque Send o FX Loop. Con la perilla Volume solo en los auriculares (Global Settings &gt; Ins/Outs), la perilla no lo cambia. El Global EQ se le aplica en las salidas Send, igual que a Main, pero no en USB 3/4. <strong>Tampoco uses Main+Snd con un bloque FX Loop</strong>: Main lleva el retorno del loop, que volvería a salir por las salidas Send y se realimentaría.",
+    "usb-monitoring.li5": "<strong>Main+Snd</strong> mantiene el path A en Main L/R y envía el mismo sonido también a las salidas Send y a USB 3/4, a 0 dB, sin un split ni un bloque propio: para una señal para la mesa de sala, un segundo ampli o grabar toda la cadena. Se toma antes del Global EQ y de la perilla Volume, así que ninguno de los dos lo cambia, sea cual sea Volume Knob Controls. Lo que el ordenador reproduce por USB 1/2 no va en él; lo que reproduce por USB 3/4 sale por las salidas Send, como de serie. Se le suma lo que envíe cualquier bloque Send o FX Loop. <strong>Tampoco uses Main+Snd con un bloque FX Loop</strong>: Main lleva el retorno del loop, que volvería a salir por las salidas Send y se realimentaría.",
     "usb-monitoring.li7": "<strong>Al guardar un preset</strong> con Send/USB o USB Only activado, se almacena Send para el path A. Un HX Stomp con firmware original rechaza ese valor al cargar el preset y mantiene el path A en Main L/R.",
     "usb-monitoring.li8": "El firmware original solo puede llegar a esa misma salida desde el path B: pon un bloque en el path B, mueve el merge al final (su salida pasa a ser Send L/R) y baja el Output Level del path A.",
     "usb-monitoring.what1": "Adónde va el bloque Output del path A. Send/USB lo envía al ordenador por USB 3/4 en lugar de a Main L/R, para monitorizarlo en un DAW; Main y los auriculares solo suenan con lo que vuelve por USB 1/2. Las salidas Send llevan el mismo sonido. USB Only lo envía solo al ordenador, con las salidas Send en silencio. Main+Snd lo mantiene en Main L/R y copia Main también a las salidas Send y a USB 3/4.",
@@ -1326,7 +1427,32 @@ var LANGS = {
     "footswitch-view.p1": "Pulsa <strong>VIEW</strong> para pasar de la vista Play a la vista Edit, luego a la pantalla de footswitches y de vuelta a Play. La pantalla muestra el número y el nombre del preset sobre dos filas de casillas dispuestas como los footswitches de un HX Stomp XL: FS6, FS7 y FS8 arriba, FS1, FS2 y FS3 abajo.",
     "footswitch-view.li1": "<strong>Cada casilla</strong> muestra el nombre de su bloque, iluminada en el color de la categoría del bloque mientras está activo y atenuada mientras está apagado. FS1–FS3 muestran lo mismo que las etiquetas de la vista Play.",
     "footswitch-view.li2": "<strong>FS6–FS8</strong> son los <a href=\"#virtual-footswitches\">footswitches virtuales</a>: cada casilla muestra el bloque cuyo Bypass Assign tiene MIDI In en FS6, FS7 o FS8 (MIDI CC 20–22).",
-    "footswitch-view.li3": "<strong>Los footswitches y los mandos</strong> funcionan como en la vista Play mientras la pantalla está visible."
+    "footswitch-view.li3": "<strong>Los footswitches y los mandos</strong> funcionan como en la vista Play mientras la pantalla está visible.",
+    "midi-block.name": "Bloque MIDI",
+    "midi-block.desc": "Un bloque que envía un CC o PC de MIDI por MIDI Out y USB cuando se activa o se apaga, o cuando se carga un preset que lo tiene.",
+    "midi-block.floc": "Navegador de modelos: Modulation &gt; MIDI",
+    "midi-block.where": "Los mandos Chan, Type, Num, On y Off del bloque",
+    "midi-block.p1": "Añádelo desde el navegador de modelos, Modulation &gt; MIDI &gt; MIDI. Tu sonido pasa por él sin cambios. Cuando el bloque se activa o se apaga (con un footswitch, Bypass Assign o un snapshot), y cuando cargas un preset que lo tiene, envía un mensaje MIDI por la toma MIDI Out y por USB, igual que el MIDI propio del HX Stomp: para cambiar otro pedal o el canal de un ampli junto con tus bloques.",
+    "midi-block.li1": "<strong>CC</strong>: al activarse envía el CC Num con el valor On; al apagarse, con el valor Off.",
+    "midi-block.li2": "<strong>PC</strong>: al activarse envía el cambio de programa Num; al apagarse no envía nada.",
+    "midi-block.li3": "<strong>All</strong> en Chan envía el mensaje por los 16 canales. Cada bloque MIDI de un preset envía su propio mensaje.",
+    "midi-block.li4": "<strong>En la página de instalación</strong> está en la casilla Bloques MIDI y Phones de las funciones DSP, desmarcada hasta que la marques: su código de paso ocupa un poco del espacio DSP que comparte NAM A2 Lite.",
+    "midi-block.what1": "El canal MIDI por el que sale el mensaje. All lo envía por todos los canales.",
+    "midi-block.what2": "Un cambio de control o un cambio de programa.",
+    "midi-block.what3": "El número de CC o el número de programa.",
+    "midi-block.what4": "El valor del CC cuando el bloque se activa.",
+    "midi-block.what5": "El valor del CC cuando el bloque se apaga.",
+    "phones-block.name": "Bloque Phones",
+    "phones-block.desc": "Un bloque que envía su entrada solo a los auriculares, y una opción de Phones Monitor, HP Block, con la que los auriculares reproducen los bloques Phones y nada más.",
+    "phones-block.floc": "Navegador de modelos: Send/Return &gt; Phones",
+    "phones-block.where": "Los mandos Level y Dry Thru del bloque; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
+    "phones-block.p1": "Pon <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) en <strong>HP Block</strong> y coloca un bloque Phones (Send/Return &gt; Phones &gt; Phones) donde los auriculares deban escuchar. Los auriculares reproducen entonces lo que les envían los bloques Phones y nada más, aún a través del mando Volume, mientras Main L/R, las salidas Send y USB suenan como siempre: por ejemplo, un clic o una pista de acompañamiento que solo oyes tú, o tu ampli antes de los efectos que recibe el público.",
+    "phones-block.li1": "<strong>Level</strong> es lo que el bloque envía a los auriculares, por ambos lados; <strong>Dry Thru</strong> es lo que deja pasar por la cadena. A −60 dB cada uno está apagado: con Dry Thru apagado, el bloque es un callejón sin salida, como un bloque Send.",
+    "phones-block.li2": "<strong>Main L/R y Send</strong> son las opciones de fábrica y funcionan como antes; los bloques Phones no envían entonces a ningún sitio. Varios bloques Phones se suman.",
+    "phones-block.li3": "<strong>Con Enrutamiento de USB y Send</strong> ambos funcionan como por separado: sus ajustes llegan al DSP en una sola palabra. En la página de instalación está en la casilla Bloques MIDI y Phones de las funciones DSP, desmarcada hasta que la marques.",
+    "phones-block.what1": "Lo que el bloque envía a los auriculares.",
+    "phones-block.what2": "Lo que deja pasar por la cadena.",
+    "phones-block.what3": "Lo que reproducen los auriculares: Main L/R o Send como de fábrica, o con HP Block solo los bloques Phones."
   },
   "pt": {
     "title": "Tour pelos recursos",
@@ -1388,7 +1514,7 @@ var LANGS = {
     "more-snapshots.name": "Mais snapshots (4&#8209;6)",
     "more-snapshots.desc": "Seis snapshots por preset: segure FS1 ou FS2 por 1 s e os footswitches de snapshot passam a selecionar os snapshots 1–3 ou 4–6; depois toque um para selecioná-lo. Próximo, anterior e MIDI CC 69 alcançam os seis.",
     "more-snapshots.floc": "Os footswitches de snapshot, no modo de footswitch Snapshot",
-    "more-snapshots.where": "Global Settings &gt; Footswitches, página 5 (página 2 numa build sem Pressão longa nos footswitches)",
+    "more-snapshots.where": "Global Settings &gt; Footswitches, página 6 (página 3 numa build sem Pressão longa nos footswitches)",
     "nam-a2-lite.name": "NAM A2 Lite",
     "nam-a2-lite.desc": "Toca capturas do Neural Amp Modeler no próprio DSP do HX Stomp, até três ao mesmo tempo; a página de instalação converte seus arquivos .nam.",
     "nam-a2-lite.floc": "Navegador de modelos: Amp &gt; NAM",
@@ -1424,7 +1550,7 @@ var LANGS = {
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In de um bloco, ou Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, páginas 4 e 5",
     "overview.name": "Demonstrações",
-    "overview.labels": "Os ajustes e os knobs de bloco do HXtra têm rótulos verde-azulados, para você distingui-los dos originais num relance.",
+    "overview.labels": "Os ajustes e os knobs de bloco do HXtra têm rótulos verde-azulados, para você distingui-los dos originais num relance. Label Color (Global Settings &gt; Displays, ao lado de Tap LED Color) escolhe outra cor, ou White para rótulos originais.",
     "demos.note": "As demonstrações foram gravadas da tela de um HX Stomp real, junto com o áudio e os botões pressionados, e depois sobrepostas a um HX Stomp simulado.",
     "bpm.alt1": "A tela Home a 90 BPM: Font Size S, com o ponto de batida à direita do número do preset",
     "bpm.p1": "A tela inicial mostra o andamento no canto superior esquerdo e, ao lado do número do preset, um ponto de batida que acende junto com o anel do footswitch TAP e fica vermelho quando você bate o TAP.",
@@ -1519,7 +1645,7 @@ var LANGS = {
     "metronome.what3": "A cada n batidas, uma é tempo forte, com um click mais agudo (2 kHz em vez de 1 kHz).",
     "metronome.what4": "On deixa passar o seu sinal com o click por baixo; Off dá só o click.",
     "more-snapshots.alt1": "Snapshots 1 a 3, o footswitch aceso de novo para 4 a 6, e de novo de volta para 1 a 3 (Snapshot BankSel em Tap)",
-    "more-snapshots.p1": "Com Footswitch Mode em Snapshot, os três footswitches selecionam os snapshots 1–3, como de costume, e os mesmos footswitches podem selecionar um segundo banco de três, os snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, página 5; página 2 numa build sem <a href=\"#long-press\">Pressão longa nos footswitches</a>) define como chegar a eles:",
+    "more-snapshots.p1": "Com Footswitch Mode em Snapshot, os três footswitches selecionam os snapshots 1–3, como de costume, e os mesmos footswitches podem selecionar um segundo banco de três, os snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, página 6; página 3 numa build sem <a href=\"#long-press\">Pressão longa nos footswitches</a>) define como chegar a eles:",
     "more-snapshots.li1": "<strong>Hold</strong> (o padrão): segure FS1 por 1 s e os footswitches selecionam os snapshots 1–3; segure FS2 e eles selecionam 4–6. Segurar não muda o som: os rótulos dos footswitches mostram os snapshots daquele banco, sem nenhum rótulo nem anel de footswitch aceso, enquanto o ícone da câmera no canto superior direito continua no snapshot que você está ouvindo. Segurar o footswitch do banco que você está ouvindo mostra esse banco normalmente, com o snapshot aceso. Depois toque um footswitch para selecionar o snapshot dele nesse banco. Um toque seleciona quando você solta o footswitch, não quando pressiona, já que a pressão ainda pode virar um Hold; uma pressão solta antes de 1 s é um toque. Tocar o snapshot aceso faz o que Reselect Snapshot mandar (abaixo). Segurar FS3 não faz nada.",
     "more-snapshots.li2": "<strong>Tap:</strong> pressione de novo o footswitch aceso e os mesmos footswitches passam a selecionar os snapshots 4–6; pressione o aceso de novo para voltar. Os toques selecionam como no original, um instante depois da pressão, e o footswitch aceso nunca faz o que Reselect Snapshot manda. Era assim que os footswitches funcionavam antes deste ajuste.",
     "more-snapshots.p2": "Em Hold:",
@@ -1586,7 +1712,7 @@ var LANGS = {
     "usb-monitoring.li2": "<strong>As saídas Send</strong> levam o mesmo som que o USB 3/4: no HX Stomp elas são uma única saída. Deixe-as desconectadas, ou conte com o som saindo nelas também.",
     "usb-monitoring.li3": "<strong>Blocos Send e FX Loop</strong> somam o seu envio a essa saída, então o computador o recebe junto com o som do path A. <strong>Não use Send/USB com um bloco FX Loop</strong> (nem com o método de 4 cabos): a saída do path A sairia pelas saídas Send, passaria pelo loop, voltaria e realimentaria.",
     "usb-monitoring.li4": "<strong>USB Only</strong> manda o path A só para o computador. As saídas Send ficam em silêncio, então nada sai por elas: nem o path A, nem o envio de qualquer bloco Send ou FX Loop. Isso o torna seguro com um bloco FX Loop no preset (nada pode realimentar), mas o loop não recebe sinal. Escolha-o quando só monitora pela DAW.",
-    "usb-monitoring.li5": "<strong>Main+Snd</strong> mantém o path A em Main L/R e manda o que Main toca também para as saídas Send e o USB 3/4, a 0 dB, sem split nem bloco próprio: para um segundo amplificador, um envio para o PA ou para gravar a cadeia inteira. Tudo o que um bloco Send ou FX Loop envia é somado a isso. Com o knob Volume só nos fones (Global Settings &gt; Ins/Outs), o knob não o altera. O Global EQ se aplica a ele nas saídas Send, como em Main, mas não no USB 3/4. <strong>Também não use Main+Snd com um bloco FX Loop</strong>: Main leva o retorno do loop, que voltaria a sair pelas saídas Send e realimentaria.",
+    "usb-monitoring.li5": "<strong>Main+Snd</strong> mantém o path A em Main L/R e manda o mesmo som também para as saídas Send e o USB 3/4, a 0 dB, sem split nem bloco próprio: para um envio para o PA, um segundo amplificador ou para gravar a cadeia inteira. Ele é tirado antes do Global EQ e do knob Volume, então nenhum dos dois o altera, seja qual for o Volume Knob Controls. O que o computador toca pelo USB 1/2 não entra nele; o que toca pelo USB 3/4 sai pelas saídas Send, como no original. Tudo o que um bloco Send ou FX Loop envia é somado a isso. <strong>Também não use Main+Snd com um bloco FX Loop</strong>: Main leva o retorno do loop, que voltaria a sair pelas saídas Send e realimentaria.",
     "usb-monitoring.li7": "<strong>Salvar um preset</strong> com Send/USB ou USB Only ligado guarda Send para o path A. Um HX Stomp original recusa esse valor ao carregar o preset e mantém o path A em Main L/R.",
     "usb-monitoring.li8": "O firmware original só consegue chegar à mesma saída pelo path B: ponha um bloco no path B, mova o merge para o final (a saída dele passa a ser Send L/R) e abaixe o Output Level do path A.",
     "usb-monitoring.what1": "Para onde vai o bloco Output do path A. Send/USB o manda ao computador pelo USB 3/4 em vez de Main L/R, para uma DAW monitorá-lo; Main e os fones tocam só o que volta pelo USB 1/2. As saídas Send levam o mesmo som. USB Only o manda só ao computador, com as saídas Send em silêncio. Main+Snd o mantém em Main L/R e copia Main também para as saídas Send e o USB 3/4.",
@@ -1606,7 +1732,32 @@ var LANGS = {
     "footswitch-view.p1": "Aperte <strong>VIEW</strong> para ir da visão Play para a visão Edit, depois para a tela dos footswitches e de volta para Play. A tela mostra o número e o nome do preset sobre duas fileiras de quadros dispostas como os footswitches de um HX Stomp XL: FS6, FS7 e FS8 em cima, FS1, FS2 e FS3 embaixo.",
     "footswitch-view.li1": "<strong>Cada quadro</strong> mostra o nome do seu bloco, aceso na cor da categoria do bloco enquanto ele está ligado e escurecido enquanto está desligado. FS1–FS3 mostram o mesmo que as etiquetas da visão Play.",
     "footswitch-view.li2": "<strong>FS6–FS8</strong> são os <a href=\"#virtual-footswitches\">footswitches virtuais</a>: cada quadro mostra o bloco cujo Bypass Assign tem MIDI In em FS6, FS7 ou FS8 (MIDI CC 20–22).",
-    "footswitch-view.li3": "<strong>Os footswitches e os knobs</strong> funcionam como na visão Play enquanto a tela está aberta."
+    "footswitch-view.li3": "<strong>Os footswitches e os knobs</strong> funcionam como na visão Play enquanto a tela está aberta.",
+    "midi-block.name": "Bloco MIDI",
+    "midi-block.desc": "Um bloco que envia um CC ou PC de MIDI pelo MIDI Out e pelo USB quando liga ou desliga, ou quando um preset com ele é carregado.",
+    "midi-block.floc": "Navegador de modelos: Modulation &gt; MIDI",
+    "midi-block.where": "Os knobs Chan, Type, Num, On e Off do bloco",
+    "midi-block.p1": "Adicione-o pelo navegador de modelos, Modulation &gt; MIDI &gt; MIDI. Seu som passa por ele sem mudanças. Quando o bloco liga ou desliga (com um footswitch, Bypass Assign ou um snapshot), e quando você carrega um preset que o tem, ele envia uma mensagem MIDI pela saída MIDI Out e pelo USB, como sai o MIDI do próprio HX Stomp: para mudar outro pedal ou o canal de um amp junto com seus blocos.",
+    "midi-block.li1": "<strong>CC</strong>: ao ligar envia o CC Num com o valor On; ao desligar, com o valor Off.",
+    "midi-block.li2": "<strong>PC</strong>: ao ligar envia a troca de programa Num; ao desligar não envia nada.",
+    "midi-block.li3": "<strong>All</strong> em Chan envia a mensagem nos 16 canais. Cada bloco MIDI de um preset envia sua própria mensagem.",
+    "midi-block.li4": "<strong>Na página de instalação</strong> fica na caixa Blocos MIDI e Phones dos recursos de DSP, desmarcada até você marcá-la: seu código de passagem ocupa um pouco do espaço de DSP que o NAM A2 Lite compartilha.",
+    "midi-block.what1": "O canal MIDI pelo qual a mensagem sai. All a envia em todos os canais.",
+    "midi-block.what2": "Uma mudança de controle ou uma troca de programa.",
+    "midi-block.what3": "O número do CC ou o número do programa.",
+    "midi-block.what4": "O valor do CC quando o bloco liga.",
+    "midi-block.what5": "O valor do CC quando o bloco desliga.",
+    "phones-block.name": "Bloco Phones",
+    "phones-block.desc": "Um bloco que envia sua entrada só para os fones, e uma opção do Phones Monitor, HP Block, com a qual os fones tocam os blocos Phones e mais nada.",
+    "phones-block.floc": "Navegador de modelos: Send/Return &gt; Phones",
+    "phones-block.where": "Os knobs Level e Dry Thru do bloco; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
+    "phones-block.p1": "Coloque o <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) em <strong>HP Block</strong> e ponha um bloco Phones (Send/Return &gt; Phones &gt; Phones) onde os fones devem ouvir. Os fones então tocam o que os blocos Phones lhes enviam e mais nada, ainda pelo knob Volume, enquanto Main L/R, as saídas Send e o USB tocam como sempre: por exemplo, um clique ou uma faixa de apoio que só você ouve, ou seu amp antes dos efeitos que o público recebe.",
+    "phones-block.li1": "<strong>Level</strong> é o que o bloco envia aos fones, nos dois lados; <strong>Dry Thru</strong> é o que ele passa adiante na cadeia. Em −60 dB cada um fica desligado: com Dry Thru desligado o bloco é um beco sem saída, como um bloco Send.",
+    "phones-block.li2": "<strong>Main L/R e Send</strong> são as opções originais e funcionam como antes; os blocos Phones então não enviam para lugar nenhum. Vários blocos Phones se somam.",
+    "phones-block.li3": "<strong>Com Roteamento para USB e Send</strong> os dois funcionam como sozinhos: seus ajustes chegam ao DSP numa só palavra. Na página de instalação fica na caixa Blocos MIDI e Phones dos recursos de DSP, desmarcada até você marcá-la.",
+    "phones-block.what1": "O que o bloco envia aos fones.",
+    "phones-block.what2": "O que ele passa adiante na cadeia.",
+    "phones-block.what3": "O que os fones tocam: Main L/R ou Send como no original, ou com HP Block só os blocos Phones."
   },
   "fr": {
     "title": "Visite des fonctions",
@@ -1668,7 +1819,7 @@ var LANGS = {
     "more-snapshots.name": "Snapshots supplémentaires (4&#8209;6)",
     "more-snapshots.desc": "Six snapshots par preset : maintenez FS1 ou FS2 1 s et les footswitchs de snapshot sélectionnent les snapshots 1–3 ou 4–6, puis appuyez brièvement sur l'un d'eux pour le sélectionner. Suivant, précédent et le MIDI CC 69 atteignent les six.",
     "more-snapshots.floc": "Les footswitchs de snapshot, en mode de footswitch Snapshot",
-    "more-snapshots.where": "Global Settings &gt; Footswitches, page 5 (page 2 dans un build sans Appui long sur les footswitchs)",
+    "more-snapshots.where": "Global Settings &gt; Footswitches, page 6 (page 3 dans un build sans Appui long sur les footswitchs)",
     "nam-a2-lite.name": "NAM A2 Lite",
     "nam-a2-lite.desc": "Joue des captures Neural Amp Modeler sur le DSP du HX Stomp lui-même, jusqu'à trois à la fois ; la page d'installation convertit vos fichiers .nam.",
     "nam-a2-lite.floc": "Navigateur de modèles : Amp &gt; NAM",
@@ -1704,7 +1855,7 @@ var LANGS = {
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In d'un bloc, ou Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, pages 4 et 5",
     "overview.name": "Démos",
-    "overview.labels": "Les réglages et les potentiomètres de bloc de HXtra ont des libellés bleu sarcelle, pour les distinguer d'un coup d'œil de ceux d'origine.",
+    "overview.labels": "Les réglages et les potentiomètres de bloc de HXtra ont des libellés bleu sarcelle, pour les distinguer d'un coup d'œil de ceux d'origine. Label Color (Global Settings &gt; Displays, à côté de Tap LED Color) choisit une autre couleur, ou White pour des libellés d'origine.",
     "demos.note": "Les démos ont été enregistrées depuis l'écran d'un vrai HX Stomp, avec son audio et les appuis sur ses boutons, puis superposées à un HX Stomp simulé.",
     "bpm.alt1": "L'écran Home à 90 BPM : Font Size S, le point de pulsation à droite du numéro de preset",
     "bpm.p1": "L'écran d'accueil affiche le tempo en haut à gauche, et un point de pulsation à côté du numéro de preset, qui s'allume avec l'anneau du footswitch TAP, en rouge quand vous tapez.",
@@ -1799,7 +1950,7 @@ var LANGS = {
     "metronome.what3": "Un temps sur n est un premier temps, avec un clic plus aigu (2 kHz au lieu de 1 kHz).",
     "metronome.what4": "On laisse passer votre signal avec le clic en dessous ; Off donne le clic seul.",
     "more-snapshots.alt1": "Snapshots 1 à 3, le footswitch allumé à nouveau pour 4 à 6, et encore une fois pour revenir à 1 à 3 (Snapshot BankSel sur Tap)",
-    "more-snapshots.p1": "Avec Footswitch Mode sur Snapshot, les trois footswitchs sélectionnent les snapshots 1–3 comme d'habitude, et les mêmes footswitchs peuvent sélectionner une seconde banque de trois, les snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, page 5 ; page 2 dans un build sans <a href=\"#long-press\">Appui long sur les footswitchs</a>) définit comment y accéder :",
+    "more-snapshots.p1": "Avec Footswitch Mode sur Snapshot, les trois footswitchs sélectionnent les snapshots 1–3 comme d'habitude, et les mêmes footswitchs peuvent sélectionner une seconde banque de trois, les snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, page 6 ; page 3 dans un build sans <a href=\"#long-press\">Appui long sur les footswitchs</a>) définit comment y accéder :",
     "more-snapshots.li1": "<strong>Hold</strong> (par défaut) : maintenez FS1 1 s et les footswitchs sélectionnent les snapshots 1–3 ; maintenez FS2 et ils sélectionnent 4–6. Un maintien ne change pas le son : les étiquettes des footswitchs affichent les snapshots de cette banque, sans aucune étiquette ni anneau de footswitch allumé, tandis que l'icône d'appareil photo en haut à droite reste sur le snapshot que vous entendez. Maintenir le footswitch de la banque que vous entendez affiche cette banque comme d'habitude, son snapshot allumé. Appuyez ensuite brièvement sur un footswitch pour sélectionner son snapshot dans cette banque. Un appui bref sélectionne au relâchement du footswitch, pas à l'appui, car un appui peut encore devenir un maintien ; un appui relâché avant 1 s est un appui bref. Un appui bref sur le snapshot allumé fait ce qu'indique Reselect Snapshot (ci-dessous). Maintenir FS3 ne fait rien.",
     "more-snapshots.li2": "<strong>Tap :</strong> appuyez à nouveau sur le footswitch allumé et les mêmes footswitchs sélectionnent les snapshots 4–6 ; appuyez encore sur celui qui est allumé pour revenir. Les appuis sélectionnent comme d'origine, un instant après l'appui, et le footswitch allumé ne fait jamais ce qu'indique Reselect Snapshot. C'est ainsi que fonctionnaient les footswitchs avant ce réglage.",
     "more-snapshots.p2": "En Hold :",
@@ -1866,7 +2017,7 @@ var LANGS = {
     "usb-monitoring.li2": "<strong>Les sorties Send</strong> transportent le même son que USB 3/4 : sur le HX Stomp, c'est une seule et même sortie. Laissez-les débranchées, ou attendez-vous à y avoir le son aussi.",
     "usb-monitoring.li3": "<strong>Les blocs Send et FX Loop</strong> ajoutent leur envoi à cette sortie : l'ordinateur le reçoit avec le son du path A. <strong>N'utilisez pas Send/USB avec un bloc FX Loop</strong> (ni avec la méthode des 4 câbles) : la sortie du path A partirait par les sorties Send, traverserait la boucle, reviendrait et créerait un larsen.",
     "usb-monitoring.li4": "<strong>USB Only</strong> envoie le path A à l'ordinateur seul. Les sorties Send restent muettes, rien n'en sort donc : ni le path A, ni l'envoi d'un bloc Send ou FX Loop. C'est donc sans danger avec un bloc FX Loop dans le preset (aucun larsen possible), mais la boucle ne reçoit aucun signal. Choisissez-le si vous écoutez uniquement à travers le DAW.",
-    "usb-monitoring.li5": "<strong>Main+Snd</strong> garde le path A sur Main L/R et envoie aussi ce que joue Main aux sorties Send et sur USB 3/4, à 0 dB, sans split ni bloc dédié : pour un second ampli, un départ façade ou l'enregistrement de toute la chaîne. Tout ce qu'envoie un bloc Send ou FX Loop s'y ajoute. Si le potentiomètre Volume n'agit que sur le casque (Global Settings &gt; Ins/Outs), il ne le modifie pas. Le Global EQ s'y applique sur les sorties Send, comme sur Main, mais pas sur USB 3/4. <strong>N'utilisez pas non plus Main+Snd avec un bloc FX Loop</strong> : Main transporte le retour de la boucle, qui repartirait par les sorties Send et créerait un larsen.",
+    "usb-monitoring.li5": "<strong>Main+Snd</strong> garde le path A sur Main L/R et envoie aussi le même son aux sorties Send et sur USB 3/4, à 0 dB, sans split ni bloc dédié : pour un départ façade, un second ampli ou l'enregistrement de toute la chaîne. Il est pris avant le Global EQ et le potentiomètre Volume : ni l'un ni l'autre ne le modifie, quel que soit le réglage de Volume Knob Controls. Ce que l'ordinateur joue sur USB 1/2 n'y figure pas ; ce qu'il joue sur USB 3/4 sort par les sorties Send, comme d'origine. Tout ce qu'envoie un bloc Send ou FX Loop s'y ajoute. <strong>N'utilisez pas non plus Main+Snd avec un bloc FX Loop</strong> : Main transporte le retour de la boucle, qui repartirait par les sorties Send et créerait un larsen.",
     "usb-monitoring.li7": "<strong>Enregistrer un preset</strong> avec Send/USB ou USB Only actif stocke Send pour le path A. Un HX Stomp d'origine refuse cette valeur au chargement du preset et garde le path A sur Main L/R.",
     "usb-monitoring.li8": "Le firmware d'origine ne peut atteindre la même sortie que depuis le path B : placez un bloc sur le path B, déplacez le merge à la fin (sa sortie est alors Send L/R) et baissez l'Output Level du path A.",
     "usb-monitoring.what1": "Où va le bloc Output du path A. Send/USB l'envoie à l'ordinateur sur USB 3/4 au lieu de Main L/R, pour l'écouter dans un DAW ; Main et le casque ne jouent que ce qui revient sur USB 1/2. Les sorties Send transportent le même son. USB Only l'envoie à l'ordinateur seul, sorties Send muettes. Main+Snd le garde sur Main L/R et copie aussi Main vers les sorties Send et USB 3/4.",
@@ -1886,7 +2037,32 @@ var LANGS = {
     "footswitch-view.p1": "Appuyez sur <strong>VIEW</strong> pour passer de la vue Play à la vue Edit, puis à l'écran des footswitches, puis de nouveau à Play. L'écran affiche le numéro et le nom du preset au-dessus de deux rangées de cases disposées comme les footswitches d'un HX Stomp XL : FS6, FS7 et FS8 en haut, FS1, FS2 et FS3 en bas.",
     "footswitch-view.li1": "<strong>Chaque case</strong> affiche le nom de son bloc, allumée dans la couleur de la catégorie du bloc quand il est actif et atténuée quand il est coupé. FS1–FS3 affichent la même chose que les étiquettes de la vue Play.",
     "footswitch-view.li2": "<strong>FS6–FS8</strong> sont les <a href=\"#virtual-footswitches\">footswitches virtuels</a> : chaque case montre le bloc dont le Bypass Assign a MIDI In sur FS6, FS7 ou FS8 (MIDI CC 20–22).",
-    "footswitch-view.li3": "<strong>Les footswitches et les boutons</strong> fonctionnent comme dans la vue Play tant que l'écran est affiché."
+    "footswitch-view.li3": "<strong>Les footswitches et les boutons</strong> fonctionnent comme dans la vue Play tant que l'écran est affiché.",
+    "midi-block.name": "Bloc MIDI",
+    "midi-block.desc": "Un bloc qui envoie un CC ou un PC MIDI par MIDI Out et USB quand il s'active ou se coupe, ou quand un preset qui le contient est chargé.",
+    "midi-block.floc": "Navigateur de modèles : Modulation &gt; MIDI",
+    "midi-block.where": "Les boutons Chan, Type, Num, On et Off du bloc",
+    "midi-block.p1": "Ajoutez-le depuis le navigateur de modèles, Modulation &gt; MIDI &gt; MIDI. Votre son le traverse sans changement. Quand le bloc s'active ou se coupe (par un footswitch, Bypass Assign ou un snapshot), et quand vous chargez un preset qui le contient, il envoie un message MIDI par la prise MIDI Out et par USB, comme le MIDI du HX Stomp lui-même : pour commuter une autre pédale ou le canal d'un ampli avec vos blocs.",
+    "midi-block.li1": "<strong>CC</strong> : à l'activation il envoie le CC Num avec la valeur On, à la coupure avec la valeur Off.",
+    "midi-block.li2": "<strong>PC</strong> : à l'activation il envoie le changement de programme Num ; à la coupure, rien.",
+    "midi-block.li3": "<strong>All</strong> sur Chan envoie le message sur les 16 canaux. Chaque bloc MIDI d'un preset envoie son propre message.",
+    "midi-block.li4": "<strong>Sur la page d'installation</strong>, il est dans la case Blocs MIDI et Phones des fonctions DSP, décochée tant que vous ne la cochez pas : son code de passage prend un peu de la place DSP que partage NAM A2 Lite.",
+    "midi-block.what1": "Le canal MIDI sur lequel part le message. All l'envoie sur tous les canaux.",
+    "midi-block.what2": "Un changement de contrôle ou un changement de programme.",
+    "midi-block.what3": "Le numéro de CC ou le numéro de programme.",
+    "midi-block.what4": "La valeur du CC quand le bloc s'active.",
+    "midi-block.what5": "La valeur du CC quand le bloc se coupe.",
+    "phones-block.name": "Bloc Phones",
+    "phones-block.desc": "Un bloc qui envoie son entrée au casque seulement, et un choix de Phones Monitor, HP Block, avec lequel le casque joue les blocs Phones et rien d'autre.",
+    "phones-block.floc": "Navigateur de modèles : Send/Return &gt; Phones",
+    "phones-block.where": "Les boutons Level et Dry Thru du bloc ; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
+    "phones-block.p1": "Réglez <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) sur <strong>HP Block</strong> et placez un bloc Phones (Send/Return &gt; Phones &gt; Phones) là où le casque doit écouter. Le casque joue alors ce que les blocs Phones lui envoient et rien d'autre, toujours via le bouton Volume, pendant que Main L/R, les sorties Send et USB jouent comme d'habitude : par exemple un clic ou une piste d'accompagnement que vous seul entendez, ou votre ampli avant les effets que reçoit le public.",
+    "phones-block.li1": "<strong>Level</strong> est ce que le bloc envoie au casque, des deux côtés ; <strong>Dry Thru</strong> est ce qu'il transmet à la suite de la chaîne. À −60 dB chacun est coupé : avec Dry Thru coupé, le bloc est une impasse, comme un bloc Send.",
+    "phones-block.li2": "<strong>Main L/R et Send</strong> sont les choix d'origine et fonctionnent comme avant ; les blocs Phones n'envoient alors nulle part. Plusieurs blocs Phones s'additionnent.",
+    "phones-block.li3": "<strong>Avec le Routage USB &amp; Send</strong>, les deux fonctionnent comme seuls : leurs réglages arrivent au DSP dans un seul mot. Sur la page d'installation, il est dans la case Blocs MIDI et Phones des fonctions DSP, décochée tant que vous ne la cochez pas.",
+    "phones-block.what1": "Ce que le bloc envoie au casque.",
+    "phones-block.what2": "Ce qu'il transmet à la suite de la chaîne.",
+    "phones-block.what3": "Ce que joue le casque : Main L/R ou Send comme d'origine, ou avec HP Block les blocs Phones seuls."
   },
   "de": {
     "title": "Funktionsübersicht",
@@ -1948,7 +2124,7 @@ var LANGS = {
     "more-snapshots.name": "Mehr Snapshots (4&#8209;6)",
     "more-snapshots.desc": "Sechs Snapshots pro Preset: Halte FS1 oder FS2 1 s lang, und die Snapshot-Fußschalter wählen die Snapshots 1–3 oder 4–6; tippe dann einen an, um ihn zu wählen. Weiter, Zurück und MIDI CC 69 erreichen alle sechs.",
     "more-snapshots.floc": "Die Snapshot-Fußschalter im Fußschaltermodus Snapshot",
-    "more-snapshots.where": "Global Settings &gt; Footswitches, Seite 5 (Seite 2 in einem Build ohne „Langes Drücken der Fußschalter“)",
+    "more-snapshots.where": "Global Settings &gt; Footswitches, Seite 6 (Seite 3 in einem Build ohne „Langes Drücken der Fußschalter“)",
     "nam-a2-lite.name": "NAM A2 Lite",
     "nam-a2-lite.desc": "Spielt Captures von Neural Amp Modeler auf dem eigenen DSP des HX Stomp, bis zu drei gleichzeitig; die Einrichtungsseite wandelt deine .nam-Dateien um.",
     "nam-a2-lite.floc": "Modell-Browser: Amp &gt; NAM",
@@ -1984,7 +2160,7 @@ var LANGS = {
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In eines Blocks oder Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, Seiten 4 und 5",
     "overview.name": "Demos",
-    "overview.labels": "Die Einstellungen und Block-Regler von HXtra haben petrolfarbene Beschriftungen, damit du sie auf einen Blick von den originalen unterscheidest.",
+    "overview.labels": "Die Einstellungen und Block-Regler von HXtra haben petrolfarbene Beschriftungen, damit du sie auf einen Blick von den originalen unterscheidest. Label Color (Global Settings &gt; Displays, neben Tap LED Color) wählt eine andere Farbe, oder White für originale Beschriftungen.",
     "demos.note": "Die Demos wurden vom Bildschirm eines echten HX Stomp aufgenommen, samt Audio und Tastendrücken, und dann über einen simulierten HX Stomp gelegt.",
     "bpm.alt1": "Der Home-Bildschirm bei 90 BPM: Font Size S, der Beat-Punkt rechts neben der Preset-Nummer",
     "bpm.p1": "Der Home-Bildschirm zeigt oben links das Tempo und neben der Preset-Nummer einen Beat-Punkt, der mit dem Ring des TAP-Fußschalters aufleuchtet, rot bei einem Tap.",
@@ -2079,7 +2255,7 @@ var LANGS = {
     "metronome.what3": "Jeder n-te Schlag ist betont, mit einem höheren Klick (2 kHz statt 1 kHz).",
     "metronome.what4": "On lässt dein Signal mit dem Klick darunter durch; Off gibt nur den Klick aus.",
     "more-snapshots.alt1": "Snapshots 1 bis 3, der leuchtende Fußschalter noch einmal für 4 bis 6, und noch einmal zurück zu 1 bis 3 (Snapshot BankSel auf Tap)",
-    "more-snapshots.p1": "Mit Footswitch Mode auf Snapshot wählen die drei Fußschalter wie gewohnt die Snapshots 1–3, und dieselben Fußschalter können eine zweite Bank mit drei weiteren wählen, die Snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, Seite 5; Seite 2 in einem Build ohne <a href=\"#long-press\">Langes Drücken der Fußschalter</a>) legt fest, wie du zu ihnen kommst:",
+    "more-snapshots.p1": "Mit Footswitch Mode auf Snapshot wählen die drei Fußschalter wie gewohnt die Snapshots 1–3, und dieselben Fußschalter können eine zweite Bank mit drei weiteren wählen, die Snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, Seite 6; Seite 3 in einem Build ohne <a href=\"#long-press\">Langes Drücken der Fußschalter</a>) legt fest, wie du zu ihnen kommst:",
     "more-snapshots.li1": "<strong>Hold</strong> (Standard): Halte FS1 1 s lang, und die Fußschalter wählen die Snapshots 1–3; halte FS2, und sie wählen 4–6. Ein Halten ändert den Klang nicht: Die Beschriftungen der Fußschalter zeigen die Snapshots dieser Bank, und weder eine Beschriftung noch ein Fußschalter-Ring leuchtet, während das Kamerasymbol oben rechts beim Snapshot bleibt, den du hörst. Hältst du den Fußschalter der Bank, die du hörst, zeigt er diese Bank wie gewohnt, mit leuchtendem Snapshot. Tippe dann einen Fußschalter an, um seinen Snapshot in dieser Bank zu wählen. Ein Antippen wählt beim Loslassen des Fußschalters, nicht beim Drücken, da ein Druck noch zu einem Halten werden kann; ein Druck, den du vor 1 s loslässt, ist ein Antippen. Tippst du den leuchtenden Snapshot an, passiert, was Reselect Snapshot vorgibt (siehe unten). Halten von FS3 tut nichts.",
     "more-snapshots.li2": "<strong>Tap:</strong> Drück den leuchtenden Fußschalter noch einmal, und dieselben Fußschalter wählen die Snapshots 4–6; drück den leuchtenden erneut, um zurückzukehren. Ein Druck wählt wie im Original, einen Moment nach dem Drücken, und der leuchtende Fußschalter tut nie, was Reselect Snapshot vorgibt. So funktionierten die Fußschalter vor dieser Einstellung.",
     "more-snapshots.p2": "Bei Hold:",
@@ -2146,7 +2322,7 @@ var LANGS = {
     "usb-monitoring.li2": "<strong>Die Send-Ausgänge</strong> führen denselben Klang wie USB 3/4: Auf dem HX Stomp sind sie ein und derselbe Ausgang. Lass sie unbelegt oder rechne damit, dass der Klang auch dort herauskommt.",
     "usb-monitoring.li3": "<strong>Send- und FX-Loop-Blöcke</strong> fügen ihren Send diesem Ausgang hinzu, sodass der Computer ihn mit dem Klang von Path A bekommt. <strong>Verwende Send/USB nicht mit einem FX-Loop-Block</strong> (oder der 4-Kabel-Methode): Der Ausgang von Path A ginge über die Send-Ausgänge durch den Loop und wieder herein und würde rückkoppeln.",
     "usb-monitoring.li4": "<strong>USB Only</strong> schickt Path A nur an den Computer. Die Send-Ausgänge bleiben stumm, es kommt also überhaupt nichts aus ihnen: weder Path A noch der Send eines Send- oder FX-Loop-Blocks. Damit ist es mit einem FX-Loop-Block im Preset sicher (nichts kann rückkoppeln), aber der Loop bekommt kein Signal. Wähl es, wenn du nur über die DAW abhörst.",
-    "usb-monitoring.li5": "<strong>Main+Snd</strong> lässt Path A auf Main L/R und schickt, was Main spielt, zusätzlich an die Send-Ausgänge und USB 3/4, mit 0 dB, ohne Split oder eigenen Block: für einen zweiten Amp, ein Signal für die PA oder um die ganze Kette aufzunehmen. Was ein Send- oder FX-Loop-Block sendet, kommt hinzu. Wirkt der Volume-Regler nur auf die Kopfhörer (Global Settings &gt; Ins/Outs), ändert er daran nichts. Global EQ wirkt darauf an den Send-Ausgängen wie auf Main, aber nicht über USB 3/4. <strong>Verwende auch Main+Snd nicht mit einem FX-Loop-Block</strong>: Main führt den Return des Loops, der wieder über die Send-Ausgänge hinausginge und rückkoppeln würde.",
+    "usb-monitoring.li5": "<strong>Main+Snd</strong> lässt Path A auf Main L/R und schickt denselben Sound zusätzlich an die Send-Ausgänge und USB 3/4, mit 0 dB, ohne Split oder eigenen Block: für ein Signal für die PA, einen zweiten Amp oder um die ganze Kette aufzunehmen. Er wird vor Global EQ und dem Volume-Regler abgegriffen, sodass keiner von beiden ihn ändert, egal wie Volume Knob Controls steht. Was der Computer über USB 1/2 abspielt, ist nicht darin; was er über USB 3/4 abspielt, geht wie ab Werk an die Send-Ausgänge. Was ein Send- oder FX-Loop-Block sendet, kommt hinzu. <strong>Verwende auch Main+Snd nicht mit einem FX-Loop-Block</strong>: Main führt den Return des Loops, der wieder über die Send-Ausgänge hinausginge und rückkoppeln würde.",
     "usb-monitoring.li7": "<strong>Speicherst du ein Preset</strong> mit Send/USB oder USB Only, wird für Path A Send gespeichert. Ein HX Stomp mit Original-Firmware lehnt diesen Wert beim Laden des Presets ab und lässt Path A auf Main L/R.",
     "usb-monitoring.li8": "Die Original-Firmware erreicht denselben Ausgang nur über Path B: Setz einen Block auf Path B, schieb den Merge ans Ende (sein Ausgang ist dann Send L/R) und dreh das Output Level von Path A herunter.",
     "usb-monitoring.what1": "Wohin der Output-Block von Path A geht. Send/USB schickt ihn über USB 3/4 statt an Main L/R an den Computer, damit eine DAW ihn abhört; Main und Kopfhörer spielen nur, was über USB 1/2 zurückkommt. Die Send-Ausgänge führen denselben Klang. USB Only schickt ihn nur an den Computer, die Send-Ausgänge bleiben stumm. Main+Snd lässt ihn auf Main L/R und kopiert Main zusätzlich an die Send-Ausgänge und USB 3/4.",
@@ -2166,7 +2342,32 @@ var LANGS = {
     "footswitch-view.p1": "Drücke <strong>VIEW</strong>, um von der Play-Ansicht zur Edit-Ansicht, dann zum Footswitch-Bildschirm und zurück zu Play zu wechseln. Der Bildschirm zeigt Nummer und Name des Presets über zwei Reihen von Kacheln, angeordnet wie die Schalter eines HX Stomp XL: oben FS6, FS7 und FS8, unten FS1, FS2 und FS3.",
     "footswitch-view.li1": "<strong>Jede Kachel</strong> zeigt den Namen ihres Blocks, in der Farbe seiner Kategorie hell, solange er an ist, und gedimmt, solange er aus ist. FS1–FS3 zeigen dasselbe wie die Beschriftungen der Play-Ansicht.",
     "footswitch-view.li2": "<strong>FS6–FS8</strong> sind die <a href=\"#virtual-footswitches\">virtuellen Footswitches</a>: Jede Kachel zeigt den Block, dessen Bypass Assign MIDI In auf FS6, FS7 oder FS8 hat (MIDI CC 20–22).",
-    "footswitch-view.li3": "<strong>Footswitches und Regler</strong> funktionieren wie in der Play-Ansicht, solange der Bildschirm angezeigt wird."
+    "footswitch-view.li3": "<strong>Footswitches und Regler</strong> funktionieren wie in der Play-Ansicht, solange der Bildschirm angezeigt wird.",
+    "midi-block.name": "MIDI-Block",
+    "midi-block.desc": "Ein Block, der über MIDI Out und USB einen MIDI-CC oder -PC sendet, wenn er an- oder ausgeht oder ein Preset mit ihm geladen wird.",
+    "midi-block.floc": "Modell-Browser: Modulation &gt; MIDI",
+    "midi-block.where": "Die Regler Chan, Type, Num, On und Off des Blocks",
+    "midi-block.p1": "Füge ihn im Modell-Browser hinzu: Modulation &gt; MIDI &gt; MIDI. Dein Sound geht unverändert hindurch. Wenn der Block an- oder ausgeht (per Footswitch, Bypass Assign oder Snapshot) und wenn du ein Preset mit ihm lädst, sendet er eine MIDI-Nachricht über die MIDI-Out-Buchse und USB, so wie das HX Stomp sein eigenes MIDI sendet: um ein anderes Pedal oder den Kanal eines Amps zusammen mit deinen Blöcken umzuschalten.",
+    "midi-block.li1": "<strong>CC</strong>: Beim Einschalten sendet er CC Num mit dem Wert On, beim Ausschalten mit dem Wert Off.",
+    "midi-block.li2": "<strong>PC</strong>: Beim Einschalten sendet er Program Change Num, beim Ausschalten nichts.",
+    "midi-block.li3": "<strong>All</strong> bei Chan sendet die Nachricht auf allen 16 Kanälen. Jeder MIDI-Block in einem Preset sendet seine eigene Nachricht.",
+    "midi-block.li4": "<strong>Auf der Setup-Seite</strong> steckt er im Kästchen MIDI- und Phones-Blöcke der DSP-Funktionen, das nicht angehakt ist, bis du es anhakst: Sein Durchreich-Code braucht etwas vom DSP-Platz, den NAM A2 Lite mitbenutzt.",
+    "midi-block.what1": "Der MIDI-Kanal, auf dem die Nachricht gesendet wird. All sendet sie auf allen Kanälen.",
+    "midi-block.what2": "Ein Control Change oder ein Program Change.",
+    "midi-block.what3": "Die CC-Nummer oder die Programmnummer.",
+    "midi-block.what4": "Der Wert des CC, wenn der Block angeht.",
+    "midi-block.what5": "Der Wert des CC, wenn der Block ausgeht.",
+    "phones-block.name": "Phones-Block",
+    "phones-block.desc": "Ein Block, der sein Eingangssignal nur an die Kopfhörer schickt, und eine Phones-Monitor-Option, HP Block, mit der die Kopfhörer nur die Phones-Blöcke spielen.",
+    "phones-block.floc": "Modell-Browser: Send/Return &gt; Phones",
+    "phones-block.where": "Die Regler Level und Dry Thru des Blocks; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
+    "phones-block.p1": "Stelle <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) auf <strong>HP Block</strong> und setze einen Phones-Block (Send/Return &gt; Phones &gt; Phones) dorthin, wo die Kopfhörer zuhören sollen. Die Kopfhörer spielen dann, was die Phones-Blöcke ihnen schicken, und sonst nichts, weiterhin über den Volume-Regler, während Main L/R, die Send-Ausgänge und USB wie gewohnt spielen: zum Beispiel ein Klick oder ein Backing-Track, den nur du hörst, oder dein Amp vor den Effekten, die das Publikum bekommt.",
+    "phones-block.li1": "<strong>Level</strong> ist, was der Block an die Kopfhörer schickt, auf beide Seiten; <strong>Dry Thru</strong> ist, was er in der Kette weitergibt. Bei −60 dB ist jeweils aus: Mit Dry Thru aus ist der Block eine Sackgasse, wie ein Send-Block.",
+    "phones-block.li2": "<strong>Main L/R und Send</strong> sind die Werksoptionen und funktionieren wie bisher; die Phones-Blöcke senden dann nirgendwohin. Mehrere Phones-Blöcke addieren sich.",
+    "phones-block.li3": "<strong>Mit USB- &amp; Send-Routing</strong> funktionieren beide wie allein: Ihre Einstellungen gehen in einem Wort an den DSP. Auf der Setup-Seite steckt er im Kästchen MIDI- und Phones-Blöcke der DSP-Funktionen, das nicht angehakt ist, bis du es anhakst.",
+    "phones-block.what1": "Was der Block an die Kopfhörer schickt.",
+    "phones-block.what2": "Was er in der Kette weitergibt.",
+    "phones-block.what3": "Was die Kopfhörer spielen: Main L/R oder Send wie ab Werk, oder mit HP Block nur die Phones-Blöcke."
   },
   "it": {
     "title": "Tour delle funzioni",
@@ -2228,7 +2429,7 @@ var LANGS = {
     "more-snapshots.name": "Più snapshot (4&#8209;6)",
     "more-snapshots.desc": "Sei snapshot per preset: tieni premuto FS1 o FS2 per 1 s e i footswitch degli snapshot selezionano gli snapshot 1–3 o 4–6, poi toccane uno per selezionarlo. Successivo, precedente e MIDI CC 69 raggiungono tutti e sei.",
     "more-snapshots.floc": "I footswitch degli snapshot, in modalità footswitch Snapshot",
-    "more-snapshots.where": "Global Settings &gt; Footswitches, pagina 5 (pagina 2 in una build senza Pressione lunga dei footswitch)",
+    "more-snapshots.where": "Global Settings &gt; Footswitches, pagina 6 (pagina 3 in una build senza Pressione lunga dei footswitch)",
     "nam-a2-lite.name": "NAM A2 Lite",
     "nam-a2-lite.desc": "Suona catture Neural Amp Modeler sul DSP dell'HX Stomp stesso, fino a tre alla volta; la pagina di installazione converte i tuoi file .nam.",
     "nam-a2-lite.floc": "Browser dei modelli: Amp &gt; NAM",
@@ -2264,7 +2465,7 @@ var LANGS = {
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In di un blocco, o Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, pagine 4 e 5",
     "overview.name": "Demo",
-    "overview.labels": "Le impostazioni e le manopole di blocco di HXtra hanno etichette color verde acqua, così le distingui a colpo d'occhio da quelle originali.",
+    "overview.labels": "Le impostazioni e le manopole di blocco di HXtra hanno etichette color verde acqua, così le distingui a colpo d'occhio da quelle originali. Label Color (Global Settings &gt; Displays, accanto a Tap LED Color) sceglie un altro colore, o White per etichette originali.",
     "demos.note": "Le demo sono state registrate dallo schermo di un vero HX Stomp, insieme al suo audio e alle pressioni dei pulsanti, poi sovrapposte a un HX Stomp simulato.",
     "bpm.alt1": "La schermata Home a 90 BPM: Font Size S, con il punto di battuta a destra del numero del preset",
     "bpm.p1": "La schermata Home mostra il tempo in alto a sinistra e, accanto al numero del preset, un punto del battito che si accende con l'anello del footswitch TAP, rosso a ogni tap.",
@@ -2359,7 +2560,7 @@ var LANGS = {
     "metronome.what3": "Ogni n-esimo battito è un battere, con un click più acuto (2 kHz invece di 1 kHz).",
     "metronome.what4": "On fa passare il tuo segnale con il click sotto; Off dà solo il click.",
     "more-snapshots.alt1": "Snapshot da 1 a 3, di nuovo il footswitch acceso per 4–6, e ancora per tornare a 1–3 (Snapshot BankSel su Tap)",
-    "more-snapshots.p1": "Con Footswitch Mode su Snapshot, i tre footswitch selezionano gli snapshot 1–3 come al solito, e gli stessi footswitch possono selezionare un secondo banco di tre, gli snapshot 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, pagina 5; pagina 2 in una build senza <a href=\"#long-press\">Pressione lunga dei footswitch</a>) stabilisce come raggiungerli:",
+    "more-snapshots.p1": "Con Footswitch Mode su Snapshot, i tre footswitch selezionano gli snapshot 1–3 come al solito, e gli stessi footswitch possono selezionare un secondo banco di tre, gli snapshot 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, pagina 6; pagina 3 in una build senza <a href=\"#long-press\">Pressione lunga dei footswitch</a>) stabilisce come raggiungerli:",
     "more-snapshots.li1": "<strong>Hold</strong> (il predefinito): tieni premuto FS1 per 1 s e i footswitch selezionano gli snapshot 1–3; tieni premuto FS2 e selezionano 4–6. Tenere premuto non cambia il suono: le etichette dei footswitch mostrano gli snapshot di quel banco, senza nessuna etichetta né anello dei footswitch acceso, mentre l'icona della fotocamera in alto a destra resta sullo snapshot che senti. Tenere premuto il footswitch del banco che senti mostra quel banco come al solito, con il suo snapshot acceso. Poi tocca un footswitch per selezionare il suo snapshot in quel banco. Un tocco seleziona quando rilasci il footswitch, non quando lo premi, perché una pressione può ancora diventare una pressione lunga; una pressione rilasciata prima di 1 s è un tocco. Toccare lo snapshot acceso fa ciò che dice Reselect Snapshot (sotto). Tenere premuto FS3 non fa nulla.",
     "more-snapshots.li2": "<strong>Tap:</strong> premi di nuovo il footswitch acceso e gli stessi footswitch selezionano gli snapshot 4–6; premi ancora quello acceso per tornare indietro. I tocchi selezionano come in origine, un attimo dopo la pressione, e il footswitch acceso non fa mai ciò che dice Reselect Snapshot. È così che funzionavano i footswitch prima di questa impostazione.",
     "more-snapshots.p2": "In Hold:",
@@ -2426,7 +2627,7 @@ var LANGS = {
     "usb-monitoring.li2": "<strong>Le uscite Send</strong> portano lo stesso suono di USB 3/4: sull'HX Stomp sono un'unica uscita. Lasciale scollegate, o aspettati di sentire il suono anche lì.",
     "usb-monitoring.li3": "<strong>I blocchi Send e FX Loop</strong> aggiungono il loro send a quell'uscita, quindi il computer lo riceve insieme al suono del path A. <strong>Non usare Send/USB con un blocco FX Loop</strong> (o con il metodo dei 4 cavi): l'uscita del path A uscirebbe dalle uscite Send, attraverserebbe il loop e rientrerebbe, creando un feedback.",
     "usb-monitoring.li4": "<strong>USB Only</strong> invia il path A solo al computer. Le uscite Send restano mute, quindi non ne esce proprio nulla: né il path A, né il send di un blocco Send o FX Loop. Così è sicuro con un blocco FX Loop nel preset (non può crearsi feedback), ma il loop non riceve segnale. Sceglilo quando ascolti solo attraverso la DAW.",
-    "usb-monitoring.li5": "<strong>Main+Snd</strong> lascia il path A su Main L/R e invia ciò che suona Main anche alle uscite Send e su USB 3/4, a 0 dB, senza split né un blocco apposito: per un secondo ampli, un segnale per il fonico di sala o per registrare tutta la catena. Ciò che invia un blocco Send o FX Loop si aggiunge. Con la manopola Volume solo sulle cuffie (Global Settings &gt; Ins/Outs), la manopola non lo cambia. Il Global EQ si applica alle uscite Send, come a Main, ma non a USB 3/4. <strong>Non usare Main+Snd con un blocco FX Loop</strong> nemmeno: Main porta il ritorno del loop, che uscirebbe di nuovo dalle uscite Send creando un feedback.",
+    "usb-monitoring.li5": "<strong>Main+Snd</strong> lascia il path A su Main L/R e invia lo stesso suono anche alle uscite Send e su USB 3/4, a 0 dB, senza split né un blocco apposito: per un segnale per il fonico di sala, un secondo ampli o per registrare tutta la catena. Viene preso prima del Global EQ e della manopola Volume, quindi nessuno dei due lo cambia, qualunque sia l'impostazione di Volume Knob Controls. Ciò che il computer riproduce su USB 1/2 non c'è; ciò che riproduce su USB 3/4 esce dalle uscite Send, come di serie. Ciò che invia un blocco Send o FX Loop si aggiunge. <strong>Non usare Main+Snd con un blocco FX Loop</strong> nemmeno: Main porta il ritorno del loop, che uscirebbe di nuovo dalle uscite Send creando un feedback.",
     "usb-monitoring.li7": "<strong>Salvare un preset</strong> con Send/USB o USB Only attivo memorizza Send per il path A. Un HX Stomp con firmware originale rifiuta quel valore quando carica il preset e tiene il path A su Main L/R.",
     "usb-monitoring.li8": "Il firmware originale può raggiungere la stessa uscita solo dal path B: metti un blocco sul path B, sposta il merge alla fine (la sua uscita è allora Send L/R) e abbassa l'Output Level del path A.",
     "usb-monitoring.what1": "Dove va il blocco Output del path A. Send/USB lo invia al computer su USB 3/4 invece che a Main L/R, così una DAW lo monitora; Main e le cuffie suonano solo ciò che torna su USB 1/2. Le uscite Send portano lo stesso suono. USB Only lo invia solo al computer, con le uscite Send mute. Main+Snd lo lascia su Main L/R e copia Main anche sulle uscite Send e su USB 3/4.",
@@ -2446,7 +2647,32 @@ var LANGS = {
     "footswitch-view.p1": "Premi <strong>VIEW</strong> per passare dalla vista Play alla vista Edit, poi alla schermata dei footswitch e di nuovo a Play. La schermata mostra il numero e il nome del preset sopra due file di riquadri disposti come i footswitch di un HX Stomp XL: FS6, FS7 e FS8 in alto, FS1, FS2 e FS3 in basso.",
     "footswitch-view.li1": "<strong>Ogni riquadro</strong> mostra il nome del suo blocco, acceso nel colore della categoria del blocco quando è attivo e attenuato quando è spento. FS1–FS3 mostrano lo stesso delle etichette della vista Play.",
     "footswitch-view.li2": "<strong>FS6–FS8</strong> sono i <a href=\"#virtual-footswitches\">footswitch virtuali</a>: ogni riquadro mostra il blocco il cui Bypass Assign ha MIDI In su FS6, FS7 o FS8 (MIDI CC 20–22).",
-    "footswitch-view.li3": "<strong>I footswitch e le manopole</strong> funzionano come nella vista Play finché la schermata è visibile."
+    "footswitch-view.li3": "<strong>I footswitch e le manopole</strong> funzionano come nella vista Play finché la schermata è visibile.",
+    "midi-block.name": "Blocco MIDI",
+    "midi-block.desc": "Un blocco che invia un CC o un PC MIDI da MIDI Out e USB quando si attiva o si spegne, o quando si carica un preset che lo contiene.",
+    "midi-block.floc": "Browser dei modelli: Modulation &gt; MIDI",
+    "midi-block.where": "Le manopole Chan, Type, Num, On e Off del blocco",
+    "midi-block.p1": "Aggiungilo dal browser dei modelli, Modulation &gt; MIDI &gt; MIDI. Il tuo suono lo attraversa invariato. Quando il blocco si attiva o si spegne (con un footswitch, Bypass Assign o uno snapshot), e quando carichi un preset che lo contiene, invia un messaggio MIDI dalla presa MIDI Out e da USB, come il MIDI dell'HX Stomp stesso: per commutare un altro pedale o il canale di un ampli insieme ai tuoi blocchi.",
+    "midi-block.li1": "<strong>CC</strong>: all'attivazione invia il CC Num con il valore On, allo spegnimento con il valore Off.",
+    "midi-block.li2": "<strong>PC</strong>: all'attivazione invia il program change Num; allo spegnimento non invia nulla.",
+    "midi-block.li3": "<strong>All</strong> su Chan invia il messaggio su tutti i 16 canali. Ogni blocco MIDI di un preset invia il proprio messaggio.",
+    "midi-block.li4": "<strong>Nella pagina di installazione</strong> è nella casella Blocchi MIDI e Phones delle funzioni DSP, non spuntata finché non la spunti: il suo codice di passaggio occupa un po' dello spazio DSP che NAM A2 Lite condivide.",
+    "midi-block.what1": "Il canale MIDI su cui esce il messaggio. All lo invia su tutti i canali.",
+    "midi-block.what2": "Un control change o un program change.",
+    "midi-block.what3": "Il numero del CC o il numero del programma.",
+    "midi-block.what4": "Il valore del CC quando il blocco si attiva.",
+    "midi-block.what5": "Il valore del CC quando il blocco si spegne.",
+    "phones-block.name": "Blocco Phones",
+    "phones-block.desc": "Un blocco che invia il suo ingresso solo alle cuffie, e una scelta di Phones Monitor, HP Block, con cui le cuffie suonano i blocchi Phones e nient'altro.",
+    "phones-block.floc": "Browser dei modelli: Send/Return &gt; Phones",
+    "phones-block.where": "Le manopole Level e Dry Thru del blocco; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
+    "phones-block.p1": "Imposta <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) su <strong>HP Block</strong> e metti un blocco Phones (Send/Return &gt; Phones &gt; Phones) dove le cuffie devono ascoltare. Le cuffie suonano allora ciò che i blocchi Phones mandano loro e nient'altro, sempre tramite la manopola Volume, mentre Main L/R, le uscite Send e USB suonano come sempre: per esempio un click o una base che senti solo tu, o il tuo ampli prima degli effetti che riceve il pubblico.",
+    "phones-block.li1": "<strong>Level</strong> è ciò che il blocco manda alle cuffie, su entrambi i lati; <strong>Dry Thru</strong> è ciò che passa avanti nella catena. A −60 dB ciascuno è spento: con Dry Thru spento il blocco è un vicolo cieco, come un blocco Send.",
+    "phones-block.li2": "<strong>Main L/R e Send</strong> sono le scelte originali e funzionano come prima; i blocchi Phones allora non mandano da nessuna parte. Più blocchi Phones si sommano.",
+    "phones-block.li3": "<strong>Con Instradamento USB e Send</strong> funzionano entrambi come da soli: le loro impostazioni arrivano al DSP in un'unica parola. Nella pagina di installazione è nella casella Blocchi MIDI e Phones delle funzioni DSP, non spuntata finché non la spunti.",
+    "phones-block.what1": "Ciò che il blocco manda alle cuffie.",
+    "phones-block.what2": "Ciò che passa avanti nella catena.",
+    "phones-block.what3": "Ciò che suonano le cuffie: Main L/R o Send come in origine, o con HP Block solo i blocchi Phones."
   },
   "ja": {
     "title": "機能ツアー",
@@ -2508,7 +2734,7 @@ var LANGS = {
     "more-snapshots.name": "スナップショット追加 (4&#8209;6)",
     "more-snapshots.desc": "プリセットごとに 6 つのスナップショットを使えます。FS1 か FS2 を 1 秒長押しすると、スナップショット・フットスイッチでスナップショット 1–3 か 4–6 を選べるようになり、あとはタップで選びます。次・前への移動と MIDI CC 69 で 6 つすべてを選べます。",
     "more-snapshots.floc": "スナップショット・フットスイッチ（Snapshot フットスイッチ・モード時）",
-    "more-snapshots.where": "Global Settings &gt; Footswitches、5 ページ目（フットスイッチ長押しのないビルドでは 2 ページ目）",
+    "more-snapshots.where": "Global Settings &gt; Footswitches、6 ページ目（フットスイッチ長押しのないビルドでは 3 ページ目）",
     "nam-a2-lite.name": "NAM A2 Lite",
     "nam-a2-lite.desc": "Neural Amp Modeler のキャプチャーを HX Stomp 本体の DSP で最大 3 つ同時に鳴らします。.nam ファイルはセットアップページで変換します。",
     "nam-a2-lite.floc": "モデルブラウザ：Amp &gt; NAM",
@@ -2544,7 +2770,7 @@ var LANGS = {
     "virtual-footswitches.floc": "ブロックの Bypass Assign &gt; MIDI In、または Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches、4 ページ目と 5 ページ目",
     "overview.name": "デモ",
-    "overview.labels": "HXtra の設定とブロックのノブはラベルがティール色になるので、標準のものと一目で見分けられます。",
+    "overview.labels": "HXtra の設定とブロックのノブはラベルがティール色になるので、標準のものと一目で見分けられます。Label Color（Global Settings &gt; Displays、Tap LED Color の隣）で別の色を選べます。White にすると標準のラベルに戻ります。",
     "demos.note": "デモは実機の HX Stomp の画面を、音声やボタン操作とともに録画し、シミュレーションした HX Stomp に重ねたものです。",
     "bpm.alt1": "90 BPM の Home 画面：Font Size S、拍のドットはプリセット番号の右",
     "bpm.p1": "ホーム画面の左上にテンポを、プリセット番号の横にビート・ドットを表示します。ドットは TAP フットスイッチのリングと一緒に点灯し、タップした瞬間は赤くなります。",
@@ -2639,7 +2865,7 @@ var LANGS = {
     "metronome.what3": "n 拍ごとの 1 拍目をダウンビートとして、高いクリック（1 kHz ではなく 2 kHz）で鳴らします。",
     "metronome.what4": "On では自分の信号を通し、その下でクリックを鳴らします。Off ではクリックだけを鳴らします。",
     "more-snapshots.alt1": "スナップショット 1〜3、点灯中のフットスイッチをもう一度押して 4〜6、さらにもう一度押して 1〜3 に戻る（Snapshot BankSel は Tap）",
-    "more-snapshots.p1": "Footswitch Mode を Snapshot にすると、3 つのフットスイッチで通常どおりスナップショット 1–3 を選べます。同じフットスイッチで、2 つ目のバンクとしてスナップショット 4–6 も選べます。4–6 への切り替え方は <strong>Snapshot BankSel</strong>（Global Settings &gt; Footswitches の 5 ページ目。<a href=\"#long-press\">フットスイッチ長押し</a>のないビルドでは 2 ページ目）で、次の 2 つから選びます。",
+    "more-snapshots.p1": "Footswitch Mode を Snapshot にすると、3 つのフットスイッチで通常どおりスナップショット 1–3 を選べます。同じフットスイッチで、2 つ目のバンクとしてスナップショット 4–6 も選べます。4–6 への切り替え方は <strong>Snapshot BankSel</strong>（Global Settings &gt; Footswitches の 6 ページ目。<a href=\"#long-press\">フットスイッチ長押し</a>のないビルドでは 3 ページ目）で、次の 2 つから選びます。",
     "more-snapshots.li1": "<strong>Hold</strong>（初期設定）：FS1 を 1 秒長押しするとスナップショット 1–3、FS2 を長押しすると 4–6 がフットスイッチの対象になります。長押ししても音は変わりません。フットスイッチのラベルにはそのバンクのスナップショットが表示され、ラベルもフットスイッチのリングもどれも点灯せず、右上のカメラ・アイコンは今鳴っているスナップショットのままです。今鳴っているバンクに対応するフットスイッチを長押しした場合は、通常どおりそのバンクが表示され、鳴っているスナップショットが点灯します。続けてフットスイッチをタップすると、そのバンクのスナップショットが選ばれます。押した時点ではまだ長押しになるかもしれないため、タップで選ばれるのは押したときではなく離したときです。1 秒たつ前に離せばタップになります。点灯中のスナップショットをタップすると、Reselect Snapshot の設定に従います（後述）。FS3 は長押ししても何も起きません。",
     "more-snapshots.li2": "<strong>Tap：</strong>点灯中のフットスイッチをもう一度押すと、同じフットスイッチでスナップショット 4–6 を選べるようになり、点灯中のスイッチをもう一度押すと元に戻ります。タップは純正どおり押した直後に選ばれ、点灯中のフットスイッチを押しても Reselect Snapshot の設定には従いません。この設定が加わる前と同じ動作です。",
     "more-snapshots.p2": "Hold の場合：",
@@ -2706,7 +2932,7 @@ var LANGS = {
     "usb-monitoring.li2": "<strong>Send 端子</strong>には USB 3/4 と同じ音が出ます。HX Stomp ではこの 2 つは 1 つの出力だからです。何もつながないでおくか、そこからも音が出ることを前提にしてください。",
     "usb-monitoring.li3": "<strong>Send ブロックと FX Loop ブロック</strong>はその出力に自身のセンドを加えるので、コンピューターには Path A の音と一緒に届きます。<strong>Send/USB を FX Loop ブロック（や 4 ケーブル・メソッド）と併用しないでください</strong>。Path A の出力が Send 端子からループを通って戻り、フィードバックします。",
     "usb-monitoring.li4": "<strong>USB Only</strong> は Path A をコンピューターだけに送ります。Send 端子は無音になり、Path A も、Send ブロックや FX Loop ブロックのセンドも、何も出ません。そのためプリセットに FX Loop ブロックがあっても安全です（フィードバックは起きません）が、ループには信号が届きません。DAW だけでモニターする場合に選んでください。",
-    "usb-monitoring.li5": "<strong>Main+Snd</strong> は Path A を Main L/R のままにし、Main の音を Send 端子と USB 3/4 にも 0 dB で送ります。スプリットや専用ブロックは不要です。2 台目のアンプ、PA への送り、チェーン全体の録音などに使えます。Send ブロックや FX Loop ブロックが送る音はそこに加算されます。Volume ノブをヘッドホン専用にしている場合（Global Settings &gt; Ins/Outs）、ノブはこの音に影響しません。Global EQ は Main と同様に Send 端子の音にはかかりますが、USB 3/4 にはかかりません。<strong>Main+Snd も FX Loop ブロックとは併用しないでください</strong>。Main にはループのリターンが含まれるため、それが Send 端子から再び出てフィードバックします。",
+    "usb-monitoring.li5": "<strong>Main+Snd</strong> は Path A を Main L/R のままにし、同じ音を Send 端子と USB 3/4 にも 0 dB で送ります。スプリットや専用ブロックは不要です。PA への送り、2 台目のアンプ、チェーン全体の録音などに使えます。この音は Global EQ と Volume ノブの手前で取り出すため、Volume Knob Controls の設定にかかわらず、どちらの影響も受けません。コンピューターが USB 1/2 で再生する音は含まれません。USB 3/4 で再生する音は標準どおり Send 端子から出ます。Send ブロックや FX Loop ブロックが送る音はそこに加算されます。<strong>Main+Snd も FX Loop ブロックとは併用しないでください</strong>。Main にはループのリターンが含まれるため、それが Send 端子から再び出てフィードバックします。",
     "usb-monitoring.li7": "Send/USB または USB Only がオンの状態で<strong>プリセットを保存</strong>すると、Path A には Send が保存されます。純正の HX Stomp はプリセットの読み込み時にこの値を受け付けず、Path A を Main L/R のままにします。",
     "usb-monitoring.li8": "純正ファームウェアで同じ出力を得られるのは Path B からだけです。Path B にブロックを置き、マージを末尾に移動して（出力が Send L/R になります）、Path A の Output Level を下げます。",
     "usb-monitoring.what1": "Path A の Output ブロックの出力先。Send/USB は Main L/R ではなく USB 3/4 でコンピューターに送り、DAW でモニターできるようにします。Main とヘッドホンには USB 1/2 で戻ってくる音だけが出ます。Send 端子にも同じ音が出ます。USB Only はコンピューターだけに送り、Send 端子は無音です。Main+Snd は Main L/R のままにし、Main の音を Send 端子と USB 3/4 にもコピーします。",
@@ -2726,7 +2952,32 @@ var LANGS = {
     "footswitch-view.p1": "<strong>VIEW</strong> を押すと、Play ビューから Edit ビュー、フットスイッチ画面へと進み、Play に戻ります。画面にはプリセットの番号と名前、その下に HX Stomp XL のスイッチのように並んだ2段のタイルが表示されます。上段が FS6、FS7、FS8、下段が FS1、FS2、FS3 です。",
     "footswitch-view.li1": "<strong>各タイル</strong>にはブロックの名前が表示され、ブロックがオンのときはカテゴリーの色で明るく、オフのときは暗くなります。FS1–FS3 には Play ビュー自身のラベルと同じ内容が表示されます。",
     "footswitch-view.li2": "<strong>FS6–FS8</strong> は<a href=\"#virtual-footswitches\">仮想フットスイッチ</a>です。各タイルには、Bypass Assign の MIDI In が FS6、FS7、FS8（MIDI CC 20–22）になっているブロックが表示されます。",
-    "footswitch-view.li3": "画面の表示中も、<strong>フットスイッチとノブ</strong>は Play ビューと同じように動作します。"
+    "footswitch-view.li3": "画面の表示中も、<strong>フットスイッチとノブ</strong>は Play ビューと同じように動作します。",
+    "midi-block.name": "MIDI ブロック",
+    "midi-block.desc": "オン／オフしたとき、またはそのブロックを含むプリセットを読み込んだときに、MIDI Out と USB から MIDI の CC または PC を送るブロックです。",
+    "midi-block.floc": "モデルブラウザ：Modulation &gt; MIDI",
+    "midi-block.where": "ブロックの Chan、Type、Num、On、Off ノブ",
+    "midi-block.p1": "モデルブラウザの Modulation &gt; MIDI &gt; MIDI から追加します。音はそのまま通過します。ブロックがオン／オフしたとき（フットスイッチ、Bypass Assign、スナップショット）と、そのブロックを含むプリセットを読み込んだときに、HX Stomp 自身の MIDI と同じように MIDI Out 端子と USB から MIDI メッセージを送ります。ブロックと一緒に別のペダルやアンプのチャンネルを切り替えるのに使えます。",
+    "midi-block.li1": "<strong>CC</strong>：オンにすると CC Num を On の値で、オフにすると Off の値で送ります。",
+    "midi-block.li2": "<strong>PC</strong>：オンにするとプログラムチェンジ Num を送り、オフにしても何も送りません。",
+    "midi-block.li3": "Chan を <strong>All</strong> にすると、16チャンネルすべてに送ります。プリセット内の MIDI ブロックはそれぞれ自分のメッセージを送ります。",
+    "midi-block.li4": "<strong>セットアップページ</strong>では DSP 機能の「MIDI ブロックと Phones ブロック」の項目に含まれ、チェックを入れるまではオフです。音を通すだけのコードが、NAM A2 Lite と共有する DSP の空きを少し使います。",
+    "midi-block.what1": "メッセージを送る MIDI チャンネル。All はすべてのチャンネルに送ります。",
+    "midi-block.what2": "コントロールチェンジまたはプログラムチェンジ。",
+    "midi-block.what3": "CC 番号またはプログラム番号。",
+    "midi-block.what4": "ブロックがオンになったときの CC の値。",
+    "midi-block.what5": "ブロックがオフになったときの CC の値。",
+    "phones-block.name": "Phones ブロック",
+    "phones-block.desc": "入力をヘッドホンだけに送るブロックと、Phones Monitor の選択肢 HP Block。HP Block ではヘッドホンから Phones ブロックの音だけが鳴ります。",
+    "phones-block.floc": "モデルブラウザ：Send/Return &gt; Phones",
+    "phones-block.where": "ブロックの Level と Dry Thru ノブ、Global Settings &gt; Ins/Outs &gt; Phones Monitor",
+    "phones-block.p1": "<strong>Phones Monitor</strong>（Global Settings &gt; Ins/Outs）を <strong>HP Block</strong> にして、ヘッドホンで聴きたい位置に Phones ブロック（Send/Return &gt; Phones &gt; Phones）を置きます。するとヘッドホンからは Phones ブロックが送った音だけが、これまでどおり Volume ノブを通して鳴り、Main L/R、Send 端子、USB はいつもどおりに鳴ります。たとえば自分だけに聞こえるクリックやバッキングトラック、観客に届くエフェクトの前のアンプの音などに使えます。",
+    "phones-block.li1": "<strong>Level</strong> はブロックがヘッドホンの左右に送る量、<strong>Dry Thru</strong> はチェーンの先へ渡す量です。どちらも −60 dB でオフになります。Dry Thru をオフにすると、Send ブロックのようにそこで音が止まります。",
+    "phones-block.li2": "<strong>Main L/R と Send</strong> は元からの選択肢で、これまでどおり動作します。そのとき Phones ブロックの音はどこにも送られません。Phones ブロックを複数置くと足し合わされます。",
+    "phones-block.li3": "<strong>USB &amp; Send Routing と一緒でも</strong>、どちらも単独のときと同じように動作します。両方の設定は1つのワードで DSP に届きます。セットアップページでは DSP 機能の「MIDI ブロックと Phones ブロック」の項目に含まれ、チェックを入れるまではオフです。",
+    "phones-block.what1": "ブロックがヘッドホンに送る量。",
+    "phones-block.what2": "チェーンの先へ渡す量。",
+    "phones-block.what3": "ヘッドホンで鳴らすもの：元どおりの Main L/R か Send、または HP Block で Phones ブロックだけ。"
   },
   "zh": {
     "title": "功能导览",
@@ -2788,7 +3039,7 @@ var LANGS = {
     "more-snapshots.name": "更多快照 (4&#8209;6)",
     "more-snapshots.desc": "每个预设六个快照：按住 FS1 或 FS2 1 秒，快照脚踏开关就改为选择快照 1–3 或 4–6，再轻踩其中一个即可选中。下一个、上一个和 MIDI CC 69 都能选到全部六个。",
     "more-snapshots.floc": "快照脚踏开关，在 Snapshot 脚踏开关模式下",
-    "more-snapshots.where": "Global Settings &gt; Footswitches，第 5 页（在不含脚踏开关长按的构建中为第 2 页）",
+    "more-snapshots.where": "Global Settings &gt; Footswitches，第 6 页（在不含脚踏开关长按的构建中为第 3 页）",
     "nam-a2-lite.name": "NAM A2 Lite",
     "nam-a2-lite.desc": "在 HX Stomp 自身的 DSP 上运行 Neural Amp Modeler 采样，最多同时三个；安装页面会帮你转换 .nam 文件。",
     "nam-a2-lite.floc": "模型浏览器：Amp &gt; NAM",
@@ -2824,7 +3075,7 @@ var LANGS = {
     "virtual-footswitches.floc": "模块的 Bypass Assign &gt; MIDI In，或 Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches，第 4 和第 5 页",
     "overview.name": "演示",
-    "overview.labels": "HXtra 的设置和模块旋钮使用青绿色标签，让你一眼就能和原厂的区分开。",
+    "overview.labels": "HXtra 的设置和模块旋钮使用青绿色标签，让你一眼就能和原厂的区分开。Label Color（Global Settings &gt; Displays，Tap LED Color 旁边）可另选一种颜色，选 White 则恢复原厂标签。",
     "demos.note": "演示录自真实 HX Stomp 的屏幕，连同它的声音和按键操作，再叠加到模拟的 HX Stomp 上。",
     "bpm.alt1": "90 BPM 时的 Home 画面：Font Size S，节拍点在预设编号右侧",
     "bpm.p1": "主屏幕左上角显示速度，预设编号旁有一个节拍点，与 TAP 脚踏开关的灯环同步亮起，踩下时为红色。",
@@ -2919,7 +3170,7 @@ var LANGS = {
     "metronome.what3": "每第 n 拍为强拍，咔嗒声更高（2 kHz 而不是 1 kHz）。",
     "metronome.what4": "On 时让你的信号通过，咔嗒声叠在下面；Off 时只有咔嗒声。",
     "more-snapshots.alt1": "快照 1 到 3，再踩亮着的脚踏开关切到 4 到 6，再踩一次回到 1 到 3（Snapshot BankSel 设为 Tap）",
-    "more-snapshots.p1": "Footswitch Mode 设为 Snapshot 时，三个脚踏开关照常选择快照 1–3，同样的脚踏开关还能选择第二组三个快照，即快照 4–6。<strong>Snapshot BankSel</strong>（Global Settings &gt; Footswitches：第 5 页；在不含<a href=\"#long-press\">脚踏开关长按</a>的构建中为第 2 页）决定如何切到它们：",
+    "more-snapshots.p1": "Footswitch Mode 设为 Snapshot 时，三个脚踏开关照常选择快照 1–3，同样的脚踏开关还能选择第二组三个快照，即快照 4–6。<strong>Snapshot BankSel</strong>（Global Settings &gt; Footswitches：第 6 页；在不含<a href=\"#long-press\">脚踏开关长按</a>的构建中为第 3 页）决定如何切到它们：",
     "more-snapshots.li1": "<strong>Hold</strong>（默认）：按住 FS1 1 s，脚踏开关就选择快照 1–3；按住 FS2，则选择 4–6。按住不会改变声音：脚踏开关标签显示该组的快照，标签和脚踏开关灯环都不亮，而右上角的相机图标仍停在你正在听的快照上。按住你正在听的那一组对应的脚踏开关，会照常显示该组，其快照亮起。之后轻踩一个脚踏开关，即可选中该组中对应的快照。轻踩在松开脚踏开关时才选择，而不是按下时，因为按下时仍可能变成按住；在 1 s 内松开就是轻踩。轻踩亮着的快照时，按 Reselect Snapshot 的设置执行（见下文）。按住 FS3 不起作用。",
     "more-snapshots.li2": "<strong>Tap：</strong>再次踩下亮着的脚踏开关，同样的脚踏开关就改为选择快照 4–6；再踩一次亮着的那个即可切回。轻踩与原厂一样在按下后片刻就选择，亮着的脚踏开关永远不会按 Reselect Snapshot 的设置执行。在有这个设置之前，脚踏开关就是这样工作的。",
     "more-snapshots.p2": "在 Hold 下：",
@@ -2986,7 +3237,7 @@ var LANGS = {
     "usb-monitoring.li2": "<strong>Send 接口</strong>输出与 USB 3/4 相同的声音：在 HX Stomp 上它们是同一路输出。请不要在上面插线，否则那里也会有声音。",
     "usb-monitoring.li3": "<strong>Send 和 FX Loop 模块</strong>会把它们的发送信号加到这一路输出上，因此电脑会连同 Path A 的声音一起收到。<strong>不要在有 FX Loop 模块时使用 Send/USB</strong>（4 线连接法也一样）：Path A 的输出会从 Send 接口出去，经过回路再回来，形成反馈。",
     "usb-monitoring.li4": "<strong>USB Only</strong> 只把 Path A 送到电脑。Send 接口保持静音，不会输出任何信号：既没有 Path A，也没有任何 Send 或 FX Loop 模块的发送信号。因此预设中有 FX Loop 模块时也很安全（不会产生反馈），但回路收不到信号。只通过 DAW 监听时请选择它。",
-    "usb-monitoring.li5": "<strong>Main+Snd</strong> 让 Path A 保持在 Main L/R，同时把 Main 播放的内容以 0 dB 送到 Send 接口和 USB 3/4，不占用分路或模块：可用于第二台音箱、现场主扩信号，或录制整个效果链。任何 Send 或 FX Loop 模块发送的信号都会叠加进来。若 Volume 旋钮仅控制耳机（Global Settings &gt; Ins/Outs），旋钮不会影响它。Global EQ 会作用于 Send 接口上的这路信号，与 Main 相同，但不作用于 USB 3/4。<strong>也不要在有 FX Loop 模块时使用 Main+Snd</strong>：Main 带有回路的返回信号，它会再从 Send 接口出去，形成反馈。",
+    "usb-monitoring.li5": "<strong>Main+Snd</strong> 让 Path A 保持在 Main L/R，同时把同样的声音以 0 dB 送到 Send 接口和 USB 3/4，不占用分路或模块：可用于现场主扩信号、第二台音箱，或录制整个效果链。这路信号取自 Global EQ 和 Volume 旋钮之前，因此无论 Volume Knob Controls 如何设置，两者都不会影响它。电脑经 USB 1/2 播放的内容不包含在内；经 USB 3/4 播放的内容会像原厂一样从 Send 接口输出。任何 Send 或 FX Loop 模块发送的信号都会叠加进来。<strong>也不要在有 FX Loop 模块时使用 Main+Snd</strong>：Main 带有回路的返回信号，它会再从 Send 接口出去，形成反馈。",
     "usb-monitoring.li7": "<strong>保存预设</strong>时若开启了 Send/USB 或 USB Only，Path A 会存为 Send。原厂 HX Stomp 载入该预设时会拒绝这个值，让 Path A 保持在 Main L/R。",
     "usb-monitoring.li8": "原厂固件只能从 Path B 送到同一路输出：在 Path B 上放一个模块，把合并点移到末尾（其输出随即为 Send L/R），再调低 Path A 的 Output Level。",
     "usb-monitoring.what1": "Path A 的 Output 模块的去向。Send/USB 将它经 USB 3/4 送到电脑而不是 Main L/R，供 DAW 监听；Main 和耳机只播放经 USB 1/2 送回的声音。Send 接口输出相同的声音。USB Only 只送到电脑，Send 接口静音。Main+Snd 保持在 Main L/R，并把 Main 也复制到 Send 接口和 USB 3/4。",
@@ -3006,7 +3257,32 @@ var LANGS = {
     "footswitch-view.p1": "按 <strong>VIEW</strong> 从 Play 视图进入 Edit 视图，再进入脚踏开关画面，然后回到 Play。画面显示预设的编号和名称，下方是两排按 HX Stomp XL 开关布局排列的方块：上排 FS6、FS7、FS8，下排 FS1、FS2、FS3。",
     "footswitch-view.li1": "<strong>每个方块</strong>显示其模块的名称，模块开启时以其类别颜色点亮，关闭时变暗。FS1–FS3 显示的内容与 Play 视图自身的标签相同。",
     "footswitch-view.li2": "<strong>FS6–FS8</strong> 是<a href=\"#virtual-footswitches\">虚拟脚踏开关</a>：每个方块显示 Bypass Assign 中 MIDI In 设为 FS6、FS7 或 FS8（MIDI CC 20–22）的模块。",
-    "footswitch-view.li3": "画面显示时，<strong>脚踏开关和旋钮</strong>的工作方式与 Play 视图相同。"
+    "footswitch-view.li3": "画面显示时，<strong>脚踏开关和旋钮</strong>的工作方式与 Play 视图相同。",
+    "midi-block.name": "MIDI 模块",
+    "midi-block.desc": "一个在开启或关闭时、或加载含有它的预设时，通过 MIDI Out 和 USB 发送 MIDI CC 或 PC 的模块。",
+    "midi-block.floc": "模型浏览器：Modulation &gt; MIDI",
+    "midi-block.where": "模块的 Chan、Type、Num、On 和 Off 旋钮",
+    "midi-block.p1": "从模型浏览器 Modulation &gt; MIDI &gt; MIDI 添加。你的声音原样通过它。当模块开启或关闭时（通过脚踏开关、Bypass Assign 或快照），以及加载含有它的预设时，它会像 HX Stomp 自身的 MIDI 一样，从 MIDI Out 接口和 USB 发出一条 MIDI 消息：用来随你的模块一起切换另一块效果器或音箱的通道。",
+    "midi-block.li1": "<strong>CC</strong>：开启时以 On 的值发送 CC Num，关闭时以 Off 的值发送。",
+    "midi-block.li2": "<strong>PC</strong>：开启时发送程序变更 Num，关闭时不发送任何内容。",
+    "midi-block.li3": "Chan 设为 <strong>All</strong> 时，会在全部 16 个通道上发送。预设中的每个 MIDI 模块各自发送自己的消息。",
+    "midi-block.li4": "<strong>在设置页面上</strong>它位于 DSP 功能的“MIDI 和 Phones 模块”复选框中，默认不勾选：它直通的代码会占用一点 NAM A2 Lite 共用的 DSP 空间。",
+    "midi-block.what1": "消息发送所用的 MIDI 通道。All 会在所有通道上发送。",
+    "midi-block.what2": "控制变更或程序变更。",
+    "midi-block.what3": "CC 编号或程序编号。",
+    "midi-block.what4": "模块开启时 CC 的值。",
+    "midi-block.what5": "模块关闭时 CC 的值。",
+    "phones-block.name": "Phones 模块",
+    "phones-block.desc": "一个只把输入送到耳机的模块，以及 Phones Monitor 的一个选项 HP Block：选它时耳机只播放 Phones 模块的声音。",
+    "phones-block.floc": "模型浏览器：Send/Return &gt; Phones",
+    "phones-block.where": "模块的 Level 和 Dry Thru 旋钮；Global Settings &gt; Ins/Outs &gt; Phones Monitor",
+    "phones-block.p1": "把 <strong>Phones Monitor</strong>（Global Settings &gt; Ins/Outs）设为 <strong>HP Block</strong>，并在希望耳机听到的位置放一个 Phones 模块（Send/Return &gt; Phones &gt; Phones）。这样耳机只播放 Phones 模块送来的声音，仍经过 Volume 旋钮，而 Main L/R、Send 接口和 USB 照常播放：例如只有你听得到的节拍声或伴奏，或观众听到的效果之前的音箱声音。",
+    "phones-block.li1": "<strong>Level</strong> 是模块送往耳机（左右两侧）的量，<strong>Dry Thru</strong> 是它传给信号链下游的量。两者在 −60 dB 时关闭：Dry Thru 关闭时，模块像 Send 模块一样成为终点。",
+    "phones-block.li2": "<strong>Main L/R 和 Send</strong> 是原厂选项，工作方式不变；此时 Phones 模块不送往任何地方。多个 Phones 模块会叠加。",
+    "phones-block.li3": "<strong>与 USB 和 Send 路由一起使用时</strong>，两者都和单独使用时一样工作：它们的设置以同一个字传给 DSP。在设置页面上，它位于 DSP 功能的“MIDI 和 Phones 模块”复选框中，默认不勾选。",
+    "phones-block.what1": "模块送往耳机的量。",
+    "phones-block.what2": "传给信号链下游的量。",
+    "phones-block.what3": "耳机播放的内容：与原厂相同的 Main L/R 或 Send，或选 HP Block 时只播放 Phones 模块。"
   },
   "ko": {
     "title": "기능 둘러보기",
@@ -3068,7 +3344,7 @@ var LANGS = {
     "more-snapshots.name": "스냅샷 추가 (4&#8209;6)",
     "more-snapshots.desc": "프리셋당 스냅샷 6개: FS1이나 FS2를 1초 동안 누르고 있으면 스냅샷 풋스위치가 스냅샷 1–3 또는 4–6을 선택하게 되고, 이어서 하나를 탭하면 선택됩니다. 다음, 이전, MIDI CC 69로 여섯 개 모두에 접근할 수 있습니다.",
     "more-snapshots.floc": "Snapshot 풋스위치 모드의 스냅샷 풋스위치",
-    "more-snapshots.where": "Global Settings &gt; Footswitches, 5페이지(풋스위치 길게 누르기가 없는 빌드에서는 2페이지)",
+    "more-snapshots.where": "Global Settings &gt; Footswitches, 6페이지(풋스위치 길게 누르기가 없는 빌드에서는 3페이지)",
     "nam-a2-lite.name": "NAM A2 Lite",
     "nam-a2-lite.desc": "Neural Amp Modeler 캡처를 HX Stomp 자체 DSP에서 최대 3개까지 동시에 재생합니다. .nam 파일은 설치 페이지에서 변환합니다.",
     "nam-a2-lite.floc": "모델 브라우저: Amp &gt; NAM",
@@ -3104,7 +3380,7 @@ var LANGS = {
     "virtual-footswitches.floc": "블록의 Bypass Assign &gt; MIDI In 또는 Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, 4페이지와 5페이지",
     "overview.name": "데모",
-    "overview.labels": "HXtra의 설정과 블록 노브는 레이블이 틸 색상이라 순정 항목과 한눈에 구분할 수 있습니다.",
+    "overview.labels": "HXtra의 설정과 블록 노브는 레이블이 틸 색상이라 순정 항목과 한눈에 구분할 수 있습니다. Label Color(Global Settings &gt; Displays, Tap LED Color 옆)로 다른 색을 고를 수 있고, White를 고르면 순정 레이블로 돌아갑니다.",
     "demos.note": "데모는 실제 HX Stomp의 화면을 오디오, 버튼 입력과 함께 녹화한 뒤, 시뮬레이션한 HX Stomp 위에 겹쳐 만들었습니다.",
     "bpm.alt1": "90 BPM의 Home 화면: Font Size S, 비트 점은 프리셋 번호 오른쪽",
     "bpm.p1": "홈 화면 왼쪽 위에 템포가, 프리셋 번호 옆에 박자 점이 표시됩니다. 박자 점은 TAP 풋스위치의 링과 함께 켜지며, 탭할 때는 빨간색입니다.",
@@ -3199,7 +3475,7 @@ var LANGS = {
     "metronome.what3": "n번째 박마다 강박이 되어 더 높은 클릭(1 kHz 대신 2 kHz)이 납니다.",
     "metronome.what4": "On이면 내 신호에 클릭을 깔아 통과시키고, Off이면 클릭만 나옵니다.",
     "more-snapshots.alt1": "스냅샷 1–3, 켜진 풋스위치를 다시 눌러 4–6, 한 번 더 눌러 다시 1–3 (Snapshot BankSel은 Tap)",
-    "more-snapshots.p1": "Footswitch Mode가 Snapshot이면 세 풋스위치는 평소처럼 스냅샷 1–3을 선택하고, 같은 풋스위치로 두 번째 뱅크인 스냅샷 4–6도 선택할 수 있습니다. 거기로 가는 방법은 <strong>Snapshot BankSel</strong>(Global Settings &gt; Footswitches: 5페이지, <a href=\"#long-press\">풋스위치 길게 누르기</a>가 없는 빌드에서는 2페이지)로 정합니다:",
+    "more-snapshots.p1": "Footswitch Mode가 Snapshot이면 세 풋스위치는 평소처럼 스냅샷 1–3을 선택하고, 같은 풋스위치로 두 번째 뱅크인 스냅샷 4–6도 선택할 수 있습니다. 거기로 가는 방법은 <strong>Snapshot BankSel</strong>(Global Settings &gt; Footswitches: 6페이지, <a href=\"#long-press\">풋스위치 길게 누르기</a>가 없는 빌드에서는 3페이지)로 정합니다:",
     "more-snapshots.li1": "<strong>Hold</strong>(기본값): FS1을 1 s 동안 누르고 있으면 풋스위치가 스냅샷 1–3을, FS2를 누르고 있으면 4–6을 선택합니다. 길게 눌러도 소리는 바뀌지 않습니다. 풋스위치 라벨은 그 뱅크의 스냅샷을 보여 주고 라벨도 풋스위치 링도 켜지지 않으며, 오른쪽 위의 카메라 아이콘은 지금 들리는 스냅샷에 그대로 있습니다. 지금 들리는 뱅크의 풋스위치를 길게 누르면 평소처럼 그 뱅크가 표시되고 해당 스냅샷이 켜집니다. 그런 다음 풋스위치를 탭하면 그 뱅크에서 해당 스냅샷이 선택됩니다. 누르는 순간에는 아직 길게 누르기가 될 수 있으므로, 탭은 누를 때가 아니라 풋스위치를 뗄 때 선택합니다. 1 s가 되기 전에 떼면 탭입니다. 켜진 스냅샷을 탭하면 Reselect Snapshot 설정대로 동작합니다(아래 참고). FS3을 길게 눌러도 아무 일도 일어나지 않습니다.",
     "more-snapshots.li2": "<strong>Tap:</strong> 켜진 풋스위치를 다시 누르면 같은 풋스위치로 스냅샷 4–6을 선택하고, 켜진 것을 한 번 더 누르면 돌아옵니다. 탭은 순정처럼 누른 직후에 선택하며, 켜진 풋스위치가 Reselect Snapshot 설정대로 동작하는 일은 없습니다. 이 설정이 생기기 전과 같은 동작입니다.",
     "more-snapshots.p2": "Hold일 때:",
@@ -3266,7 +3542,7 @@ var LANGS = {
     "usb-monitoring.li2": "<strong>Send 잭</strong>에는 USB 3/4와 같은 소리가 나옵니다. HX Stomp에서는 둘이 하나의 출력이기 때문입니다. 잭을 비워 두거나, 그쪽에서도 소리가 나온다고 생각하세요.",
     "usb-monitoring.li3": "<strong>Send와 FX Loop 블록</strong>은 자기 센드를 그 출력에 더하므로, 컴퓨터는 Path A의 소리와 함께 그것도 받습니다. <strong>FX Loop 블록과 함께 Send/USB를 쓰지 마세요</strong>(4케이블 방식도 마찬가지). Path A의 출력이 Send 잭으로 나가 루프를 거쳐 다시 들어와 피드백이 생깁니다.",
     "usb-monitoring.li4": "<strong>USB Only</strong>는 Path A를 컴퓨터로만 보냅니다. Send 잭은 무음이라 그쪽으로는 아무것도 나가지 않습니다. Path A도, Send나 FX Loop 블록의 센드도 나가지 않습니다. 그래서 프리셋에 FX Loop 블록이 있어도 안전하지만(피드백이 생길 수 없음), 루프에는 신호가 가지 않습니다. DAW로만 모니터링할 때 고르세요.",
-    "usb-monitoring.li5": "<strong>Main+Snd</strong>는 Path A를 Main L/R에 두고, Main에서 나오는 소리를 Send 잭과 USB 3/4에도 0 dB로 보냅니다. 스플릿이나 별도 블록이 필요 없습니다. 두 번째 앰프, FOH 송출, 체인 전체 녹음에 쓰세요. Send나 FX Loop 블록이 보내는 소리는 여기에 더해집니다. Volume 노브가 헤드폰에만 걸려 있으면(Global Settings &gt; Ins/Outs) 노브로 이 소리는 바뀌지 않습니다. Global EQ는 Main처럼 Send 잭에는 적용되지만 USB 3/4에는 적용되지 않습니다. <strong>FX Loop 블록과 함께 Main+Snd도 쓰지 마세요</strong>. Main에 루프의 리턴이 실리므로, 그것이 다시 Send 잭으로 나가 피드백이 생깁니다.",
+    "usb-monitoring.li5": "<strong>Main+Snd</strong>는 Path A를 Main L/R에 두고, 같은 소리를 Send 잭과 USB 3/4에도 0 dB로 보냅니다. 스플릿이나 별도 블록이 필요 없습니다. FOH 송출, 두 번째 앰프, 체인 전체 녹음에 쓰세요. 이 소리는 Global EQ와 Volume 노브 앞에서 가져오므로, Volume Knob Controls 설정과 상관없이 둘 다 영향을 주지 않습니다. 컴퓨터가 USB 1/2로 재생하는 소리는 들어가지 않고, USB 3/4로 재생하는 소리는 기본 동작대로 Send 잭으로 나갑니다. Send나 FX Loop 블록이 보내는 소리는 여기에 더해집니다. <strong>FX Loop 블록과 함께 Main+Snd도 쓰지 마세요</strong>. Main에 루프의 리턴이 실리므로, 그것이 다시 Send 잭으로 나가 피드백이 생깁니다.",
     "usb-monitoring.li7": "Send/USB나 USB Only를 켠 채 <strong>프리셋을 저장</strong>하면 Path A의 출력이 Send로 저장됩니다. 순정 HX Stomp는 프리셋을 불러올 때 이 값을 거부하고 Path A를 Main L/R에 둡니다.",
     "usb-monitoring.li8": "순정 펌웨어에서는 Path B로만 같은 출력을 낼 수 있습니다. Path B에 블록을 놓고, 머지를 끝으로 옮긴 뒤(그러면 출력이 Send L/R이 됨) Path A의 Output Level을 내리세요.",
     "usb-monitoring.what1": "Path A의 Output 블록이 가는 곳. Send/USB는 Main L/R 대신 USB 3/4로 컴퓨터에 보내 DAW에서 모니터링하게 하며, Main과 헤드폰에서는 USB 1/2로 돌아오는 소리만 나옵니다. Send 잭에도 같은 소리가 나옵니다. USB Only는 컴퓨터로만 보내고 Send 잭은 무음입니다. Main+Snd는 Main L/R에 그대로 두고 Main을 Send 잭과 USB 3/4에도 복사합니다.",
@@ -3286,7 +3562,32 @@ var LANGS = {
     "footswitch-view.p1": "<strong>VIEW</strong>를 누르면 Play 화면에서 Edit 화면, 풋스위치 화면으로 넘어가고 다시 Play로 돌아옵니다. 화면에는 프리셋 번호와 이름 아래에 HX Stomp XL의 스위치처럼 배치된 두 줄의 타일이 나옵니다. 위쪽이 FS6, FS7, FS8, 아래쪽이 FS1, FS2, FS3입니다.",
     "footswitch-view.li1": "<strong>각 타일</strong>에는 블록 이름이 나오며, 블록이 켜져 있으면 카테고리 색으로 밝게, 꺼져 있으면 어둡게 표시됩니다. FS1–FS3에는 Play 화면의 라벨과 같은 내용이 나옵니다.",
     "footswitch-view.li2": "<strong>FS6–FS8</strong>은 <a href=\"#virtual-footswitches\">가상 풋스위치</a>입니다. 각 타일에는 Bypass Assign의 MIDI In이 FS6, FS7, FS8(MIDI CC 20–22)로 설정된 블록이 나옵니다.",
-    "footswitch-view.li3": "화면이 떠 있는 동안 <strong>풋스위치와 노브</strong>는 Play 화면에서처럼 동작합니다."
+    "footswitch-view.li3": "화면이 떠 있는 동안 <strong>풋스위치와 노브</strong>는 Play 화면에서처럼 동작합니다.",
+    "midi-block.name": "MIDI 블록",
+    "midi-block.desc": "켜지거나 꺼질 때, 또는 이 블록이 있는 프리셋을 불러올 때 MIDI Out과 USB로 MIDI CC나 PC를 보내는 블록입니다.",
+    "midi-block.floc": "모델 브라우저: Modulation &gt; MIDI",
+    "midi-block.where": "블록의 Chan, Type, Num, On, Off 노브",
+    "midi-block.p1": "모델 브라우저의 Modulation &gt; MIDI &gt; MIDI에서 추가합니다. 소리는 그대로 통과합니다. 블록이 켜지거나 꺼질 때(풋스위치, Bypass Assign, 스냅샷), 그리고 이 블록이 있는 프리셋을 불러올 때 HX Stomp 자체 MIDI처럼 MIDI Out 단자와 USB로 MIDI 메시지를 보냅니다. 블록과 함께 다른 페달이나 앰프 채널을 바꾸는 데 씁니다.",
+    "midi-block.li1": "<strong>CC</strong>: 켜면 CC Num을 On 값으로, 끄면 Off 값으로 보냅니다.",
+    "midi-block.li2": "<strong>PC</strong>: 켜면 프로그램 체인지 Num을 보내고, 끌 때는 아무것도 보내지 않습니다.",
+    "midi-block.li3": "Chan을 <strong>All</strong>로 하면 16개 채널 모두로 보냅니다. 프리셋의 MIDI 블록은 각자 자기 메시지를 보냅니다.",
+    "midi-block.li4": "<strong>설정 페이지</strong>에서는 DSP 기능의 'MIDI 및 Phones 블록' 항목에 들어 있으며, 체크하기 전에는 꺼져 있습니다. 소리를 그대로 넘기는 코드가 NAM A2 Lite와 함께 쓰는 DSP 공간을 조금 차지합니다.",
+    "midi-block.what1": "메시지를 보낼 MIDI 채널입니다. All은 모든 채널로 보냅니다.",
+    "midi-block.what2": "컨트롤 체인지 또는 프로그램 체인지입니다.",
+    "midi-block.what3": "CC 번호 또는 프로그램 번호입니다.",
+    "midi-block.what4": "블록이 켜질 때 CC 값입니다.",
+    "midi-block.what5": "블록이 꺼질 때 CC 값입니다.",
+    "phones-block.name": "Phones 블록",
+    "phones-block.desc": "입력을 헤드폰으로만 보내는 블록과 Phones Monitor의 선택지 HP Block입니다. HP Block이면 헤드폰에서 Phones 블록 소리만 나옵니다.",
+    "phones-block.floc": "모델 브라우저: Send/Return &gt; Phones",
+    "phones-block.where": "블록의 Level, Dry Thru 노브; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
+    "phones-block.p1": "<strong>Phones Monitor</strong>(Global Settings &gt; Ins/Outs)를 <strong>HP Block</strong>으로 하고, 헤드폰으로 듣고 싶은 위치에 Phones 블록(Send/Return &gt; Phones &gt; Phones)을 놓습니다. 그러면 헤드폰에서는 Phones 블록이 보낸 소리만 여전히 Volume 노브를 거쳐 나오고, Main L/R, Send 단자, USB는 평소처럼 나옵니다. 예를 들어 나만 듣는 클릭이나 반주, 관객에게 가는 이펙트 앞의 앰프 소리에 씁니다.",
+    "phones-block.li1": "<strong>Level</strong>은 블록이 헤드폰 양쪽으로 보내는 양이고, <strong>Dry Thru</strong>는 체인 뒤로 넘기는 양입니다. 둘 다 −60 dB에서 꺼집니다. Dry Thru를 끄면 Send 블록처럼 신호가 거기서 끝납니다.",
+    "phones-block.li2": "<strong>Main L/R와 Send</strong>는 원래 있던 선택지로 전과 같이 동작하며, 이때 Phones 블록은 아무 데도 보내지 않습니다. Phones 블록을 여러 개 두면 합쳐집니다.",
+    "phones-block.li3": "<strong>USB 및 Send 라우팅과 함께 써도</strong> 둘 다 따로 쓸 때처럼 동작합니다. 두 설정은 한 워드로 DSP에 전달됩니다. 설정 페이지에서는 DSP 기능의 'MIDI 및 Phones 블록' 항목에 들어 있으며, 체크하기 전에는 꺼져 있습니다.",
+    "phones-block.what1": "블록이 헤드폰으로 보내는 양입니다.",
+    "phones-block.what2": "체인 뒤로 넘기는 양입니다.",
+    "phones-block.what3": "헤드폰에서 나오는 소리: 원래처럼 Main L/R 또는 Send, 또는 HP Block이면 Phones 블록만."
   },
   "ru": {
     "title": "Обзор функций",
@@ -3348,7 +3649,7 @@ var LANGS = {
     "more-snapshots.name": "Больше снапшотов (4&#8209;6)",
     "more-snapshots.desc": "Шесть снапшотов на пресет: удерживайте FS1 или FS2 1 s, и футсвичи снапшотов будут выбирать снапшоты 1–3 или 4–6; затем коротко нажмите один, чтобы выбрать его. Следующий/предыдущий снапшот и MIDI CC 69 работают со всеми шестью.",
     "more-snapshots.floc": "Футсвичи снапшотов в режиме футсвичей Snapshot",
-    "more-snapshots.where": "Global Settings &gt; Footswitches, страница 5 (страница 2 в сборке без функции «Долгое нажатие футсвича»)",
+    "more-snapshots.where": "Global Settings &gt; Footswitches, страница 6 (страница 3 в сборке без функции «Долгое нажатие футсвича»)",
     "nam-a2-lite.name": "NAM A2 Lite",
     "nam-a2-lite.desc": "Воспроизводит захваты Neural Amp Modeler на собственном DSP HX Stomp, до трёх одновременно; страница установки конвертирует ваши файлы .nam.",
     "nam-a2-lite.floc": "Браузер моделей: Amp &gt; NAM",
@@ -3384,7 +3685,7 @@ var LANGS = {
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In блока или Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, страницы 4 и 5",
     "overview.name": "Демо",
-    "overview.labels": "У настроек и ручек блоков HXtra бирюзовые подписи, чтобы их можно было с одного взгляда отличить от штатных.",
+    "overview.labels": "У настроек и ручек блоков HXtra бирюзовые подписи, чтобы их можно было с одного взгляда отличить от штатных. Label Color (Global Settings &gt; Displays, рядом с Tap LED Color) выбирает другой цвет, а White возвращает штатные подписи.",
     "demos.note": "Демо записаны с экрана настоящего HX Stomp вместе со звуком и нажатиями кнопок, а затем наложены на симулированный HX Stomp.",
     "bpm.alt1": "Экран Home на 90 BPM: Font Size S, точка доли справа от номера пресета",
     "bpm.p1": "Главный экран показывает темп в левом верхнем углу и точку доли рядом с номером пресета, которая загорается вместе с кольцом футсвича TAP, при нажатии — красным.",
@@ -3479,7 +3780,7 @@ var LANGS = {
     "metronome.what3": "Каждая n-я доля — сильная, с более высоким кликом (2 kHz вместо 1 kHz).",
     "metronome.what4": "On пропускает ваш сигнал с кликом под ним; Off даёт только клик.",
     "more-snapshots.alt1": "Снапшоты 1–3, снова горящий футсвич — 4–6, и ещё раз — обратно к 1–3 (Snapshot BankSel на Tap)",
-    "more-snapshots.p1": "Когда Footswitch Mode стоит на Snapshot, три футсвича как обычно выбирают снапшоты 1–3, а те же футсвичи могут выбирать второй банк из трёх, снапшоты 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, страница 5; страница 2 в сборке без функции <a href=\"#long-press\">Долгое нажатие футсвича</a>) задаёт, как до них добраться:",
+    "more-snapshots.p1": "Когда Footswitch Mode стоит на Snapshot, три футсвича как обычно выбирают снапшоты 1–3, а те же футсвичи могут выбирать второй банк из трёх, снапшоты 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, страница 6; страница 3 в сборке без функции <a href=\"#long-press\">Долгое нажатие футсвича</a>) задаёт, как до них добраться:",
     "more-snapshots.li1": "<strong>Hold</strong> (по умолчанию): удерживайте FS1 1 s, и футсвичи выбирают снапшоты 1–3; удерживайте FS2, и они выбирают 4–6. Удержание не меняет звук: подписи футсвичей показывают снапшоты этого банка, не горит ни одна подпись и ни одно кольцо футсвича, а иконка камеры в правом верхнем углу остаётся на снапшоте, который вы слышите. Удержание футсвича того банка, который вы слышите, показывает этот банк как обычно, с горящим снапшотом. Затем коротко нажмите футсвич, чтобы выбрать его снапшот в этом банке. Короткое нажатие выбирает при отпускании футсвича, а не при нажатии, потому что нажатие ещё может стать удержанием; нажатие, отпущенное раньше чем через 1 s, — короткое. Короткое нажатие горящего снапшота делает то, что задано в Reselect Snapshot (ниже). Удержание FS3 ничего не делает.",
     "more-snapshots.li2": "<strong>Tap:</strong> нажмите горящий футсвич ещё раз, и те же футсвичи выбирают снапшоты 4–6; нажмите горящий снова, чтобы вернуться. Нажатия выбирают как в стоке, через мгновение после нажатия, и горящий футсвич никогда не делает то, что задано в Reselect Snapshot. Так футсвичи работали до появления этой настройки.",
     "more-snapshots.p2": "В режиме Hold:",
@@ -3546,7 +3847,7 @@ var LANGS = {
     "usb-monitoring.li2": "<strong>Выходы Send</strong> несут тот же звук, что и USB 3/4: на HX Stomp это один выход. Оставьте их неподключёнными или будьте готовы, что звук будет и там.",
     "usb-monitoring.li3": "<strong>Блоки Send и FX Loop</strong> добавляют свою посылку на этот выход, так что компьютер получает её вместе со звуком path A. <strong>Не используйте Send/USB с блоком FX Loop</strong> (или со схемой 4 кабелей): выход path A пойдёт через выходы Send в петлю и обратно, и возникнет самовозбуждение.",
     "usb-monitoring.li4": "<strong>USB Only</strong> отправляет path A только на компьютер. Выходы Send молчат, поэтому из них не выходит вообще ничего: ни path A, ни посылка блоков Send или FX Loop. Поэтому с блоком FX Loop в пресете это безопасно (самовозбуждению неоткуда взяться), но петля не получает сигнала. Выбирайте этот вариант, если слушаете себя только через DAW.",
-    "usb-monitoring.li5": "<strong>Main+Snd</strong> оставляет path A на Main L/R и отправляет то, что звучит в Main, ещё и на выходы Send и USB 3/4, на 0 dB, без сплита и отдельного блока: для второго усилителя, линии на пульт или записи всей цепочки. Всё, что посылают блоки Send или FX Loop, добавляется к этому сигналу. Если ручка Volume управляет только наушниками (Global Settings &gt; Ins/Outs), она на него не влияет. Global EQ применяется к нему на выходах Send, как и к Main, но не на USB 3/4. <strong>Не используйте Main+Snd с блоком FX Loop</strong> тоже: в Main идёт возврат петли, который снова уйдёт через выходы Send и вызовет самовозбуждение.",
+    "usb-monitoring.li5": "<strong>Main+Snd</strong> оставляет path A на Main L/R и отправляет тот же звук ещё и на выходы Send и USB 3/4, на 0 dB, без сплита и отдельного блока: для линии на пульт, второго усилителя или записи всей цепочки. Сигнал берётся до Global EQ и ручки Volume, поэтому ни то, ни другое на него не влияет, как бы ни была настроена Volume Knob Controls. То, что компьютер воспроизводит по USB 1/2, в него не входит; то, что по USB 3/4, идёт на выходы Send, как в стоковой прошивке. Всё, что посылают блоки Send или FX Loop, добавляется к этому сигналу. <strong>Не используйте Main+Snd с блоком FX Loop</strong> тоже: в Main идёт возврат петли, который снова уйдёт через выходы Send и вызовет самовозбуждение.",
     "usb-monitoring.li7": "<strong>При сохранении пресета</strong> с включённым Send/USB или USB Only для path A записывается Send. Стоковый HX Stomp при загрузке такого пресета отвергает это значение и оставляет path A на Main L/R.",
     "usb-monitoring.li8": "Стоковая прошивка может направить звук на тот же выход только с path B: поставьте блок на path B, перенесите точку слияния в конец (тогда её выход — Send L/R) и убавьте Output Level у path A.",
     "usb-monitoring.what1": "Куда идёт блок Output на path A. Send/USB отправляет его на компьютер по USB 3/4 вместо Main L/R, чтобы слушать его через DAW; Main и наушники воспроизводят только то, что возвращается по USB 1/2. На выходах Send тот же звук. USB Only отправляет его только на компьютер, выходы Send молчат. Main+Snd оставляет его на Main L/R и копирует Main ещё и на выходы Send и USB 3/4.",
@@ -3566,7 +3867,32 @@ var LANGS = {
     "footswitch-view.p1": "Нажмите <strong>VIEW</strong>, чтобы перейти из вида Play в вид Edit, затем на экран футсвитчей и обратно в Play. На экране номер и название пресета над двумя рядами плиток, расположенных как футсвитчи HX Stomp XL: сверху FS6, FS7 и FS8, снизу FS1, FS2 и FS3.",
     "footswitch-view.li1": "<strong>Каждая плитка</strong> показывает название своего блока: она горит цветом категории блока, пока он включён, и тускнеет, пока он выключен. FS1–FS3 показывают то же, что подписи вида Play.",
     "footswitch-view.li2": "<strong>FS6–FS8</strong> — это <a href=\"#virtual-footswitches\">виртуальные футсвитчи</a>: каждая плитка показывает блок, у которого в Bypass Assign параметр MIDI In равен FS6, FS7 или FS8 (MIDI CC 20–22).",
-    "footswitch-view.li3": "Пока экран открыт, <strong>футсвитчи и ручки</strong> работают так же, как в виде Play."
+    "footswitch-view.li3": "Пока экран открыт, <strong>футсвитчи и ручки</strong> работают так же, как в виде Play.",
+    "midi-block.name": "Блок MIDI",
+    "midi-block.desc": "Блок, который отправляет MIDI CC или PC через MIDI Out и USB, когда он включается или выключается, или когда загружается пресет с ним.",
+    "midi-block.floc": "Браузер моделей: Modulation &gt; MIDI",
+    "midi-block.where": "Ручки блока Chan, Type, Num, On и Off",
+    "midi-block.p1": "Добавьте его из браузера моделей: Modulation &gt; MIDI &gt; MIDI. Звук проходит через него без изменений. Когда блок включается или выключается (футсвитчем, через Bypass Assign или снапшотом) и когда вы загружаете пресет с ним, он отправляет MIDI-сообщение через разъём MIDI Out и USB, как собственный MIDI HX Stomp: чтобы переключать другую педаль или канал усилителя вместе с вашими блоками.",
+    "midi-block.li1": "<strong>CC</strong>: при включении отправляется CC Num со значением On, при выключении — со значением Off.",
+    "midi-block.li2": "<strong>PC</strong>: при включении отправляется смена программы Num, при выключении ничего.",
+    "midi-block.li3": "<strong>All</strong> в Chan отправляет сообщение на все 16 каналов. Каждый блок MIDI в пресете отправляет своё сообщение.",
+    "midi-block.li4": "<strong>На странице установки</strong> он входит в пункт «Блоки MIDI и Phones» среди функций DSP и выключен, пока вы его не отметите: его сквозной код занимает немного места DSP, которое делит NAM A2 Lite.",
+    "midi-block.what1": "MIDI-канал, по которому уходит сообщение. All отправляет его на все каналы.",
+    "midi-block.what2": "Смена контроллера или смена программы.",
+    "midi-block.what3": "Номер CC или номер программы.",
+    "midi-block.what4": "Значение CC при включении блока.",
+    "midi-block.what5": "Значение CC при выключении блока.",
+    "phones-block.name": "Блок Phones",
+    "phones-block.desc": "Блок, который отправляет свой вход только в наушники, и вариант Phones Monitor — HP Block, при котором наушники играют только блоки Phones.",
+    "phones-block.floc": "Браузер моделей: Send/Return &gt; Phones",
+    "phones-block.where": "Ручки блока Level и Dry Thru; Global Settings &gt; Ins/Outs &gt; Phones Monitor",
+    "phones-block.p1": "Установите <strong>Phones Monitor</strong> (Global Settings &gt; Ins/Outs) в <strong>HP Block</strong> и поставьте блок Phones (Send/Return &gt; Phones &gt; Phones) туда, откуда должны слушать наушники. Тогда наушники играют только то, что им отправляют блоки Phones, по-прежнему через ручку Volume, а Main L/R, выходы Send и USB звучат как обычно: например, клик или минусовка, которые слышите только вы, или ваш усилитель до эффектов, которые получает зал.",
+    "phones-block.li1": "<strong>Level</strong> — то, что блок отправляет в наушники, на обе стороны; <strong>Dry Thru</strong> — то, что он передаёт дальше по цепи. При −60 дБ каждый выключен: с выключенным Dry Thru блок становится тупиком, как блок Send.",
+    "phones-block.li2": "<strong>Main L/R и Send</strong> — заводские варианты, они работают как раньше; блоки Phones тогда никуда не отправляют. Несколько блоков Phones складываются.",
+    "phones-block.li3": "<strong>Вместе с маршрутизацией USB и Send</strong> обе функции работают, как по отдельности: их настройки уходят в DSP одним словом. На странице установки он входит в пункт «Блоки MIDI и Phones» среди функций DSP и выключен, пока вы его не отметите.",
+    "phones-block.what1": "То, что блок отправляет в наушники.",
+    "phones-block.what2": "То, что он передаёт дальше по цепи.",
+    "phones-block.what3": "Что играют наушники: Main L/R или Send, как в заводской прошивке, или с HP Block только блоки Phones."
   }
 };
 // LANGS-END

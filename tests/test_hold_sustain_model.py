@@ -33,8 +33,6 @@ def test_the_kernel_sits_where_block3_places_it_beside_one_nam_slot():
     n_dm, n_pm = phs.dsp_size()
     lo, hi = block3.room(1)
     assert dm + n_dm == block3.nw(pm) and pm % 2 == 0 and lo <= dm and block3.nw(pm + n_pm + (n_pm & 1)) == hi
-    secs, _ = pa.sasm.assemble(phs.dsp_asm(dm, pm), 'hold_sustain.asm')
-    assert pa.ldr_size(secs, records=1) == phs.e2_size() == block3.e2('HX_HOLD_SUSTAIN')
 
 
 def test_its_zero_data_goes_in_as_one_zero_fill_block():
@@ -252,4 +250,4 @@ def test_hold_sustain_build(tmp_path, flags):
         assert movws(kit.get_entry_swapped(data, 0), va, 1) == [name_idx]
     assert len(pa.get_entry_swapped(data, 3)) <= DEFAULT_E3
     on = block3.on({f: '1' for f in flags.split()})
-    assert pa.E2_MAX - pa.l6ia.parse(data)[2]['payload_len'] == block3.e2_room(block3.slots(env)) - sum(block3.e2(f) for f in on)
+    assert pa.l6ia.parse(data)[2]['payload_len'] == block3.entry2(block3.slots(env), on)

@@ -399,6 +399,32 @@ def test_replaces_puts_the_first_setting_in_a_stock_slot_and_keeps_later_pages()
 
 
 @pytest.mark.firmware
+def test_beside_fills_the_empty_slots_of_a_replaced_settings_page_and_keeps_later_pages():
+    swap = fake('swap', MENU='Displays', REPLACES=26, ORDER=10, SETTINGS=(Setting('a', b'A', (b'0', b'1')),))
+    by = fake('by', MENU='Displays', BESIDE=26, ORDER=-1, SETTINGS=(Setting('b', b'B', (b'0', b'1')),))
+    late = fake('late', MENU='Displays', ORDER=110, SETTINGS=(Setting('c', b'C', (b'0', b'1')),))
+    ids = dict(setting_ids.by_name(), **{'swap.a': 0xcc, 'by.b': 0xcd, 'late.c': 0xce})
+    read = reader(menu_entry0(stock_e0(), [by, swap, late], {}, ids)[0])
+    for site in pm.SITES:
+        assert struct.unpack('<6H', read(page_table(read, 5, site), 12)) == (25, 0xcc, 0xcd, 0xce, pm.EMPTY_SLOT, pm.EMPTY_SLOT), site
+
+
+@pytest.mark.firmware
+def test_beside_needs_room_on_the_page():
+    two = (Setting('a', b'A', (b'0', b'1')), Setting('b', b'B', (b'0', b'1')))
+    demo = fake('demo', MENU='Displays', BESIDE=26, SETTINGS=two)
+    with pytest.raises(SystemExit, match='the page of setting ID 26 has room for 1 of its 2 settings'):
+        menu_entry0(stock_e0(), [demo], {}, dict(setting_ids.by_name(), **{'demo.a': 0xcc, 'demo.b': 0xcd}))
+
+
+@pytest.mark.firmware
+def test_beside_needs_a_stock_category():
+    demo = fake('demo', MENU=True, BESIDE=26, SETTINGS=(Setting('a', b'A', (b'0', b'1')),))
+    with pytest.raises(SystemExit, match='BESIDE needs MENU to name a stock category'):
+        menu_entry0(stock_e0(), [demo], {}, dict(setting_ids.by_name(), **{'demo.a': 0xcc}))
+
+
+@pytest.mark.firmware
 def test_replaces_needs_a_stock_setting_of_that_category():
     demo = fake('demo', MENU='Displays', REPLACES=27, SETTINGS=(Setting('a', b'A', (b'0', b'1')),))
     with pytest.raises(SystemExit, match='setting ID 27 is not in stock category 5'):

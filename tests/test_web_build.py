@@ -195,6 +195,10 @@ def test_page_lists_the_dsp_features_and_slot_counts():
     assert sorted([v for _, v in slots] + [0]) == sorted(block3.SLOTS)
 
 
+# the MIDI and Phones blocks' box: ticked, with Phones the 2 NAM defaults wouldn't fit; Hold Sustain fits beside 1 NAM slot or none
+UNTICKED = {'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN'}
+
+
 def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():
     # The default (issue #111): 2 NAM slots with the GR meter, the Metronome and the FX Loop gate; every DSP feature but the
     # Hold Sustain block, which fits beside 1 NAM slot or none
@@ -202,8 +206,26 @@ def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():
     boxes, slots, nam = page_dsp()
     picked = slots[0][1]
     assert nam and slots[0][0] and not slots[1][0] and picked == 2
-    assert [f for f, on in boxes.items() if not on] == ["HX_HOLD_SUSTAIN"] and not block3.fits(2, ["HX_HOLD_SUSTAIN"])
-    assert block3.fits(picked, [f for f, on in boxes.items() if on])
+    assert {f for f, on in boxes.items() if not on} == UNTICKED
+    assert block3.fits(picked, m4cache.with_riders([f for f, on in boxes.items() if on]))
+
+
+def test_worker_builds_a_boxs_riders_with_it():
+    # a feature with WEB_WITH (the Phones block) has no box: the worker adds it after the box's cost (which counts it) is checked
+    assert '(dsp.with || {})[f]' in WORKER
+    assert WORKER.index('(dsp.with || {})[f]') < WORKER.index('setFeatures(p, flags, slots);\n  post(')
+
+
+def test_every_language_has_the_dsp_boxes_strings():
+    # web/index.html: each translation keeps every feat.* key of EN, and none takes another box's text (the Phones title once
+    # replaced the MIDI box's in 9 languages)
+    page = (ROOT / "web/index.html").read_text()
+    en = json.loads(re.search(r"\nvar EN = (\{\n.*?\n\});", page, re.S).group(1))
+    langs = json.loads(re.search(r"\nvar LANGS = (\{\n.*?\n\});", page, re.S).group(1))
+    keys = sorted(k for k in en if k.startswith("feat."))
+    for code, strings in langs.items():
+        assert sorted(k for k in strings if k.startswith("feat.")) == keys, code
+        assert len({strings[k] for k in keys}) == len(keys), f"{code}: two boxes share a string"
 
 
 def test_download_is_named_by_the_release():
@@ -243,13 +265,12 @@ def test_site_root_keeps_the_anchor():
 
 
 def page_combo(slots, leave_out=(), add=()):
-    """The flags of the page's combination with every feature and DSP feature ticked by default, and those of add, that fits
-    but leave_out, at slots NAM slots."""
-    ticked = page_dsp()[0]
-    dsp = [f for f in m4cache.web_dsp() if (ticked[f] or f in add) and f not in leave_out]
-    while not block3.fits(slots, dsp):
+    """The flags of the page's combination with every feature and DSP feature that fits but leave_out, at slots NAM slots; the
+    Hold Sustain block only when add has it (it fits beside 1 NAM slot or none)."""
+    dsp = [f for f in m4cache.web_dsp() if f not in leave_out and (f != 'HX_HOLD_SUSTAIN' or f in add)]
+    while not block3.fits(slots, m4cache.with_riders(dsp)):
         dsp.pop(0)
-    return m4cache.web_flags() + dsp + [m4cache.slots_flag(slots)]
+    return m4cache.web_flags() + m4cache.with_riders(dsp) + [m4cache.slots_flag(slots)]
 
 
 # the default selection, then one of each kind the v1.2.0 cache lacked a module for (issue #163), then the Hold Sustain block

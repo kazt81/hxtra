@@ -77,9 +77,9 @@ def e3_add_strings(e3, wanted, home=False):
     Indices never change. A stock section (at 0x200) is copied past the end. Once add-model has copied the section and
     the model table to the tail (0xcae00), their stock copies at 0x200..h[8] are dead: the section goes back to 0x200 and
     the model table and everything after it move back over the old tail section, their offsets with them; a later call
-    (tools/patch_gate.py's, then this tool's) grows it there in place. That keeps
-    Entry 3 small: one 11 KB larger than the default build's makes the unit drop every amp and preamp [verified on unit].
-    With `home`, an add-model's copy goes back to 0x200 even when nothing is added (tools/patch_hold_sustain.py's last step)."""
+    (tools/patch_gate.py's, then this tool's) grows it there in place; home=True moves them back with nothing to add
+    (tools/fx_block.py and tools/patch_hold_sustain.py, right after their add-model). That keeps
+    Entry 3 small: one 11 KB larger than the default build's makes the unit drop every amp and preamp [verified on unit]."""
     e3 = bytearray(e3)
     h = list(struct.unpack_from('<10I', e3, 0))
     str_off, recs, data, index = e3_strings(e3)
@@ -91,7 +91,7 @@ def e3_add_strings(e3, wanted, home=False):
             added += struct.pack('<3I', len(data), zlib.crc32(raw) & 0xffffffff, len(raw))
             data += raw + b'\x00'
             index[s] = nstr + len(added) // 12 - 1
-    if not added and (not home or str_off < STOCK_E3_END):
+    if not added and not (home and str_off >= STOCK_E3_END):     # home: move a tail copy back home even with nothing to add
         return bytes(e3), index
     n = nstr + len(added) // 12
     section = struct.pack('<2I', n, 8 + 12 * n + len(data)) + recs + added + data
@@ -347,12 +347,6 @@ def dsp_size():
     """(data words, instructions) of frame_probe.asm."""
     secs, _ = pa.sasm.assemble(dsp_asm(nam_multi.B3, nam_multi.NW3), 'frame_probe.asm')
     return tuple(sum(len(s.words) for s in secs if s.kind == k) for k in ('dm', 'pm'))
-
-
-def e2_size():
-    """The bytes patch_dsp adds to Entry 2: frame_probe.asm and a primitive record for each core of WRAPS."""
-    secs, _ = pa.sasm.assemble(dsp_asm(nam_multi.B3, nam_multi.NW3), 'frame_probe.asm')
-    return pa.ldr_size(secs, records=len(WRAPS))
 
 
 def dsp_place():

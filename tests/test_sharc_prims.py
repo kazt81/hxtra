@@ -2,7 +2,7 @@
 import kit_patch_amp
 import patch_amp
 
-IO_WRITERS = (0x2aa8, 0x2aaa, 0x2aab, 0x2aac)   # phones, Send, Main, USB out [verified on unit, docs/research/sharc/usb-routing.md]
+IO_WRITERS = (0x2aa8, 0x2aaa, 0x2aab, 0x2aac)   # Main, Send, phones, USB out [verified on unit, docs/research/sharc/usb-routing.md]
 ROOT_GRAPH = (0x261a, 0x238f)
 
 

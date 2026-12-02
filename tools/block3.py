@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""block3.py - the room the DSP features share in Block 3, where each one's code goes in it, and the room they share in Entry 2.
+"""block3.py - the room the DSP features share in Block 3, and where each one's code goes in it.
 
-usage: block3.py    (prints the room for each NAM slot count and each feature's cost, in both)
+usage: block3.py    (prints the room for each NAM slot count, each feature's cost, and their Entry 2 bytes)
 
 The DSP features' code (the Metronome's kernel, the FX Loop gate, the GR meter's wrapper) all goes in one room of Block 3:
 between NAM A2 Lite's slots and its cold code (tools/sharc/nam_multi.py Layout), or, with no NAM, all of Block 3 from B3 to the
@@ -9,9 +9,9 @@ cold code's end. place() packs the features that are on from the top of the room
 an even 48-bit address, its data right under it, the next feature under a whole instruction pair. So a feature takes cost()
 words whatever else is on.
 
-The same code also goes into Entry 2, the DSP's boot stream, as LDR blocks: e2() bytes a feature, whatever else is on and
-wherever it is placed, out of e2_room(), what the stock stream and NAM's kernel leave of the partition. A selection fits when
-it fits both (fits()): the web setup page checks that with the numbers tools/m4cache.py writes.
+The features' code also goes in Entry 2, the DSP boot stream, whose partition holds 512 KiB (patch_amp.inject_sharc_ldr_blocks
+fails a build past it). ENTRY2 records each feature's bytes there. A selection fits (fits()) when their costs add up to room() at
+most and entry2() is within the partition: the web setup page checks both with the numbers tools/m4cache.py writes.
 
 HX_NAM_SLOTS: how many NAM blocks play at once, 3, 2, 1 or 0 (no NAM A2 Lite at all); unset, the most that leave room for the
 features that are on (HX_GR=1 alone: 2).
@@ -19,6 +19,7 @@ features that are on (HX_GR=1 alone: 2).
 import functools
 import importlib
 import importlib.util
+import itertools
 import os
 import sys
 
@@ -27,13 +28,20 @@ sys.path.insert(0, SCRIPT_DIR)
 sys.path.insert(0, os.path.join(SCRIPT_DIR, 'sharc'))
 
 import nam_multi
-import patch_amp
 
 VAR = 'HX_NAM_SLOTS'
 SLOTS = (3, 2, 1, 0)
 # (switch, the tool whose dsp_size() gives its (data words, instructions)), from the top of the room down
 FEATURES = (('HX_CLICK', 'patch_click'), ('HX_FX_GATE', 'patch_gate'), ('HX_GR', 'patch_comp'), ('HX_USB_MONITOR', 'patch_usbmon'),
-            ('HX_GATE_SC', 'patch_sidechain'), ('HX_HOLD_SUSTAIN', 'patch_hold_sustain'))
+            ('HX_GATE_SC', 'patch_sidechain'), ('HX_MIDI_BLOCK', 'patch_midi'), ('HX_PHONES_BLOCK', 'patch_phones'),
+            ('HX_HOLD_SUSTAIN', 'patch_hold_sustain'))
+# Entry 2, the DSP boot stream: its partition, the build's bytes with no DSP feature by NAM slot count, and the bytes each
+# feature's LDR blocks add (measured; tests/test_block3.py's firmware tests build them)
+ENTRY2_MAX = 0x80000
+ENTRY2_BASE = {3: 512260, 2: 512188, 1: 512164, 0: 490648}
+ENTRY2 = {'HX_CLICK': 908, 'HX_FX_GATE': 980, 'HX_GR': 3288, 'HX_USB_MONITOR': 996, 'HX_GATE_SC': 1056, 'HX_MIDI_BLOCK': 236,
+          'HX_PHONES_BLOCK': 1716, 'HX_HOLD_SUSTAIN': 9772}
+ENTRY2_SHARED = 44          # USB monitoring's registry row the Phones block's wrapper takes (the Level gain's, 44 bytes), counted once
 
 
 def nw(pm):
@@ -87,56 +95,46 @@ def words(slots):
     return hi - lo
 
 
-E2_STOCK = 490648           # stock 3.80.0's Entry 2 (tests/test_block3.py checks it on the stock file)
-
-
-@functools.lru_cache(maxsize=None)
-def e2(flag):
-    """The bytes the feature adds to Entry 2."""
-    return importlib.import_module(dict(FEATURES)[flag]).e2_size()
-
-
-@functools.lru_cache(maxsize=None)
-def nam_e2(slots):
-    """The bytes NAM A2 Lite's kernel for `slots` slots and its primitive record add to Entry 2 (none for 0)."""
-    if not slots:
-        return 0
-    with nam_multi.flags(kernel('HX_Stomp', slots)[1:]):
-        asm, _ = nam_multi.build(slots)
-    return patch_amp.ldr_size(patch_amp.sasm.assemble(asm, 'nam_lite.asm')[0], records=1)
-
-
-def e2_room(slots):
-    """The bytes of Entry 2 the features may take beside `slots` NAM slots."""
-    return patch_amp.E2_MAX - E2_STOCK - nam_e2(slots)
-
-
 def on(env=os.environ):
     return [f for f, _ in FEATURES if env.get(f)]
 
 
 def fits(slots, flags):
-    return sum(cost(f) for f in flags) <= words(slots) and sum(e2(f) for f in flags) <= e2_room(slots)
+    return sum(cost(f) for f in flags) <= words(slots) and entry2(slots, flags) <= ENTRY2_MAX
+
+
+def entry2(slots, flags):
+    """Entry 2's bytes in the build with `slots` NAM slots and the DSP features flags on."""
+    shared = ENTRY2_SHARED * ({'HX_USB_MONITOR', 'HX_PHONES_BLOCK'} <= set(flags))
+    return ENTRY2_BASE[slots] + sum(ENTRY2[f] for f in flags) - shared
+
+
+def entry2_worst():
+    """(Entry 2's bytes, NAM slots, features) of the selection that fits with the most."""
+    return max((entry2(s, c), s, c) for s in SLOTS for n in range(len(FEATURES) + 1)
+               for c in itertools.combinations([f for f, _ in FEATURES], n) if fits(s, c))
 
 
 def slots(env=os.environ):
     """The NAM slot count of the build env describes: HX_NAM_SLOTS, else the most that leave room for the features on."""
     want, raw = on(env), env.get(VAR)
-    need, need_e2 = sum(cost(f) for f in want), sum(e2(f) for f in want)
+    need = sum(cost(f) for f in want)
     if raw:
         if raw not in [str(s) for s in SLOTS]:
             raise SystemExit(f'{VAR} is one of {", ".join(map(str, SLOTS))}, not {raw!r}')
         if need > words(int(raw)):
             raise SystemExit(f'{" + ".join(want)} take {need} words of Block 3; {raw} NAM slots leave {words(int(raw))}')
-        if need_e2 > e2_room(int(raw)):
-            raise SystemExit(f'{" + ".join(want)} take {need_e2} bytes of Entry 2; {raw} NAM slots leave {e2_room(int(raw))}')
+        if not fits(int(raw), want):
+            raise SystemExit(f'{" + ".join(want)} take {entry2(int(raw), want) - ENTRY2_BASE[int(raw)]} bytes of Entry 2; '
+                             f'{raw} NAM slots leave {ENTRY2_MAX - ENTRY2_BASE[int(raw)]}')
         return int(raw)
     for s in SLOTS:
         if fits(s, want):
             return s
     if need > words(0):
         raise SystemExit(f'{" + ".join(want)} take {need} words of Block 3, more than it has ({words(0)})')
-    raise SystemExit(f'{" + ".join(want)} take {need_e2} bytes of Entry 2, more than it has ({e2_room(0)})')
+    raise SystemExit(f'{" + ".join(want)} take {entry2(0, want) - ENTRY2_BASE[0]} bytes of Entry 2, more than it has '
+                     f'({ENTRY2_MAX - ENTRY2_BASE[0]})')
 
 
 def place(flag, env=os.environ):
@@ -162,9 +160,11 @@ def place(flag, env=os.environ):
 def main():
     for s in SLOTS:
         lo, hi = room(s)
-        print(f'{s} NAM slot{"s" * (s != 1)}: {hi - lo} words ({lo:#x}..{hi:#x}), {e2_room(s)} bytes of Entry 2')
+        print(f'{s} NAM slot{"s" * (s != 1)}: {hi - lo} words ({lo:#x}..{hi:#x}); Entry 2 {ENTRY2_BASE[s]} bytes')
     for f, _ in FEATURES:
-        print(f'{f}: {cost(f)} words ({size(f)[0]} data, {size(f)[1]} instructions), {e2(f)} bytes of Entry 2')
+        print(f'{f}: {cost(f)} words ({size(f)[0]} data, {size(f)[1]} instructions); Entry 2 +{ENTRY2[f]} bytes')
+    n, s, c = entry2_worst()
+    print(f'Entry 2 at most: {n} of {ENTRY2_MAX} bytes, {ENTRY2_MAX - n} left ({s} NAM slots, {" + ".join(c)})')
 
 
 if __name__ == '__main__':
