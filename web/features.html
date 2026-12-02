@@ -175,6 +175,12 @@
     <td data-i18n="fx-loop-gate.where">The block's Gate, Threshold and Decay knobs</td>
     </tr>
     <tr>
+    <td><a href="#hold-sustain" data-i18n="hold-sustain.name">Hold Sustain</a></td>
+    <td data-i18n="hold-sustain.desc">A block that holds the sound you just played: turn it on and that sound rings on under what you play next, as if frozen; turn it off and it fades out.</td>
+    <td data-i18n="hold-sustain.floc">Model browser: Pitch/Synth &gt; Mono &gt; Hold Sustain</td>
+    <td data-i18n="hold-sustain.where">The block's Attack, Release, FX Level and Dry Level knobs</td>
+    </tr>
+    <tr>
     <td><a href="#looper" data-i18n="looper.name">Looper</a></td>
     <td data-i18n="looper.desc">Lets a stopped loop of the 1 Switch Looper start when you lift its footswitch instead of when you press it (Looper Stop&gt;Ply: Release), so holding the footswitch clears the loop without playing it first, and makes a quick double press stop the loop whenever its second press comes before the overdub would start (Looper DblPress: Release).</td>
     <td data-i18n="looper.floc">The 1 Switch Looper's footswitch</td>
@@ -607,6 +613,60 @@
       </div>
     </section>
 
+    <section class="card feat" id="hold-sustain">
+      <h2><img class="ico" src="../docs/assets/icons/hold-sustain.svg" width="28" height="28" alt=""><span data-i18n="hold-sustain.name">Hold Sustain</span></h2>
+      <!-- demo: hold-sustain -->
+      <div class="demos">
+        <figure><video src="https://github.com/user-attachments/assets/802ba14c-9ff6-4611-a074-e05cba6b89cd" width="640" height="480" controls preload="metadata" playsinline></video></figure>
+      </div>
+      <p data-i18n="hold-sustain.p1">Holds the sound you just played and lets it ring under what you play next (<a href="https://github.com/wisemandenny/hxtra/issues/180">#180</a>). Add it from the model browser, Pitch/Synth &gt; Mono &gt; Hold Sustain, the last in the list. Turn the block on and it takes the last quarter of a second you played, a chord or a note, and plays it on as a steady pad that fades in over Attack. Turn it off and the pad fades out over Release. Its footswitch light shows whether it is holding.</p>
+  <ul>
+  <li data-i18n="hold-sustain.li1"><strong>Footswitch:</strong> give the block a footswitch (Bypass Assign). Latching holds from one press to the next, Momentary only while you press. Turn it off and on again quickly to grab a new sound while the old one fades out.</li>
+  <li data-i18n="hold-sustain.li2"><strong>Your own signal</strong> goes on through the block. Dry Level sets how loud it is while the held sound plays: it moves there as the held sound comes in, and back to 0 dB as it fades. At −60 dB, its bottom, only the held sound plays.</li>
+  <li data-i18n="hold-sustain.li3"><strong>The held sound</strong> is up to 32 steady sines: the strongest pitches the block finds in what you played, from about 60 Hz to 2.75 kHz. Nothing above that is held.</li>
+  <li data-i18n="hold-sustain.li4"><strong>Presets</strong> store the block as preset ID 382. A preset saved with the block on opens with it off and its footswitch unlit, so your first press grabs a sound. A snapshot saved with it on still turns it on, and grabs what is playing at that moment. HX Edit has its own list of models and isn't expected to know the block, so an edit in HX Edit that writes the whole preset back may drop it, as it did NAM's earlier preset IDs. Opening such a preset in HX Edit or on stock firmware is not tested yet.</li>
+  <li data-i18n="hold-sustain.li5"><strong>DSP:</strong> the block counts 8.0% toward the DSP limit, whether it is on or off.</li>
+  <li data-i18n="hold-sustain.li6"><strong>Beside NAM A2 Lite:</strong> it fits in a build with 1 NAM A2 Lite block or none. With 1, it leaves room for any two of the Metronome, the FX Loop gate, Input Sidechain and USB &amp; Send Routing, or for the MIDI and Phones blocks alone, but not the gain reduction meter; with none, for every DSP feature.</li>
+  <li data-i18n="hold-sustain.li7"><strong>A shared footswitch:</strong> with Hold Sustain and another block on one footswitch, both saved on, the preset opens with Hold Sustain off and the other on, so each press swaps them. Save the preset with that footswitch off to keep them together.</li>
+  <li data-i18n="hold-sustain.li8"><strong>Moving the block</strong> while it holds (tried from HX Edit) lets go of the held sound, though the block stays on: turn it off and on again to grab a new one.</li>
+  </ul>
+      <div class="settings">
+        <h3 data-i18n="settings">Settings</h3>
+        <p class="where" data-i18n="hold-sustain.where">The block's Attack, Release, FX Level and Dry Level knobs</p>
+        <div class="tbl"><table>
+        <thead>
+        <tr>
+        <th data-i18n="th.knob">Knob</th>
+        <th data-i18n="th.values">Values</th>
+        <th data-i18n="th.what">What it does</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+        <td><strong>Attack</strong></td>
+        <td>0.01 … <strong>0.1</strong> … 4 s</td>
+        <td data-i18n="hold-sustain.what1">How long the held sound takes to come in.</td>
+        </tr>
+        <tr>
+        <td><strong>Release</strong></td>
+        <td>0.05 … <strong>0.5</strong> … 10 s</td>
+        <td data-i18n="hold-sustain.what2">How long it takes to fade out after you turn the block off.</td>
+        </tr>
+        <tr>
+        <td><strong>FX Level</strong></td>
+        <td>−60 … <strong>−12</strong> … +6 dB</td>
+        <td data-i18n="hold-sustain.what3">The held sound's volume.</td>
+        </tr>
+        <tr>
+        <td><strong>Dry Level</strong></td>
+        <td>−60 … <strong>0</strong> … +6 dB</td>
+        <td data-i18n="hold-sustain.what4">Your signal's volume while the held sound plays.</td>
+        </tr>
+        </tbody>
+        </table></div>
+      </div>
+    </section>
+
     <section class="card feat" id="looper">
       <h2><img class="ico" src="../docs/assets/icons/looper.svg" width="28" height="28" alt=""><span data-i18n="looper.name">Looper</span></h2>
       <p data-i18n="looper.p1">On a stock HX Stomp, pressing the 1 Switch Looper's footswitch while the loop is stopped plays it at once, and a hold clears the loop only when that press started it, so holding the footswitch to clear a stopped loop plays it for a second first. With <strong>Stop&gt;Ply</strong> on <strong>Release</strong>, a stopped loop starts when the footswitch comes up instead.</p>
@@ -752,7 +812,7 @@
   <ul>
   <li data-i18n="nam-a2-lite.li1"><strong>Where:</strong> Amp &gt; NAM, a block with ten knobs and a tone stack. It sits on Xenomorph Fuzz Mono's preset ID 555 (that stock model is removed), so HX Edit keeps NAM blocks, and presets made with either build open with the other.</li>
   <li data-i18n="nam-a2-lite.li2"><strong>Older presets:</strong> presets saved with an earlier NAM build (preset IDs 147 and 148) don't open NAM A2 Lite in this one: re-add the block in those presets.</li>
-  <li data-i18n="nam-a2-lite.li3"><strong>How many blocks:</strong> up to 3 play at once, each its own capture; a further one passes its input through. Fewer leave room for more of the other DSP features: 3 blocks leave room for the Metronome and the FX Loop gate, or for USB &amp; Send Routing or Input Sidechain alone; 2 for all five. With <code>build.py</code>, <code>HX_NAM_SLOTS</code> sets it; unset, it's the most that leave room for the DSP features you turned on.</li>
+  <li data-i18n="nam-a2-lite.li3"><strong>How many blocks:</strong> up to 3 play at once, each its own capture; a further one passes its input through. Fewer leave room for more of the other DSP features: 3 blocks leave room for the Metronome and the FX Loop gate, or for USB &amp; Send Routing or Input Sidechain alone; 2 for all of them but <a href="#hold-sustain">Hold Sustain</a>, which fits only beside 1 block or none. With <code>build.py</code>, <code>HX_NAM_SLOTS</code> sets it; unset, it's the most that leave room for the DSP features you turned on.</li>
   <li data-i18n="nam-a2-lite.li4"><strong>Captures:</strong> none are included. You bring your own <code>.nam</code> files, and their licences are up to their authors.</li>
   </ul>
   <p data-i18n="nam-a2-lite.p2">Upstream's <a href="https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md">CHANGELOG.md</a> has the NAM changes.</p>
@@ -1140,6 +1200,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Una puerta de ruido sobre lo que vuelve del loop, como la del bloque Input, para que un pedal ruidoso en el loop ya no necesite un bloque Noise Gate.",
     "fx-loop-gate.floc": "Los bloques FX Loop y Return",
     "fx-loop-gate.where": "Las perillas Gate, Threshold y Decay del bloque",
+    "hold-sustain.name": "Hold Sustain",
+    "hold-sustain.desc": "Un bloque que sostiene el sonido que acabas de tocar: actívalo y ese sonido sigue sonando bajo lo que toques después, como congelado; desactívalo y se desvanece.",
+    "hold-sustain.floc": "Navegador de modelos: Pitch/Synth &gt; Mono &gt; Hold Sustain",
+    "hold-sustain.where": "Las perillas Attack, Release, FX Level y Dry Level del bloque",
     "looper.name": "Looper",
     "looper.desc": "Permite que un loop detenido del 1 Switch Looper arranque al soltar su footswitch en lugar de al pulsarlo (Looper Stop&gt;Ply: Release), así que mantenerlo pulsado borra el loop sin reproducirlo antes, y hace que una doble pulsación rápida detenga el loop siempre que la segunda pulsación llegue antes de que empiece el overdub (Looper DblPress: Release).",
     "looper.floc": "El footswitch del 1 Switch Looper",
@@ -1252,6 +1316,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Activa la puerta. En Off, el bloque suena como con el firmware original.",
     "fx-loop-gate.what2": "Por debajo de este nivel, la señal que vuelve se silencia.",
     "fx-loop-gate.what3": "Lo rápido que se cierra la puerta.",
+    "hold-sustain.p1": "Sostiene el sonido que acabas de tocar y lo deja sonar bajo lo que toques después (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Añádelo desde el navegador de modelos, Pitch/Synth &gt; Mono &gt; Hold Sustain, el último de la lista. Al activar el bloque, toma el último cuarto de segundo de lo que tocaste, un acorde o una nota, y lo sigue tocando como un pad constante que entra poco a poco en el tiempo de Attack. Al desactivarlo, el pad se desvanece en el tiempo de Release. La luz de su footswitch indica si está sosteniendo un sonido.",
+    "hold-sustain.li1": "<strong>Footswitch:</strong> asigna un footswitch al bloque (Bypass Assign). Con Latching, sostiene el sonido de una pulsación a la siguiente; con Momentary, solo mientras lo mantienes pulsado. Desactívalo y vuelve a activarlo rápido para capturar un sonido nuevo mientras el anterior se desvanece.",
+    "hold-sustain.li2": "<strong>Tu propia señal</strong> sigue pasando por el bloque. Dry Level ajusta su volumen mientras suena el sonido sostenido: llega a ese nivel a medida que entra el sonido sostenido, y vuelve a 0 dB a medida que este se desvanece. En −60 dB, su valor mínimo, solo suena el sonido sostenido.",
+    "hold-sustain.li3": "<strong>El sonido sostenido</strong> se compone de hasta 32 senoides constantes: las frecuencias más fuertes que el bloque encuentra en lo que tocaste, de unos 60 Hz a 2,75 kHz. Nada por encima de eso se sostiene.",
+    "hold-sustain.li4": "<strong>Los presets</strong> guardan el bloque como ID de preset 382. Un preset guardado con el bloque activado se abre con él desactivado y su footswitch apagado, así que tu primera pulsación captura un sonido. Un snapshot guardado con él activado lo activa igualmente, y captura lo que esté sonando en ese momento. HX Edit tiene su propia lista de modelos y no se espera que conozca el bloque, así que una edición en HX Edit que vuelva a escribir el preset entero puede eliminarlo, como pasaba con los IDs de preset anteriores de NAM. Aún no se ha probado abrir un preset así en HX Edit ni con el firmware original.",
+    "hold-sustain.li5": "<strong>DSP:</strong> el bloque ocupa un 8,0 % del límite de DSP, esté activado o no.",
+    "hold-sustain.li6": "<strong>Junto a NAM A2 Lite:</strong> cabe en un build con 1 bloque NAM A2 Lite o ninguno. Con 1, deja sitio para dos cualesquiera de entre el metrónomo, la puerta del FX Loop, Input Sidechain y USB &amp; Send Routing, o solo para los bloques MIDI y Phones, pero no para el medidor de reducción de ganancia; sin ninguno, para todas las funciones de DSP.",
+    "hold-sustain.li7": "<strong>Un footswitch compartido:</strong> con Hold Sustain y otro bloque en un mismo footswitch, ambos guardados activados, el preset se abre con Hold Sustain desactivado y el otro activado, así que cada pulsación los alterna. Guarda el preset con ese footswitch desactivado para que vayan juntos.",
+    "hold-sustain.li8": "<strong>Mover el bloque</strong> mientras sostiene un sonido (probado desde HX Edit) hace que suelte el sonido sostenido, aunque el bloque sigue activado: desactívalo y vuelve a activarlo para capturar un sonido nuevo.",
+    "hold-sustain.what1": "Cuánto tarda en entrar el sonido sostenido.",
+    "hold-sustain.what2": "Cuánto tarda en desvanecerse después de desactivar el bloque.",
+    "hold-sustain.what3": "El volumen del sonido sostenido.",
+    "hold-sustain.what4": "El volumen de tu señal mientras suena el sonido sostenido.",
     "looper.p1": "En un HX Stomp original, pulsar el footswitch del 1 Switch Looper con el loop detenido lo reproduce al instante, y mantenerlo pulsado solo borra el loop si esa pulsación lo puso en marcha, así que mantener el footswitch para borrar un loop detenido lo reproduce un segundo antes. Con <strong>Stop&gt;Ply</strong> en <strong>Release</strong>, un loop detenido arranca al soltar el footswitch.",
     "looper.li1": "<strong>Un toque</strong> con el loop detenido lo reproduce al soltar el footswitch: más tarde que en el original, tanto como lo mantengas pulsado.",
     "looper.li2": "<strong>Mantenerlo 1 s</strong> con el loop detenido lo borra sin reproducirlo.",
@@ -1294,7 +1371,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Del proyecto original <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, sin cambios en este fork salvo en cómo se lee la perilla Model: capturas A2 Lite de <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> ejecutándose en el propio DSP del HX Stomp. La página de instalación convierte tus archivos <code>.nam</code> en User IR que lee el bloque.",
     "nam-a2-lite.li1": "<strong>Dónde:</strong> Amp &gt; NAM, un bloque con diez perillas y una sección de tono. Ocupa el ID de preset 555 de Xenomorph Fuzz Mono (ese modelo original se elimina), así que HX Edit conserva los bloques NAM, y los presets hechos con cualquiera de las dos versiones se abren con la otra.",
     "nam-a2-lite.li2": "<strong>Presets antiguos:</strong> los presets guardados con una versión anterior de NAM (IDs de preset 147 y 148) no abren NAM A2 Lite en esta: vuelve a añadir el bloque en esos presets.",
-    "nam-a2-lite.li3": "<strong>Cuántos bloques:</strong> hasta 3 suenan a la vez, cada uno con su propia captura; uno más deja pasar su entrada sin cambios. Con menos bloques queda sitio para más de las otras funciones de DSP: 3 bloques dejan sitio para el metrónomo y la puerta del FX Loop, o solo para USB &amp; Send Routing o Input Sidechain; 2, para las cinco. Con <code>build.py</code>, lo fija <code>HX_NAM_SLOTS</code>; si no está definido, es el máximo que deja sitio para las funciones de DSP que activaste.",
+    "nam-a2-lite.li3": "<strong>Cuántos bloques:</strong> hasta 3 suenan a la vez, cada uno con su propia captura; uno más deja pasar su entrada sin cambios. Con menos bloques queda sitio para más de las otras funciones de DSP: 3 bloques dejan sitio para el metrónomo y la puerta del FX Loop, o solo para USB &amp; Send Routing o Input Sidechain; 2, para todas salvo <a href=\"#hold-sustain\">Hold Sustain</a>, que solo cabe junto a 1 bloque o ninguno. Con <code>build.py</code>, lo fija <code>HX_NAM_SLOTS</code>; si no está definido, es el máximo que deja sitio para las funciones de DSP que activaste.",
     "nam-a2-lite.li4": "<strong>Capturas:</strong> no se incluye ninguna. Tú aportas tus propios archivos <code>.nam</code>, y sus licencias dependen de sus autores.",
     "nam-a2-lite.p2": "El <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> del proyecto original recoge los cambios de NAM.",
     "nam-a2-lite.li5": "<strong>Model</strong> se lee como el número de ranura, 4 en vez de 4.0, en el HX Stomp. Un valor entre ranuras (desde un controlador MIDI) se lee como la ranura que suena.",
@@ -1430,6 +1507,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Um noise gate no sinal que volta do loop, como o do bloco Input, para que um pedal ruidoso no loop não precise mais de um bloco Noise Gate.",
     "fx-loop-gate.floc": "Os blocos FX Loop e Return",
     "fx-loop-gate.where": "Os knobs Gate, Threshold e Decay do bloco",
+    "hold-sustain.name": "Hold Sustain",
+    "hold-sustain.desc": "Um bloco que segura o som que você acabou de tocar: ligue-o e esse som continua soando por baixo do que você tocar em seguida, como congelado; desligue-o e ele some aos poucos.",
+    "hold-sustain.floc": "Navegador de modelos: Pitch/Synth &gt; Mono &gt; Hold Sustain",
+    "hold-sustain.where": "Os knobs Attack, Release, FX Level e Dry Level do bloco",
     "looper.name": "Looper",
     "looper.desc": "Permite que um loop parado do 1 Switch Looper comece quando você solta o footswitch, e não quando o pressiona (Looper Stop&gt;Ply: Release), então segurar o footswitch apaga o loop sem tocá-lo antes, e faz uma pressão dupla rápida parar o loop sempre que a segunda pressão vem antes de o overdub começar (Looper DblPress: Release).",
     "looper.floc": "O footswitch do 1 Switch Looper",
@@ -1542,6 +1623,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Liga o gate. Em Off, o bloco soa como no firmware original.",
     "fx-loop-gate.what2": "Abaixo deste nível, o sinal que volta é silenciado.",
     "fx-loop-gate.what3": "A velocidade com que o gate fecha.",
+    "hold-sustain.p1": "Segura o som que você acabou de tocar e o deixa soando por baixo do que você tocar em seguida (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Adicione-o pelo navegador de modelos, Pitch/Synth &gt; Mono &gt; Hold Sustain, o último da lista. Ao ligar o bloco, ele pega o último quarto de segundo do que você tocou, um acorde ou uma nota, e continua tocando isso como um pad contínuo que entra aos poucos no tempo de Attack. Ao desligá-lo, o pad some aos poucos no tempo de Release. A luz do footswitch dele mostra se ele está segurando um som.",
+    "hold-sustain.li1": "<strong>Footswitch:</strong> atribua um footswitch ao bloco (Bypass Assign). Latching segura o som de uma pressão até a seguinte; Momentary, só enquanto você o mantém pressionado. Desligue e ligue de novo rapidamente para capturar um som novo enquanto o anterior some aos poucos.",
+    "hold-sustain.li2": "<strong>Seu próprio sinal</strong> continua passando pelo bloco. Dry Level define o volume dele enquanto o som sustentado toca: o volume vai até esse nível conforme o som sustentado entra, e volta a 0 dB conforme o som some. Em −60 dB, o valor mínimo, só o som sustentado toca.",
+    "hold-sustain.li3": "<strong>O som sustentado</strong> é formado por até 32 senoides constantes: as frequências mais fortes que o bloco encontra no que você tocou, de cerca de 60 Hz a 2,75 kHz. Nada acima disso é sustentado.",
+    "hold-sustain.li4": "<strong>Presets</strong> guardam o bloco como ID de preset 382. Um preset salvo com o bloco ligado abre com ele desligado e o footswitch apagado, então a primeira pressão captura um som. Um snapshot salvo com ele ligado ainda assim o liga, e captura o que estiver tocando naquele momento. O HX Edit tem sua própria lista de modelos e não se espera que ele reconheça o bloco, então uma edição no HX Edit que regrave o preset inteiro pode descartá-lo, como acontecia com os IDs de preset anteriores do NAM. Abrir um preset assim no HX Edit ou no firmware original ainda não foi testado.",
+    "hold-sustain.li5": "<strong>DSP:</strong> o bloco ocupa 8,0% do limite de DSP, ligado ou desligado.",
+    "hold-sustain.li6": "<strong>Ao lado do NAM A2 Lite:</strong> cabe numa build com 1 bloco NAM A2 Lite ou nenhum. Com 1, deixa espaço para quaisquer dois entre o metrônomo, o gate do FX Loop, o Input Sidechain e o USB &amp; Send Routing, ou só para os blocos MIDI e Phones, mas não para o medidor de redução de ganho; sem nenhum, para todas as funções de DSP.",
+    "hold-sustain.li7": "<strong>Um footswitch compartilhado:</strong> com o Hold Sustain e outro bloco no mesmo footswitch, ambos salvos ligados, o preset abre com o Hold Sustain desligado e o outro ligado, então cada pressão alterna os dois. Salve o preset com esse footswitch desligado para mantê-los juntos.",
+    "hold-sustain.li8": "<strong>Mover o bloco</strong> enquanto ele segura um som (testado pelo HX Edit) faz com que ele solte o som sustentado, embora o bloco continue ligado: desligue-o e ligue-o de novo para capturar um som novo.",
+    "hold-sustain.what1": "Quanto tempo o som sustentado leva para entrar.",
+    "hold-sustain.what2": "Quanto tempo ele leva para sumir depois que você desliga o bloco.",
+    "hold-sustain.what3": "O volume do som sustentado.",
+    "hold-sustain.what4": "O volume do seu sinal enquanto o som sustentado toca.",
     "looper.p1": "Num HX Stomp original, pressionar o footswitch do 1 Switch Looper com o loop parado o toca na hora, e segurar só apaga o loop se essa pressão o iniciou, então segurar o footswitch para apagar um loop parado o toca por um segundo antes. Com <strong>Stop&gt;Ply</strong> em <strong>Release</strong>, um loop parado começa quando você solta o footswitch.",
     "looper.li1": "<strong>Um toque</strong> com o loop parado o toca quando você solta o footswitch: mais tarde que no original, pelo tempo que você o mantém pressionado.",
     "looper.li2": "<strong>Segurar por 1 s</strong> com o loop parado o apaga sem tocá-lo.",
@@ -1584,7 +1678,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Do projeto original <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, sem mudanças neste fork, exceto pela forma como o knob Model é exibido: capturas A2 Lite do <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> rodando no próprio DSP do HX Stomp. A página de instalação converte seus arquivos <code>.nam</code> em User IRs que o bloco lê.",
     "nam-a2-lite.li1": "<strong>Onde:</strong> Amp &gt; NAM, um bloco com dez knobs e um tone stack. Ele ocupa o ID de preset 555 do Xenomorph Fuzz Mono (esse modelo original foi removido), então o HX Edit mantém os blocos NAM, e presets feitos com qualquer uma das duas versões abrem na outra.",
     "nam-a2-lite.li2": "<strong>Presets antigos:</strong> presets salvos com uma versão anterior do NAM (IDs de preset 147 e 148) não abrem o NAM A2 Lite nesta: adicione o bloco de novo nesses presets.",
-    "nam-a2-lite.li3": "<strong>Quantos blocos:</strong> até 3 tocam ao mesmo tempo, cada um com a sua captura; um bloco a mais deixa a entrada passar direto. Menos blocos deixam espaço para mais das outras funções de DSP: 3 blocos deixam espaço para o metrônomo e o gate do FX Loop, ou só para o USB &amp; Send Routing ou o Input Sidechain; 2, para as cinco. Com <code>build.py</code>, quem define é <code>HX_NAM_SLOTS</code>; sem ele, vale o máximo que ainda deixa espaço para as funções de DSP que você ativou.",
+    "nam-a2-lite.li3": "<strong>Quantos blocos:</strong> até 3 tocam ao mesmo tempo, cada um com a sua captura; um bloco a mais deixa a entrada passar direto. Menos blocos deixam espaço para mais das outras funções de DSP: 3 blocos deixam espaço para o metrônomo e o gate do FX Loop, ou só para o USB &amp; Send Routing ou o Input Sidechain; 2, para todas menos o <a href=\"#hold-sustain\">Hold Sustain</a>, que só cabe ao lado de 1 bloco ou nenhum. Com <code>build.py</code>, quem define é <code>HX_NAM_SLOTS</code>; sem ele, vale o máximo que ainda deixa espaço para as funções de DSP que você ativou.",
     "nam-a2-lite.li4": "<strong>Capturas:</strong> nenhuma vem incluída. Você traz seus próprios arquivos <code>.nam</code>, e as licenças deles cabem aos autores.",
     "nam-a2-lite.p2": "O <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> do projeto original traz as mudanças do NAM.",
     "nam-a2-lite.li5": "<strong>Model</strong> mostra o número do slot, 4 em vez de 4.0, no HX Stomp. Um valor entre slots (vindo de um controlador MIDI) mostra o slot que toca.",
@@ -1720,6 +1814,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Un noise gate sur ce qui revient de la boucle, comme celui du bloc Input : une pédale bruyante dans la boucle n'occupe plus de bloc Noise Gate.",
     "fx-loop-gate.floc": "Les blocs FX Loop et Return",
     "fx-loop-gate.where": "Les potentiomètres Gate, Threshold et Decay du bloc",
+    "hold-sustain.name": "Hold Sustain",
+    "hold-sustain.desc": "Un bloc qui tient le son que vous venez de jouer : activez-le et ce son continue de sonner sous ce que vous jouez ensuite, comme figé ; désactivez-le et il s'estompe.",
+    "hold-sustain.floc": "Navigateur de modèles : Pitch/Synth &gt; Mono &gt; Hold Sustain",
+    "hold-sustain.where": "Les potentiomètres Attack, Release, FX Level et Dry Level du bloc",
     "looper.name": "Looper",
     "looper.desc": "Permet de lancer une boucle arrêtée du 1 Switch Looper au relâchement de son footswitch plutôt qu'à l'appui (Looper Stop&gt;Ply : Release), pour qu'un maintien efface la boucle sans la jouer d'abord, et fait qu'un double appui rapide arrête la boucle chaque fois que le second appui arrive avant le début de l'overdub (Looper DblPress : Release).",
     "looper.floc": "Le footswitch du 1 Switch Looper",
@@ -1832,6 +1930,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Active le gate. Sur Off, le bloc sonne comme sur le firmware d'origine.",
     "fx-loop-gate.what2": "Sous ce niveau, le signal de retour est coupé.",
     "fx-loop-gate.what3": "La vitesse de fermeture du gate.",
+    "hold-sustain.p1": "Tient le son que vous venez de jouer et le laisse sonner sous ce que vous jouez ensuite (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Ajoutez-le depuis le navigateur de modèles, Pitch/Synth &gt; Mono &gt; Hold Sustain, le dernier de la liste. Quand vous activez le bloc, il prend le dernier quart de seconde que vous avez joué, un accord ou une note, et le prolonge en une nappe stable qui monte progressivement sur la durée d'Attack. Quand vous le désactivez, la nappe s'estompe sur la durée de Release. Le voyant de son footswitch indique s'il tient un son.",
+    "hold-sustain.li1": "<strong>Footswitch :</strong> assignez un footswitch au bloc (Bypass Assign). Latching tient le son d'un appui au suivant, Momentary seulement pendant l'appui. Désactivez-le puis réactivez-le vite pour capturer un nouveau son pendant que l'ancien s'estompe.",
+    "hold-sustain.li2": "<strong>Votre propre signal</strong> continue de traverser le bloc. Dry Level règle son volume pendant que le son tenu joue : le volume y arrive à mesure que le son tenu monte, et revient à 0 dB à mesure qu'il s'estompe. À −60 dB, sa valeur minimale, seul le son tenu joue.",
+    "hold-sustain.li3": "<strong>Le son tenu</strong> se compose d'au plus 32 sinusoïdes stables : les fréquences les plus fortes que le bloc trouve dans ce que vous avez joué, d'environ 60 Hz à 2,75 kHz. Rien au-dessus n'est tenu.",
+    "hold-sustain.li4": "<strong>Les presets</strong> stockent le bloc sous l'ID de preset 382. Un preset enregistré avec le bloc actif s'ouvre avec le bloc désactivé et son footswitch éteint : votre premier appui capture donc un son. Un snapshot enregistré avec le bloc actif l'active quand même, et capture ce qui joue à ce moment-là. HX Edit a sa propre liste de modèles et ne devrait pas connaître le bloc : une modification dans HX Edit qui réécrit tout le preset peut donc le supprimer, comme c'était le cas pour les anciens ID de preset de NAM. L'ouverture d'un tel preset dans HX Edit ou sur le firmware d'origine n'a pas encore été testée.",
+    "hold-sustain.li5": "<strong>DSP :</strong> le bloc compte pour 8,0 % dans la limite de DSP, qu'il soit activé ou non.",
+    "hold-sustain.li6": "<strong>À côté de NAM A2 Lite :</strong> il tient dans un build avec 1 bloc NAM A2 Lite ou aucun. Avec 1, il laisse de la place à deux au choix parmi le métronome, le gate de la boucle d'effets, Input Sidechain et USB &amp; Send Routing, ou aux seuls blocs MIDI et Phones, mais pas à l'indicateur de réduction de gain ; sans aucun, à toutes les fonctions DSP.",
+    "hold-sustain.li7": "<strong>Un footswitch partagé :</strong> avec Hold Sustain et un autre bloc sur un même footswitch, tous deux enregistrés actifs, le preset s'ouvre avec Hold Sustain désactivé et l'autre actif, si bien que chaque appui les intervertit. Enregistrez le preset avec ce footswitch désactivé pour qu'ils restent ensemble.",
+    "hold-sustain.li8": "<strong>Déplacer le bloc</strong> pendant qu'il tient un son (essayé depuis HX Edit) lui fait lâcher le son tenu, bien que le bloc reste actif : désactivez-le puis réactivez-le pour capturer un nouveau son.",
+    "hold-sustain.what1": "Le temps que met le son tenu à monter.",
+    "hold-sustain.what2": "Le temps qu'il met à s'estomper une fois le bloc désactivé.",
+    "hold-sustain.what3": "Le volume du son tenu.",
+    "hold-sustain.what4": "Le volume de votre signal pendant que le son tenu joue.",
     "looper.p1": "Sur un HX Stomp d'origine, appuyer sur le footswitch du 1 Switch Looper quand la boucle est arrêtée la joue aussitôt, et un maintien n'efface la boucle que si cet appui l'a lancée : maintenir le footswitch pour effacer une boucle arrêtée la joue donc une seconde d'abord. Avec <strong>Stop&gt;Ply</strong> sur <strong>Release</strong>, une boucle arrêtée démarre au relâchement du footswitch.",
     "looper.li1": "<strong>Un appui bref</strong> sur une boucle arrêtée la joue au relâchement du footswitch : plus tard que d'origine, d'autant que vous le gardez enfoncé.",
     "looper.li2": "<strong>Un maintien de 1 s</strong> sur une boucle arrêtée l'efface sans la jouer.",
@@ -1874,7 +1985,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Repris du projet amont <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, inchangé dans ce fork sauf pour l'affichage du potentiomètre Model : des captures <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite qui tournent sur le DSP du HX Stomp lui-même. La page d'installation convertit vos fichiers <code>.nam</code> en User IR que le bloc lit.",
     "nam-a2-lite.li1": "<strong>Où :</strong> Amp &gt; NAM, un bloc à dix potentiomètres avec un tone stack. Il occupe l'ID de preset 555 de Xenomorph Fuzz Mono (ce modèle d'origine est retiré) : HX Edit conserve donc les blocs NAM, et les presets créés avec l'une ou l'autre version s'ouvrent avec l'autre.",
     "nam-a2-lite.li2": "<strong>Anciens presets :</strong> les presets enregistrés avec une version NAM antérieure (ID de preset 147 et 148) n'ouvrent pas NAM A2 Lite dans celle-ci : ajoutez de nouveau le bloc dans ces presets.",
-    "nam-a2-lite.li3": "<strong>Combien de blocs :</strong> jusqu'à 3 jouent en même temps, chacun avec sa propre capture ; un bloc de plus laisse passer son entrée telle quelle. Moins de blocs laissent plus de place aux autres fonctions DSP : 3 blocs laissent de la place au métronome et au gate de la boucle d'effets, ou à USB &amp; Send Routing ou Input Sidechain seul ; 2 aux cinq. Avec <code>build.py</code>, c'est <code>HX_NAM_SLOTS</code> qui le règle ; s'il n'est pas défini, c'est le maximum qui laisse de la place aux fonctions DSP activées.",
+    "nam-a2-lite.li3": "<strong>Combien de blocs :</strong> jusqu'à 3 jouent en même temps, chacun avec sa propre capture ; un bloc de plus laisse passer son entrée telle quelle. Moins de blocs laissent plus de place aux autres fonctions DSP : 3 blocs laissent de la place au métronome et au gate de la boucle d'effets, ou à USB &amp; Send Routing ou Input Sidechain seul ; 2 à toutes sauf <a href=\"#hold-sustain\">Hold Sustain</a>, qui ne tient qu'à côté d'1 bloc ou d'aucun. Avec <code>build.py</code>, c'est <code>HX_NAM_SLOTS</code> qui le règle ; s'il n'est pas défini, c'est le maximum qui laisse de la place aux fonctions DSP activées.",
     "nam-a2-lite.li4": "<strong>Captures :</strong> aucune n'est incluse. Vous apportez vos propres fichiers <code>.nam</code>, et leurs licences relèvent de leurs auteurs.",
     "nam-a2-lite.p2": "Le <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> du projet amont détaille les changements de NAM.",
     "nam-a2-lite.li5": "<strong>Model</strong> s'affiche comme le numéro d'emplacement, 4 plutôt que 4.0, sur le HX Stomp. Une valeur entre deux emplacements (venant d'un contrôleur MIDI) s'affiche comme l'emplacement qui joue.",
@@ -2010,6 +2121,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Ein Noise Gate für das, was aus dem Loop zurückkommt, wie das des Input-Blocks, sodass ein rauschendes Pedal im Loop keinen eigenen Noise-Gate-Block mehr braucht.",
     "fx-loop-gate.floc": "Die Blöcke FX Loop und Return",
     "fx-loop-gate.where": "Die Regler Gate, Threshold und Decay des Blocks",
+    "hold-sustain.name": "Hold Sustain",
+    "hold-sustain.desc": "Ein Block, der den gerade gespielten Klang hält: Schalt ihn ein, und dieser Klang klingt unter dem, was du als Nächstes spielst, weiter, wie eingefroren; schalt ihn aus, und er klingt aus.",
+    "hold-sustain.floc": "Modell-Browser: Pitch/Synth &gt; Mono &gt; Hold Sustain",
+    "hold-sustain.where": "Die Regler Attack, Release, FX Level und Dry Level des Blocks",
     "looper.name": "Looper",
     "looper.desc": "Lässt einen gestoppten Loop des 1 Switch Looper beim Loslassen seines Fußschalters statt beim Drücken starten (Looper Stop&gt;Ply: Release), sodass Halten den Loop löscht, ohne ihn vorher abzuspielen, und lässt einen schnellen Doppeldruck den Loop immer stoppen, wenn der zweite Druck vor dem Start des Overdubs kommt (Looper DblPress: Release).",
     "looper.floc": "Der Fußschalter des 1 Switch Looper",
@@ -2122,6 +2237,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Schaltet das Gate ein. Auf Off klingt der Block wie mit Original-Firmware.",
     "fx-loop-gate.what2": "Unterhalb dieses Pegels wird das zurückkommende Signal stummgeschaltet.",
     "fx-loop-gate.what3": "Wie schnell das Gate schließt.",
+    "hold-sustain.p1": "Hält den gerade gespielten Klang und lässt ihn unter dem weiterklingen, was du als Nächstes spielst (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Füg ihn aus dem Modell-Browser hinzu, Pitch/Synth &gt; Mono &gt; Hold Sustain, ganz am Ende der Liste. Schalt den Block ein, und er nimmt die letzte Viertelsekunde, die du gespielt hast, einen Akkord oder einen Ton, und spielt sie als gleichbleibende Klangfläche weiter, die über Attack eingeblendet wird. Schalt ihn aus, und die Fläche wird über Release ausgeblendet. Das Licht seines Fußschalters zeigt, ob er gerade hält.",
+    "hold-sustain.li1": "<strong>Fußschalter:</strong> Gib dem Block einen Fußschalter (Bypass Assign). Latching hält von einem Druck bis zum nächsten, Momentary nur, solange du drückst. Schalt ihn schnell aus und wieder ein, um einen neuen Klang einzufangen, während der alte ausklingt.",
+    "hold-sustain.li2": "<strong>Dein eigenes Signal</strong> läuft weiter durch den Block. Dry Level bestimmt, wie laut es ist, während der gehaltene Klang zu hören ist: Der Pegel geht dorthin, während der gehaltene Klang einsetzt, und zurück auf 0 dB, während er ausklingt. Auf −60 dB, dem niedrigsten Wert, ist nur der gehaltene Klang zu hören.",
+    "hold-sustain.li3": "<strong>Der gehaltene Klang</strong> besteht aus bis zu 32 gleichbleibenden Sinustönen: den stärksten Tonhöhen, die der Block in deinem Spiel findet, von etwa 60 Hz bis 2,75 kHz. Was darüber liegt, wird nicht gehalten.",
+    "hold-sustain.li4": "<strong>Presets</strong> speichern den Block unter der Preset-ID 382. Ein Preset, das mit eingeschaltetem Block gespeichert wurde, öffnet sich mit ausgeschaltetem Block und dunklem Fußschalter, sodass dein erster Druck einen Klang einfängt. Ein Snapshot, der mit eingeschaltetem Block gespeichert wurde, schaltet ihn trotzdem ein und fängt ein, was in diesem Moment klingt. HX Edit hat eine eigene Liste der Modelle und kennt den Block voraussichtlich nicht; eine Bearbeitung in HX Edit, die das ganze Preset zurückschreibt, kann ihn daher entfernen, wie es mit den früheren Preset-IDs von NAM geschah. Wie sich ein solches Preset in HX Edit oder mit Original-Firmware öffnet, ist noch nicht getestet.",
+    "hold-sustain.li5": "<strong>DSP:</strong> Der Block wird mit 8,0 % auf das DSP-Limit angerechnet, ob er an oder aus ist.",
+    "hold-sustain.li6": "<strong>Neben NAM A2 Lite:</strong> Er hat Platz in einem Build mit 1 NAM-A2-Lite-Block oder ohne NAM. Mit 1 lässt er Platz für zwei beliebige der Funktionen Metronom, FX-Loop-Gate, Input Sidechain und USB &amp; Send Routing oder für den MIDI- und den Phones-Block allein, aber nicht für die Gain-Reduction-Anzeige; ohne NAM für alle DSP-Funktionen.",
+    "hold-sustain.li7": "<strong>Ein gemeinsamer Fußschalter:</strong> Liegen Hold Sustain und ein anderer Block auf einem Fußschalter und sind beide eingeschaltet gespeichert, öffnet sich das Preset mit Hold Sustain aus und dem anderen an, sodass jeder Druck den einen ein- und den anderen ausschaltet. Speichere das Preset mit diesem Fußschalter aus, damit beide gemeinsam schalten.",
+    "hold-sustain.li8": "<strong>Verschiebst du den Block</strong>, während er hält (mit HX Edit ausprobiert), lässt er den gehaltenen Klang los, obwohl der Block eingeschaltet bleibt: Schalt ihn aus und wieder ein, um einen neuen Klang einzufangen.",
+    "hold-sustain.what1": "Wie lange das Einblenden des gehaltenen Klangs dauert.",
+    "hold-sustain.what2": "Wie lange er ausklingt, nachdem du den Block ausgeschaltet hast.",
+    "hold-sustain.what3": "Die Lautstärke des gehaltenen Klangs.",
+    "hold-sustain.what4": "Die Lautstärke deines Signals, während der gehaltene Klang zu hören ist.",
     "looper.p1": "Auf einem originalen HX Stomp spielt ein Druck auf den Fußschalter des 1 Switch Looper einen gestoppten Loop sofort ab, und Halten löscht den Loop nur, wenn dieser Druck ihn gestartet hat: Wer einen gestoppten Loop durch Halten löschen will, hört ihn also erst eine Sekunde lang. Mit <strong>Stop&gt;Ply</strong> auf <strong>Release</strong> startet ein gestoppter Loop erst beim Loslassen des Fußschalters.",
     "looper.li1": "<strong>Kurzes Antippen</strong> bei gestopptem Loop spielt ihn beim Loslassen ab: später als im Original, um so lange, wie du den Fußschalter gedrückt hältst.",
     "looper.li2": "<strong>1 s Halten</strong> bei gestopptem Loop löscht ihn, ohne ihn abzuspielen.",
@@ -2164,7 +2292,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Aus dem Upstream-Projekt <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, in diesem Fork unverändert bis auf die Anzeige des Model-Reglers: Captures von <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite, die auf dem eigenen DSP des HX Stomp laufen. Die Einrichtungsseite wandelt deine <code>.nam</code>-Dateien in User IRs um, die der Block liest.",
     "nam-a2-lite.li1": "<strong>Wo:</strong> Amp &gt; NAM, ein Block mit zehn Reglern und einer Klangregelung. Er belegt die Preset-ID 555 von Xenomorph Fuzz Mono (dieses Originalmodell entfällt), daher behält HX Edit NAM-Blöcke, und Presets, die mit einem der beiden Builds erstellt wurden, öffnen sich auch mit dem anderen.",
     "nam-a2-lite.li2": "<strong>Ältere Presets:</strong> Presets, die mit einem früheren NAM-Build gespeichert wurden (Preset-IDs 147 und 148), öffnen in diesem Build kein NAM A2 Lite: Füg den Block in diesen Presets neu hinzu.",
-    "nam-a2-lite.li3": "<strong>Wie viele Blöcke:</strong> Bis zu 3 spielen gleichzeitig, jeder mit eigenem Capture; ein weiterer lässt sein Eingangssignal unverändert durch. Weniger Blöcke lassen mehr Platz für die anderen DSP-Funktionen: 3 Blöcke lassen Platz für das Metronom und das FX-Loop-Gate oder für USB &amp; Send Routing oder Input Sidechain allein, 2 für alle fünf. Mit <code>build.py</code> legt <code>HX_NAM_SLOTS</code> das fest; ohne Angabe ist es die höchste Zahl, die Platz für die eingeschalteten DSP-Funktionen lässt.",
+    "nam-a2-lite.li3": "<strong>Wie viele Blöcke:</strong> Bis zu 3 spielen gleichzeitig, jeder mit eigenem Capture; ein weiterer lässt sein Eingangssignal unverändert durch. Weniger Blöcke lassen mehr Platz für die anderen DSP-Funktionen: 3 Blöcke lassen Platz für das Metronom und das FX-Loop-Gate oder für USB &amp; Send Routing oder Input Sidechain allein, 2 für alle außer <a href=\"#hold-sustain\">Hold Sustain</a>, der nur neben 1 Block oder keinem Platz hat. Mit <code>build.py</code> legt <code>HX_NAM_SLOTS</code> das fest; ohne Angabe ist es die höchste Zahl, die Platz für die eingeschalteten DSP-Funktionen lässt.",
     "nam-a2-lite.li4": "<strong>Captures:</strong> Es sind keine enthalten. Du bringst deine eigenen <code>.nam</code>-Dateien mit, und über ihre Lizenzen entscheiden ihre Urheber.",
     "nam-a2-lite.p2": "Das <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> des Upstream-Projekts enthält die NAM-Änderungen.",
     "nam-a2-lite.li5": "<strong>Model</strong> zeigt auf dem HX Stomp die Slot-Nummer, 4 statt 4.0. Ein Wert zwischen zwei Slots (von einem MIDI-Controller) zeigt den Slot, der spielt.",
@@ -2300,6 +2428,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Un noise gate su ciò che torna dal loop, come quello del blocco Input, così un pedale rumoroso nel loop non richiede più un blocco Noise Gate.",
     "fx-loop-gate.floc": "I blocchi FX Loop e Return",
     "fx-loop-gate.where": "Le manopole Gate, Threshold e Decay del blocco",
+    "hold-sustain.name": "Hold Sustain",
+    "hold-sustain.desc": "Un blocco che tiene il suono appena suonato: accendilo e quel suono continua a risuonare sotto ciò che suoni dopo, come congelato; spegnilo e sfuma.",
+    "hold-sustain.floc": "Browser dei modelli: Pitch/Synth &gt; Mono &gt; Hold Sustain",
+    "hold-sustain.where": "Le manopole Attack, Release, FX Level e Dry Level del blocco",
     "looper.name": "Looper",
     "looper.desc": "Permette di avviare un loop fermo del 1 Switch Looper quando rilasci il suo footswitch invece che quando lo premi (Looper Stop&gt;Ply: Release), così tenerlo premuto cancella il loop senza prima riprodurlo, e fa sì che una doppia pressione rapida fermi il loop ogni volta che la seconda pressione arriva prima che parta l'overdub (Looper DblPress: Release).",
     "looper.floc": "Il footswitch del 1 Switch Looper",
@@ -2412,6 +2544,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Attiva il gate. Su Off, il blocco suona come con il firmware originale.",
     "fx-loop-gate.what2": "Sotto questo livello il segnale di ritorno viene silenziato.",
     "fx-loop-gate.what3": "Quanto velocemente si chiude il gate.",
+    "hold-sustain.p1": "Tiene il suono appena suonato e lo lascia risuonare sotto ciò che suoni dopo (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Aggiungilo dal browser dei modelli, Pitch/Synth &gt; Mono &gt; Hold Sustain, l'ultimo dell'elenco. Accendi il blocco e prende l'ultimo quarto di secondo che hai suonato, un accordo o una nota, e continua a suonarlo come un pad costante che sale gradualmente nel tempo di Attack. Spegnilo e il pad sfuma nel tempo di Release. La luce del suo footswitch mostra se sta tenendo.",
+    "hold-sustain.li1": "<strong>Footswitch:</strong> assegna un footswitch al blocco (Bypass Assign). Latching tiene da una pressione alla successiva, Momentary solo mentre premi. Spegnilo e riaccendilo in fretta per catturare un suono nuovo mentre il vecchio sfuma.",
+    "hold-sustain.li2": "<strong>Il tuo segnale</strong> continua a passare nel blocco. Dry Level ne imposta il volume mentre si sente il suono tenuto: il volume ci arriva man mano che entra il suono tenuto, e torna a 0 dB mentre questo sfuma. A −60 dB, il valore minimo, si sente solo il suono tenuto.",
+    "hold-sustain.li3": "<strong>Il suono tenuto</strong> è fatto di un massimo di 32 sinusoidi costanti: le altezze più forti che il blocco trova in ciò che hai suonato, da circa 60 Hz a 2.75 kHz. Nulla al di sopra viene tenuto.",
+    "hold-sustain.li4": "<strong>I preset</strong> memorizzano il blocco con l'ID preset 382. Un preset salvato con il blocco acceso si apre con il blocco spento e la luce del suo footswitch spenta, così la tua prima pressione cattura un suono. Uno snapshot salvato con il blocco acceso lo accende comunque, e cattura ciò che suona in quel momento. HX Edit ha un proprio elenco di modelli e presumibilmente non conosce il blocco, quindi una modifica in HX Edit che riscrive l'intero preset potrebbe eliminarlo, come è successo con i precedenti ID preset di NAM. L'apertura di un preset del genere in HX Edit o con il firmware originale non è ancora stata testata.",
+    "hold-sustain.li5": "<strong>DSP:</strong> il blocco conta per l'8.0% ai fini del limite DSP, che sia acceso o spento.",
+    "hold-sustain.li6": "<strong>Accanto a NAM A2 Lite:</strong> trova posto in una build con 1 blocco NAM A2 Lite o senza NAM. Con 1, lascia spazio a due a scelta tra il Metronomo, il gate dell'FX Loop, Input Sidechain e USB &amp; Send Routing, o ai soli blocchi MIDI e Phones, ma non all'indicatore di riduzione del guadagno; senza NAM, a tutte le funzioni DSP.",
+    "hold-sustain.li7": "<strong>Un footswitch condiviso:</strong> con Hold Sustain e un altro blocco sullo stesso footswitch, entrambi salvati accesi, il preset si apre con Hold Sustain spento e l'altro acceso, così ogni pressione accende l'uno e spegne l'altro. Salva il preset con quel footswitch spento perché si accendano e si spengano insieme.",
+    "hold-sustain.li8": "<strong>Spostare il blocco</strong> mentre tiene il suono (provato da HX Edit) fa sì che rilasci il suono tenuto, anche se il blocco resta acceso: spegnilo e riaccendilo per catturare un suono nuovo.",
+    "hold-sustain.what1": "Quanto ci mette il suono tenuto a entrare.",
+    "hold-sustain.what2": "Quanto ci mette a sfumare dopo che hai spento il blocco.",
+    "hold-sustain.what3": "Il volume del suono tenuto.",
+    "hold-sustain.what4": "Il volume del tuo segnale mentre si sente il suono tenuto.",
     "looper.p1": "Su un HX Stomp originale, premere il footswitch del 1 Switch Looper con il loop fermo lo riproduce subito, e tenerlo premuto cancella il loop solo se quella pressione lo ha avviato: tenere premuto il footswitch per cancellare un loop fermo lo riproduce quindi per un secondo. Con <strong>Stop&gt;Ply</strong> su <strong>Release</strong>, un loop fermo parte quando rilasci il footswitch.",
     "looper.li1": "<strong>Un tocco</strong> con il loop fermo lo riproduce al rilascio del footswitch: più tardi che in origine, di quanto lo tieni premuto.",
     "looper.li2": "<strong>Tenerlo premuto 1 s</strong> con il loop fermo lo cancella senza riprodurlo.",
@@ -2454,7 +2599,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Dal progetto originale <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, invariato in questo fork salvo per come si legge la manopola Model: catture <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite che girano sul DSP dell'HX Stomp stesso. La pagina di installazione converte i tuoi file <code>.nam</code> in User IR che il blocco legge.",
     "nam-a2-lite.li1": "<strong>Dove:</strong> Amp &gt; NAM, un blocco con dieci manopole e un tone stack. Occupa l'ID preset 555 di Xenomorph Fuzz Mono (quel modello originale è rimosso), quindi HX Edit conserva i blocchi NAM, e i preset creati con l'una o l'altra build si aprono con l'altra.",
     "nam-a2-lite.li2": "<strong>Preset più vecchi:</strong> i preset salvati con una build NAM precedente (ID preset 147 e 148) non aprono NAM A2 Lite in questa: aggiungi di nuovo il blocco in quei preset.",
-    "nam-a2-lite.li3": "<strong>Quanti blocchi:</strong> fino a 3 suonano insieme, ognuno con la propria cattura; uno in più lascia passare il segnale in ingresso così com'è. Meno blocchi lasciano spazio alle altre funzioni DSP: 3 blocchi lasciano spazio al Metronomo e al gate dell'FX Loop, o al solo USB &amp; Send Routing o Input Sidechain; 2 a tutte e cinque. Con <code>build.py</code> lo imposta <code>HX_NAM_SLOTS</code>; se non è impostato, vale il massimo che lascia spazio alle funzioni DSP che hai attivato.",
+    "nam-a2-lite.li3": "<strong>Quanti blocchi:</strong> fino a 3 suonano insieme, ognuno con la propria cattura; uno in più lascia passare il segnale in ingresso così com'è. Meno blocchi lasciano spazio alle altre funzioni DSP: 3 blocchi lasciano spazio al Metronomo e al gate dell'FX Loop, o al solo USB &amp; Send Routing o Input Sidechain; 2 a tutte tranne <a href=\"#hold-sustain\">Hold Sustain</a>, che sta solo accanto a 1 blocco o a nessuno. Con <code>build.py</code> lo imposta <code>HX_NAM_SLOTS</code>; se non è impostato, vale il massimo che lascia spazio alle funzioni DSP che hai attivato.",
     "nam-a2-lite.li4": "<strong>Catture:</strong> non ne è inclusa nessuna. Porti i tuoi file <code>.nam</code>, e le loro licenze dipendono dai rispettivi autori.",
     "nam-a2-lite.p2": "Il <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> del progetto originale riporta le modifiche a NAM.",
     "nam-a2-lite.li5": "<strong>Model</strong> si legge come numero dello slot, 4 anziché 4.0, sull'HX Stomp. Un valore tra due slot (da un controller MIDI) si legge come lo slot che suona.",
@@ -2590,6 +2735,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Input ブロックと同様のノイズゲートを、ループから戻ってくる信号にかけます。ループ内のノイズの多いペダルのために Noise Gate ブロックを使う必要がなくなります。",
     "fx-loop-gate.floc": "FX Loop ブロックと Return ブロック",
     "fx-loop-gate.where": "ブロックの Gate、Threshold、Decay ノブ",
+    "hold-sustain.name": "Hold Sustain",
+    "hold-sustain.desc": "直前に弾いた音を保持するブロックです。オンにすると、その音が次に弾く音の下で凍ったように鳴り続け、オフにすると徐々に消えます。",
+    "hold-sustain.floc": "モデルブラウザ：Pitch/Synth &gt; Mono &gt; Hold Sustain",
+    "hold-sustain.where": "ブロックの Attack、Release、FX Level、Dry Level ノブ",
     "looper.name": "ルーパー",
     "looper.desc": "Looper Stop&gt;Ply を Release にすると、停止中の 1 Switch Looper のループはフットスイッチを押したときではなく離したときに再生されます。そのため、長押しでループを先に再生せずに消去できます。また Looper DblPress を Release にすると、2 回目をオーバーダブが始まる前に押せば、すばやい 2 回押しで必ずループが止まります。",
     "looper.floc": "1 Switch Looper のフットスイッチ",
@@ -2702,6 +2851,19 @@ var LANGS = {
     "fx-loop-gate.what1": "ゲートをオンにします。Off では純正ファームウェアと同じ音になります。",
     "fx-loop-gate.what2": "このレベルを下回ると、戻ってきた信号がミュートされます。",
     "fx-loop-gate.what3": "ゲートが閉じる速さ。",
+    "hold-sustain.p1": "直前に弾いた音を保持し、次に弾く音の下で鳴らし続けます（<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>）。モデルブラウザの Pitch/Synth &gt; Mono &gt; Hold Sustain から追加します。リストのいちばん最後にあります。ブロックをオンにすると、直前の 4 分の 1 秒間に弾いた音（コードでも単音でも）を取り込み、揺れのないパッドとして鳴らし続けます。パッドは Attack の時間でフェードインします。オフにすると、パッドは Release の時間でフェードアウトします。フットスイッチのライトで、音を保持しているかどうかが分かります。",
+    "hold-sustain.li1": "<strong>フットスイッチ：</strong>ブロックにフットスイッチを割り当ててください（Bypass Assign）。Latching では押してから次に押すまで、Momentary では押している間だけ保持します。すばやくオフにしてオンに戻すと、前の音がフェードアウトしている間に新しい音をつかみます。",
+    "hold-sustain.li2": "<strong>自分の信号</strong>はそのままブロックを通ります。Dry Level は、保持した音が鳴っている間の自分の信号の音量を決めます。保持した音が入ってくるにつれてその音量へ移り、保持した音が消えていくにつれて 0 dB に戻ります。下限の −60 dB では、保持した音だけが鳴ります。",
+    "hold-sustain.li3": "<strong>保持した音</strong>は、最大 32 個の揺れのないサイン波です。弾いた音の中からブロックが見つけた、約 60 Hz〜2.75 kHz の範囲で最も強いピッチです。それより高い音は保持しません。",
+    "hold-sustain.li4": "<strong>プリセット</strong>にはブロックがプリセット ID 382 として保存されます。ブロックをオンにして保存したプリセットは、ブロックがオフでフットスイッチも消灯した状態で開くので、最初に押したときに音をつかみます。一方、ブロックをオンにして保存したスナップショットでは、ブロックはオンになり、その時点で鳴っている音をつかみます。HX Edit は独自のモデル一覧を持っていて、このブロックを認識しないと考えられます。そのため、HX Edit でプリセット全体を書き戻す編集をすると、以前の NAM のプリセット ID のときと同じように、ブロックが消えることがあります。そのようなプリセットを HX Edit や純正ファームウェアで開いた場合の動作は、まだテストしていません。",
+    "hold-sustain.li5": "<strong>DSP：</strong>ブロックは、オン・オフにかかわらず DSP を 8.0% 使います。",
+    "hold-sustain.li6": "<strong>NAM A2 Lite との併用：</strong>NAM A2 Lite ブロックが 1 つのビルドか、NAM A2 Lite のないビルドに入ります。1 つの場合は、メトロノーム、FX Loop ゲート、Input Sidechain、USB &amp; Send Routing のうち任意の 2 つ、または MIDI ブロックと Phones ブロックだけを一緒に入れられますが、ゲインリダクション・メーターは入りません。NAM A2 Lite がなければ、すべての DSP 機能が入ります。",
+    "hold-sustain.li7": "<strong>フットスイッチの共有：</strong>Hold Sustain と別のブロックを 1 つのフットスイッチに割り当て、両方オンで保存すると、プリセットは Hold Sustain がオフ、もう一方がオンの状態で開きます。そのため、押すたびに 2 つのオン・オフが入れ替わります。2 つを揃えて切り替えるには、そのフットスイッチをオフにしてプリセットを保存してください。",
+    "hold-sustain.li8": "保持中に<strong>ブロックを移動する</strong>と（HX Edit から試しました）、ブロックはオンのままですが、保持した音を手放します。新しい音をつかむには、オフにしてからオンに戻してください。",
+    "hold-sustain.what1": "保持した音が入ってくるまでの時間。",
+    "hold-sustain.what2": "ブロックをオフにしてから、フェードアウトし終わるまでの時間。",
+    "hold-sustain.what3": "保持した音の音量。",
+    "hold-sustain.what4": "保持した音が鳴っている間の、自分の信号の音量。",
     "looper.p1": "純正の HX Stomp では、ループが止まっているときに 1 Switch Looper のフットスイッチを押すとすぐに再生されます。長押しでループが消去されるのは、そのフットスイッチを押したことで再生が始まったときだけです。そのため、停止中のループを長押しで消去しようとすると、1 秒ほど再生されてから消えます。<strong>Stop&gt;Ply</strong> を <strong>Release</strong>にすると、停止中のループはフットスイッチを離したときに再生されます。",
     "looper.li1": "<strong>タップする</strong>と、停止中のループはフットスイッチを離したときに再生されます。純正より、押していた時間だけ遅れて始まります。",
     "looper.li2": "<strong>1 秒長押しする</strong>と、停止中のループは再生されずに消去されます。",
@@ -2744,7 +2906,7 @@ var LANGS = {
     "nam-a2-lite.p1": "アップストリームの <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a> から取り込んだもので、このフォークでは Model ノブの表示以外は変更していません。<a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> の A2 Lite キャプチャーを HX Stomp 本体の DSP で動かします。セットアップページで <code>.nam</code> ファイルを、ブロックが読み込む User IR に変換します。",
     "nam-a2-lite.li1": "<strong>場所：</strong>Amp &gt; NAM。10 個のノブとトーンスタックを持つブロックです。Xenomorph Fuzz Mono のプリセット ID 555 を使っている（この純正モデルは削除されます）ため、HX Edit でも NAM ブロックは残り、どちらのビルドで作ったプリセットももう一方で開けます。",
     "nam-a2-lite.li2": "<strong>古いプリセット：</strong>以前の NAM ビルド（プリセット ID 147 と 148）で保存したプリセットは、このビルドでは NAM A2 Lite として開きません。それらのプリセットではブロックを追加し直してください。",
-    "nam-a2-lite.li3": "<strong>ブロック数：</strong>最大 3 つを同時に鳴らせ、それぞれ別のキャプチャーを使えます。それ以上のブロックは入力をそのまま通します。ブロックを少なくするほど、ほかの DSP 機能に余裕ができます。3 ブロックならメトロノームと FX Loop ゲート、または USB &amp; Send Routing か Input Sidechain のどちらか 1 つだけが入り、2 ブロックなら 5 つすべてが入ります。<code>build.py</code> では <code>HX_NAM_SLOTS</code> で設定します。未設定の場合は、オンにした DSP 機能が収まる範囲での最大数になります。",
+    "nam-a2-lite.li3": "<strong>ブロック数：</strong>最大 3 つを同時に鳴らせ、それぞれ別のキャプチャーを使えます。それ以上のブロックは入力をそのまま通します。ブロックを少なくするほど、ほかの DSP 機能に余裕ができます。3 ブロックならメトロノームと FX Loop ゲート、または USB &amp; Send Routing か Input Sidechain のどちらか 1 つだけが入り、2 ブロックなら <a href=\"#hold-sustain\">Hold Sustain</a> 以外のすべてが入ります。Hold Sustain が入るのは、1 ブロックか NAM なしのときだけです。<code>build.py</code> では <code>HX_NAM_SLOTS</code> で設定します。未設定の場合は、オンにした DSP 機能が収まる範囲での最大数になります。",
     "nam-a2-lite.li4": "<strong>キャプチャー：</strong>同梱していません。ご自身の <code>.nam</code> ファイルを用意してください。ライセンスは各作者の定めに従います。",
     "nam-a2-lite.p2": "NAM の変更点はアップストリームの <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> にあります。",
     "nam-a2-lite.li5": "HX Stomp では <strong>Model</strong> がスロット番号として、4.0 ではなく 4 と表示されます。（MIDI コントローラーからの）スロット間の値は、実際に鳴るスロットとして表示されます。",
@@ -2880,6 +3042,10 @@ var LANGS = {
     "fx-loop-gate.desc": "为从效果回路返回的信号加上噪声门，与 Input 模块的噪声门相同，这样回路里有噪声较大的单块时，也不必再占用一个 Noise Gate 模块。",
     "fx-loop-gate.floc": "FX Loop 和 Return 模块",
     "fx-loop-gate.where": "模块的 Gate、Threshold 和 Decay 旋钮",
+    "hold-sustain.name": "Hold Sustain",
+    "hold-sustain.desc": "保持你刚弹的声音的模块：打开后，这个声音会像被冻结一样，叠在你接下来弹奏的声音下面持续发声；关闭后逐渐消失。",
+    "hold-sustain.floc": "模型浏览器：Pitch/Synth &gt; Mono &gt; Hold Sustain",
+    "hold-sustain.where": "模块的 Attack、Release、FX Level 和 Dry Level 旋钮",
     "looper.name": "循环器",
     "looper.desc": "将 Looper Stop&gt;Ply 设为 Release 后，停止的 1 Switch Looper 循环会在松开脚踏开关时开始播放，而不是在踩下时，这样按住脚踏开关即可清除循环，不会先播放一遍；将 Looper DblPress 设为 Release 后，只要第二次踩下发生在叠录开始之前，快速双踩就一定会停止循环。",
     "looper.floc": "1 Switch Looper 的脚踏开关",
@@ -2992,6 +3158,19 @@ var LANGS = {
     "fx-loop-gate.what1": "开启噪声门。设为 Off 时，模块的声音与原厂固件相同。",
     "fx-loop-gate.what2": "返回信号低于此电平时会被静音。",
     "fx-loop-gate.what3": "噪声门关闭的速度。",
+    "hold-sustain.p1": "保持你刚弹的声音，让它叠在你接下来弹奏的声音下面持续发声（<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>）。从模型浏览器的 Pitch/Synth &gt; Mono &gt; Hold Sustain 添加，它位于列表最后。打开模块后，它会取你刚弹的最后四分之一秒（和弦或单音均可），作为稳定的铺底音持续播放，并在 Attack 时间内淡入。关闭后，铺底音在 Release 时间内淡出。脚踏开关的灯显示它是否正在保持声音。",
+    "hold-sustain.li1": "<strong>脚踏开关：</strong>为模块分配一个脚踏开关（Bypass Assign）。Latching 从一次按下保持到下一次按下，Momentary 只在按住时保持。快速关闭再打开，可以在旧声音淡出的同时捕捉新的声音。",
+    "hold-sustain.li2": "<strong>你自己的信号</strong>会继续通过模块。Dry Level 决定保持的声音发声时你的信号的音量：随着保持的声音进入，音量逐渐变到该值；随着它淡出，再回到 0 dB。设为最低值 −60 dB 时，只有保持的声音发声。",
+    "hold-sustain.li3": "<strong>保持的声音</strong>最多由 32 个稳定的正弦波组成：它们是模块在你弹奏的内容中找到的最强的音高，范围约 60 Hz 到 2.75 kHz。高于此范围的部分不会被保持。",
+    "hold-sustain.li4": "<strong>预设</strong>将该模块存为预设 ID 382。模块开启时保存的预设，打开时模块为关闭状态，脚踏开关的灯也不亮，因此第一次按下时会捕捉声音。模块开启时保存的快照仍会打开它，并捕捉那一刻正在发出的声音。HX Edit 有自己的模型列表，预计无法识别该模块，因此在 HX Edit 中进行会写回整个预设的编辑时，可能会丢掉该模块，就像以前 NAM 使用早期预设 ID 时那样。在 HX Edit 或原厂固件中打开这样的预设，尚未经过测试。",
+    "hold-sustain.li5": "<strong>DSP：</strong>无论模块开或关，都会占用 8.0% 的 DSP。",
+    "hold-sustain.li6": "<strong>与 NAM A2 Lite 并存：</strong>它可以放进含 1 个 NAM A2 Lite 模块或不含 NAM A2 Lite 的版本。有 1 个时，还能放下节拍器、FX Loop 噪声门、Input Sidechain 和 USB &amp; Send Routing 中的任意两项，或者只放 MIDI 模块和 Phones 模块，但放不下增益衰减表；没有 NAM A2 Lite 时，所有 DSP 功能都能放下。",
+    "hold-sustain.li7": "<strong>共用脚踏开关：</strong>如果 Hold Sustain 和另一个模块共用一个脚踏开关，并且保存时两者都开启，预设打开时会是 Hold Sustain 关闭、另一个开启，于是每按一次两者就会互换开关状态。要让它们保持同步，请在该脚踏开关关闭时保存预设。",
+    "hold-sustain.li8": "在模块保持声音时<strong>移动模块</strong>（用 HX Edit 试过），模块会放开保持的声音，但仍然是开启的：要捕捉新的声音，请关闭后再打开。",
+    "hold-sustain.what1": "保持的声音进入所需的时间。",
+    "hold-sustain.what2": "关闭模块后，声音淡出所需的时间。",
+    "hold-sustain.what3": "保持的声音的音量。",
+    "hold-sustain.what4": "保持的声音发声时，你的信号的音量。",
     "looper.p1": "在原厂 HX Stomp 上，循环停止时踩下 1 Switch Looper 的脚踏开关会立即播放，而按住只有在这次踩下启动了播放时才会清除循环，所以按住脚踏开关来清除停止的循环会先播放一秒。把 <strong>Stop&gt;Ply</strong> 设为 <strong>Release</strong>后，停止的循环会在松开脚踏开关时开始播放。",
     "looper.li1": "<strong>轻踩一下</strong>停止的循环，会在松开脚踏开关时播放，比原厂晚，晚的时间就是踩住的时间。",
     "looper.li2": "<strong>按住 1 s</strong> 停止的循环，会将其清除而不播放。",
@@ -3034,7 +3213,7 @@ var LANGS = {
     "nam-a2-lite.p1": "来自上游项目 <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>，本分支除 Model 旋钮的显示方式外未作改动：在 HX Stomp 自身 DSP 上运行的 <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite 采样。安装页面会把你的 <code>.nam</code> 文件转换为模块读取的 User IR。",
     "nam-a2-lite.li1": "<strong>位置：</strong>Amp &gt; NAM，一个带十个旋钮和音色堆栈的模块。它占用 Xenomorph Fuzz Mono 的预设 ID 555（该原厂模型已被移除），因此 HX Edit 会保留 NAM 模块，用任一版本制作的预设都能在另一版本中打开。",
     "nam-a2-lite.li2": "<strong>旧预设：</strong>用早期 NAM 版本保存的预设（预设 ID 147 和 148）在本版本中不会打开为 NAM A2 Lite：请在这些预设中重新添加该模块。",
-    "nam-a2-lite.li3": "<strong>模块数量：</strong>最多 3 个同时发声，各用自己的采样；再多出的模块会让输入直接通过。模块越少，留给其他 DSP 功能的空间越多：3 个模块时还能放下节拍器和 FX Loop 噪声门，或者只放 USB &amp; Send Routing 或 Input Sidechain 其中一项；2 个时五项都能放下。使用 <code>build.py</code> 时由 <code>HX_NAM_SLOTS</code> 设置；未设置时，取能为你开启的 DSP 功能留出空间的最大值。",
+    "nam-a2-lite.li3": "<strong>模块数量：</strong>最多 3 个同时发声，各用自己的采样；再多出的模块会让输入直接通过。模块越少，留给其他 DSP 功能的空间越多：3 个模块时还能放下节拍器和 FX Loop 噪声门，或者只放 USB &amp; Send Routing 或 Input Sidechain 其中一项；2 个时除 <a href=\"#hold-sustain\">Hold Sustain</a> 外都能放下，Hold Sustain 只能在 1 个模块或不用 NAM 时放下。使用 <code>build.py</code> 时由 <code>HX_NAM_SLOTS</code> 设置；未设置时，取能为你开启的 DSP 功能留出空间的最大值。",
     "nam-a2-lite.li4": "<strong>采样：</strong>不附带任何采样。请自备 <code>.nam</code> 文件，其许可由各自的作者决定。",
     "nam-a2-lite.p2": "上游的 <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> 记录了 NAM 的改动。",
     "nam-a2-lite.li5": "<strong>Model</strong> 在 HX Stomp 上显示为槽位编号，是 4 而不是 4.0。介于两个槽位之间的值（来自 MIDI 控制器）显示为实际播放的槽位。",
@@ -3170,6 +3349,10 @@ var LANGS = {
     "fx-loop-gate.desc": "루프에서 돌아오는 신호에 거는 노이즈 게이트입니다. Input 블록의 게이트와 같아서, 루프에 노이즈가 많은 페달이 있어도 Noise Gate 블록을 따로 쓸 필요가 없습니다.",
     "fx-loop-gate.floc": "FX Loop와 Return 블록",
     "fx-loop-gate.where": "블록의 Gate, Threshold, Decay 노브",
+    "hold-sustain.name": "Hold Sustain",
+    "hold-sustain.desc": "방금 연주한 소리를 잡아 두는 블록입니다. 켜면 그 소리가 얼어붙은 듯 이어서 연주하는 소리 아래에서 계속 울리고, 끄면 서서히 사라집니다.",
+    "hold-sustain.floc": "모델 브라우저: Pitch/Synth &gt; Mono &gt; Hold Sustain",
+    "hold-sustain.where": "블록의 Attack, Release, FX Level, Dry Level 노브",
     "looper.name": "루퍼",
     "looper.desc": "Looper Stop&gt;Ply를 Release로 하면 정지된 1 Switch Looper 루프를 풋스위치를 누를 때가 아니라 뗄 때 재생하므로, 길게 누르면 루프를 먼저 재생하지 않고 지울 수 있습니다. 또 Looper DblPress를 Release로 하면 두 번째 누르기가 오버더빙이 시작되기 전이기만 하면 빠르게 두 번 눌렀을 때 항상 루프가 정지합니다.",
     "looper.floc": "1 Switch Looper의 풋스위치",
@@ -3282,6 +3465,19 @@ var LANGS = {
     "fx-loop-gate.what1": "게이트를 켭니다. Off이면 블록은 순정 펌웨어와 똑같은 소리를 냅니다.",
     "fx-loop-gate.what2": "이 레벨 아래로 떨어진 리턴 신호는 음소거됩니다.",
     "fx-loop-gate.what3": "게이트가 닫히는 속도.",
+    "hold-sustain.p1": "방금 연주한 소리를 잡아 두고, 이어서 연주하는 소리 아래에서 계속 울리게 합니다(<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). 모델 브라우저의 Pitch/Synth &gt; Mono &gt; Hold Sustain에서 추가하세요. 목록의 맨 마지막에 있습니다. 블록을 켜면 마지막으로 연주한 4분의 1초(코드든 단음이든)를 가져와 일정한 패드로 계속 재생하며, 패드는 Attack 시간에 걸쳐 서서히 커집니다. 끄면 패드가 Release 시간에 걸쳐 서서히 사라집니다. 풋스위치 불로 소리를 잡아 두고 있는지 알 수 있습니다.",
+    "hold-sustain.li1": "<strong>풋스위치:</strong> 블록에 풋스위치를 할당하세요(Bypass Assign). Latching은 한 번 누른 뒤 다음에 누를 때까지, Momentary는 누르고 있는 동안만 잡아 둡니다. 빠르게 껐다 켜면 이전 소리가 서서히 사라지는 동안 새 소리를 잡습니다.",
+    "hold-sustain.li2": "<strong>내 신호</strong>는 블록을 그대로 통과합니다. Dry Level은 잡아 둔 소리가 울리는 동안 내 신호의 크기를 정합니다. 잡아 둔 소리가 들어오면서 그 레벨로 옮겨 가고, 소리가 사라지면서 0 dB로 돌아옵니다. 최솟값인 −60 dB이면 잡아 둔 소리만 울립니다.",
+    "hold-sustain.li3": "<strong>잡아 둔 소리</strong>는 최대 32개의 일정한 사인파입니다. 연주한 소리에서 블록이 찾은 가장 강한 음높이들로, 약 60 Hz ~ 2.75 kHz 범위입니다. 그보다 높은 소리는 잡아 두지 않습니다.",
+    "hold-sustain.li4": "<strong>프리셋</strong>에는 이 블록이 프리셋 ID 382로 저장됩니다. 블록을 켠 채 저장한 프리셋은 블록이 꺼지고 풋스위치 불도 꺼진 상태로 열리므로, 처음 누를 때 소리를 잡습니다. 반면 블록을 켠 채 저장한 스냅샷은 블록을 켜고, 그 순간 울리고 있는 소리를 잡습니다. HX Edit는 자체 모델 목록을 갖고 있어 이 블록을 알지 못할 것으로 보입니다. 그래서 HX Edit에서 프리셋 전체를 다시 쓰는 편집을 하면, 이전 NAM 프리셋 ID 때처럼 이 블록이 사라질 수 있습니다. 그런 프리셋을 HX Edit나 순정 펌웨어에서 여는 것은 아직 테스트하지 않았습니다.",
+    "hold-sustain.li5": "<strong>DSP:</strong> 이 블록은 켜든 끄든 DSP를 8.0% 씁니다.",
+    "hold-sustain.li6": "<strong>NAM A2 Lite와 함께:</strong> NAM A2 Lite 블록이 1개이거나 없는 빌드에 들어갑니다. 1개일 때는 메트로놈, FX Loop 게이트, Input Sidechain, USB &amp; Send Routing 중 아무거나 두 가지, 또는 MIDI 블록과 Phones 블록만 함께 넣을 수 있으며, 게인 리덕션 미터는 넣을 수 없습니다. NAM A2 Lite가 없으면 모든 DSP 기능을 넣을 수 있습니다.",
+    "hold-sustain.li7": "<strong>풋스위치 공유:</strong> Hold Sustain과 다른 블록을 한 풋스위치에 두고 둘 다 켠 채 저장하면, 프리셋은 Hold Sustain이 꺼지고 다른 블록은 켜진 상태로 열립니다. 그래서 누를 때마다 둘이 서로 엇갈려 켜지고 꺼집니다. 둘을 함께 켜고 끄려면 그 풋스위치를 끈 상태로 프리셋을 저장하세요.",
+    "hold-sustain.li8": "소리를 잡아 두고 있을 때 <strong>블록을 옮기면</strong>(HX Edit에서 해 봤습니다) 블록은 켜진 채로 있지만 잡아 둔 소리를 놓습니다. 새 소리를 잡으려면 껐다가 다시 켜세요.",
+    "hold-sustain.what1": "잡아 둔 소리가 들어오는 데 걸리는 시간.",
+    "hold-sustain.what2": "블록을 끈 뒤 서서히 사라지는 데 걸리는 시간.",
+    "hold-sustain.what3": "잡아 둔 소리의 음량.",
+    "hold-sustain.what4": "잡아 둔 소리가 울리는 동안 내 신호의 음량.",
     "looper.p1": "순정 HX Stomp에서는 루프가 정지된 상태에서 1 Switch Looper의 풋스위치를 누르면 바로 재생되고, 길게 누르면 그 누르기로 재생이 시작된 경우에만 루프가 지워집니다. 그래서 정지된 루프를 풋스위치를 길게 눌러 지우려 하면 1초 동안 재생된 뒤에 지워집니다. <strong>Stop&gt;Ply</strong>를 <strong>Release</strong>로 하면 정지된 루프는 풋스위치를 뗄 때 재생됩니다.",
     "looper.li1": "<strong>짧게 탭하면</strong> 정지된 루프가 풋스위치를 뗄 때 재생됩니다. 순정보다 누르고 있던 시간만큼 늦게 시작합니다.",
     "looper.li2": "<strong>1 s 길게 누르면</strong> 정지된 루프를 재생하지 않고 지웁니다.",
@@ -3324,7 +3520,7 @@ var LANGS = {
     "nam-a2-lite.p1": "업스트림 <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>에서 가져왔으며, 이 포크에서는 Model 노브 표시 방식 말고는 바꾸지 않았습니다. <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite 캡처를 HX Stomp 자체 DSP에서 실행합니다. 설치 페이지가 <code>.nam</code> 파일을 블록이 읽는 User IR로 변환합니다.",
     "nam-a2-lite.li1": "<strong>위치:</strong> Amp &gt; NAM. 노브 10개와 톤 스택이 있는 블록입니다. Xenomorph Fuzz Mono의 프리셋 ID 555를 사용하므로(이 순정 모델은 제거됨) HX Edit에서도 NAM 블록이 유지되고, 어느 한쪽 빌드로 만든 프리셋을 다른 쪽에서도 열 수 있습니다.",
     "nam-a2-lite.li2": "<strong>이전 프리셋:</strong> 이전 NAM 빌드(프리셋 ID 147, 148)로 저장한 프리셋은 이 빌드에서 NAM A2 Lite를 열지 못합니다. 그런 프리셋에서는 블록을 다시 추가하세요.",
-    "nam-a2-lite.li3": "<strong>블록 수:</strong> 최대 3개가 각각 자기 캡처로 동시에 재생되며, 그보다 많은 블록은 입력을 그대로 통과시킵니다. 블록이 적을수록 다른 DSP 기능을 넣을 자리가 생깁니다. 3개면 메트로놈과 FX Loop 게이트를, 또는 USB &amp; Send Routing이나 Input Sidechain 중 하나만, 2개면 다섯 가지 모두를 넣을 수 있습니다. <code>build.py</code>에서는 <code>HX_NAM_SLOTS</code>로 정하며, 지정하지 않으면 켠 DSP 기능이 들어갈 자리를 남기는 최대값이 됩니다.",
+    "nam-a2-lite.li3": "<strong>블록 수:</strong> 최대 3개가 각각 자기 캡처로 동시에 재생되며, 그보다 많은 블록은 입력을 그대로 통과시킵니다. 블록이 적을수록 다른 DSP 기능을 넣을 자리가 생깁니다. 3개면 메트로놈과 FX Loop 게이트를, 또는 USB &amp; Send Routing이나 Input Sidechain 중 하나만, 2개면 <a href=\"#hold-sustain\">Hold Sustain</a>을 뺀 모두를 넣을 수 있습니다. Hold Sustain은 블록이 1개이거나 없을 때만 들어갑니다. <code>build.py</code>에서는 <code>HX_NAM_SLOTS</code>로 정하며, 지정하지 않으면 켠 DSP 기능이 들어갈 자리를 남기는 최대값이 됩니다.",
     "nam-a2-lite.li4": "<strong>캡처:</strong> 포함된 캡처는 없습니다. <code>.nam</code> 파일은 직접 준비해야 하며, 라이선스는 각 제작자에게 달려 있습니다.",
     "nam-a2-lite.p2": "NAM 관련 변경 사항은 업스트림의 <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a>에 있습니다.",
     "nam-a2-lite.li5": "<strong>Model</strong>은 HX Stomp에서 4.0이 아니라 4처럼 슬롯 번호로 표시됩니다. 슬롯 사이의 값(MIDI 컨트롤러에서 보낸 값)은 실제로 재생되는 슬롯으로 표시됩니다.",
@@ -3460,6 +3656,10 @@ var LANGS = {
     "fx-loop-gate.desc": "Нойз-гейт на сигнале, возвращающемся из петли, как у блока Input, так что шумной педали в петле больше не нужен отдельный блок Noise Gate.",
     "fx-loop-gate.floc": "Блоки FX Loop и Return",
     "fx-loop-gate.where": "Ручки Gate, Threshold и Decay блока",
+    "hold-sustain.name": "Hold Sustain",
+    "hold-sustain.desc": "Блок, который удерживает только что сыгранный звук: включите его, и этот звук продолжает звучать под тем, что вы играете дальше, будто застыл; выключите — и он затихает.",
+    "hold-sustain.floc": "Браузер моделей: Pitch/Synth &gt; Mono &gt; Hold Sustain",
+    "hold-sustain.where": "Ручки Attack, Release, FX Level и Dry Level блока",
     "looper.name": "Лупер",
     "looper.desc": "Позволяет запускать остановленную петлю 1 Switch Looper, когда вы отпускаете его футсвич, а не когда нажимаете (Looper Stop&gt;Ply: Release), поэтому удержание футсвича стирает петлю, не проигрывая её сначала, а быстрое двойное нажатие всегда останавливает петлю, если второе нажатие приходит до начала овердаба (Looper DblPress: Release).",
     "looper.floc": "Футсвич 1 Switch Looper",
@@ -3572,6 +3772,19 @@ var LANGS = {
     "fx-loop-gate.what1": "Включает гейт. При Off блок звучит как на стоковой прошивке.",
     "fx-loop-gate.what2": "Ниже этого уровня возвращённый сигнал глушится.",
     "fx-loop-gate.what3": "Как быстро закрывается гейт.",
+    "hold-sustain.p1": "Удерживает только что сыгранный звук и даёт ему звучать под тем, что вы играете дальше (<a href=\"https://github.com/wisemandenny/hxtra/issues/180\">#180</a>). Добавьте его из браузера моделей, Pitch/Synth &gt; Mono &gt; Hold Sustain, в самом конце списка. Включите блок, и он берёт последнюю четверть секунды, которую вы сыграли, — аккорд или ноту — и играет её дальше как ровный пэд, который нарастает за время Attack. Выключите его, и пэд затихает за время Release. Свет его футсвича показывает, держит ли блок звук.",
+    "hold-sustain.li1": "<strong>Футсвич:</strong> назначьте блоку футсвич (Bypass Assign). Latching держит от одного нажатия до следующего, Momentary — только пока вы нажимаете. Быстро выключите и снова включите блок, чтобы захватить новый звук, пока старый затихает.",
+    "hold-sustain.li2": "<strong>Ваш собственный сигнал</strong> по-прежнему проходит через блок. Dry Level задаёт его громкость, пока слышен удерживаемый звук: громкость переходит к этому уровню по мере того, как нарастает удерживаемый звук, и возвращается к 0 dB, когда он затихает. На минимальном значении, −60 dB, слышен только удерживаемый звук.",
+    "hold-sustain.li3": "<strong>Удерживаемый звук</strong> — это до 32 ровных синусоид: самые сильные частоты, которые блок находит в том, что вы сыграли, примерно от 60 Hz до 2.75 kHz. Всё, что выше, не удерживается.",
+    "hold-sustain.li4": "<strong>Пресеты</strong> хранят блок под ID пресета 382. Пресет, сохранённый с включённым блоком, открывается с выключенным блоком и погасшим футсвичем, так что ваше первое нажатие захватывает звук. Снапшот, сохранённый с включённым блоком, всё равно его включает и захватывает то, что звучит в этот момент. У HX Edit свой список моделей, и этот блок он, скорее всего, не знает, поэтому правка в HX Edit, которая записывает весь пресет обратно, может его удалить, как это было с прежними ID пресетов NAM. Открытие такого пресета в HX Edit или на стоковой прошивке пока не проверено.",
+    "hold-sustain.li5": "<strong>DSP:</strong> блок засчитывается в лимит DSP как 8.0%, включён он или нет.",
+    "hold-sustain.li6": "<strong>Рядом с NAM A2 Lite:</strong> блок помещается в сборку с 1 блоком NAM A2 Lite или без NAM. С 1 блоком NAM остаётся место для любых двух из четырёх функций — метронома, гейта FX Loop, Input Sidechain и USB &amp; Send Routing — или только для блоков MIDI и Phones, но не для индикатора компрессии; без NAM — для всех функций DSP.",
+    "hold-sustain.li7": "<strong>Общий футсвич:</strong> если Hold Sustain и другой блок назначены на один футсвич и оба сохранены включёнными, пресет открывается с выключенным Hold Sustain и включённым другим блоком, так что каждое нажатие включает один и выключает другой. Сохраните пресет с выключенным футсвичем, чтобы они переключались вместе.",
+    "hold-sustain.li8": "<strong>Если переместить блок</strong>, пока он держит звук (проверено через HX Edit), он отпускает удерживаемый звук, хотя сам остаётся включённым: выключите его и снова включите, чтобы захватить новый.",
+    "hold-sustain.what1": "За какое время нарастает удерживаемый звук.",
+    "hold-sustain.what2": "За какое время он затихает после того, как вы выключили блок.",
+    "hold-sustain.what3": "Громкость удерживаемого звука.",
+    "hold-sustain.what4": "Громкость вашего сигнала, пока слышен удерживаемый звук.",
     "looper.p1": "На стоковом HX Stomp нажатие футсвича 1 Switch Looper при остановленной петле сразу запускает её, а удержание стирает петлю, только если её запустило это нажатие, поэтому при попытке стереть остановленную петлю удержанием футсвича она сначала секунду играет. Если <strong>Stop&gt;Ply</strong> стоит на <strong>Release</strong>, остановленная петля запускается, когда футсвич отпущен.",
     "looper.li1": "<strong>Короткое нажатие</strong> при остановленной петле запускает её, когда вы отпускаете футсвич: позже, чем на стоке, на то время, пока футсвич нажат.",
     "looper.li2": "<strong>Удержание 1 s</strong> при остановленной петле стирает её, не проигрывая.",
@@ -3614,7 +3827,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Из исходного проекта <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, в этом форке без изменений, кроме того, как отображается ручка Model: захваты <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite, работающие на собственном DSP HX Stomp. Страница установки конвертирует ваши файлы <code>.nam</code> в User IR, которые читает блок.",
     "nam-a2-lite.li1": "<strong>Где:</strong> Amp &gt; NAM, блок с десятью ручками и темброблоком. Он занимает ID пресета 555 модели Xenomorph Fuzz Mono (эта стоковая модель удалена), поэтому HX Edit сохраняет блоки NAM, а пресеты, сделанные в одной из двух сборок, открываются и в другой.",
     "nam-a2-lite.li2": "<strong>Старые пресеты:</strong> в пресетах, сохранённых с более ранней сборкой NAM (ID пресетов 147 и 148), эта сборка не открывает NAM A2 Lite: добавьте блок в эти пресеты заново.",
-    "nam-a2-lite.li3": "<strong>Сколько блоков:</strong> до 3 одновременно, у каждого свой захват; следующий просто пропускает входной сигнал. Чем меньше блоков, тем больше места остаётся для остальных функций DSP: 3 блока оставляют место для метронома и гейта FX Loop или только для USB &amp; Send Routing либо Input Sidechain, 2 — для всех пяти. В <code>build.py</code> это задаёт <code>HX_NAM_SLOTS</code>; если не задано, берётся наибольшее число, при котором помещаются включённые функции DSP.",
+    "nam-a2-lite.li3": "<strong>Сколько блоков:</strong> до 3 одновременно, у каждого свой захват; следующий просто пропускает входной сигнал. Чем меньше блоков, тем больше места остаётся для остальных функций DSP: 3 блока оставляют место для метронома и гейта FX Loop или только для USB &amp; Send Routing либо Input Sidechain, 2 — для всех, кроме <a href=\"#hold-sustain\">Hold Sustain</a>, который помещается только рядом с 1 блоком или без NAM. В <code>build.py</code> это задаёт <code>HX_NAM_SLOTS</code>; если не задано, берётся наибольшее число, при котором помещаются включённые функции DSP.",
     "nam-a2-lite.li4": "<strong>Захваты:</strong> в комплект не входят. Вы используете свои файлы <code>.nam</code>, а их лицензии определяют их авторы.",
     "nam-a2-lite.p2": "Изменения NAM описаны в <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> исходного проекта.",
     "nam-a2-lite.li5": "<strong>Model</strong> на HX Stomp отображается как номер слота: 4, а не 4.0. Значение между слотами (с MIDI-контроллера) отображается как слот, который звучит.",

@@ -57,6 +57,7 @@ var SOURCES = [
   "tools/effects.py",
   "tools/patch_menu.py",
   "tools/patch_click.py",
+  "tools/patch_hold_sustain.py",
   "tools/patch_midi.py",
   "tools/patch_phones.py",
   "tools/patch_gate.py",
@@ -79,6 +80,7 @@ var SOURCES = [
   "tools/features/fx_gate.py",
   "tools/features/gate_sidechain.py",
   "tools/features/gr.py",
+  "tools/features/hold_sustain.py",
   "tools/features/label_color.py",
   "tools/features/long_press.py",
   "tools/features/looper.py",
@@ -111,6 +113,7 @@ var SOURCES = [
   "src/m4/exp_display.s",
   "src/m4/footswitch_view.s",
   "src/m4/gr_meter.s",
+  "src/m4/hold_sustain.s",
   "src/m4/label_color.s",
   "src/m4/long_press.s",
   "src/m4/looper.s",
@@ -130,6 +133,7 @@ var SOURCES = [
   "src/m4/usb_monitor.s",
   "src/m4/virtual_settings.s",
   "src/sharc/click.asm",
+  "src/sharc/hold_sustain.asm",
   "src/sharc/midi_thru.asm",
   "src/sharc/phones.asm",
   "src/sharc/phones_send.asm",
@@ -230,6 +234,10 @@ async function build(stock, flags, slots) {
   if (cache && need > dsp.room[slots]) {
     throw new Error("The DSP features take " + need + " words; " + slots + " NAM slots leave " + dsp.room[slots] + ".");
   }
+  var needE2 = flags.reduce(function (n, f) { return n + ((dsp.e2_cost || {})[f] || 0); }, 0);
+  if (cache && dsp.e2_room && needE2 > dsp.e2_room[slots]) {
+    throw new Error("The DSP features take " + needE2 + " bytes of Entry 2; " + slots + " NAM slots leave " + dsp.e2_room[slots] + ".");
+  }
   flags = flags.reduce(function (a, f) { return a.concat([f], (dsp.with || {})[f] || []); }, []);   // a box's riders (WEB_WITH)
   setFeatures(p, flags, slots);
   post({ type: "log", text: "features: " + (flags.join(" ") || "none") + "\nNAM slots: " + slots + "\n" });
@@ -267,6 +275,11 @@ async function build(stock, flags, slots) {
       step(5, "Adding the kernel to the DSP program…",
            ["tools/patch_click.py", "build/nam_lite.l6ia", "build/nam_lite_click.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_click.l6ia", "/repo/build/nam_lite.l6ia");
+    }
+    if (flags.indexOf("HX_HOLD_SUSTAIN") >= 0) {
+      step(5, "Adding the kernel to the DSP program…",
+           ["tools/patch_hold_sustain.py", "build/nam_lite.l6ia", "build/nam_lite_hold.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_hold.l6ia", "/repo/build/nam_lite.l6ia");
     }
     if (flags.indexOf("HX_MIDI_BLOCK") >= 0) {   // beside the Metronome, before the gate's and sidechain's Entry 3 moves, as in build.py
       step(5, "Adding the kernel to the DSP program…",
