@@ -3,6 +3,7 @@ the model, its knobs and their pids, Hold following the block's on/off, the brow
 kernel, Entry 3's size, and whole builds."""
 import hashlib
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -68,16 +69,18 @@ def test_the_knobs_are_the_kernels_pids_in_order():
 # ---- where the build and the page run it
 
 def test_build_runs_it_after_the_metronome_and_before_the_knob_tools(tmp_path, monkeypatch):
-    ran = build_steps(tmp_path, monkeypatch, 'HX_Stomp', {'HX_CLICK': '1', 'HX_HOLD_SUSTAIN': '1', 'HX_FX_GATE': '1', 'HX_GR': '1'})
-    assert ran.index('tools/patch_click.py') < ran.index('tools/patch_hold_sustain.py') < ran.index('tools/patch_gate.py') \
-        < ran.index('tools/patch_comp.py')
+    # before the MIDI and Phones blocks too: their fx_block.free_prim() then skips its primitive
+    ran = build_steps(tmp_path, monkeypatch, 'HX_Stomp', {'HX_CLICK': '1', 'HX_HOLD_SUSTAIN': '1', 'HX_MIDI_BLOCK': '1',
+                                                          'HX_PHONES_BLOCK': '1', 'HX_FX_GATE': '1', 'HX_GR': '1'})
+    assert ran.index('tools/patch_click.py') < ran.index('tools/patch_hold_sustain.py') < ran.index('tools/patch_midi.py') \
+        < ran.index('tools/patch_phones.py') < ran.index('tools/patch_gate.py') < ran.index('tools/patch_comp.py')
 
 
 def test_web_worker_runs_it_after_the_metronome_and_before_the_knob_tools():
     js = (ROOT / 'web/firmware-worker.js').read_text()
     at = lambda s: js.index(s, js.index('step(5,'))
     assert at('"tools/patch_click.py", "build/') < at('"tools/patch_hold_sustain.py", "build/') \
-        < at('"tools/patch_gate.py", "build/')
+        < at('"tools/patch_midi.py", "build/') < at('"tools/patch_phones.py", "build/') < at('"tools/patch_gate.py", "build/')
     for f in ('tools/patch_hold_sustain.py', 'tools/features/hold_sustain.py', 'src/sharc/hold_sustain.asm'):
         assert f'"{f}"' in js
 
@@ -143,7 +146,7 @@ def test_hold_follows_the_blocks_on_off_as_the_stock_feedbackers_enable(built):
 
 
 @pytest.mark.firmware
-def test_entry0_shows_four_knobs_follows_the_on_off_and_names_preset_id_380(built):
+def test_entry0_shows_four_knobs_follows_the_on_off_and_names_preset_id_382(built):
     data, out, info = built
     m = kit.parse_entry3_full(kit.get_entry_swapped(out, 3))['models'][info['model_id']]
     assert table1(out)[m['words'][2]] == (382, phs.DSP_COST) and 382 not in {pid for pid, _ in table1(data).values()}
@@ -219,6 +222,14 @@ def test_entry3_goes_back_home_after_the_model(built):
 
 
 @pytest.mark.firmware
+def test_entry3_stays_at_the_tail_for_the_midi_blocks_add_model(built):
+    # (fx_block moves it home after its own add-model; a move here would make that add-model copy it to the tail again)
+    data, _, _ = built
+    out, _ = phs.add_hold_sustain(data, home=False, **QUIET)
+    assert len(kit.get_entry_swapped(out, 3)) > DEFAULT_E3
+
+
+@pytest.mark.firmware
 def test_a_second_run_is_refused(built):
     _, out, _ = built
     with pytest.raises(SystemExit, match='already in this image'):
@@ -227,7 +238,10 @@ def test_a_second_run_is_refused(built):
 
 HOLD_SUSTAIN_BUILT_MD5 = {
     'HX_HOLD_SUSTAIN': '181c409a31dc8f8d895bfd2ef2aa50c7',                                      # beside 1 NAM slot
-    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': '78580f81305414d790946f95aecd906d',  # every DSP step, no NAM
+    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': 'c2b485eb0a417abf8a49099a3c98dd7d',  # no NAM
+    'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES':
+        '3ed89bf597e14300b3fe7dcf4b3514ff',                                                     # every DSP step, no NAM
+    'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_NAM_SLOTS=1': '0d983befa13ca7386de7ff642f735b16',
 }
 
 
@@ -238,16 +252,20 @@ def test_hold_sustain_build(tmp_path, flags):
     if not stock:
         pytest.skip('HX_STOMP_HXF is not set')
     out = tmp_path / 'hold_sustain.hxf'
-    env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'} | {f: '1' for f in flags.split()}
+    env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'}
+    env.update(f.split('=', 1) if '=' in f else (f, '1') for f in flags.split())
     r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'ALL OK' in r.stdout and '[+] Entry 0: preset_id 382' in r.stdout
+    prims = dict(re.findall(r'Entry 4: (.+?) blob \d+ on composite 0x[0-9a-f]+ \(primitive (0x[0-9a-f]+)\)', r.stdout))
+    assert prims['Hold Sustain'] == '0x012e'
+    if 'HX_MIDI_BLOCK' in env:          # its step runs after Hold Sustain's, so fx_block.free_prim() takes the next primitive
+        assert (prims['MIDI'], prims['Phones']) == ('0x0100', '0x0838')
     assert hashlib.md5(out.read_bytes()).hexdigest() == HOLD_SUSTAIN_BUILT_MD5[flags]
     data = pa.load_l6ia_from_any(str(out))[0]
     name_idx = kit.find_model(kit.parse_entry3_full(pa.get_entry_swapped(data, 3)), phs.NAME)['words'][2]
     for va in (0x28dfc668, 0x28dfd20a):                   # (the later steps keep its name's index)
         assert movws(kit.get_entry_swapped(data, 0), va, 1) == [name_idx]
     assert len(pa.get_entry_swapped(data, 3)) <= DEFAULT_E3
-    on = block3.on({f: '1' for f in flags.split()})
-    assert pa.l6ia.parse(data)[2]['payload_len'] == block3.entry2(block3.slots(env), on)
+    assert pa.l6ia.parse(data)[2]['payload_len'] == block3.entry2(block3.slots(env), block3.on(env))

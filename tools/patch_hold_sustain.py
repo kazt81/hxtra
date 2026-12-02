@@ -3,7 +3,8 @@
 
 usage: patch_hold_sustain.py <in .hxf | L6IA> <out .hxf | L6IA> [--donor stock.hxf]
 
-Run after tools/patch_click.py and before the tools that add knobs (build.py does it for HX_HOLD_SUSTAIN=1 builds). It adds:
+Run after tools/patch_click.py and before tools/patch_midi.py, tools/patch_phones.py and the tools that add knobs (build.py
+does it for HX_HOLD_SUSTAIN=1 builds). It adds:
   - the model Pitch/Synth > Mono > Hold Sustain (Entries 0, 3, 4; preset ID 382): a copy of the mono effect host whose
     one member is the primitive 0x012e, with the knobs Attack, Release, FX Level and Dry Level (pids 5..8) and Hold (pid
     9), hidden, which the block's on/off drives as the stock Feedbacker's Enable: Table 2's followEnable flag and the
@@ -17,7 +18,9 @@ Run after tools/patch_click.py and before the tools that add knobs (build.py doe
     function. Its data that is all zeros goes in as one zero-fill block, so its sections go through patch_amp's packers,
     not kit.patch_kernel's.
 Entry 3's string section then goes back to its stock place (patch_comp.e3_add_strings), so that Entry 3 stays as small
-as an amp-loading unit needs.
+as an amp-loading unit needs; with HX_MIDI_BLOCK or HX_PHONES_BLOCK it stays at the tail instead, where the MIDI block's
+add-model grows it in place before tools/fx_block.py moves it home: a move home here would make that add-model copy it to
+the tail again, and the Phones block's copy after it would pass Entry 3's partition.
 """
 import argparse
 import os
@@ -45,7 +48,7 @@ DSP_COST = 800                      # 8.0%: its heaviest call measured on the un
 CLONE = 'L6SPB_PolyPitch'           # Pitch/Synth > Mono, block kind 24: never bypassed, as Feedbacker and Poly Sustain
 CATEGORY = 8                        # Pitch/Synth
 HOST = 'HD2_VolPanVolMono'
-PRIM = (0x012e, 0x200058)           # kit_patch_amp.UNUSED_SHARC_PRIMS' third: NAM and the Metronome have the first two
+PRIM = (0x012e, 0x200058)           # UNUSED_SHARC_PRIMS' third, after NAM's and the Metronome's; fx_block.free_prim() skips it
 REGISTRY = (0x611e90, 0, 0x611ef4, 0x611ddd)    # a hooked primitive's init, 0, ? and control function (the generic
 #                                     store: pid p into DM(p, I0)), as kit.patch_kernel writes them
 LEVEL = [('displayType', 'db'), ('valueMinString', 'Off')]      # -60 dB and under: the kernel's 0
@@ -134,8 +137,9 @@ def load_off(e0, name_idx):
     return bytes(l6ia.fix_internal_crcs(e0)), sites
 
 
-def add_hold_sustain(l6ia_bytes, log=print):
-    """The Hold Sustain model and its kernel. Returns (new l6ia bytes, info dict)."""
+def add_hold_sustain(l6ia_bytes, log=print, home=True):
+    """The Hold Sustain model and its kernel; home=False leaves Entry 3's strings and model table at the tail for the next
+    add-model. Returns (new l6ia bytes, info dict)."""
     e0 = kit.get_entry_swapped(l6ia_bytes, 0)
     e3 = kit.get_entry_swapped(l6ia_bytes, 3)
     e4 = kit.get_entry_swapped(l6ia_bytes, 4)
@@ -159,7 +163,8 @@ def add_hold_sustain(l6ia_bytes, log=print):
     assert [(p['name'], p['slot'], p['type']) for p in m['params']] == [(p['name'], p['slot'], p['type']) for p in params]
     orphans = kit.pmap_slots_without_param(new_e4, blob, m['params'])
     assert not orphans, orphans
-    new_e3, _ = patch_comp.e3_add_strings(new_e3, [], home=True)
+    if home:
+        new_e3, _ = patch_comp.e3_add_strings(new_e3, [], home=True)
     log(f"[+] Entry 3: {NAME} ({DISPLAY}) = model {model_id}, blob {blob}; {len(new_e3):#x} bytes")
 
     new_e0, pid, cost, _ = kit.add_model_entry0(
@@ -186,7 +191,7 @@ def main():
     ap.add_argument('--donor', help='Stock .hxf of the unit, when input is a raw L6IA and output a .hxf')
     args = ap.parse_args()
     l6ia_bytes, is_hxf = kit.load_l6ia_from_any(args.input)
-    out, _ = add_hold_sustain(l6ia_bytes)
+    out, _ = add_hold_sustain(l6ia_bytes, home=not (os.environ.get('HX_MIDI_BLOCK') or os.environ.get('HX_PHONES_BLOCK')))
     kit.save_l6ia_to_any(out, args.output, donor_hxf=args.input if is_hxf else args.donor)
     print(f"[+] Wrote {args.output}")
 
