@@ -13,14 +13,13 @@
 //   the phones' writer 0x2aab: it learns its channel's gain instance (the 0x80 call of the last two whose output is its input).
 //   The phones' gain empties its channel of the bus as it takes it (the blocks run after the writers in the root graph, so a
 //   clear by the writer threw each block's send away before the gain saw it: verified on the unit, test14/15); the writer
-//   empties it only while nobody takes it. It calls @NEXT_2AAB@: the stock writer, or in a build with USB monitoring
-//   main_send.asm's ENTRY_2AAB, which calls the stock one (tools/patch_usbmon.py leaves 0x2aab to this wrapper).
+//   empties it only while nobody takes it. It calls the stock writer (USB monitoring leaves 0x2aab alone).
 // PH_DM_BASE, PH_PM_BASE: tools/patch_phones.py.
 .equ PEYEN,   0x200000
 .equ BDCST9,  0x400000
 .equ ORIG_80, 0x8d7f5                   // the Level gain's stock process code
 .equ ORIG_CTRL_80, 0x60f3e2             // and its control function (compiled C, VISA code in DDR2)
-.equ NEXT_2AAB, @NEXT_2AAB@             // the phones' writer: its stock process code 0x8ce30 (port 7, SPORT6 A), or USB monitoring's wrapper
+.equ ORIG_2AAB, 0x8ce30                 // the phones' writer's stock process code (port 7, SPORT6 A)
 .equ GAIN_PID, 1
 .equ CODE_MIN, 0x43FA0000               // 500.0: no Level or trim comes near it (usb_monitor.asm's)
 .equ STEP_INV, 0x3A83126F               // 1 / 1000
@@ -177,7 +176,7 @@ w_call:
     MODE1 = DM(W_SAVE + 0);
     NOP;
     I1 = DM(W_I1);
-    CALL NEXT_2AAB;
+    CALL ORIG_2AAB;
     DM(W_SAVE + 0) = MODE1;
     BIT CLR MODE1 PEYEN | BDCST9;
     NOP;
