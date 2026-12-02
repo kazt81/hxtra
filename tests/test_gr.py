@@ -800,7 +800,12 @@ class Meter:
 
 
 def lit(m, pos=1):
-    return sum(1 for c in m.colours(pos) if c)
+    """The lights the meter shows: at Middle the Home widgets lit; at an edge, where Home draws them into the framebuffer after its
+    paint (home_fb), the count the frame laid out."""
+    if pos == 0:
+        return sum(1 for c in m.colours(0) if c)
+    layout = m.word('data', 10)
+    return layout & 15 if layout >> 31 else 0
 
 
 def test_m4_log_maths(m4emu):
@@ -927,15 +932,15 @@ def test_m4_light_thresholds(n, m4emu):
     """Light n + 1 comes on between 0.25 dB below its step and 0.25 dB above it, in its colour."""
     for db, lights in ((LIGHTS_DB[n] - 0.25, n), (LIGHTS_DB[n] + 0.25, n + 1)):
         m = Meter(m4emu)
-        m.frame(1.0, 10 ** (-db / 20), window=1, pos=1)
-        assert lit(m) == lights, db
-        assert m.colours(1)[:lights] == [m.word('colours', k) for k in range(lights)]
+        m.frame(1.0, 10 ** (-db / 20), window=1, pos=0)
+        assert lit(m, 0) == lights, db
+        assert m.colours(0)[:lights] == [m.word('colours', k) for k in range(lights)]
 
 
 def test_m4_reverse_fills_from_the_other_end(m4emu):
     m = Meter(m4emu)
-    m.frame(1.0, 10 ** (-4.5 / 20), window=1, pos=1, dir_=1)
-    assert [bool(c) for c in m.colours(1)] == [False] * 6 + [True] * 4
+    m.frame(1.0, 10 ** (-4.5 / 20), window=1, pos=0, dir_=1)
+    assert [bool(c) for c in m.colours(0)] == [False] * 6 + [True] * 4
 
 
 def test_m4_rise_is_instant_and_silence_decays_at_release(m4emu):
@@ -950,11 +955,11 @@ def test_m4_rise_is_instant_and_silence_decays_at_release(m4emu):
 
 def test_m4_setters_only_on_a_change(m4emu):
     m = Meter(m4emu)
-    m.frame(1.0, 10 ** (-6.5 / 20), window=1, pos=1)
+    m.frame(1.0, 10 ** (-6.5 / 20), window=1, pos=0)
     assert m.setters()
-    m.frame(1.0, 10 ** (-6.5 / 20), window=2, pos=1)
+    m.frame(1.0, 10 ** (-6.5 / 20), window=2, pos=0)
     assert m.setters() == []
-    m.frame(1.0, 10 ** (-8.5 / 20), window=3, pos=1)
+    m.frame(1.0, 10 ** (-8.5 / 20), window=3, pos=0)
     assert m.setters() == [SET_COLOR]
 
 
@@ -1037,8 +1042,8 @@ def test_m4_off_without_knobs_or_at_thickness_0(m4emu):
 def test_m4_mtr_size_steps_are_5_px(m4emu, thk, px):
     # 7: a preset saved when the knob was Mtr Thk 0..20
     m = Meter(m4emu)
-    m.frame(1.0, 0.1, window=1, pos=1, thk=thk)
-    assert m.m.u32(MODULE + m.sym['widgets'] + 16) == px
+    m.frame(1.0, 0.1, window=1, pos=0, thk=thk)
+    assert m.m.u32(DIVIDER + 16) == px
 
 
 def test_m4_handlers_through_the_chain_stubs(m4emu):
@@ -1494,12 +1499,43 @@ def test_settings_reach_the_frame_through_a_paint(m4emu):
 
 
 @pytest.mark.parametrize('dir_', [0, 1])
-def test_home_lights_with_show_db(m4emu, dir_):
-    """The dB packed beside Direction leaves the Home lights as they are, Normal and Reverse."""
+def test_home_middle_lights_with_show_db(m4emu, dir_):
+    """The dB packed beside Direction leaves the Home widgets at Middle as they are, Normal and Reverse."""
     e = meter(m4emu, show=1)
     for window in (1, 2):
-        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=1, dir_=dir_, thk=4)
-    assert [bool(c) for c in e.colours(1)] == ([True] * 7 + [False] * 3)[::-1 if dir_ else 1]
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=0, dir_=dir_, thk=4)
+    assert [bool(c) for c in e.colours(0)] == ([True] * 7 + [False] * 3)[::-1 if dir_ else 1]
+
+
+@pytest.mark.parametrize('pos', range(1, 5))
+@pytest.mark.parametrize('dir_', [0, 1])
+@pytest.mark.parametrize('show', [0, 1])
+def test_home_large_at_an_edge_draws_its_lights_into_the_framebuffer(m4emu, pos, dir_, show):
+    """Off Middle the widgets stay parked (a widget's erase would black out what an unlit light covered, the preset number and the
+    snapshot icons at Top); the after-handler draws the lights, and the readout with Show dB."""
+    e = meter(m4emu, small=0, show=show)
+    for window in (1, 2):
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=pos, dir_=dir_, thk=3)
+    assert not any(e.colours(pos)), 'the edge widgets stay parked'
+    home(e)
+    lights(e, pos, 15, 7, dir_)
+    if show:
+        shows(e, readout_rects(pos, 15, dir_, 0), 12)
+    untouched(e, rects(pos, 15), readout_rects(pos, 15, dir_, 0) if show else [])
+
+
+def test_home_large_at_an_edge_gives_back_what_an_unlit_light_covered(m4emu):
+    """The preset number under the Top band shows whole again when its lights go out."""
+    e = meter(m4emu)
+    e.frame(1.0, 10 ** (-26 / 20), window=1, pos=1, thk=4)
+    e.frame(1.0, 10 ** (-26 / 20), window=2, pos=1, thk=4)
+    home(e)
+    assert e.screen() != e.pattern
+    e.frame(1e-5, 1e-5, window=3, pos=1, thk=4)
+    e.m.u32(MODULE + e.sym['data'], 0)                              # the reduction gone: every light out
+    e.frame(1e-5, 1e-5, window=3, pos=1, thk=4)
+    home(e)
+    assert e.screen() == e.pattern
 
 
 @pytest.mark.parametrize('pos', range(5))
@@ -1519,24 +1555,23 @@ def test_home_small_draws_segments_and_readout_into_the_framebuffer(m4emu, pos, 
     untouched(e, segment_rects(pos, 15, dir_), readout_rects(pos, 15, dir_, 1))
 
 
-@pytest.mark.parametrize('pos', range(5))
 @pytest.mark.parametrize('dir_', [0, 1])
-def test_home_large_with_show_db_draws_the_readout_alone(m4emu, pos, dir_):
-    """The Home widgets light the lights; the after-handler adds only the readout beside them."""
+def test_home_large_at_middle_with_show_db_draws_the_readout_alone(m4emu, dir_):
+    """At Middle the Home widgets light the lights in the divider's place; the after-handler adds only the readout above them."""
     e = meter(m4emu, small=0, show=1)
     for window in (1, 2):
-        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=pos, dir_=dir_, thk=3)
-    assert sum(1 for c in e.colours(pos) if c and c != 0x666666 and c != 0xffffff) == 7
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=0, dir_=dir_, thk=3)
+    assert lit(e, 0) == 7
     home(e)
-    shows(e, readout_rects(pos, 15, dir_, 0), 12)
-    untouched(e, readout_rects(pos, 15, dir_, 0), step=1)
+    shows(e, readout_rects(0, 15, dir_, 0), 12)
+    untouched(e, readout_rects(0, 15, dir_, 0), step=1)
 
 
-@pytest.mark.parametrize('show, shown', [(0, 1), (1, 0)])
-def test_home_draws_nothing_without_small_or_readout_or_while_hidden(m4emu, show, shown):
+@pytest.mark.parametrize('pos, show, shown', [(0, 0, 1), (0, 1, 0), (1, 0, 0)])
+def test_home_draws_nothing_for_large_at_middle_or_while_hidden(m4emu, pos, show, shown):
     e = meter(m4emu, small=0, show=show)
     for window in (1, 2):
-        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=1, thk=3)
+        e.frame(1.0, 10 ** (-12 / 20), window=window, pos=pos, thk=3)
     e.m.u32(MODULE + e.sym['data'] + 60, shown)
     e.call('home_fb', FB, 0)
     assert e.screen() == e.pattern
@@ -1546,13 +1581,13 @@ def test_a_view_change_forgets_the_other_views_drawing(m4emu):
     """Home's paint after the Edit view drew Small repaints the whole screen: what the Edit view saved is not this screen's, so
     Home never writes it back, even where Home's own pixels happen to be in the segments' colours."""
     e = meter(m4emu, small=1, show=1)
-    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=3)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=0, thk=3)
     e.paint()
     home_screen = e.screen()                    # Home's paint, drawn where the segments were, in their colours
     e.values[SEG], e.values[SHOW] = 0, 0
     e.call('layout')
-    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=1, thk=3)
-    home(e)
+    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=0, thk=3)
+    home(e)                                     # Large at Middle: the widgets, nothing into the framebuffer
     assert e.screen() == home_screen
 
 

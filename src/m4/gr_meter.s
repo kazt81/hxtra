@@ -11,6 +11,7 @@
 @ draw the same lights straight into the framebuffer while the selected block is a compressor the meter measures (gr.inc).
 @ Global Settings > GR Meter (HX Stomp only: an XL build assembles the lights alone): Segment Size Small draws 24 segments of 1 dB
 @ instead of the lights, on Home and in the Edit view, straight into the framebuffer after each paint; Show dB adds a -NNdb readout.
+@ On Home the widgets draw only Large at Middle; every other meter goes into the framebuffer, which gives back what it covered.
 @ Position independent, assembled by tools/m4asm.py at build time.
 @ Integer maths only: the thread has no FPU context of its own.
 .syntax unified
@@ -238,9 +239,13 @@ layout:                             @ from the paint, under the widget lock: the
     blx r3
     ldr r5, [r4, #40]
 .if !GR_XL
-    tst r5, #0x20000                @ Small: the widgets stay stock, and draw (home_fb) puts the segments into the framebuffer
-    it ne
-    movne r5, #0
+    tst r5, #0x20000                @ Small, or Large off Middle: the widgets stay stock and home_fb draws into the framebuffer, which
+    bne hstock                      @ keeps what an unlit light covers; a widget's erase blacks it out and nothing draws it again
+    tst r5, #0xff00
+    beq hwidgets
+hstock:
+    movs r5, #0
+hwidgets:
 .endif
     cmp r5, #0
     bne shown
@@ -676,7 +681,7 @@ edone:
 
 .if !GR_XL
 .thumb_func
-home_fb:                            @ r0 the framebuffer, after the Home paint: Small's segments and Show dB's readout, as edit draws
+home_fb:                            @ r0 the framebuffer, after the Home paint: Small, Large off Middle and Show dB's readout, as edit
     push {r4-r6, r10, r11, lr}
     mov r11, r0
     adr.w r10, data
@@ -687,9 +692,11 @@ home_fb:                            @ r0 the framebuffer, after the Home paint: 
     cbz r0, hnone                   @ the stock divider is hidden or the meter off: as the widgets
     tst r4, #0x20000
     bne ewant                       @ Small: the segments, and the readout with Show dB
+    tst r4, #0xff00
+    bne ewant                       @ Large at an edge: the lights, and the readout with Show dB
     tst r4, #0x10
     beq hnone
-    orr r4, r4, #0x20               @ Large with Show dB: the widgets light the lights, so the readout alone
+    orr r4, r4, #0x20               @ Large at Middle with Show dB: the widgets take the divider's place, so the readout alone
     b ewant
 hnone:
     movs r4, #0
