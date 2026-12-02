@@ -1,15 +1,23 @@
 """The gain-reduction meter on the Home screen and a compressor's Edit view (src/m4/gr_meter.s), set by each compressor block's own
 Mtr knobs (tools/patch_comp.py).
 
-No Global Settings: the knobs live in the blocks. The DSP side (src/sharc/frame_probe.asm) goes in with them, in Block 3 room that
-NAM's third slot would take (tools/block3.py)."""
+Global Settings > GR Meter (HX Stomp only): Segment Size draws it, on Home and in the Edit view, as the ten lights (Large) or as 24
+segments of 1 dB (Small); Show dB adds the reduction as a -NNdb readout. The DSP side (src/sharc/frame_probe.asm) goes in with the
+knobs, in Block 3 room that NAM's third slot would take (tools/block3.py)."""
 import types
 
 import patch_menu as pm
+from features import Setting
 
 FLAG = 'HX_GR'
 WEB = 'dsp'
 XL_PORTED = True
+TITLE = 'GR Meter'
+SETTINGS = (     # a label's last line shows on top
+    Setting('seg_size', b'Size\nSegment', (b'Large', b'Small')),
+    Setting('show_db', b'Show dB', (b'Off', b'On')),
+)
+XL_SETTINGS = ()                    # the XL meter keeps its lights alone
 ORDER = 90                          # before the breathing line and EXP display, which read this module's state
 MODULE = 'src/m4/gr_meter.s'
 SHOWN = 20                          # data + 20 in the module: nonzero while the meter shows
