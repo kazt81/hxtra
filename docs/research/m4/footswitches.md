@@ -27,6 +27,21 @@ Footswitch functions, key events and holds, the event handler, bypass assignment
   - **Reading a block's state:** `0x28e04514(0x28d92a98(), block, &out)` sets out to 1 when the block is bypassed. It takes the DSP-model lock itself, and leaves `out` unwritten for an unknown block. The stock toggle at `0x28d9489c` gets the state, then sets the opposite with `0x28e045a0`.
   - **Driving a CC:** `0x28dde408(0x28125d30, 8, cc, value)` drives every assignment on that CC. The value is float bits in r3: below 0.5 bypasses, 1.0 turns the block on. That is the stock MIDI receive's path (`0x28d9b91a`, CC value / 127.0), and the footswitch toggle calls it from the event handler (`0x28dd123a`).
   - **Which CCs:** MIDI receive (`0x28d9b89c`) keeps CC 0..3, 32 and 49..81 for global functions. Every other CC, 102..106 included, goes to `0x28dde408`.
+- **A block's on/off** [verified offline: disassembly, and the setter run in unicorn; on unit with the Hold Sustain block, see [features/hold-sustain.md](../features/hold-sustain.md)]:
+  - Every bypass change reaches `0x28dfc0b4(dsp, block, enabled)`: a footswitch, a Momentary release, MIDI, a snapshot, the Upper Knob, HX Edit and DSP All Bypass (`0x28dfbf98`); a block move (`0x28df367c`) calls it again at `0x28df377c`. It sets block +0x20 bit 0, which the footswitch light follows, then sends the FX harness's `bypassMode` by block kind (block +0x28, from the browser item's first word):
+
+    | kind | on | off | stock examples |
+    |---|---|---|---|
+    | 1..7 | 0 | 3 (input and output cut) | Simple Pitch |
+    | 8..14 | 0 | 1 or 3, by Trails | delays, reverbs |
+    | 15..21, 23 | 0 | 1 (input cut) | 3 Note Generator |
+    | 22 | not sent | not sent | loopers |
+    | 24 | 0 | 0 (the kernel keeps running) | Poly Pitch, Poly Sustain, Feedbacker, Tesselator, Ratchet |
+
+  - Then, with Table 2's byte 36 (block +0x68) not 0, it calls `0x28dfaf4c`, which sends the on/off value to each bool param marked `followEnable` ([sharc/model-blobs.md](../sharc/model-blobs.md#model-parameters-entry-3-entry-4-parameter-map-entry-0-info-row-verified-offline)).
+  - **Created off:** two lists of model name indexes, `movw r2, #name; cmp; beq` runs, decide which models are created off and keep their own on/off when added: the block constructor (`0x28dfc640..0x28dfc6ae`: Infinite Sustain, Poly Sustain, Tesselator x2, Ratchet x2 and Feedbacker are created with `bypassMode` 0, off) and the add-block command (`0x28dfd1e4..0x28dfd246`: the same names don't get the command's on/off). Not Entry 3's `loadBypassed` meta.
+- **A preset's footswitch section** [verified offline] (`0x28ddd720`, after the blocks, [m4/presets.md](presets.md)) adds each loaded node to its footswitch's list (`0x28db9cc4`, called at `0x28dddb18`) and lights it from the preset's saved value (key 7), not from the block's state. The stock toggle flips each bypass node's lit flag and sets its colour with `0x28db7e1c(colour, lit)`, one node at a time, so two blocks on one footswitch whose states differ stay apart.
+  - **A preset's nodes** [verified on unit, 2026-12-02, the Hold Sustain PR build (features/hold-sustain.md), written over USB]: key 3 holds {7: 0, 8: five lists, one a footswitch}. In a bypass node, key 10 is its place among the footswitch's 8 nodes (the factory presets number a footswitch's nodes 0, 1, 2), key 11 its look {0: 1, 5: the label, 6: the colour, 7: lit, 8: the block's grid place, 10 x path + slot + 1}, and key 12 True makes the assignment Momentary. Two nodes on one footswitch with the same place froze the M4 as the preset loaded (the audio went on; a power-cycle was needed).
 
 ## The 1 Switch Looper's footswitch [verified offline]
 

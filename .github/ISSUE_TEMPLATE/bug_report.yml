@@ -64,6 +64,7 @@ body:
         - label: Input Sidechain on the Noise Gate block (HX_GATE_SC)
         - label: "USB monitoring: Path A Out (HX_USB_MONITOR)"
         - label: MIDI and Phones blocks (HX_MIDI_BLOCK)
+        - label: Hold Sustain block (HX_HOLD_SUSTAIN)
         - label: Real block names (HX_REAL_NAMES)
   - type: dropdown
     id: features
@@ -82,6 +83,7 @@ body:
         - Breathing line
         - EXP display
         - Metronome
+        - Hold Sustain block
         - Gain-reduction meter
         - Tuner settings
         - Real block names
