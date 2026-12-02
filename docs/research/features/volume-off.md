@@ -26,6 +26,18 @@ Global Settings > Ins/Outs > Volume Controls gets a third value, Off: the VOLUME
 - **Off at power-up**: the boot's knob-level send comes after the Globals load and goes out as 1.0, and Off keeps the stock setting on Phones, which is saved. The phones and Main start at unity whatever the knob's position.
 - With Off, HX Edit and a stock firmware see Volume Controls = Phones.
 
-## On the unit
+## On the unit [verified on unit, 2026-12-02]
 
-Not yet run.
+RAM run of vol-off-2 (`173b9bc5…`, the setup page's default selection plus HX_SCREEN_MIRROR and HX_USB_INPUT, so the Phones block's replacement sat beside this one in Ins/Outs). Plucks played on USB 1/2 from the computer, the phones recorded on Volt input 1 and Main L on input 2, levels in dBFS, the knob left where it was:
+
+| Volume Controls | phones | Main |
+|---|---|---|
+| Main+HP | −45.6 | −47.8 |
+| Off | −26.9 | −29.1 |
+| Phones | −45.6 | −29.0 |
+
+- Off raised both by 18.7 dB, and Main under Off matched Main under stock Phones: unity. Off → Main+HP and Off → Phones brought the knob's level back. Phones → Off went to unity on three takes in a row; one earlier take read silent on both channels, which Main can't be in that state (a playback dropout).
+- A knob press (the reset) from Off gave Main+HP at the knob's level.
+- Off held for 8 minutes at a constant level (every 1 s window within 0.1 dB).
+- hx_devtest's `volume_off` case passed: the slot reads Volume Controls and turns to Phones, Main+HP and Off.
+- Not yet checked on the unit: the knob turned while Off, which needs a hand on the knob (it can't be turned over USB). Off at power-up rests on the boot order above; a RAM run keeps no setting across a power-cycle.
