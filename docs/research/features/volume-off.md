@@ -40,4 +40,5 @@ RAM run of vol-off-2 (`173b9bc5…`, the setup page's default selection plus HX_
 - A knob press (the reset) from Off gave Main+HP at the knob's level.
 - Off held for 8 minutes at a constant level (every 1 s window within 0.1 dB).
 - hx_devtest's `volume_off` case passed: the slot reads Volume Controls and turns to Phones, Main+HP and Off.
-- Not yet checked on the unit: the knob turned while Off, which needs a hand on the knob (it can't be turned over USB). Off at power-up rests on the boot order above; a RAM run keeps no setting across a power-cycle.
+- The knob turned while Off (by hand: it can't be turned over USB; all the way down, then all the way up, then back): 172 knob events over 9 s in the screen mirror's event log, and the phones and Main stayed at −26.9 and −29.0 in every 1 s window of the 5-minute take.
+- Not checked on the unit: Off at power-up, which rests on the boot order above; a RAM run keeps no setting across a power-cycle.
