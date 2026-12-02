@@ -14,6 +14,8 @@ A feature module may have:
   REPLACES   with MENU a stock category: the stock setting ID its first setting takes the slot of, which leaves the menu (the
              stock setting keeps its value, and the feature keeps it in step); one replacer per stock ID, claimed with
              @hxtra-coordinator first
+  BESIDE     with MENU a stock category: a stock setting ID whose page's empty slots its settings take (the page of the setting
+             that REPLACES it, when one does), so the settings added after keep their pages
   SETTINGS   Setting()s in its own Global Settings section, after Displays, three to a page; each takes the ID tools/setting_ids.py gives '<feature>.<key>'
              (a virtual ID, which the engine serves from a bit field: see tools/setting_ids.py VIRTUAL)
   TITLE      the title of its Global Settings section, on each of its pages (default: its name in words, breathing_line ->

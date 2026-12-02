@@ -940,6 +940,7 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
     sections, stored = [], []   # (title, icon, [(ID, setting)] in page order) of each feature's category; (ID, setting) of all
     extra = {}                  # stock category -> (ID, setting) on its pages after its own
     swaps = {}                  # stock category -> {stock ID: the ID that takes its slot}
+    besides = {}                # stock category -> {stock ID: [the IDs in that setting's page's empty slots]}
     for m in on:
         mine = []
         for s in feature_settings(m, layout):
@@ -953,8 +954,12 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
             extra.setdefault(layout.categories[menu][0], []).extend(mine)
             if getattr(m, 'REPLACES', None) is not None and mine:
                 swaps.setdefault(layout.categories[menu][0], {})[m.REPLACES] = mine[0][0]
+            if getattr(m, 'BESIDE', None) is not None and mine:
+                besides.setdefault(layout.categories[menu][0], {}).setdefault(m.BESIDE, []).extend(pid for pid, _ in mine)
         elif getattr(m, 'REPLACES', None) is not None:
             raise SystemExit(f'patch-menu: {features.name(m)}: REPLACES needs MENU to name a stock category')
+        elif getattr(m, 'BESIDE', None) is not None:
+            raise SystemExit(f'patch-menu: {features.name(m)}: BESIDE needs MENU to name a stock category')
         elif menu and mine:
             sections.append((check_title(m), icon(m), mine + [(EMPTY_SLOT, None)] * (-len(mine) % 3)))
 
@@ -976,7 +981,7 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
             set_limits(p, pid, s)
     virt = add_virtual(p, [(pid, s) for pid, s in stored if pid in packing], packing)
     if sections or extra:       # no feature with a page: stock categories as they are
-        add_category(p, sections, virt, extra, swaps)
+        add_category(p, sections, virt, extra, swaps, besides)
 
     for m in on:
         if hasattr(m, 'apply'):
@@ -1073,12 +1078,14 @@ def add_preset_keys(p):
     return m
 
 
-def add_category(p, sections, virt=None, extra=None, swaps=None):
+def add_category(p, sections, virt=None, extra=None, swaps=None, besides=None):
     """A Global Settings category from 6 on for each of sections ((title, icon image index, [(ID, setting)] in page order, three to a
     page)), the settings extra ({stock category: [(ID, setting)]}) adds to a stock category from its first trailing empty slot on,
     but for those swaps ({stock category: {stock ID: ID}}) puts in a stock setting's slot, which leaves the menu, the others then
-    starting on the next page as they did beside it; and their value text; virt, the virtual settings' module, takes the turn and the click first."""
-    extra, swaps = extra or {}, swaps or {}
+    starting on the next page as they did beside it, and those besides ({stock category: {stock ID: [ID]}}) puts in the empty slots of
+    that stock setting's page (or of the one in its slot); and their value text; virt, the virtual settings' module, takes the turn and
+    the click first."""
+    extra, swaps, besides = extra or {}, swaps or {}, besides or {}
     layout = getattr(p, 'layout', STOMP_MENU)
     p.expect(layout.text_fn, TEXT_FN_STOCK, 'the value-text function')
     p.expect(layout.nav_cmp, NAV_CMP_STOCK, 'the category navigation')
@@ -1097,9 +1104,24 @@ def add_category(p, sections, virt=None, extra=None, swaps=None):
             if stock not in ids:
                 raise SystemExit(f'patch-menu: setting ID {stock} is not in stock category {cat}, so nothing can take its slot')
             ids[ids.index(stock)] = pid
+        placed = set(swaps.get(cat, {}).values())
+        for stock, pids in besides.get(cat, {}).items():
+            shown = swaps.get(cat, {}).get(stock, stock)
+            if shown not in ids:
+                raise SystemExit(f'patch-menu: setting ID {stock} is not in stock category {cat}, so nothing can go beside it')
+            page = ids.index(shown) // 3 * 3
+            ids += [EMPTY_SLOT] * max(0, page + 3 - len(ids))
+            empty = [i for i in range(page, page + 3) if ids[i] == EMPTY_SLOT]
+            if len(pids) > len(empty):
+                raise SystemExit(f'patch-menu: the page of setting ID {stock} has room for {len(empty)} of its {len(pids)} settings')
+            for i, pid in zip(empty, pids):
+                ids[i] = pid
+            placed.update(pids)
+        while ids and ids[-1] == EMPTY_SLOT:
+            ids.pop()
         if swaps.get(cat):          # the settings added after it keep the pages they had beside the stock setting
             ids += [EMPTY_SLOT] * (-len(ids) % 3)
-        ids += [pid for pid, _ in mine if pid not in swaps.get(cat, {}).values()]
+        ids += [pid for pid, _ in mine if pid not in placed]
         grown[cat] = ids + [EMPTY_SLOT] * (-len(ids) % 3)
 
     # The per-category arrays with an entry for each section, and the page counts of the stock categories that grow

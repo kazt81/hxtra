@@ -58,7 +58,7 @@ The setup page builds HXtra locally from your own firmware file, right in your b
 
 ## Features
 
-HXtra's settings and block knobs have teal labels, so you can tell them from the stock ones at a glance.
+HXtra's settings and block knobs have teal labels, so you can tell them from the stock ones at a glance. Label Color (Global Settings > Displays, beside Tap LED Color) picks another colour, or White for stock labels.
 
 <sub>*Demos were recorded from a real HX Stomp's screen, along with its audio and button presses, then overlaid on a simulated HX Stomp.*</sub>
 
