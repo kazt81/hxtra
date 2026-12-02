@@ -1,5 +1,5 @@
-"""web/firmware-worker.js, the in-browser build.py: it accepts the same stock file, the HX Stomp's only,
-pins the same built MD5s, and loads every file the build reads; with HX_STOMP_HXF set, its
+"""web/firmware-worker.js, the Stomp-only browser build alongside the Stomp and XL CLI:
+it pins the same Stomp MD5s and loads every file the build reads; with HX_STOMP_HXF set, its
 copy of the repository builds the features from a release's M4 code (tools/m4cache.py) as
 the repository does with clang."""
 import ast
@@ -49,13 +49,17 @@ NOT_HX_STOMP = {"329e3a26d60d3de1988b6785fa833ee1": "HX_Stomp_XL", "7c2ebdf1bffb
 
 
 def test_stock_md5_as_build_py():
-    assert js_object("STOCK_MD5") == py_dict("build.py", "STOCK_MD5")
+    stock = py_dict("build.py", "STOCK_MD5")
+    assert js_object("STOCK_MD5") == {md5: unit for md5, unit in stock.items() if unit == "HX_Stomp"}
 
 
 def test_hx_stomp_only():
     # No build for anyone without an HX Stomp
-    assert py_dict("build.py", "STOCK_MD5") == {"a2cd8f4ae56f49415380270ebc484bf1": "HX_Stomp"}
-    assert set(py_dict("build.py", "KERNEL")) == set(py_dict("build.py", "STEPS")) == {"HX_Stomp"}
+    assert py_dict("build.py", "STOCK_MD5") == {
+        "a2cd8f4ae56f49415380270ebc484bf1": "HX_Stomp",
+        "329e3a26d60d3de1988b6785fa833ee1": "HX_Stomp_XL",
+    }
+    assert set(py_dict("build.py", "KERNEL")) == set(py_dict("build.py", "STEPS")) == {"HX_Stomp", "HX_Stomp_XL"}
     assert not NOT_HX_STOMP.keys() & js_object("STOCK_MD5").keys()
     assert set(js_object("BUILT_MD5")) == set(js_value("KERNEL")) == set(js_value("STEPS")) == {"HX_Stomp"}
     assert "HX_Effects" not in WORKER and "HX_Stomp_XL" not in WORKER and "--effects" not in WORKER
@@ -68,23 +72,40 @@ def test_worker_refuses_another_file_as_the_page_expects():
     assert "/not the stock/.test(m.text)" in (ROOT / "web/index.html").read_text()
 
 
-@pytest.mark.parametrize("md5", [*NOT_HX_STOMP, None], ids=[*NOT_HX_STOMP.values(), "other"])
+@pytest.mark.parametrize("md5", ["7c2ebdf1bffb6bcc5f89dda97f91e40c", None], ids=["HX_Effects", "other"])
 def test_build_py_refuses_another_unit(tmp_path, monkeypatch, md5):
     spec = importlib.util.spec_from_file_location("hxtra_build", ROOT / "build.py")
     build = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(build)
     stock = tmp_path / "stock.hxf"
     stock.write_bytes(b"not firmware")
-    if md5:      # the stock XL and HX Effects files are not in the repository: their MD5 stands in
+    if md5:
         monkeypatch.setattr(build.hashlib, "md5", lambda b: types.SimpleNamespace(hexdigest=lambda: md5))
     md5 = md5 or hashlib.md5(b"not firmware").hexdigest()
     monkeypatch.setattr(build, "run", lambda *a: pytest.fail(f"ran {a[1:]}"))
     monkeypatch.setattr(sys, "argv", ["build.py", str(stock), "-o", str(tmp_path / "out.hxf"), "--no-check"])
     with pytest.raises(SystemExit) as e:
         build.main()
-    assert f"MD5 {md5}, not the stock HX Stomp 3.80.0 firmware" in str(e.value)
-    assert "HXtra is for the HX Stomp only" in str(e.value)
+    assert f"MD5 {md5}, not stock HX Stomp or HX Stomp XL 3.80.0 firmware" in str(e.value)
     assert not (tmp_path / "out.hxf").exists()
+
+
+def test_build_py_accepts_xl(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("hxtra_build_xl", ROOT / "build.py")
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    stock = tmp_path / "stock-xl.hxf"
+    stock.write_bytes(b"not firmware")
+    monkeypatch.setattr(build.hashlib, "md5", lambda _data: types.SimpleNamespace(hexdigest=lambda: "329e3a26d60d3de1988b6785fa833ee1"))
+    monkeypatch.setenv("HX_NAM_SLOTS", "0")
+    monkeypatch.setattr(build.os, "replace", lambda *_args: None)
+    monkeypatch.setattr(build.os, "remove", lambda *_args: None)
+    calls = []
+    monkeypatch.setattr(build, "run", lambda *args: calls.append(args[1:]) or "ALL OK")
+    monkeypatch.setattr(sys, "argv", ["build.py", str(stock), "-o", str(tmp_path / "out.hxf"), "--no-check"])
+    build.main()
+    menu = next(args for args in calls if args[0] == "tools/patch_menu.py")
+    assert menu[-2:] == ("--device", "HX_Stomp_XL")
 
 
 def js_value(name):
@@ -95,7 +116,7 @@ def js_value(name):
 
 def test_build_steps_as_build_py():
     for name in ("KERNEL", "STEPS"):
-        assert js_value(name) == py_dict("build.py", name), name
+        assert js_value(name) == {"HX_Stomp": py_dict("build.py", name)["HX_Stomp"]}, name
     assert int(re.search(r"var E3_MAX = (\w+);", WORKER).group(1), 0) == py_dict("build.py", "E3_MAX")
 
 
@@ -173,14 +194,35 @@ def test_page_lists_the_dsp_features_and_slot_counts():
     assert sorted([v for _, v in slots] + [0]) == sorted(block3.SLOTS)
 
 
+UNTICKED = {'HX_MIDI_BLOCK'}         # the MIDI and Phones blocks' box: ticked, with Phones the 2 NAM defaults wouldn't fit
+
+
 def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():
     # The default (issue #111): 2 NAM slots with the GR meter, the Metronome and the FX Loop gate
     import block3
     boxes, slots, nam = page_dsp()
     picked = slots[0][1]
     assert nam and slots[0][0] and not slots[1][0] and picked == 2
-    assert all(boxes.values())
-    assert block3.fits(picked, [f for f, on in boxes.items() if on])
+    assert {f for f, on in boxes.items() if not on} == UNTICKED
+    assert block3.fits(picked, m4cache.with_riders([f for f, on in boxes.items() if on]))
+
+
+def test_worker_builds_a_boxs_riders_with_it():
+    # a feature with WEB_WITH (the Phones block) has no box: the worker adds it after the box's cost (which counts it) is checked
+    assert '(dsp.with || {})[f]' in WORKER
+    assert WORKER.index('(dsp.with || {})[f]') < WORKER.index('setFeatures(p, flags, slots);\n  post(')
+
+
+def test_every_language_has_the_dsp_boxes_strings():
+    # web/index.html: each translation keeps every feat.* key of EN, and none takes another box's text (the Phones title once
+    # replaced the MIDI box's in 9 languages)
+    page = (ROOT / "web/index.html").read_text()
+    en = json.loads(re.search(r"\nvar EN = (\{\n.*?\n\});", page, re.S).group(1))
+    langs = json.loads(re.search(r"\nvar LANGS = (\{\n.*?\n\});", page, re.S).group(1))
+    keys = sorted(k for k in en if k.startswith("feat."))
+    for code, strings in langs.items():
+        assert sorted(k for k in strings if k.startswith("feat.")) == keys, code
+        assert len({strings[k] for k in keys}) == len(keys), f"{code}: two boxes share a string"
 
 
 def test_download_is_named_by_the_release():
@@ -222,9 +264,9 @@ def test_site_root_keeps_the_anchor():
 def page_combo(slots, leave_out=()):
     """The flags of the page's combination with every feature and DSP feature that fits but leave_out, at slots NAM slots."""
     dsp = [f for f in m4cache.web_dsp() if f not in leave_out]
-    while not block3.fits(slots, dsp):
+    while not block3.fits(slots, m4cache.with_riders(dsp)):
         dsp.pop(0)
-    return m4cache.web_flags() + dsp + [m4cache.slots_flag(slots)]
+    return m4cache.web_flags() + m4cache.with_riders(dsp) + [m4cache.slots_flag(slots)]
 
 
 # the default selection, then one of each kind the v1.2.0 cache lacked a module for (issue #163)
@@ -266,7 +308,7 @@ def test_page_copy_builds_features_from_the_cache(tmp_path, combo):
 def worker_driver(repo):
     """The worker's DRIVER as Python, with the page's /repo at `repo`."""
     lines = WORKER.split("var DRIVER = [")[1].split('].join("\\n");')[0]
-    return "\n".join(ast.literal_eval("[" + lines + "]")).replace("/repo", str(repo))
+    return "\n".join(ast.literal_eval("[" + lines + "]")).replace("/repo", repo.as_posix())  # Windows: no backslash escapes
 
 
 @pytest.mark.parametrize("script", ["tools/patch_menu.py", "tools/patch_amp.py"])

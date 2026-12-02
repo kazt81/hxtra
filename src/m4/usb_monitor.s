@@ -6,6 +6,7 @@
 .syntax unified
 .thumb
 .include "hxtra.inc"
+.include "usb_monitor.inc"            @ UM_PHONES in a build with the Phones block (tools/features/usb_monitor.py)
 .equ ENGINE, 0x28d92a99             @ () -> the engine the UI's block calls take
 .equ SET_OUTPUT, 0x28e03c69         @ (engine, grid position, value): an Output block's destination, as when Path B's merge moves
 .equ PARAM_FIND, 0x28df35a1         @ (ctx, instance, name's Entry 3 string, &handle): an app parameter's handle, < 0 when it has none
@@ -13,7 +14,9 @@
 .equ GET_VALUE, 0x28e1f845          @ (ID, &{type, value}): a Global Setting, < 0 when it has none
 .equ TRIM_NAME, 4209                @ usbInGain0_1, USB Input Trim: a float the DSP's Level gains [99] and [105] take as it comes
 .equ TRIM_ID, 0x99                  @ its Global Setting, USB In 1/2 Trim (an I/O setting): GET_VALUE gives what the stock last sent
-.equ CODE_STEP, 1000                @ trim + CODE_STEP * (mode + 1): above any trim, as usb_monitor.asm splits it
+.equ CODE_STEP, 1000                @ trim + CODE_STEP * (mode + 1): above any trim, as usb_monitor.asm splits it; with the Phones
+                                    @ block, trim + CODE_STEP * K, K = mode + 1 + 5 * (HP Block + 1), as phones.asm splits it
+.equ PHONES_HP_BLOCK, 2             @ the Phones block's Phones Monitor: 0 Main L/R, 1 Send, 2 HP Block
 .equ OUTPUT_A, 9                    @ path A's Output block's grid position
 .equ MAIN, 1
 .equ SEND, 6
@@ -44,6 +47,10 @@ um_send_call:
     cmp r0, #0
     blt um_send_done                @ the stock send gave up before reading the app: so does the mode
     mov r7, r0                      @ the stock send's result
+.ifdef UM_PHONES
+    adr r1, um_ctx
+    strd r4, r5, [r1]               @ for um_resend: the trim's handle is found only with this send's context and app
+.endif
     mov r0, r4
     mov r1, r5
     bl um_mode
@@ -79,6 +86,18 @@ um_mode_trim:
     adr r1, um_sent
     strb r0, [r1, #1]
     adds r0, #1
+.ifdef UM_PHONES
+    mov r7, r0                      @ with the Phones block, its mode in the same word: K = U + 5 * H, H = HP Block + 1 (phones.asm)
+    movs r0, #SETTING_PHONES_BLOCK_MONITOR
+    movs r1, #SETTING_PHONES_BLOCK_MONITOR_MAX
+    movs r2, #SETTING_PHONES_BLOCK_MONITOR_DEFAULT
+    bl hxtra_setting_get
+    cmp r0, #PHONES_HP_BLOCK
+    ite eq
+    moveq r0, #10
+    movne r0, #5
+    add r0, r7
+.endif
     movw r1, #CODE_STEP
     muls r0, r1, r0
     vmov s0, r0
@@ -134,6 +153,17 @@ um_apply:                           @ sends path A's destination again when it i
 um_apply_done:
     pop {r4, r5, r6, pc}
 
+.ifdef UM_PHONES
+.thumb_func
+um_resend:                          @ the code word again, as a turn of the Phones block's Phones Monitor asks (src/m4/phones_block.s), with
+    adr r12, um_ctx                 @ the last path A send's context and app; path A's destination is left as the preset has it
+    ldrd r0, r1, [r12]
+    cmp r0, #0
+    it eq
+    bxeq lr                         @ no send yet: the boot's carries it
+    b um_mode
+.endif
+
 um_wanted:                          @ -> r0 path A's destination for a preset's Main: SEND for Send/USB and USB Only, else MAIN (Main+Snd too)
     push {r3, lr}
     bl um_setting
@@ -157,3 +187,7 @@ HXTRA_SETTING_GET
 .ltorg
 um_sent:                            @ what um_send last sent for path A: its destination in byte 0, the mode in byte 1
     .word 0xffff
+.ifdef UM_PHONES
+um_ctx:                             @ the last path A send's context and app
+    .word 0, 0
+.endif

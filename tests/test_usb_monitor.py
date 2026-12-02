@@ -43,10 +43,12 @@ class Monitor:
     record in the I/O store, as the stock getter does; self.trim is USB In 1/2 Trim's record (None: GET_VALUE fails); the stock
     send, ENGINE and SET_OUTPUT logged."""
 
-    def __init__(self, m4emu):
-        if 'um' not in _code:
-            _code['um'] = m4emu.assemble('src/m4/usb_monitor.s', MODS, IDS)
-        code, self.sym = _code['um']
+    def __init__(self, m4emu, phones=False):
+        key = 'um+ph' if phones else 'um'
+        if key not in _code:
+            inc = '.equ UM_PHONES, 1\n' if phones else '@ no Phones block\n'
+            _code[key] = m4emu.assemble('src/m4/usb_monitor.s', MODS, IDS, inc={'usb_monitor.inc': inc})
+        code, self.sym = _code[key]
         self.m = m4emu.M4(code, MOD)
         self.value, self.trim = None, -12.5
         self.m.stub(GET_VALUE, self.get_value)
@@ -239,6 +241,85 @@ def test_nothing_is_sent_while_path_a_is_off_or_unsent(mon, first):
     mon.value = 1
     assert mon.apply('um_changed', 0x3333, ID) == []
     assert mon.apply('um_page', 0x3333) == []
+
+
+class WithPhones(Monitor):
+    """usb_monitor.s built with the Phones block: its Phones Monitor (self.phones) rides in the same code word."""
+
+    def __init__(self, m4emu):
+        super().__init__(m4emu, phones=True)
+        self.phones = 0
+
+    def get_value(self, m):
+        if m.reg('r0') == PHONES_ID:
+            m.write(m.reg('r1'), struct.pack('<II', 2, self.phones))
+            m.reg('r0', 0)
+            return
+        super().get_value(m)
+
+    def param(self, m):
+        kind, value = struct.unpack('<Bxxxf', m.read(m.reg('r3'), 8))
+        k = round(value / 1000)
+        self.modes.append((kind, k % 5 - 1, k // 5 - 1, round(value - 1000 * k, 3)))
+
+
+PHONES_ID = setting_ids.by_name()['phones_block.monitor']
+
+
+@pytest.mark.parametrize('value, phones', [(0, 0), (SEND_USB, 0), (USB_ONLY, 2), (MAIN_SEND, 1), (0, 2)])
+def test_with_the_phones_block_one_word_carries_both_modes(m4emu, value, phones):
+    """K = U + 5 * H (src/sharc/phones.asm): U = Path A Out + 1, H = (Phones Monitor is HP Block) + 1."""
+    mon = WithPhones(m4emu)
+    mon.value, mon.phones = value, phones
+    mon.send(CTX, APP, 0, MAIN)
+    assert mon.modes == [(TRIM_TYPE, value, 1 if phones == 2 else 0, -12.5)]
+
+
+@pytest.mark.parametrize('value, dest', [(0, SEND), (0, MAIN), (SEND_USB, MAIN)])
+def test_um_resend_sends_the_word_and_leaves_path_a_alone(m4emu, value, dest):
+    """Phones Monitor's turn (src/m4/phones_block.s) sends the word again with the last path A send's context and app; path A's
+    destination isn't sent again, so a preset whose path A goes to Send L/R keeps it."""
+    mon = WithPhones(m4emu)
+    mon.value = value
+    mon.send(CTX, APP, 0, dest)
+    mon.modes.clear()
+    mon.phones = 2
+    assert mon.apply('um_resend') == []
+    assert mon.modes == [(TRIM_TYPE, value, 1, -12.5)]
+
+
+def test_um_resend_sends_nothing_before_a_send(m4emu):
+    mon = WithPhones(m4emu)
+    assert mon.apply('um_resend') == [] and mon.modes == []
+
+
+def test_without_the_phones_block_no_resend(mon):
+    """um_resend and its context are the Phones block's alone: other builds keep next's bytes."""
+    assert 'um_resend' not in mon.sym and 'um_ctx' not in mon.sym
+
+
+class Stop(Exception):
+    pass
+
+
+@pytest.mark.parametrize('phones', (False, True))
+def test_um_phones_only_with_the_phones_block_built(phones):
+    """UM_PHONES (the Phones block's word) only when the Phones block is built, not whenever its module exists: alone, USB
+    monitoring's own control wrapper takes K = U + 5 * H as no mode of its own and hands trim + 6000 dB to the stock trim."""
+    class P:
+        mods = features.load()
+        values = {'usb_monitor': {}} | ({'phones_block': {}} if phones else {})
+
+        def own_entry(self, *a):
+            return None
+
+        def module(self, path, inc):
+            self.inc = inc
+            raise Stop
+    p = P()
+    with pytest.raises(Stop):
+        um.apply(p)
+    assert ('.equ UM_PHONES, 1' in p.inc['usb_monitor.inc']) == phones
 
 
 def test_off_unless_asked_for():
