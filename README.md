@@ -105,11 +105,12 @@ HXtra's settings and block knobs have teal labels, so you can tell them from the
 
 ### <img src="docs/assets/icons/gr-meter.svg" width="28" height="28" align="top" alt=""> Compressor Gain Reduction Meter
 
-*New settings on the Deluxe, LA Studio, Kinky, Ampeg Opto, Rochester and Red Squeeze compressors*
+*New settings on the Deluxe, LA Studio, Kinky, Ampeg Opto, Rochester and Red Squeeze compressors; Global Settings › GR Meter*
 
 - **Mtr Size** (Off, S, M, L, XL): the meter's thickness. Each size is an additional 5px; off disables the meter.
 - **Mtr Pos** (Middle, Top, Left, Bottom, Right): Location of the meter on the Home screen and on the compressor's edit screen. Middle takes the place of the line across the middle, and disables breathing line.
 - **Mtr Dir** (Normal, Reverse): Normal fills left to right or top to bottom; Reverse the other way. Useful for Left/Right position settings.
+- **Edit Mtr** (Lights, Segments), in Global Settings › GR Meter: how the compressor's Edit view draws the meter. Segments draws 24 segments of 1 dB with the reduction in dB beside them (e.g. -08dB); the Home screen keeps the ten lights.
 
 The meter also shows while you edit the compressor, so you can dial in Threshold, Ratio, Attack and Release while you play.
 

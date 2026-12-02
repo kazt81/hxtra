@@ -16,6 +16,7 @@ import patch_click
 import patch_comp as pc
 import patch_menu as pm
 import sasm
+import setting_ids
 import ssim
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -608,8 +609,8 @@ def test_comp_patch_refuses_a_second_run(comp_patched):
 # ---- the whole GR build, pinned as tests/test_firmware.py pins the default one
 
 GR_BUILT_MD5 = {
-    'HX_GR': '0f9031e19c84415080dc4d8d960f80fb',
-    'HX_GR HX_CLICK': 'c2dc2cd8920f98e4e45770d67948f663',    # patch_click.py adds a model, which would drop knobs written before it
+    'HX_GR': 'c09ee4e12985f61e643809369e2774b1',
+    'HX_GR HX_CLICK': '6b776ab8e1e0069786ae4b33c45d797f',    # patch_click.py adds a model, which would drop knobs written before it
 }
 
 
@@ -627,7 +628,7 @@ def test_gr_build(tmp_path, flags):
     r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
-    shown = 'gr, metronome, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, splash; Entry 8'     # the Metronome's off icon; the boot picture
+    shown = 'gr, metronome, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, splash; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
     assert 'ALL OK' in r.stdout and f'Entry 0: features {shown}\n' in r.stdout
     assert r.stdout.count(': Mtr Position, Mtr Direction, Mtr Size on slots') == len(pc.COMP_MODELS)
     assert hashlib.md5(out.read_bytes()).hexdigest() == GR_BUILT_MD5[flags]
@@ -738,12 +739,13 @@ class Meter:
 
     def __init__(self, m4emu):
         import features.gr as gr
-        code, self.sym = m4emu.assemble('src/m4/gr_meter.s', [], {}, inc=gr.inc(COMP_NAMES))
+        code, self.sym = m4emu.assemble('src/m4/gr_meter.s', [gr], setting_ids.by_name(), inc=gr.inc(COMP_NAMES))
         m = self.m = m4emu.M4(code, MODULE)
+        self.values = {}                                # setting ID -> the value GET_VALUE gives, 0 for any other
         m.stub(SET_COLOR, lambda m: m.u32(m.reg('r0'), m.reg('r1')))
         m.stub(SET_POS, lambda m: m.write(m.reg('r0') + 4, struct.pack('<2I', m.reg('r1'), m.reg('r2'))))
         m.stub(SET_SIZE, lambda m: m.write(m.reg('r0') + 12, struct.pack('<2I', m.reg('r1'), m.reg('r2'))))
-        m.stub(GET_VALUE, lambda m: (m.u32(m.reg('r1') + 4, 0), m.reg('r0', 0)))
+        m.stub(GET_VALUE, lambda m: (m.u32(m.reg('r1') + 4, self.values.get(m.reg('r0'), 0)), m.reg('r0', 0)))
         m.stub(REDRAW)
         m.stub(LOCK)
         m.stub(UNLOCK)
@@ -1176,3 +1178,221 @@ def test_edit_handlers_through_the_chain_stubs(m4emu):
         m.call(at, FB, view, 5, 6)
         assert m.calls(stock) == [(FB, view, 5, 6)]
         lights(e, 1, 20, 7)
+
+
+# ---- the Edit view's Segments: Global Settings > GR Meter > Edit Mtr
+
+STYLE = setting_ids.by_name()['gr.edit_style']
+DB = 20 * math.log10(2) / 256                           # dB per 1/256 octave
+FONT = {'0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001',
+        '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111',
+        '-': '000000111000000', ' ': '000000000000000', 'd': '001001111101111', 'B': '110101110101110'}   # rows top down
+DARK, WHITE = 0x0841, 0xffff
+
+
+def across(pos, t):
+    """The bottom row of a Middle, Top or Bottom band t px high, as the lights'."""
+    return {0: 0x76 + (t + 1) // 2 - t, 1: 240 - t, 3: 0}[pos]
+
+
+def segment_rects(pos, t, dir_):
+    """Each segment's (x, bottom row, w, h), 1 dB first, then the readout's 2 x 2 px pixels, character by character, rows top down."""
+    out, up = [], pos in (2, 4)
+    for j in range(24):
+        gaps = 2 * sum(j >= i for i in (3, 6, 12, 18))
+        if up:
+            a = 2 + 9 * j + gaps
+            out.append((0 if pos == 2 else 320 - t, a if dir_ else 233 - a, t, 7))
+        else:
+            x = 8 + 10 * j + gaps
+            out.append((312 - x if dir_ else x, across(pos, t), 8, t))
+    if up:
+        x0, top = 2 if pos == 2 else 280, 236 if dir_ else 10
+    else:
+        x0, top = 18 if dir_ else 264, {0: across(0, t) + t // 2 + 3, 1: 238, 3: 8}[pos]
+    for c in range(5):
+        for p in range(15):
+            row, col = divmod(p, 3)
+            out.append((x0 + 8 * c + 2 * col, top - 2 * row, 2, 2))
+    return out
+
+
+def readout(db):
+    return (' ' if db == 0 else '-') + f'{db:02d}dB'
+
+
+def segments(e, pos, t, db, dir_=0):
+    """db segments lit in their colours, the rest leaving the screen as it was, and the readout showing -NNdB on dark cells."""
+    colours = struct.unpack_from('<24H', e.m.read(MODULE + e.sym['segcolours'], 48))
+    text = readout(db)
+    for j, (x, y, w, h) in enumerate(segment_rects(pos, t, dir_)):
+        if j < 24:
+            want = [colours[j]] * (w * h) if j < db else [e.stock(x + dx, y + dy) for dx in range(w) for dy in range(h)]
+        else:
+            c, p = divmod(j - 24, 15)
+            want = [WHITE if FONT[text[c]][p] == '1' else DARK] * 4
+        got = [e.px(x + dx, y + dy) for dx in range(w) for dy in range(h)]
+        assert got == want, (j, x, y)
+
+
+def segmented(m4emu):
+    """An Edit view with Edit Mtr at Segments, read by a first paint, as the Edit view's paint reads it before the frames come."""
+    e = Edit(m4emu)
+    e.values[STYLE] = 1
+    e.paint()
+    return e
+
+
+def test_edit_mtr_setting():
+    import features.gr as gr
+    s, = gr.SETTINGS
+    assert (s.key, s.values, s.default) == ('edit_style', (b'Lights', b'Segments'), 0)
+    assert setting_ids.packing()[STYLE] == (115, 4, 4)
+    assert gr.TITLE == 'GR Meter'
+
+
+def test_segments_font_and_colours(m4emu):
+    e = Edit(m4emu)
+    glyphs = struct.unpack_from('<14H', e.m.read(MODULE + e.sym['glyphs'], 28))
+    for code, ch in zip(glyphs, '0123456789- dB'):
+        assert ''.join('1' if code >> p & 1 else '0' for p in range(15)) == FONT[ch], ch
+    colours = struct.unpack_from('<24H', e.m.read(MODULE + e.sym['segcolours'], 48))
+    red, green = [c & 31 for c in colours], [c >> 5 & 63 for c in colours]     # 5-6-5, red low
+    assert len(set(colours)) == 24 and all(colours)
+    assert red == sorted(red) and green == sorted(green, reverse=True) and red[0] < 8 and green[-1] < 8
+
+
+@pytest.mark.parametrize('pos', range(5))
+@pytest.mark.parametrize('dir_', [0, 1])
+@pytest.mark.parametrize('t', [5, 10, 15, 20])
+def test_segments_fit_the_screen_apart(pos, dir_, t):
+    seen = set()
+    for x, y, w, h in segment_rects(pos, t, dir_):
+        assert 0 <= x < x + w <= 320 and 0 <= y < y + h <= 240
+        px = {(x + dx, y + dy) for dx in range(w) for dy in range(h)}
+        assert seen.isdisjoint(px)
+        seen |= px
+
+
+@pytest.mark.parametrize('pos', range(5))
+@pytest.mark.parametrize('dir_', [0, 1])
+def test_edit_segments_follow_mtr_pos_and_dir(m4emu, pos, dir_):
+    e = segmented(m4emu)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=pos, dir_=dir_, thk=3)
+    e.paint()
+    segments(e, pos, 15, 12, dir_)
+    inside = {(x + dx, y + dy) for x, y, w, h in segment_rects(pos, 15, dir_) for dx in range(w) for dy in range(h)}
+    assert all(e.px(x, y) == e.stock(x, y) for x in range(0, 320, 3) for y in range(0, 240, 3) if (x, y) not in inside)
+
+
+@pytest.mark.parametrize('thk, t', [(1, 5), (2, 10), (4, 20)])
+def test_edit_segments_follow_mtr_size(m4emu, thk, t):
+    e = segmented(m4emu)
+    e.frame(1.0, 10 ** (-7 / 20), window=1, pos=0, thk=thk)
+    e.paint()
+    segments(e, 0, t, 7)
+
+
+@pytest.mark.parametrize('db, lit', [(0.0, 0), (0.3, 0), (0.8, 1), (5.0, 5), (23.7, 24), (30.0, 24)])
+def test_edit_segments_light_one_a_db_to_24(m4emu, db, lit):
+    e = segmented(m4emu)
+    e.frame(1.0, 10 ** (-db / 20), window=1, pos=1, thk=2)
+    e.paint()
+    shown = (e.word('data', 10) >> 18) & 63
+    assert shown == round(db)
+    segments(e, 1, 10, shown)
+    assert sum(e.px(x, y) != e.stock(x, y) for x, y, _, _ in segment_rects(1, 10, 0)[:24]) == lit
+
+
+def test_segments_db_is_the_reduction_rounded(m4emu):
+    """The readout is the measured reduction (1/256 octaves) in dB, rounded; within 0.01 dB of a half it may go either way."""
+    e = segmented(m4emu)
+    for k, db in enumerate((0.49, 0.51, 1.0, 9.6, 14.5, 25.0, 35.0)):
+        e.frame(1.0, 10 ** (-db / 20), window=k + 1, pos=1, thk=2)
+        g = e.word('data') >> 16
+        shown = (e.word('data', 10) >> 18) & 63
+        assert shown == round(g * DB) or abs(g * DB % 1 - 0.5) < 0.01
+
+
+def test_lights_layout_has_no_segments(m4emu):
+    """With Edit Mtr at Lights the layout word is as before Segments: lights, Position, Direction, Mtr Size and shown."""
+    m = Meter(m4emu)
+    m.frame(1.0, 10 ** (-12 / 20), window=1, pos=2, dir_=1, thk=3)
+    assert m.word('data', 10) == 0x80000000 | 15 << 24 | 1 << 16 | 2 << 8 | 7
+
+
+def test_segments_need_the_edit_paint_to_read_the_setting(m4emu):
+    """The frame packs the dB only once an Edit-view paint has read Segments, and stops once it reads Lights."""
+    e = Edit(m4emu)
+    e.values[STYLE] = 1
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=4)
+    assert not e.word('data', 10) & 0x20000
+    e.paint()
+    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=1, thk=4)
+    assert e.word('data', 10) & 0xfe0000 == 0x20000 | 12 << 18
+    e.values[STYLE] = 0
+    e.paint()
+    e.frame(1.0, 10 ** (-12 / 20), window=3, pos=1, thk=4)
+    assert not e.word('data', 10) & 0xfe0000
+
+
+def test_home_lights_with_segments(m4emu):
+    """The dB packed beside Direction leaves the Home lights as they are, Normal and Reverse."""
+    e = segmented(m4emu)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, dir_=0, thk=4)
+    assert [bool(c) for c in e.colours(1)] == [True] * 7 + [False] * 3
+    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=1, dir_=1, thk=4)
+    assert [bool(c) for c in e.colours(1)] == [False] * 3 + [True] * 7
+
+
+def test_edit_switches_between_lights_and_segments(m4emu):
+    """A change of Edit Mtr takes the old meter off whole before the new one draws, and back."""
+    e = Edit(m4emu)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=3, thk=4)
+    e.paint()
+    lights(e, 3, 20, 7)
+    e.values[STYLE] = 1
+    e.paint()
+    e.frame(1.0, 10 ** (-12 / 20), window=2, pos=3, thk=4)
+    e.paint()
+    segments(e, 3, 20, 12)
+    inside = {(x + dx, y + dy) for x, y, w, h in segment_rects(3, 20, 0) for dx in range(w) for dy in range(h)}
+    assert all(e.px(x, y) == e.stock(x, y) for x in range(320) for y in range(24) if (x, y) not in inside)
+    e.values[STYLE] = 0
+    e.paint()
+    e.frame(1.0, 10 ** (-12 / 20), window=3, pos=3, thk=4)
+    e.paint()
+    lights(e, 3, 20, 7)
+    e.frame(1.0, 10 ** (-12 / 20), window=4, pos=3, thk=0)
+    e.paint()
+    assert e.screen() == e.pattern
+
+
+def test_edit_segments_go_and_leave_the_screen_as_it_was(m4emu):
+    e = segmented(m4emu)
+    e.frame(1.0, 10 ** (-20 / 20), window=1, pos=4, dir_=1, thk=2)
+    e.paint()
+    e.frame(1.0, 10 ** (-3 / 20), window=2, pos=4, dir_=1, thk=2)      # fewer lit, another readout
+    e.paint()
+    segments(e, 4, 10, 3, dir_=1)
+    e.id, e.name = 5, 1234                                          # another block selected
+    e.paint()
+    assert e.screen() == e.pattern
+
+
+def test_edit_segments_keep_what_a_stock_paint_drew_under_them(m4emu):
+    e = segmented(m4emu)
+    e.frame(1.0, 10 ** (-12 / 20), window=1, pos=1, thk=4)
+    e.paint()
+    x, y = segment_rects(1, 20, 0)[3][:2]
+    gx, gy = segment_rects(1, 20, 0)[24 + 15][:2]                   # the tens' top left pixel
+    e.m.write(FB + 2 * (240 * x + y), b'\x34\x12')                   # a stock paint draws over segment 4
+    e.m.write(FB + 2 * (240 * gx + gy), b'\x78\x56')                 # and over the readout
+    e.paint()
+    segments(e, 1, 20, 12)
+    e.frame(1.0, 10 ** (-2 / 20), window=2, pos=1, thk=4)           # segment 4 goes out
+    e.paint()
+    assert e.px(x, y) == 0x1234 and e.px(x + 1, y) == e.stock(x + 1, y)
+    e.frame(1.0, 10 ** (-2 / 20), window=3, pos=1, thk=0)
+    e.paint()
+    assert e.px(gx, gy) == 0x5678 and e.px(gx + 1, gy) == e.stock(gx + 1, gy)

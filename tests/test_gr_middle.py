@@ -18,6 +18,7 @@ import struct
 import pytest
 
 import patch_amp as pa
+import setting_ids
 from firmware import stock_e0
 from test_gr import (COMP_NAMES, DIVIDER, FRAME_VA, GET_VALUE, LIGHTS_DB, MODULE, REDRAW, SET_COLOR, SET_POS, SET_SIZE,
                      Meter, rot16, swapped)
@@ -40,7 +41,7 @@ class Home:
 
     def __init__(self, m4emu):
         import features.gr as gr
-        code, self.sym = m4emu.assemble('src/m4/gr_meter.s', [], {}, inc=gr.inc(COMP_NAMES))
+        code, self.sym = m4emu.assemble('src/m4/gr_meter.s', [gr], setting_ids.by_name(), inc=gr.inc(COMP_NAMES))
         m = self.m = m4emu.M4(code, MODULE)
         e0 = stock_e0()
         for _, off, n, dst, _ in pa._parse_e0_segments(e0):

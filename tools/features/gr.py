@@ -1,10 +1,15 @@
 """The gain-reduction meter on the Home screen and a compressor's Edit view (src/m4/gr_meter.s), set by each compressor block's own
 Mtr knobs (tools/patch_comp.py).
 
-No Global Settings: the knobs live in the blocks. The DSP side (src/sharc/frame_probe.asm) goes in with them, in Block 3 room that
+Global Settings > GR Meter: Edit Mtr picks how the Edit view draws it, as the ten lights or as 24 segments of 1 dB with a dB readout;
+the Home screen always shows the lights. The DSP side (src/sharc/frame_probe.asm) goes in with the knobs, in Block 3 room that
 NAM's third slot would take (tools/block3.py)."""
+from features import Setting
+
 FLAG = 'HX_GR'
 WEB = 'dsp'
+TITLE = 'GR Meter'
+SETTINGS = (Setting('edit_style', b'Mtr\nEdit', (b'Lights', b'Segments')),)
 ORDER = 90                          # before the breathing line, which reads SHOWN, and the EXP display, which reads LAYOUT too
 MODULE = 'src/m4/gr_meter.s'
 SHOWN = 20                          # data + 20 in the module: nonzero while the meter shows
