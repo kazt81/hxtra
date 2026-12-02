@@ -9,12 +9,14 @@
 @ Handlers on shared hooks (tools/features/gr.py): frame before the DSP stream's receive callback, construct after the Home view's
 @ constructor, erase before and draw after its paint function, and edit_top and edit_params after the Edit view's two paints, which
 @ draw the same lights straight into the framebuffer while the selected block is a compressor the meter measures (gr.inc).
-@ Global Settings > GR Meter > Edit Mtr at Segments draws the Edit view's meter as 24 segments of 1 dB and a -NNdb readout instead.
+@ Global Settings > GR Meter > Edit Mtr at Segments draws the Edit view's meter as 24 segments of 1 dB and a -NNdb readout instead
+@ (HX Stomp only: an XL build assembles the lights alone).
 @ Position independent, assembled by tools/m4asm.py at build time.
 @ Integer maths only: the thread has no FPU context of its own.
 .syntax unified
 .thumb
 .include "gr.inc"
+.include "gr_profile.inc"
 .include "hxtra.inc"
 .equ EPREV_SPACE, 200               @ 2 bytes for each of Segments' 24 + 75 slots, kept a multiple of 4
 .thumb_func
@@ -62,10 +64,15 @@ heard:
     it hi
     movhi r0, #4
     str r0, [sp, #12]               @ Position
+.if GR_XL
+    ubfx r0, r3, #8, #8
+    str r0, [sp, #16]               @ Direction
+.else
     ands r0, r3, #0xff00
     it ne
     movne r0, #1
     str r0, [sp, #16]               @ Direction, one bit: the layout's bits 17..23 are the Edit view's Segments
+.endif
     cmp r5, #4
     it hi
     movhi r5, #4
@@ -89,6 +96,9 @@ wasshown:
     cmp r0, #0
     bne grshow                      @ no measurement in this frame
     ldr.w r0, [r7, #1000]           @ word 250: the DSP's window count; frames repeat a window's values
+.if GR_XL
+    ror.w r0, r0, #16
+.endif
     ldr r1, [r4, #24]
     cmp r0, r1
     beq grshow
@@ -129,6 +139,7 @@ lit:                                @ the paint lays the lights out (layout): a 
     ldr r0, [sp, #8]
     orr.w r5, r5, r0, lsl #24
     orr r5, r5, #0x80000000
+.if !GR_XL
     ldr r0, [r4, #52]
     cbz r0, post
     movw r1, #1541                  @ Segments: the reduction in whole dB, rounded, 6.0206 / 256 in Q16
@@ -137,6 +148,7 @@ lit:                                @ the paint lays the lights out (layout): a 
     lsrs r2, r2, #16
     orr.w r5, r5, r2, lsl #18
     orr r5, r5, #0x20000
+.endif
     b post
 
 stock:
@@ -189,12 +201,16 @@ repaint:
     ldr r0, [r4, #16]               @ the setters only mark the canvas: ask the UI to repaint, at most every 16 frames
     cbz r0, leave
     ldr r0, [r4, #28]
-    lsls r0, r0, #28
+    lsls r0, r0, #GR_REPAINT_SHIFT
     bne leave
+.if GR_XL
+    movs r0, #1
+.else
     movs r0, #0
+.endif
     str r0, [r4, #16]
     movs r1, #1
-    ldr r3, =0x28db8509             @ the redraw request the layout code ends with: (0, 1)
+    ldr r3, =GR_REDRAW              @ XL marks both independent paint lists
     blx r3
 leave:
     add sp, #20
@@ -223,7 +239,11 @@ layout:                             @ from the paint, under the widget lock: the
 shown:
     ubfx r0, r5, #8, #8
     str r0, [sp, #12]               @ Position
+.if GR_XL
+    ubfx r0, r5, #16, #8
+.else
     ubfx r0, r5, #16, #1
+.endif
     str r0, [sp, #16]               @ Direction
     ubfx r0, r5, #24, #7
     str r0, [sp, #8]                @ Thickness
@@ -590,11 +610,13 @@ edit:                               @ list B paints after list A into the same b
     push {r4-r6, r10, r11, lr}
     mov r11, r0
     adr.w r10, data
+.if !GR_XL
     movs r0, #SETTING_GR_EDIT_STYLE
     movs r1, #SETTING_GR_EDIT_STYLE_MAX
     movs r2, #SETTING_GR_EDIT_STYLE_DEFAULT
     bl hxtra_setting_get
     str r0, [r10, #52]              @ for the frame, which packs the dB in while it is Segments
+.endif
     ldr r4, [r10, #40]              @ the layout the frame last set
     cmp r4, #0
     beq ewant
@@ -608,7 +630,11 @@ ewant:
     ldr r5, [r10, #48]              @ the layout drawn, 0 for none
     cbz r5, drawn
     eor.w r0, r4, r5
+.if GR_XL
+    ldr r1, =0x7f00ff00             @ Position and Thickness: the rectangles
+.else
     ldr r1, =0x7f03ff00             @ Position, Direction, Segments and Thickness: the rectangles
+.endif
     tst r0, r1
     beq drawn
     mov r0, r5
@@ -632,8 +658,10 @@ slots:                              @ r0 a layout, r1 0 to take every light off,
     mov r8, r1
     movs r9, #0                     @ slot j, counting left to right or top to bottom
 eslot:
+.if !GR_XL
     tst r7, #0x20000
     bne eseg
+.endif
     ubfx r0, r7, #8, #8             @ Position, as layout places it
     ubfx r1, r7, #24, #7            @ Thickness
     cbz r0, emid
@@ -670,7 +698,11 @@ emid:
 erect:                              @ x r4, bottom row r3, w r6, h r5
     str r3, [sp, #0]
     mov r0, r9
+.if GR_XL
+    ubfx r2, r7, #16, #8
+.else
     ubfx r2, r7, #16, #1
+.endif
     cbz r2, eforward
     rsb.w r0, r9, #9
 eforward:
@@ -698,6 +730,11 @@ ecolour:
     str r2, [sp, #8]
     orrs r1, r2
     beq eslotdone
+.if GR_XL
+    adr.w r12, esave                @ this slot's saved pixels: 600 for a 30 x 20 light at most
+    mov.w r0, #1200
+    mla r12, r9, r0, r12
+.else
     adr.w r12, eprev                @ this slot's saved pixels: 600 for a 30 x 20 light at most
     addw r12, r12, #EPREV_SPACE + 46 * (0x1c + 0x28)    @ esave, past eprev, widgets and nodes: beyond an adr's reach
     tst r7, #0x20000
@@ -714,6 +751,7 @@ esegsave:                           @ 160 for a segment, then 4 for each readout
     mul r0, r9, r0
 esegat:
     add r12, r0
+.endif
 ecol:                               @ the framebuffer is column-major and bottom-up: pixel (x, y) at fb + 2 * (240 x + y)
     ldr r3, [sp, #0]
     movs r0, #240
@@ -748,15 +786,20 @@ enext:
     bne ecol
 eslotdone:
     add.w r9, r9, #1
+.if GR_XL
+    cmp.w r9, #10
+.else
     tst r7, #0x20000
     ite eq
     moveq r0, #10
     movne r0, #24 + 75
     cmp r9, r0
+.endif
     bne eslot
     add sp, #12
     pop {r4-r9, pc}
 
+.if !GR_XL
 eseg:                               @ Segments: slots 0..23 the 1 dB bars, 24..98 the readout's 2 x 2 px pixels
     ubfx r0, r7, #8, #8             @ Position
     ubfx r1, r7, #24, #7            @ Thickness
@@ -900,6 +943,7 @@ eacross:                            @ r0 Position Middle, Top or Bottom, r1 Thic
 eabottom:
     movs r3, #0
     bx lr
+.endif
 
 showing:                            @ -> r0 nonzero while list A paints the Edit view and list B its top half, as the UI loop picks them
     push {r4, lr}
@@ -938,7 +982,7 @@ selected:                           @ -> r0 nonzero when the selected block is o
     push {r4-r6, lr}
     sub sp, #8
     add r0, sp, #4
-    ldr r3, =0x28df0281             @ the selected block's ID, as the Edit view's layout reads it; takes its own lock
+    ldr r3, =GR_SELECTED            @ the selected block's ID; takes its own lock
     blx r3
     subs r4, r0, #1                 @ IDs 1..8 are block records 0..7, IDs 11..18 records 8..15, the second row (0x28e07328)
     cmp r4, #8
@@ -948,11 +992,11 @@ selected:                           @ -> r0 nonzero when the selected block is o
     cmp r0, #8
     bhs enone
 eblock:
-    ldr r5, =0x28449e78             @ the DSP model: block records of 0x54 bytes
+    ldr r5, =GR_DSP_PTR             @ the DSP model: block records of 0x54 bytes
     ldr r5, [r5]
     cbz r5, enone
     movs r0, #0
-    ldr r3, =0x28e07845             @ its lock, as dsp_meter.s takes it
+    ldr r3, =GR_DSP_LOCK            @ its lock, as dsp_meter.s takes it
     blx r3
     movs r6, #0
     movs r2, #0x54
@@ -971,7 +1015,7 @@ eblock:
     ldr r6, [r1, #0x54]             @ its model's name, an Entry 3 string index
 eunlock:
     movs r0, #0
-    ldr r3, =0x28e0785d
+    ldr r3, =GR_DSP_UNLOCK
     blx r3
     adr.w r1, comps
     movs r2, #COMP_COUNT
@@ -990,7 +1034,9 @@ eout:
     add sp, #8
     pop {r4-r6, pc}
 
+.if !GR_XL
 HXTRA_SETTING_GET
+.endif
 
 .ltorg
 .balign 4
@@ -998,24 +1044,88 @@ lights:                             @ a compressor pedal's GR lights, 1 2 3 4 6 
     .hword 43, 85, 128, 170, 255, 340, 425, 595, 808, 1063
 colours:                            @ lights 1..10
     .word 0x00ff00, 0x66ff00, 0xb3ff00, 0xffff00, 0xffd000, 0xffa500, 0xff7f00, 0xff5500, 0xff2a00, 0xff0000
+.if !GR_XL
 segcolours:                         @ Segments 1..24 dB, green to red, in the screen's 5-6-5
     .hword 0x26e3, 0x26e5, 0x26e7, 0x26e9, 0x26ec, 0x26ee, 0xef2, 0xef4, 0xef6, 0xef8, 0xefb, 0xefd, 0x67f, 0x5bf, 0x4ff, 0x45f
     .hword 0x39f, 0x2df, 0x21f, 0x1bf, 0x15f, 0x11f, 0xbf, 0x5f
 glyphs:                             @ the readout's 3 x 5 font, bit 0 the top left pixel, rows of 3 bits: 0..9, minus, blank, d, b (a capital B reads as 8)
     .hword 0x7b6f, 0x749a, 0x73e7, 0x79e7, 0x49ed, 0x79cf, 0x7bcf, 0x24a7, 0x7bef, 0x79ef, 0x1c0, 0x0, 0x7be4, 0x7bc9
+.endif
 comps:                              @ the compressor models' names, from gr.inc
     COMP_NAMES
 .balign 4
 data:                               @ 0 shown reduction (Q16), 4 frames since a new window, 8 marker, 12 latch, 16 repaint,
-    .space 56                       @ 20 ours shown, 24 the last window seen, 28 frames, 32 the block's knobs (word 218), 36 relayout at frame, 40 layout,
+    .space 52                       @ 20 ours shown, 24 the last window seen, 28 frames, 32 the block's knobs (word 218), 36 relayout at frame, 40 layout,
                                     @ 44 the selected divider segment, 48 the layout the Edit view shows, 52 the Edit view's GR Meter > Edit Mtr
+.if !GR_XL
+    .space 4
+.endif
+.if GR_XL
+.balign 4
+gr_line_middle:
+    .word 0
+
+.thumb_func
+gr_play:
+    movs r2, #0
+    b gr_xl_paint
+
+.thumb_func
+gr_edit:
+    movs r2, #1
+gr_xl_paint:
+    push {r4-r8, r11, lr}
+    mov r11, r0
+    mov r4, r1
+    mov r6, r2
+    adr.w r5, data
+    ldr r0, [r5, #48]
+    cbz r0, gr_xl_current
+    movs r1, #0
+    bl slots
+    movs r0, #0
+    str r0, [r5, #48]
+gr_xl_current:
+    ldr r7, [r5, #40]
+    cbz r7, gr_xl_line
+    cbz r6, gr_xl_line
+    bl selected
+    cmp r0, #0
+    it eq
+    moveq r7, #0
+gr_xl_line:
+    adr.w r3, gr_line_middle
+    movs r2, #0
+    cbz r7, gr_xl_line_store
+    ubfx r2, r7, #8, #8
+    cmp r2, #0
+    ite eq
+    lsreq r2, r7, #31
+    movne r2, #0
+gr_xl_line_store:
+    str r2, [r3]
+    cbz r7, gr_xl_out
+    mov r0, r7
+    movs r1, #1
+    bl slots
+    str r7, [r5, #48]
+gr_xl_out:
+    mov r0, r4
+    pop {r4-r8, r11, pc}
+.endif
 want:                               @ colour, x, y, w, h
     .space 20
+.if !GR_XL
 eprev:                              @ the colour each Edit-view light, segment or readout pixel was drawn in
     .space EPREV_SPACE
+.endif
 widgets:                            @ ten slots for each edge, Top, Left, Bottom, Right, then Middle's slots 4..9
     .space 46 * 0x1c
 nodes:                              @ their backing nodes
     .space 46 * 0x28
+.if GR_XL
+eprev:                              @ the colour each Edit-view light was drawn in
+    .space 20
+.endif
 esave:                              @ the pixels under each Edit-view light
     .space 10 * 1200

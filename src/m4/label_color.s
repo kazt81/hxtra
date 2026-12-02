@@ -2,9 +2,7 @@
 .syntax unified
 .thumb
 .include "hxtra.inc"
-.include "label.inc"                @ VIRTUAL_FIRST, VIRTUAL_COUNT, PAGE_REPAINT, PARAMS, PARAM_TABLE, COLOURS
-.equ LABEL_COLOUR, 0x28dc6455       @ (slot, 0xRRGGBB): the slot's label colour
-.equ LABEL_TEXT, 0x28dc63d1         @ (knob, text): the knob's label
+.include "label.inc"                @ VIRTUAL_FIRST, VIRTUAL_COUNT, PAGE_REPAINT, LABEL_COLOUR, LABEL_TEXT, PARAMS, PARAM_TABLE, COLOURS
 .equ PARAM_INDEX, 0x6c              @ in the knob drawer's frame, as 0x28dbe830 leaves them
 .equ SECOND_MODEL, 0x70
 
