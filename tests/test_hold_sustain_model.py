@@ -224,9 +224,9 @@ def test_entry3_goes_back_home_after_the_model(built):
 @pytest.mark.firmware
 def test_entry3_stays_at_the_tail_for_the_midi_blocks_add_model(built):
     # (fx_block moves it home after its own add-model; a move here would make that add-model copy it to the tail again)
-    data, _, _ = built
-    out, _ = phs.add_hold_sustain(data, home=False, **QUIET)
-    assert len(kit.get_entry_swapped(out, 3)) > DEFAULT_E3
+    data, home, _ = built
+    tail, _ = phs.add_hold_sustain(data, home=False, **QUIET)
+    assert len(kit.get_entry_swapped(tail, 3)) > len(kit.get_entry_swapped(home, 3)) + 0x10000
 
 
 @pytest.mark.firmware
