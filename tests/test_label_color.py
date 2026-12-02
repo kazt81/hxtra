@@ -1,14 +1,15 @@
-"""tools/features/label_color.py and src/m4/label_color.s: the Label Color setting, the Global Settings, Edit view and tuner page label
-calls in unicorn, the repaint after a turn, the HXtra parameter table and the hooks a build makes."""
+"""tools/features/label_color.py and src/m4/label_color.s: the selectable Label Color setting, Stomp/XL handlers, repaint and build hooks."""
+import os
 import struct
 
 import pytest
 
 import features
 import patch_menu as pm
+import patch_amp as pa
 import setting_ids
 from features import label_color as lc
-from features import tap_color, tuner
+from features import splash, tap_color, tuner
 from firmware import assert_virtual, branch_target, built, built_e0, reader, stock_e0, stock_entry
 import test_virtual_settings as tvs
 from test_hxtra import page_table
@@ -21,7 +22,7 @@ DELUXE, NAM_ID = 119, 555           # Deluxe Comp Mono, 7 parameters of its own
 PARAMS = [(DELUXE, 7), (NAM_ID, 0)]
 WHITE, TEAL, RED, GRAY = 0xffffff, 0x3cceb5, 0xff0000, 0xb1b1b1
 SETTING = lc.SETTINGS[0]
-GET_VALUE, VIEW = 0x28e1f844, 0x2812957c
+VIEW = 0x2812957c
 ENGINE_ASSEMBLE = tvs.assemble
 _code = {}
 
@@ -30,16 +31,20 @@ class Label:
     """label_color.s in tests/m4emu.py's M4: GET_VALUE answers self.value for Label Color (None: unset); the stock label colour,
     label text and page repaint stubbed and logged."""
 
-    def __init__(self, m4emu):
-        if 'test' not in _code:
-            _code['test'] = m4emu.assemble(lc.MODULE, MODS, IDS, inc={'label.inc': lc.label_inc(PARAMS)})
-        code, self.sym = _code['test']
+    def __init__(self, m4emu, profile=lc.STOMP):
+        self.profile = profile
+        self.label_colour, self.param_label, self.page = profile.label_colour, profile.param_label, profile.page
+        key = (profile.label_colour, profile.param_label, profile.page)
+        if key not in _code:
+            _code[key] = m4emu.assemble(lc.MODULE, MODS, IDS, inc={'label.inc': lc.label_inc(PARAMS, profile)},
+                                         layout=profile.layout)
+        code, self.sym = _code[key]
         self.m = m4emu.M4(code, MOD)
         self.value = None
         # push {r5, lr}; mov r5, r2; blx r3; pop {r5, pc}: the callers' r5 holds the setting ID or the block info
         self.m.load(TRAMPOLINE, bytes.fromhex('20b5 1546 9847 20bd'))
-        self.m.stub(GET_VALUE, self.get_value)
-        for fn in (lc.LABEL_COLOUR, lc.PARAM_LABEL, lc.PAGE):
+        self.m.stub(profile.layout.get & ~1, self.get_value)
+        for fn in (self.label_colour, self.param_label, self.page):
             self.m.stub(fn)
 
     def get_value(self, m):
@@ -54,7 +59,7 @@ class Label:
         """The section paint's colour call for slot showing setting pid -> the colour passed on to the stock call."""
         self.m.log.clear()
         self.m.call(TRAMPOLINE, slot, WHITE, pid, MOD + self.sym['label_colour'] | 1)
-        (got,) = self.m.calls(lc.LABEL_COLOUR)
+        (got,) = self.m.calls(self.label_colour)
         assert got[0] == slot
         return got[1]
 
@@ -67,8 +72,8 @@ class Label:
         self.m.u8(FRAME + 0x70, int(second is not None))
         self.m.log.clear()
         self.m.call(TRAMPOLINE, knob, NAME, INFO, MOD + self.sym['label_param'] | 1)
-        assert [c[:2] for c in self.m.calls(lc.PARAM_LABEL)] == [(knob, NAME)], 'then the label'
-        colours = self.m.calls(lc.LABEL_COLOUR)
+        assert [c[:2] for c in self.m.calls(self.param_label)] == [(knob, NAME)], 'then the label'
+        colours = self.m.calls(self.label_colour)
         assert len(colours) <= 1 and all(c[0] == knob for c in colours)
         return colours[0][1] if colours else None
 
@@ -81,6 +86,7 @@ def label(m4emu):
 def test_the_feature():
     assert lc.FLAG == 'HX_LABEL_COLOR' and getattr(lc, 'WEB', True) is True, 'every web build: a Global Setting, no checkbox'
     assert lc.MENU == 'Displays' and lc.BESIDE == tap_color.REPLACES, "beside Tap LED Color, in Tap Tempo LED's page"
+    assert lc.XL_PORTED and lc.XL_SETTINGS == lc.SETTINGS
 
 
 def test_the_setting_is_the_tap_led_palette_teal_first_and_white():
@@ -202,6 +208,22 @@ def test_a_turn_of_another_setting_leaves_the_page(label, pid):
     assert label.m.calls(lc.PAGE) == []
 
 
+def test_xl_label_handlers_share_the_same_behavior(m4emu):
+    label = Label(m4emu, lc.XL)
+    assert label.colour(1, IDS['label_color.color']) == TEAL
+    assert label.colour(1, 25) == WHITE
+    assert label.param(1, DELUXE, 7) == TEAL
+    assert label.param(1, DELUXE, 6) is None
+    assert label.param(2, NAM_ID, 1, second=DELUXE) == TEAL
+
+
+def test_xl_label_color_turn_repaints_its_open_page(m4emu):
+    label = Label(m4emu, lc.XL)
+    label.m.log.clear()
+    label.m.call(MOD + label.sym['label_changed'], VIEW, IDS['label_color.color'])
+    assert [call[:1] for call in label.m.calls(lc.XL.page)] == [(VIEW,)]
+
+
 def test_label_color_is_built_before_tuner():
     assert lc.ORDER < getattr(tuner, 'ORDER', 100) and tuner.LABEL_COLOR == lc.MODULE
 
@@ -235,6 +257,31 @@ def test_build_sends_the_label_calls_to_the_module(m4emu):
     module = branch_target(lc.LABEL_CALL, read(lc.LABEL_CALL, 4)) - sym['label_colour']
     assert read(module, len(code)) == code
     assert branch_target(lc.PARAM_CALL, read(lc.PARAM_CALL, 4)) == module + sym['label_param']
+
+
+@pytest.mark.firmware
+def test_xl_build_sends_the_label_calls_to_the_module(m4emu):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    load = lambda n: pa.get_entry_swapped(archive, n)
+    stock_read = reader(load(0))
+    assert stock_read(0x28dc26b4, 6) == bytes.fromhex('2de9f04fa7b0')
+    assert stock_read(0x28dc2716, 4) == bytes.fromhex('9df86c20')
+    assert stock_read(0x28dc2744, 4) == bytes.fromhex('9df87030')
+    assert branch_target(0x28dd4412, stock_read(0x28dd4412, 4)) == 0x28dc9594
+    assert branch_target(0x28dc28f0, stock_read(0x28dc28f0, 4)) == 0x28dc9510
+    entries, on = pm.menu_entries(load, [lc, splash], {'HX_LABEL_COLOR': '1'}, IDS, layout=pm.XL_MENU)
+    assert lc in on
+    read = reader(entries[0])
+    params = lc.hxtra_params(stock_read, lambda address: struct.unpack('<I', stock_read(address, 4))[0],
+                             pa._parse_e0_segments(load(0)), load(3))
+    code, symbols = m4emu.assemble(lc.MODULE, MODS, IDS, inc={'label.inc': lc.label_inc(params, lc.XL)},
+                                   layout=pm.XL_MENU)
+    module = branch_target(0x28dd4412, read(0x28dd4412, 4)) - symbols['label_colour']
+    assert read(module, len(code)) == code
+    assert branch_target(0x28dc28f0, read(0x28dc28f0, 4)) == module + symbols['label_param']
 
 
 @pytest.mark.firmware
