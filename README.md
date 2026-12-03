@@ -244,6 +244,18 @@ Sends a MIDI message out of MIDI Out and USB when the block turns on or off (a f
 
 - **Volume Controls** (Phones, Main+HP, Off): Off makes the VOLUME knob do nothing. The phones and Main L/R both play at unity (0 dB), the level of the knob fully up, from power-up on. With Phones Monitor it makes the HX Stomp a signal splitter with no block. Phones and Main+HP are the stock choices; switching back from Off returns to where the knob is. HX Edit shows Off as Phones.
 
+### <img src="docs/assets/icons/more-blocks.svg" width="28" height="28" align="top" alt=""> More Blocks
+
+*The Edit view; the Lower Knob on the Output block*
+
+Up to 16 blocks a preset, on the two rows of eight the Edit view already has: the top row, and the bottom row between the Split and the Merge.
+
+- **Parallel**, as stock: the two rows play side by side. Between the Split and the Merge, the Upper Knob stops on both rows' cells, empty ones too, so you can put a block on either row there from the model list; elsewhere it stops as on stock. To make the bottom row longer, move a block down with the Path knob in move mode, as on stock.
+- **Serial**: the bottom row plays after the top row, one chain of up to 16 blocks, drawn as a Z. Select the Output block and turn the Lower Knob right; turn it left for parallel again. A serial preset's Output reads Serial Main L/R, and the Upper Knob steps through every cell of both rows, empty ones too.
+- **Move mode** moves the selected block within its own row. The Path knob moves it to the other row when that row's cell is empty.
+- A preset with no Split looks and works as stock.
+- **HX Edit** shows the top row's 8 blocks only. While a preset is serial or holds more than 8 blocks, the HX Stomp refuses HX Edit's drags that would rewrite the whole preset ("Failed to move item(s)"), so nothing on the bottom row is lost. Edit those presets on the HX Stomp.
+
 ### <img src="docs/assets/icons/real-names.svg" width="28" height="28" align="top" alt=""> Real Block Names
 
 *No settings*
@@ -397,6 +409,7 @@ One person chose every feature and decided how each should look, feel and behave
 ### <img src="docs/assets/icons/faq-presets.svg" width="28" height="28" align="top" alt=""> Will this break my presets?
 - **No.** Presets made on stock firmware open in HXtra.
 - A preset saved with snapshots 4–6 still loads on stock firmware, as snapshots 1–3.
+- A preset with more than 8 blocks opens with no blocks on stock firmware, and a serial one plays as parallel there.
 - HX Edit opens, exports and imports HXtra presets, but its exports (`.hlx`) and backups (`.hxb`) hold snapshots 1–3 only.
 - Presets made with an older release of [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite) won't load their NAM blocks in HXtra, so add NAM to those presets again. Presets from its current release open as they are.
 
