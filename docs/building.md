@@ -23,7 +23,7 @@ This writes `build/HX_Stomp_v3.80.0_HXtra.hxf`. It takes about 2 minutes, most o
 
 1. Assembles the NAM kernel for the NAM slot count and runs it in the SHARC simulator, checking every block's output bit for bit against a reference NAM A2 implementation (`src/sharc/nam_a2.asm`). Add `--no-check` to skip this step.
 2. Adds NAM A2 Lite in place of Xenomorph Fuzz Mono (preset ID 555): `tools/patch_amp.py remove-model`, `add-fx-model --knobs eq`, `move-folder` (into Amp > NAM) and `ir-title --knob 6` (the IR name in the block title, from the Model knob). These are `build.py`'s `STEPS`.
-3. On the HX Stomp, adds the HXtra features that are turned on to the main application (`tools/patch_menu.py`, from `tools/features/`).
+3. Adds the HXtra features that are turned on to the main application (`tools/patch_menu.py`, from `tools/features/`); on the HX Stomp XL, only the ported ones (see [HX Stomp XL](#hx-stomp-xl)).
 4. Adds the kernel to the DSP's boot code (`patch_amp.py patch`).
 5. Recomputes and verifies every checksum: the container MD5, the archive Fletcher-32 and CRC-32, and the image CRCs.
 
@@ -70,7 +70,7 @@ HX_TUNER=1 HX_BPM=1 HX_DSP_METER=1 HX_BREATHING_LINE=1 HX_LONG_PRESS=1 HX_MORE_S
 
 ## Boot screen
 
-HX Stomp only.
+HX Stomp and HX Stomp XL; on the HX Stomp XL the default picture is the XL's own, relabelled the same way.
 
 ```sh
 python3 build.py path/to/HX_Stomp_v3.80.0_0x103966115.hxf --splash my_picture.jpg --splash-text "HXS OS v0.1"
@@ -121,6 +121,6 @@ python3 build.py path/to/HX_Stomp_XL_v3.80.0_0x103966115.hxf
 
 This writes `build/HX_Stomp_XL_v3.80.0_HXtra.hxf` (`-o` names another file). The setup page doesn't make HX Stomp XL builds yet.
 
-The port goes feature by feature ([#222](https://github.com/wisemandenny/hxtra/issues/222)). So far the HX Stomp XL gets NAM A2 Lite, the boot screen and the features whose `tools/features` module sets `XL_PORTED = True`: `HX_BPM`, `HX_BREATHING_LINE`, `HX_DSP_METER`, `HX_GR` (without its Global Settings section), `HX_LABEL_COLOR`, `HX_REAL_NAMES`, `HX_TAP_COLOR`, `HX_CC_TAP` and `HX_VOLUME_OFF`. Any other feature's switch stops the build with `patch-menu: HX Stomp XL features are not ported yet`, except `HX_FX_GATE` and `HX_GATE_SC`, which aren't checked: leave them off.
+The port goes feature by feature ([#222](https://github.com/wisemandenny/hxtra/issues/222)). So far the HX Stomp XL gets NAM A2 Lite, the boot screen and the features whose `tools/features` module sets `XL_PORTED = True`: `HX_BPM`, `HX_BREATHING_LINE`, `HX_DSP_METER`, `HX_GR` (without its Global Settings section), `HX_LABEL_COLOR`, `HX_REAL_NAMES`, `HX_TAP_COLOR`, `HX_CC_TAP` and `HX_VOLUME_OFF`. Any other feature's switch stops the build with `patch-menu: HX Stomp XL features are not ported yet`, except `HX_FX_GATE` and `HX_GATE_SC`: that check misses them, but neither has been ported to or tried on an HX Stomp XL yet.
 
 Then run it from RAM as in [Try it first, from RAM](#try-it-first-from-ram), with `--stock` naming your HX Stomp XL file (the HX Stomp XL must have stock 3.80.0 installed), or install it with Line 6 Updater.
