@@ -13,8 +13,9 @@ tools/patch_usbmon.py (build.py does it for HX_PHONES_BLOCK=1 builds). It adds:
     knob, and nothing else; USB out's writer 0x2aac (its USB 5/6, the guitar jacks) and the ramped gain 0x2338 (the two calls
     after the Input block) wrapped to fill that bus in Dry and Input. The mode rides in USB Input Trim
     (tools/features/phones_block.py, src/m4/phones_block.s), beside USB monitoring's in the same code word: in a build with both,
-    this control wrapper takes both modes and this 0x2aac wrapper goes on to main_send.asm's, and tools/patch_usbmon.py leaves
-    0x80's control and 0x2aac to them (USB monitoring never wraps the phones' writer).
+    this control wrapper takes both modes and hands USB In 3/4 Trim's word (K 30) to USB monitoring's reader of it
+    (usb_monitor.asm's CTRL_T34), this 0x2aac wrapper goes on to main_send.asm's, and tools/patch_usbmon.py leaves 0x80's control
+    and 0x2aac to them (USB monitoring never wraps the phones' writer).
 Both go in Block 3 where tools/block3.py places them: phones.asm's data, then its code, then the kernel's.
 """
 import argparse
@@ -66,7 +67,8 @@ def wrap_asm(dm, pm, env=os.environ):
     usb = usb_syms(env)
     return (open(WRAP_ASM).read().replace('PH_DM_BASE', f'{dm:#x}').replace('PH_PM_BASE', f'{pm:#x}')
             .replace('@USB_MODE@', f"{usb['USB_MODE']:#x}" if usb else 'C_SINK')
-            .replace('@NEXT_2AAC@', f"{usb['ENTRY_2AAC']:#x}" if usb else 'ORIG_2AAC'))
+            .replace('@NEXT_2AAC@', f"{usb['ENTRY_2AAC']:#x}" if usb else 'ORIG_2AAC')
+            .replace('@T34@', f"{usb['CTRL_T34']:#x}" if usb else 'c_ret'))
 
 
 def layout(dm, pm, env=os.environ):
@@ -100,7 +102,8 @@ def add_phones(l6ia_bytes, log=print):
     ldr += pa.wrap_primitive(e2, f'{USB_OUT:#x}:{USB_OUT_PROC:#x}', syms['ENTRY_2AAC'])
     ldr += pa.wrap_primitive(e2, f'{RAMP:#x}:{RAMP_PROC:#x}', syms['ENTRY_2338'])
     if usb_monitoring():
-        log('[+] Entry 2: with USB monitoring: 0x80\'s control takes its mode too, and 0x2aac goes on to main_send.asm\'s')
+        log('[+] Entry 2: with USB monitoring: 0x80\'s control takes its mode and USB In 3/4 Trim too, and 0x2aac goes on to '
+            'main_send.asm\'s')
     out, _, _ = l6ia.rebuild_archive(out, {2: l6ia.swap32(kit.inject_sharc_ldr_blocks(e2, ldr))})
     return out, dict(info, syms=syms)
 

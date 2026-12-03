@@ -9,7 +9,9 @@
 //   USB monitoring's alone sends K = U (src/m4/usb_monitor.s), the Phones block's alone K = 5 * H (src/m4/phones_block.s); with
 //   both, usb_monitor.s sends the whole K. So a value above CODE_MIN with K 1..24 is ours: PH_MODE = H - 1 when H, USB
 //   monitoring's mode word (@USB_MODE@, usb_monitor.asm's USB_MODE; a word of ours without it) = U - 1 when U, and the trim goes on
-//   to the stock function. This replaces usb_monitor.asm's CTRL_80 in a build with both (tools/patch_usbmon.py leaves 0x80 alone).
+//   to the stock function. K 30 is USB In 3/4 Trim's word, which usb_monitor.asm's CTRL_T34 reads (@T34@; without USB monitoring
+//   nothing sends it). Any other K reaches nothing: the stock function would take it for a Level of thousands of dB, which its
+//   powf makes a gain of 0. This replaces usb_monitor.asm's CTRL_80 in a build with both (tools/patch_usbmon.py leaves 0x80 alone).
 //   the phones' writer 0x2aab: it learns its channel's gain instance (the 0x80 call of the last two whose output is its input).
 //   The phones' gain empties its channel of the bus as it takes it (the blocks run after the writers in the root graph, so a
 //   clear by the writer threw each block's send away before the gain saw it: verified on the unit, test14/15); the writer
@@ -33,6 +35,7 @@
 .equ ORIG_2AAC, 0x8ce11                 // USB out's writer's stock process code
 .equ ORIG_2338, 0x8d7cb                 // the ramped gain's stock process code
 .equ K_MAX, 24                          // U 4 + 5 * H 4
+.equ T34_K, 30                          // USB In 3/4 Trim's field (usb_monitor.asm's), above K_MAX
 .equ H_STEP, 5
 .equ DRY_CH, 4                          // USB out's channel for USB 5
 .equ M_DRY, 2                           // PH_MODE: 1 HP Block, 2 Dry, 3 Input
@@ -106,9 +109,9 @@ g_out:
     NOP;
     JUMP ORIG_80;
 
-CTRL_80:                                // (pid R4, the value at R8, the gain's state R12): a C function. R0, R1, R2 and I4 only,
-    R2 = GAIN_PID;                      // as the C runtime lets a callee change them; R4, R8 and R12 go on to the stock function
-    COMP(R4, R2);
+CTRL_80:                                // (pid R4, the value at R8, the gain's state R12): a C function. Its own code changes
+    R2 = GAIN_PID;                      // R0, R1, R2 and I4, and R4, R8 and R12 go on to the stock function; K 30 goes on to
+    COMP(R4, R2);                       // @T34@, which sets R4 and R8 and C-calls the stock powf (any C scratch register)
     IF NE JUMP ORIG_CTRL_80;
     I4 = R8;
     R0 = DM(0, I4);
@@ -120,9 +123,12 @@ CTRL_80:                                // (pid R4, the value at R8, the gain's 
     R2 = HALF;
     F1 = F1 + F2;
     R1 = TRUNC F1;                      // K
+    R2 = T34_K;
+    COMP(R1, R2);
+    IF EQ JUMP @T34@;                   // F0 the word, as usb_monitor.asm's own CTRL_80 hands it on
     R2 = K_MAX;
     COMPU(R1, R2);
-    IF GT JUMP ORIG_CTRL_80;            // no code of ours: as it came
+    IF GT JUMP c_ret;                   // no code of ours, and no Level either
     DM(C_K) = R1;
     F2 = FLOAT R1;
     R1 = STEP;
@@ -147,6 +153,11 @@ c_usb:
     R1 = R1 - R2;
     DM(@USB_MODE@) = R1;
     JUMP ORIG_CTRL_80;
+c_ret:                                  // the stock function's C return
+    I12 = DM(M7, I6);
+    JUMP (M14, I12) (DB);
+    NOP;
+    RFRAME;
 
 ENTRY_2AAB:                             // the phones' writer: I0 its instance (DM(0, I0) its channel), I1 its 16-sample input
     DM(W_I1) = I1;

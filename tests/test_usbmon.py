@@ -1,6 +1,6 @@
 """Path A Out's DSP side (issues #81, #93, #133): src/sharc/usb_monitor.asm in ssim (the Level gain's control function taking the
 mode out of USB Input Trim, the Send jacks' writer silenced in USB Only), what the transport and Main+Snd rely on in the stock app,
-its place in Block 3, the registry and build.py's steps."""
+its place in Block 3, the registry and build.py's steps. USB In 3/4 Trim, on the same transport, is tests/test_usb34_trim.py."""
 import importlib.util
 import os
 import re
@@ -19,6 +19,7 @@ import ssim
 ROOT = Path(__file__).resolve().parent.parent
 QUIET = dict(log=lambda *_: None)
 WRITER, CTRL = 0x90100, 0x90300           # stand-ins for the Send writer's stock process code and the gain's control function
+TR, STACK = 0x90400, 0x3f00               # the framework's C call of the control function, and the C stack
 SRC, COPY = 0x7000, 0x7100                # the stand-in writer copies its 16-sample input (I1) to COPY
 VALUE = 0x5000                            # the value slot R8 points at
 f2u = lambda f: struct.unpack('<I', struct.pack('<f', f))[0]
@@ -49,6 +50,14 @@ fw:   DM(I4, 1) = R0;
     I4 = R8;
     R0 = DM(0, I4);
     DM(SEEN + 3) = R0;
+    I12 = DM(M7, I6);
+    JUMP (M14, I12) (DB);
+    NOP;
+    RFRAME;
+.section pm {TR:#x}
+    CJUMP CTRL_80 (DB);
+    DM(I7, M7) = R2;
+    DM(I7, M7) = PC;
     RTS;
 """
     secs, syms = sasm.assemble(src, 'usb_monitor_test')
@@ -58,13 +67,16 @@ fw:   DM(I4, 1) = R0;
 
 
 def ctrl(s, syms, pid, word):
-    """The control function as the framework calls it: pid R4, a pointer to the value R8, the gain's state R12 -> (pid, pointer,
-    value word) the stock function got, None when it was not called."""
+    """The control function as the framework calls it, a C function: pid R4, a pointer to the value R8, the gain's state R12 ->
+    (pid, pointer, value word) the stock function got, None when it was not called."""
     s.wr(VALUE, word & 0xffffffff)
+    for m in (0x25, 0x2d):                    # M5..M7, M13..M15 as the C runtime keeps them
+        s.u[m], s.u[m + 1], s.u[m + 2] = 0, 1, 0xffffffff
+    s.u[0x16] = s.u[0x17] = STACK
     s.u[4], s.u[8], s.u[12], s.u[3] = pid, VALUE, 0x6000, 0x1234
     s.wr(syms['SEEN'], 0)
-    s.call(syms['CTRL_80'])
-    assert (s.u[3], s.u[12]) == (0x1234, 0x6000)
+    s.call(TR)
+    assert (s.u[3], s.u[12], s.u[0x16], s.u[0x17]) == (0x1234, 0x6000, STACK, STACK)
     if s.rd(syms['SEEN']) != 0x777:
         return None
     return tuple(s.rd(syms['SEEN'] + k) for k in (1, 2, 3))
@@ -117,13 +129,23 @@ def test_the_mode_comes_out_and_the_trim_goes_on(mode, trim):
     assert (pid, ptr) == (1, VALUE) and u2f(word) == trim, 'the stock function gets the trim alone'
 
 
-@pytest.mark.parametrize('pid, word', [(1, f2u(v)) for v in (0.0, -12.5, -120.0, 20.0, 500.0, 5000.0, -3000.0)]
-                         + [(p, code(2, 0.0)) for p in (0, 2, 3, 100)] + [(1, f2u(1e30)), (1, f2u(-1e30)), (2, 7)])
+@pytest.mark.parametrize('pid, word', [(1, f2u(v)) for v in (0.0, -12.5, -120.0, 20.0, 500.0, -3000.0)]
+                         + [(p, code(2, 0.0)) for p in (0, 2, 3, 100)] + [(1, f2u(-1e30)), (2, 7)])
 def test_everything_else_reaches_the_stock_control_function_unchanged(pid, word):
-    """0x80 is in many blocks: any pid but 1, and pid 1 at or below 500 or above the last mode, goes on as it came."""
+    """0x80 is in many blocks: any pid but 1, and pid 1 at or below 500, goes on as it came."""
     s, syms = dsp()
     s.wr(syms['USB_MODE'], 1)
     assert ctrl(s, syms, pid, word) == (pid, VALUE, word)
+    assert s.rd(syms['USB_MODE']) == 1, 'the mode as it was'
+
+
+@pytest.mark.parametrize('value', [5000.0, 4994.0, 15000.0, 20000.0, 25000.0, 1e30])
+def test_a_value_above_500_with_no_mode_of_ours_reaches_nothing(value):
+    """The stock function would make it a Level of thousands of dB or more, whose gain the stock powf gives as 0: USB 1/2's
+    playback would go silent (tests/test_usb34_trim.py runs the stock powf)."""
+    s, syms = dsp()
+    s.wr(syms['USB_MODE'], 1)
+    assert ctrl(s, syms, 1, f2u(value)) is None
     assert s.rd(syms['USB_MODE']) == 1, 'the mode as it was'
 
 

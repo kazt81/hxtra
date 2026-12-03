@@ -64,8 +64,8 @@ def test_room_ends_at_an_even_instruction():
 
 
 def test_costs_are_whole_instruction_pairs():
-    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 783, 'HX_USB_MONITOR': 282,
-                                                        'HX_GATE_SC': 324, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 555,
+    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 783, 'HX_USB_MONITOR': 375,
+                                                        'HX_GATE_SC': 324, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 564,
                                                         'HX_HOLD_SUSTAIN': 6441}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
@@ -200,8 +200,8 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 64            # the worst case's room: a change that takes some of it changes this on purpose
-WORST = (1, ['HX_USB_MONITOR', 'HX_GATE_SC', 'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN'])
+ENTRY2_LEFT = 28            # the worst case's room: a change that takes some of it changes this on purpose
+WORST = (1, ['HX_FX_GATE', 'HX_USB_MONITOR', 'HX_HOLD_SUSTAIN'])
 
 
 def test_entry2_has_every_features_bytes():

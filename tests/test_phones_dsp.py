@@ -1,7 +1,8 @@
 """The Phones block's DSP side (src/sharc/phones.asm, phones_send.asm) in ssim: the phones' gains get the Phones bus while the
 mode is on, the writer learns its gain and clears the bus, the code word both the Phones block and USB monitoring ride in USB
-Input Trim (K = U + 5 * H) split by the Level gain's control wrapper, the Phones kernel sends at Level and passes at Dry Thru, and
-in Dry and Input USB out's writer (USB 5/6) and the ramped gain after the Input block fill the bus."""
+Input Trim (K = U + 5 * H) split by the Level gain's control wrapper, which hands nothing else above 500 to the stock function
+(USB In 3/4 Trim's K 30 with USB monitoring: tests/test_usb34_trim.py), the Phones kernel sends at Level and passes at Dry Thru,
+and in Dry and Input USB out's writer (USB 5/6) and the ramped gain after the Input block fill the bus."""
 import os
 import random
 import struct
@@ -11,6 +12,7 @@ import pytest
 import patch_phones as pp
 import patch_amp as pa
 import ssim
+from test_usb34_trim import c_return
 
 G132, G133, GPATH = 0xb1000, 0xb1100, 0xb1200     # the phones' two gains' instances, and a block's in the path
 W134, W135, KI = 0xb2000, 0xb2100, 0xb3000         # the phones' writers' instances (channel 0, 1), the kernel's
@@ -18,6 +20,7 @@ B3, B4, IO, T = 0xb8000, 0xb8100, 0xb9000, 0xb4000
 UI, RI, JL, JR = 0xb5000, 0xb5100, 0xb6000, 0xb6100    # USB out's and a ramped gain's instances, the jacks' or Input's buffers
 HP, DRY, INPUT = 2, 3, 4                                # H: Phones Monitor's HP Block, Dry and Input
 DM, PM = 0xe7a00, 0xe5000
+TR, STACK = 0xe4f00, 0xbff00                           # the framework's C call of the control function, the C stack
 USB_ENV = {'HX_PHONES_BLOCK': '1', 'HX_USB_MONITOR': '1'}
 
 
@@ -26,27 +29,33 @@ class Dsp:
         env = {} if env is None else env
         secs, self.S, kpm, kernel = pp.layout(DM, PM, env)
         ksecs, self.K = pa.sasm.assemble(kernel, 'phones_send.asm')
+        tsecs, _ = pa.sasm.assemble(f'.section pm {TR:#x}\n    CJUMP {self.S["CTRL_80"]:#x} (DB);\n    DM(I7, M7) = R2;\n'
+                                    '    DM(I7, M7) = PC;\n    RTS;\n', 'trampoline')
         self.log, self.rnd = [], random.Random(7)
         usb = pp.usb_monitoring(env)
         self.usb_mode = usb if usb else self.S['C_SINK']
         self.next_2aac = pp.usb_syms(env)['ENTRY_2AAC'] if usb else pp.USB_OUT_PROC
         self.sim = ssim.Sim(hle={self.S['ORIG_80']: self.stub('gain'), pp.PHONES_W_PROC: self.stub('writer'),
-                                 self.S['ORIG_CTRL_80']: self.stub('ctrl'), self.next_2aac: self.stub('usb'),
+                                 self.S['ORIG_CTRL_80']: self.ctrl_stub, self.next_2aac: self.stub('usb'),
                                  pp.RAMP_PROC: self.stub('ramp')})
         self.sim.load(secs)
         self.sim.load(ksecs)
+        self.sim.load(tsecs)
         self.sim.wr(W134, 0)
         self.sim.wr(W135, 1)
 
     def stub(self, tag):
         def f(sim):
-            self.log.append((tag, [ssim.b2f(sim.rd(sim.get(0x11) + k)) for k in range(16)] if tag != 'ctrl'
-                             else ssim.b2f(sim.rd(sim.R(8)))))
+            self.log.append((tag, [ssim.b2f(sim.rd(sim.get(0x11) + k)) for k in range(16)]))
             if sim.pcstk:
                 sim.pc = sim.pcstk.pop()
                 return True
             return False
         return f
+
+    def ctrl_stub(self, sim):
+        self.log.append(('ctrl', ssim.b2f(sim.rd(sim.R(8)))))
+        return c_return(sim)
 
     def regs(self):
         return [self.sim.R(r) for r in range(16)], [self.sim.get(c) for c in range(0x13, 0x30)]
@@ -113,10 +122,20 @@ class Dsp:
         return [round(ssim.b2f(self.sim.rd(self.S['PH_BUS'] + k)), 4) for k in (0, 16)]
 
     def ctrl(self, value, pid=1):
-        """The control function on value -> (the value the stock function got, PH_MODE, USB monitoring's mode word)."""
-        self.sim.wr(T, ssim.f2b(value))
-        self.call(self.S['CTRL_80'], R={4: pid, 8: T})
-        return ssim.b2f(self.sim.rd(T)), self.sim.rd(self.S['PH_MODE']), self.sim.rd(self.usb_mode)
+        """The control function on value, called as the framework calls it (a C call) -> (the value at R8 after it, PH_MODE, USB
+        monitoring's mode word); self.log has ('ctrl', the value) when the stock function got it."""
+        sim = self.sim
+        sim.wr(T, ssim.f2b(value))
+        for r in range(16):
+            sim.setR(r, self.rnd.getrandbits(32))
+        for m in (0x25, 0x2d):                                  # M5..M7, M13..M15 as the C runtime keeps them
+            sim.u[m], sim.u[m + 1], sim.u[m + 2] = 0, 1, 0xffffffff
+        sim.u[0x16] = sim.u[0x17] = STACK
+        sim.setR(4, pid)
+        sim.setR(8, T)
+        sim.call(TR, limit=100000)
+        assert not sim.loops and not sim.pcstk and (sim.u[0x16], sim.u[0x17]) == (STACK, STACK), 'the C frame back'
+        return ssim.b2f(sim.rd(T)), sim.rd(self.S['PH_MODE']), sim.rd(self.usb_mode)
 
     def send(self, x, level, dry):
         self.sim.wr(KI + 5, ssim.f2b(level))
@@ -161,9 +180,17 @@ def test_usb_monitorings_word_alone_leaves_the_phones_mode(usb):
     assert d.ctrl(4.0 + 1000 * (usb + 1)) == (pytest.approx(4.0, abs=0.01), 1, usb)
 
 
-def test_beyond_the_codes_goes_as_it_came():
-    d = Dsp(USB_ENV)
-    assert d.ctrl(25000.0) == (25000.0, 0, 0) and d.ctrl(400.0) == (400.0, 0, 0)
+@pytest.mark.parametrize('env', ({}, USB_ENV))
+def test_above_500_beyond_the_codes_reaches_nothing(env):
+    """K 25 on (K 30 only without USB monitoring, which alone sends it) is no code a build sends: the stock function would take
+    it for a Level of thousands of dB, which its powf makes a gain of 0. Up to 500 every value is a Level, as it came."""
+    d = Dsp(env)
+    d.ctrl(-3.0 + 1000 * 12)            # U 2, H 2: both modes 1 (without USB monitoring, U in C_SINK)
+    d.log.clear()
+    for v in (25000.0, 29000.0, 31000.0, 1e9) + (() if env else (30000.0,)):
+        assert d.ctrl(v) == (v, 1, 1)
+    assert d.log == []
+    assert d.ctrl(400.0) == (400.0, 1, 1) and d.log == [('ctrl', 400.0)]
 
 
 @pytest.mark.parametrize('usb', range(5))
