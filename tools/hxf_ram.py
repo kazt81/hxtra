@@ -59,7 +59,7 @@ H_READ, H_WRITE, H_CARD, H_RCONT, H_WCONT, H_TABLE, H_MODE, H_PSLOTS, H_PDATA, H
 # The stock 3.80 applications, by the CRC of entry 0: their two eMMC functions and
 # the card struct their literal names (RAM_RUN.md). Each begins push.w {r4-r11, lr};
 # ldr r5, [pc, #512]; ldr.w r3, [r5, #0x248]. The XL's is the same code at other
-# addresses (found by matching the Stomp's bytes; not yet run on an XL).
+# addresses (found by matching the HX Stomp's bytes; since run from RAM on an XL).
 APPS = {
     0x2B81E740: ("HX Stomp", {"read": (0x28da5354, 0x28da555c), "write": (0x28da5708, 0x28da5910)}, 0x281d0eac),
     0xF8CD14D3: ("HX Stomp XL", {"read": (0x28da82d4, 0x28da84dc), "write": (0x28da8688, 0x28da8890)}, 0x281d211c),
