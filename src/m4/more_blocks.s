@@ -76,6 +76,8 @@
 
 .equ SLOT_MODEL, 0x2812c590         @ the slot model: [+0x23] a split, [+0x27+k] row A's column k off, [+0x2f+k] row B's,
 .equ SLOT_SPLIT, 0x23               @ [+0x37+k] row A's category, [+0x3f+k] row B's
+.equ SLOT_SPLIT_COL, 0x21           @ the column the Split comes before, and the one the Merge comes after (7: none)
+.equ SLOT_MERGE_COL, 0x22
 .equ SLOT_OFF_A, 0x27
 .equ SLOT_OFF_B, 0x2f
 .equ SLOT_CAT_A, 0x37
@@ -644,8 +646,8 @@ mb_step:                            @ the start of the Edit view's block step 0x
     add sp, #16
     pop {r4-r6, pc}
 
-step_parallel:                      @ stock's cells, one a column (row B's block where there is one), and also a column's row-A
-    push {r0-r3, r4-r6, lr}         @ block above a row-B one, just before it: no empty cell more than stock stops on
+step_parallel:                      @ stock's cells, one a column, and in the columns from the Split's to the Merge's, where row
+    push {r0-r3, r4-r6, lr}         @ B's line is drawn, both rows' cells, empty ones too, row A's first
     movs r0, #0
     ldr r3, =SELECTED
     blx r3
@@ -654,42 +656,64 @@ step_parallel:                      @ stock's cells, one a column (row B's block
     subs r4, r0, #1
     cmp r4, #8
     bhs 2f
-    add r4, r5
-    ldrb r4, [r4, #SLOT_CAT_B]
-    cbz r4, 4f                      @ row A's cell of a column with row B empty: stock's own
+    ldrb r3, [r5, #SLOT_SPLIT_COL]
+    cmp r4, r3
+    blo 4f                          @ row A off the line: stock's own cell
+    ldrb r3, [r5, #SLOT_MERGE_COL]
+    cmp r4, r3
+    bhi 4f
     adds r0, #10
     cmp r6, #0
-    bgt 6f                          @ on: the row-B block below
-    movs r1, #0                     @ back: stock steps back from the row-B block
+    bgt 6f                          @ on: row B's cell below
+    add r4, r5
+    ldrb r4, [r4, #SLOT_CAT_B]
+    cbz r4, 4f                      @ back with row B's cell empty: stock steps back from this one, which it shows
+    movs r1, #0                     @ back: stock steps back from the row-B block it shows
     ldr r3, =PICK
     blx r3
     b 4f
 2:  subs r4, r0, #11
     cmp r4, #8
     bhs 4f
+    ldrb r3, [r5, #SLOT_SPLIT_COL]
+    cmp r4, r3
+    blo 4f
+    ldrb r3, [r5, #SLOT_MERGE_COL]
+    cmp r4, r3
+    bhi 4f
+    subs r0, #10
     cmp r6, #0
-    bgt 4f
+    ble 6f                          @ back: row A's cell above
     add r4, r5
-    ldrb r4, [r4, #SLOT_CAT_A]
-    cbz r4, 4f
-    subs r0, #10                    @ back from a row-B block: the row-A block above
-    b 6f
+    ldrb r4, [r4, #SLOT_CAT_B]
+    cbnz r4, 4f                     @ on from a row-B block: stock steps on from it
+    movs r1, #0                     @ on from row B's empty cell: stock steps on from row A's, which it shows
+    ldr r3, =PICK
+    blx r3
 4:  ldm sp, {r0-r3}
     ldr r12, =STEP_STOCK
     blx r12
     mov r4, r0
-    cmp r6, #0
-    ble 7f                          @ back: stock's cell, a column's row-B block first
     movs r0, #0
     ldr r3, =SELECTED
     blx r3
-    subs r1, r0, #11
+    cmp r6, #0
+    bgt 5f
+    subs r1, r0, #1                 @ back to row A's cell of a column on the line: row B's cell below it first
     cmp r1, #8
     bhs 7f
-    add r1, r5
-    ldrb r1, [r1, #SLOT_CAT_A]
-    cbz r1, 7f
-    subs r0, #10                    @ on to a row-B block: the row-A block above it first
+    ldrb r3, [r5, #SLOT_SPLIT_COL]
+    cmp r1, r3
+    blo 7f
+    ldrb r3, [r5, #SLOT_MERGE_COL]
+    cmp r1, r3
+    bhi 7f
+    adds r0, #10
+    b 6f
+5:  subs r1, r0, #11                @ on to a row-B block (on the line, as stock shows it): row A's cell above it first
+    cmp r1, #8
+    bhs 7f
+    subs r0, #10
 6:  movs r1, #0
     ldr r3, =PICK
     blx r3

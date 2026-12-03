@@ -3,11 +3,12 @@
 amp-class blocks and no amp evicts an effect. A serial preset (its routing byte | 0x10) runs row B after row A: row B's slots are bound
 to the SHARC positions post.0..7 and the split and join members are skipped, and its Merge stays at the end. The Lower Knob on the
 Output block turns a preset serial or parallel, loading the edit buffer again when row B holds blocks, and a serial preset's Output is
-titled Serial Main L/R. The Edit view and the Home view draw both rows, a serial preset as one chain; in a serial preset the Upper Knob
-steps every cell of both rows, in a parallel one with a split stock's cells and each row-A block above a row-B one, and the move mode
-keeps the selected block in its row. HX Edit's whole-preset write is refused for a preset it cannot hold, and its move onto a taken
-cell; its preset select is run by the UI task, as a MIDI Program Change's. In every web page build: a preset with no split looks and
-steps as stock, and only the Lower Knob on its Output acts where stock does nothing."""
+titled Serial Main L/R. The Edit view and the Home view draw both rows, a serial preset as one chain. The Upper Knob steps every cell
+of both rows in a serial preset; in a parallel one with a split, both rows' cells in the columns row B's line is drawn through (from
+the Split's to the Merge's) and stock's one cell in the others. The move mode keeps the selected block in its row. HX Edit's
+whole-preset write is refused for a preset it cannot hold, and its move onto a taken cell; its preset select is run by the UI task,
+as a MIDI Program Change's. In every web page build: a preset with no split looks and steps as stock, and only the Lower Knob on its
+Output acts where stock does nothing."""
 import patch_menu as pm
 
 FLAG = 'HX_MORE_BLOCKS'
