@@ -279,8 +279,9 @@ def dispatch_cave(at, site, tables, stub=None):
     return a.bytes()
 
 
-def text_cave(at, tables, layout=STOMP_MENU):
-    """Runs the two instructions the hook replaced, then answers our IDs (ID -> (strings, max, default)) and leaves others to stock."""
+def text_cave(at, tables, layout=STOMP_MENU, aliases=None):
+    """Runs the two instructions the hook replaced, then answers our IDs (ID -> (strings, max, default)) and leaves others to stock,
+    an ID of aliases (ID -> stock ID) as the stock ID it names."""
     a = Asm(at)
     a.raw(bytes.fromhex('30b5 85b0'))       # push {r4,r5,lr}; sub sp,#0x14
     for pid, (table, max_, default) in tables.items():    # each ID's test next to its case, as a 16-bit bne reaches only 254 bytes
@@ -293,6 +294,13 @@ def text_cave(at, tables, layout=STOMP_MENU):
         a.movw_movt(1, table)
         a.bw('common')
         a.label(f'not{pid}')
+    for pid, like in (aliases or {}).items():
+        if pid in tables or not (0 <= pid < 256 and 0 <= like < 256):
+            raise SystemExit(f'patch-menu: value text of ID {pid:#x} as {like:#x}: two texts for one ID, or an ID above 255')
+        a.h(cmp_imm(0, pid))
+        a.b16('ne', f'as{pid}')
+        a.h(0x2000 | like)                  # movs r0,#like
+        a.label(f'as{pid}')
     a.bw(layout.text_cont)
     a.label('common')
     a.h(0x4610, 0x461a)                     # mov r0,r2 (dst); mov r2,r3 (len)
@@ -437,6 +445,13 @@ def feature_settings(feature, layout=STOMP_MENU):
     return getattr(feature, 'XL_SETTINGS', settings) if layout.base == XL_MENU.base else settings
 
 
+def feature_rows(feature, layout=STOMP_MENU):
+    """A stock row's ID, label slot and value text rest on the HX Stomp's firmware: the XL takes only its own XL_STOCK_ROWS."""
+    if layout.base == XL_MENU.base:
+        return getattr(feature, 'XL_STOCK_ROWS', ())
+    return getattr(feature, 'STOCK_ROWS', ())
+
+
 def hxtra_inc(mods, ids, virt_set=None, layout=STOMP_MENU):
     """The text of hxtra.inc: every setting's ID, max and default, and the HXTRA_SETTING_GET and HXTRA_SETTING_SET macros;
     virt_set, the virtual settings engine's store, when the build has one."""
@@ -447,6 +462,10 @@ def hxtra_inc(mods, ids, virt_set=None, layout=STOMP_MENU):
             if name in ids:
                 sym = 'SETTING_' + name.replace('.', '_').upper()
                 lines += [f'.equ {sym}, {ids[name]}', f'.equ {sym}_MAX, {s.max}', f'.equ {sym}_DEFAULT, {s.default}']
+        for r in feature_rows(m, layout):
+            name = f'{features.name(m)}.{r.key}'
+            if name in ids:
+                lines.append(f'.equ SETTING_{name.replace(".", "_").upper()}, {ids[name]:#x}')
     get = layout.get | 1
     lines += [
         '.macro HXTRA_SETTING_GET',
@@ -938,8 +957,9 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
     layout = p.layout
     packing = setting_ids.packing() if virtual is None else virtual
     sections, stored = [], []   # (title, icon, [(ID, setting)] in page order) of each feature's category; (ID, setting) of all
-    extra = {}                  # stock category -> (ID, setting) on its pages after its own
+    extra = {}                  # stock category -> (ID, setting) on its pages after its own; a stock row's setting is None
     swaps = {}                  # stock category -> {stock ID: the ID that takes its slot}
+    aliases = {}                # a stock row's ID -> the stock ID whose value text it shows
     besides = {}                # stock category -> {stock ID: [the IDs in that setting's page's empty slots]}
     for m in on:
         mine = []
@@ -950,8 +970,15 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
         menu = getattr(m, 'MENU', True)
         if isinstance(menu, str) and menu not in layout.categories:
             raise SystemExit(f'patch-menu: {features.name(m)}: MENU is True, False or one of {", ".join(STOCK_CATEGORIES)}')
+        rows = [(p.id(f'{features.name(m)}.{r.key}'), r) for r in feature_rows(m, layout)]
+        if rows and not isinstance(menu, str):
+            raise SystemExit(f'patch-menu: {features.name(m)}: STOCK_ROWS needs MENU to name a stock category')
+        for pid, r in rows:
+            if pid in packing or pid in aliases:
+                raise SystemExit(f'patch-menu: {features.name(m)}.{r.key}: ID {pid:#x} is a virtual ID or another row\'s')
+            aliases[pid] = r.like
         if isinstance(menu, str):
-            extra.setdefault(layout.categories[menu][0], []).extend(mine)
+            extra.setdefault(layout.categories[menu][0], []).extend(mine + [(pid, None) for pid, _ in rows])
             if getattr(m, 'REPLACES', None) is not None and mine:
                 swaps.setdefault(layout.categories[menu][0], {})[m.REPLACES] = mine[0][0]
             if getattr(m, 'BESIDE', None) is not None and mine:
@@ -981,7 +1008,7 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
             set_limits(p, pid, s)
     virt = add_virtual(p, [(pid, s) for pid, s in stored if pid in packing], packing)
     if sections or extra:       # no feature with a page: stock categories as they are
-        add_category(p, sections, virt, extra, swaps, besides)
+        add_category(p, sections, virt, extra, swaps, besides, aliases)
 
     for m in on:
         if hasattr(m, 'apply'):
@@ -1078,13 +1105,13 @@ def add_preset_keys(p):
     return m
 
 
-def add_category(p, sections, virt=None, extra=None, swaps=None, besides=None):
+def add_category(p, sections, virt=None, extra=None, swaps=None, besides=None, aliases=None):
     """A Global Settings category from 6 on for each of sections ((title, icon image index, [(ID, setting)] in page order, three to a
     page)), the settings extra ({stock category: [(ID, setting)]}) adds to a stock category from its first trailing empty slot on,
     but for those swaps ({stock category: {stock ID: ID}}) puts in a stock setting's slot, which leaves the menu, the others then
     starting on the next page as they did beside it, and those besides ({stock category: {stock ID: [ID]}}) puts in the empty slots of
-    that stock setting's page (or of the one in its slot); and their value text; virt, the virtual settings' module, takes the turn and
-    the click first."""
+    that stock setting's page (or of the one in its slot); and their value text, a stock row's (setting None) as the stock ID aliases
+    gives it; virt, the virtual settings' module, takes the turn and the click first."""
     extra, swaps, besides = extra or {}, swaps or {}, besides or {}
     layout = getattr(p, 'layout', STOMP_MENU)
     p.expect(layout.text_fn, TEXT_FN_STOCK, 'the value-text function')
@@ -1121,7 +1148,10 @@ def add_category(p, sections, virt=None, extra=None, swaps=None, besides=None):
             ids.pop()
         if swaps.get(cat):          # the settings added after it keep the pages they had beside the stock setting
             ids += [EMPTY_SLOT] * (-len(ids) % 3)
-        ids += [pid for pid, _ in mine if pid not in placed]
+        more = [pid for pid, _ in mine if pid not in placed]
+        if set(more) & set(ids):
+            raise SystemExit(f'patch-menu: setting ID {min(set(more) & set(ids)):#x} is in stock category {cat} already')
+        ids += more
         grown[cat] = ids + [EMPTY_SLOT] * (-len(ids) % 3)
 
     # The per-category arrays with an entry for each section, and the page counts of the stock categories that grow
@@ -1151,7 +1181,7 @@ def add_category(p, sections, virt=None, extra=None, swaps=None, besides=None):
     for name, site in layout.sites.items():
         stub = virt[f'virt_{name}'] if virt and name in ('turn', 'click') else None
         p.put(site[0], thumb_bw(site[0], p.add(dispatch_cave(p.next(), site, tables, stub))), f'the category dispatch {name}')
-    p.put(layout.text_fn, thumb_bw(layout.text_fn, p.add(text_cave(p.next(), values, layout))), 'the value-text function')
+    p.put(layout.text_fn, thumb_bw(layout.text_fn, p.add(text_cave(p.next(), values, layout, aliases))), 'the value-text function')
 
 
 def patch_menu(l6ia_bytes, log=print, cwd=None, layout=STOMP_MENU):
