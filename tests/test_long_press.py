@@ -9,7 +9,7 @@ import features
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import long_press
+from features import long_press, more_snapshots
 from firmware import assert_virtual, branch_target, built, built_e0, reader, stock_e0
 
 MODS = features.load()
@@ -373,6 +373,61 @@ def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu):
         machine.call(CODE + symbols['xl_hold_event'], EVENT, OBJ, 0)
     assert requests == ['tuner']
     assert [(item[1], struct.unpack_from('<I', item, 4)[0]) for item in seen] == [(24, 2)]
+
+
+@pytest.mark.parametrize('physical', range(5))
+@pytest.mark.parametrize('function, bank, current, expected_bank, expected', [
+    (2, 0, 1, 0, 2), (3, 0, 1, 0, 0),
+    (2, 0, 3, 1, 0), (3, 1, 0, 0, 3),
+    (2, 1, 3, 0, 0), (3, 0, 0, 1, 3),
+])
+def test_xl_hold_snapshot_steps_return_through_real_snapshot_module(m4emu, physical, function, bank, current, expected_bank, expected):
+    snapshot_address = 0x28e80000
+    snapshot_code, snapshot_symbols = m4emu.assemble(
+        'src/m4/more_snapshots.s', MODS, IDS,
+        inc={'snapshots.inc': more_snapshots.snapshots_inc(more_snapshots.XL)}, layout=pm.XL_MENU)
+    code, symbols = m4emu.assemble(
+        'src/m4/long_press_xl.s', MODS, IDS,
+        inc={'long_press_xl.inc': long_press.xl_long_press_inc(snapshot_address + snapshot_symbols['snaps_xl_action'])},
+        layout=pm.XL_MENU)
+    machine = m4emu.M4(code, CODE)
+    machine.load(snapshot_address, snapshot_code)
+    manager, selected = 0x28470000, []
+    settings = {IDS[f'long_press.fs{physical + 1}']: physical + 2,
+                IDS[f'long_press.fs{physical + 6}_function']: function, 21: 0}
+
+    def get_setting(m):
+        setting = m.reg('r0')
+        if setting not in settings:
+            m.reg('r0', -1)
+            return
+        m.u8(m.reg('r1'), 2)
+        m.u32(m.reg('r1') + 4, settings[setting])
+        m.reg('r0', 0)
+
+    machine.stub(pm.XL_MENU.get, get_setting)
+    machine.stub(0x28d98ce4, lambda m: m.reg('r0', 0))
+    machine.stub(0x28d98c0c, lambda m: m.reg('r0', manager))
+    machine.stub(0x28d98c14, lambda m: m.reg('r0', 0))
+    machine.stub(0x28de05ac, lambda m: m.reg('r0', 0))
+    machine.stub(more_snapshots.XL.manager_get, lambda m: m.reg('r0', manager))
+    def select(m):
+        selected.append((m.reg('r0'), m.reg('r1')))
+        m.u8(manager + more_snapshots.XL.cur, m.reg('r1'))
+        m.reg('r0', 1)
+
+    machine.stub(more_snapshots.XL.select, select)
+    machine.stub(more_snapshots.XL.redraw)
+    machine.stub(long_press.XL_HANDLER + 4, code=bytes.fromhex('bde8f083'))
+    machine.u8(manager + 4 + physical * 2, 2)
+    machine.u8(manager + more_snapshots.XL.cur, current)
+    machine.u8(snapshot_address + snapshot_symbols['snaps_data'], bank)
+    machine.u8(snapshot_address + snapshot_symbols['snaps_data'] + 1, 1)
+    for kind in (1, 5, 2):
+        machine.write(EVENT, bytes([1, 17 + physical, 0, 0]) + struct.pack('<I', kind))
+        machine.call(CODE + symbols['xl_hold_event'], EVENT, OBJ, 0)
+    assert selected == [(manager, expected)]
+    assert machine.read(snapshot_address + snapshot_symbols['snaps_data'], 1)[0] == expected_bank
 
 
 def test_xl_virtual_snapshot_actions_use_eight_or_native_snapshot_stepper(m4emu):

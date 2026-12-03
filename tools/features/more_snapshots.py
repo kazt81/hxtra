@@ -16,6 +16,7 @@ import patch_menu as pm
 FLAG = 'HX_MORE_SNAPSHOTS'
 XL_ORDER = 99                       # before Long Press, which reads its XL module data
 XL_PORTED = True
+XL_SETTINGS = ()
 STOMP = types.SimpleNamespace(record=0x260, native=3, extra=3, cur=0x743, prev=0x744, busy=0x9a9,
                                         manager_get=0, select=0x28de2f91, record_init=0x28de14b5,
                                                      redraw=0x28db8509, layout=pm.STOMP_MENU, select_sites=(),

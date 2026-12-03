@@ -77,12 +77,12 @@ def long_press_inc(layout=pm.STOMP_MENU):
 
 
 def xl_long_press_inc(snapshot_cc69=0):
-    return f'.equ XL_SNAP_CC69, {snapshot_cc69:#x}\n'
+    return f'.equ XL_SNAP_CC69, {(snapshot_cc69 | 1) if snapshot_cc69 else 0:#x}\n'
 
 
 def apply_xl(p):
     snapshot = p.modules.get('src/m4/more_snapshots.s')
-    snapshot_cc69 = snapshot['snaps_xl_cc69'] if snapshot else 0
+    snapshot_cc69 = snapshot['snaps_xl_action'] if snapshot else 0
     module = p.module(XL_MODULE, inc={
         'long_press_xl.inc': xl_long_press_inc(snapshot_cc69)})
     for address, stock in XL_STOCK_CHECKS:

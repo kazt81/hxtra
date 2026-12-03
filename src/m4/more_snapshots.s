@@ -629,6 +629,14 @@ snaps_xl_cc69:                      @ the XL CC handler: values 0..7 select, 8/9
     mov r4, r1
     cmp r4, #9
     bhi snaps_xl_cc_stock
+    bl snaps_xl_action
+    b snaps_xl_cc_done
+
+.thumb_func
+snaps_xl_action:
+    push {r4-r7, lr}
+    sub sp, #4
+    mov r4, r1
     ldr r3, =SNAP_MANAGER_GET
     blx r3
     mov r5, r0
@@ -664,7 +672,7 @@ snaps_xl_cc_step:
     and r1, r6, #NATIVE - 1
     mov r0, r5
     bl snaps_cc_select
-    b snaps_xl_cc_done
+    b snaps_xl_action_done
 snaps_xl_cc_value:
     adr.w r3, snaps_data
     ldrb r2, [r3, #1]
@@ -681,6 +689,9 @@ snaps_xl_cc_value_ready:
     mov r0, r5
     mov r1, r4
     bl snaps_cc_select
+snaps_xl_action_done:
+    add sp, #4
+    pop {r4-r7, pc}
 snaps_xl_cc_done:
     add sp, #12
     pop {r0-r7, lr}
