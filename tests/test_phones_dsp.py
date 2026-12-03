@@ -12,7 +12,7 @@ import pytest
 import patch_phones as pp
 import patch_amp as pa
 import ssim
-from test_usb34_trim import c_return
+from test_usb34_trim import asm_equ, c_return
 
 G132, G133, GPATH = 0xb1000, 0xb1100, 0xb1200     # the phones' two gains' instances, and a block's in the path
 W134, W135, KI = 0xb2000, 0xb2100, 0xb3000         # the phones' writers' instances (channel 0, 1), the kernel's
@@ -191,6 +191,29 @@ def test_above_500_beyond_the_codes_reaches_nothing(env):
         assert d.ctrl(v) == (v, 1, 1)
     assert d.log == []
     assert d.ctrl(400.0) == (400.0, 1, 1) and d.log == [('ctrl', 400.0)]
+
+
+def test_without_usb_monitoring_every_k_is_read_as_the_contract_says():
+    """The Phones block alone (K 30 goes to c_ret, USB monitoring's mode to C_SINK): K 1..24 splits as U + 5 * H, U into C_SINK
+    and H into PH_MODE when not 0, and the stock function gets the dB alone; every K above 24, K 30 among them, reaches nothing."""
+    d = Dsp()
+    k_max = asm_equ(pp.WRAP_ASM, 'K_MAX')
+    assert k_max == 24
+    n = 0
+    for k in range(1, 41):
+        for db in (-60.0, -12.5, 0.0, 18.0):
+            v = ssim.b2f(ssim.f2b(1000.0 * k + db))
+            d.ctrl(-3.0 + 1000 * 12)            # U 2, H 2: both modes 1
+            d.log.clear()
+            got, ph, um = d.ctrl(v)
+            if k <= k_max:
+                h, u = divmod(k, 5)
+                assert (got, ph, um) == (pytest.approx(db, abs=0.01), h - 1 if h else 1, u - 1 if u else 1), (k, db)
+                assert d.log == [('ctrl', got)], (k, db)
+            else:
+                assert (got, ph, um) == (v, 1, 1) and d.log == [], (k, db)
+            n += 1
+    assert n == 160
 
 
 @pytest.mark.parametrize('usb', range(5))

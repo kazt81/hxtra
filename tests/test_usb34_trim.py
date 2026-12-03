@@ -518,13 +518,13 @@ def test_the_modes_go_on_after_the_trim(mode):
         assert regs[0x11] == X and got == [f2u(v) for v in y]
 
 
-@pytest.mark.parametrize('db', [0.0, -20.0])
-@pytest.mark.parametrize('mode', [0, 2])
+@pytest.mark.parametrize('db', [0.0, -20.0, 18.0])
+@pytest.mark.parametrize('mode', range(pu.MODE_MAX + 1))
 def test_registers_come_back_and_reach_the_writer_as_they_came(db, mode):
-    """The stock writer starts with every register as the graph left it (I1 swapped in USB Only), and every register comes back
-    as it came but L1, which the stock writer sets to 0 itself. Nothing touches I7, L7, B7 or M15, which the executor keeps. The
-    graph's L registers need not be 0: the trim post-modifies only I1, and reads its d through I4 pre-modified, which the chip does
-    not wrap."""
+    """The stock writer starts with every register as the graph left it (I1 swapped in USB Only and Main+Snd), and every register
+    comes back as it came but L1, which the stock writer sets to 0 itself. Nothing touches I7, L7, B7 or M15, which the executor
+    keeps. The graph's L registers need not be 0: the trim post-modifies only I1, and reads its d through I4 pre-modified, which the
+    chip does not wrap."""
     r = Rig()
     r.ctrl(f2u(1000.0 * (mode + 1)))
     r.ctrl(word(db))
@@ -532,6 +532,9 @@ def test_registers_come_back_and_reach_the_writer_as_they_came(db, mode):
     s.strict_cbufen = True
     mode1 = ssim.CBUFEN | 0x1000
     sent = {c: 0x1000 + c for c in SAVED} | {0x10: CTX, 0x11: X, 0x17: 0x1234, 0x47: 0x1234, 0x37: 0x40, 0x2f: 0xffffffff}
+    usb12 = [f32(0.25 - k / 64) for k in range(32)]
+    for k in range(32):
+        s.wr(r.sym('S_USB12') + k, f2u(usb12[k]))
     s.wr(CTX, 1)
     for k in range(16):
         s.wr(X + k, f2u(RND[k]))
@@ -543,11 +546,16 @@ def test_registers_come_back_and_reach_the_writer_as_they_came(db, mode):
     assert {c: s.u[c] for c in sent if c != 0x31} == {c: v for c, v in sent.items() if c != 0x31}
     assert s.u[ssim.U_MODE1] == mode1
     regs, got = r.writer_seen[-1]
-    assert {c: regs[c] for c in sent if c != 0x31 and (c != 0x11 or mode != 2)} == \
-        {c: v for c, v in sent.items() if c != 0x31 and (c != 0x11 or mode != 2)}
+    assert {c: regs[c] for c in sent if c not in (0x11, 0x31)} == {c: v for c, v in sent.items() if c not in (0x11, 0x31)}
     assert regs[ssim.U_MODE1] == mode1
-    assert [s.rd(X + k) for k in range(16)] == [f2u(v) for v in model(0.0, u2f(r.rd('T_TGT')), RND, USB)[0]]
-    assert got == ([0] * 16 if mode == 2 else [s.rd(X + k) for k in range(16)])
+    y = model(0.0, u2f(r.rd('T_TGT')), RND, USB)[0]
+    assert [s.rd(X + k) for k in range(16)] == [f2u(v) for v in y]
+    if mode == 2:
+        assert regs[0x11] == r.sym('U_ZERO') and got == [0] * 16
+    elif mode == 3:
+        assert regs[0x11] == r.sym('S_SUM') and got == [f2u(f32(a + b)) for a, b in zip(y, usb12[16:])]
+    else:
+        assert regs[0x11] == X and got == [s.rd(X + k) for k in range(16)]
 
 
 # ---- the stock immediate flag
@@ -839,3 +847,341 @@ def test_the_immediate_flag_is_the_word_the_stock_function_reads():
                                         'IF NOT SV R2 = DM(M5,I3)', 'IF NOT SV DM(M5,I5) = R2']
     assert int(re.search(r'\.equ IMMEDIATE,\s*(0x[0-9a-fA-F]+)', open(pu.ASM).read()).group(1), 16) == IMMEDIATE
     assert IMMEDIATE not in image().dm, 'no boot value: 0, so a Level glides, until the app sets it'
+
+
+# ---- the registry of a build points the Level gain's control function at CTRL_80
+
+ROW = 0x200298                              # the Level gain 0x80's registry row: {id, ..., control function, process code, ...}
+
+
+@pytest.fixture(scope='module', params=['every', 'all but the Phones block'])
+def every_dsp_feature(request, tmp_path_factory):
+    """build.py with every Block 3 feature on (tools/block3.py FEATURES), or all but the Phones block, and no NAM slot, to keep it
+    short: (the .hxf, its env)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    stock = os.environ.get('HX_STOMP_HXF')
+    if not stock:
+        pytest.skip('HX_STOMP_HXF is not set')
+    root = Path(__file__).resolve().parent.parent
+    env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'}
+    env |= {f: '1' for f, _ in block3.FEATURES if request.param == 'every' or f != pp.FLAG} | {block3.VAR: '0'}
+    out = tmp_path_factory.mktemp('every_dsp') / 'every_dsp.hxf'
+    r = subprocess.run([sys.executable, str(root / 'build.py'), stock, '-o', str(out), '--no-check'],
+                       capture_output=True, text=True, cwd=root, env=env)
+    assert r.returncode == 0 and 'ALL OK' in r.stdout, r.stdout + r.stderr
+    return out, env
+
+
+@pytest.mark.firmware
+def test_a_build_s_level_gain_reads_k_30_through_its_registry_row(every_dsp_feature):
+    """The row as the build's boot stream leaves it (its last write) names the Level gain's control wrapper the build installs:
+    usb_monitor.asm's CTRL_80, or with the Phones block phones.asm's (beside its process wrapper). A K 30 word called through
+    that pointer in the built Entry 2 sets T_TGT with the stock powf and reaches no stock control function, nor does a word in
+    no field, while a plain trim and a mode word go on as the trim. A later feature that wraps 0x80's control function fails
+    here unless it reads K 30 the same way."""
+    import visa_dis
+    path, env = every_dsp_feature
+    built = visa_dis.load(str(path))
+    row = [built.dm[ROW + k] for k in range(8)]
+    _, syms = sasm.assemble(pu.dsp_asm(*block3.place(pu.FLAG, env)), 'usb_monitor.asm')
+    ph = pp.layout(*block3.place(pp.FLAG, env), env)[1] if env.get(pp.FLAG) else None
+    assert row[0] == pu.GAIN
+    assert row[4:6] == ([ph['CTRL_80'], ph['ENTRY_80']] if ph else [syms['CTRL_80'], pu.GAIN_PROC])
+    seen = []
+    s = ssim.Sim(hle={pu.GAIN_CTRL: lambda s: seen.append((s.u[4], s.u[8], s.rd(s.u[8]))) or c_return(s)})
+    s.pm.update(built.pm)
+    s.dm.update(built.dm)
+    k = 2 + (10 if ph else 0)               # Send/USB, and with the Phones block HP Block
+    for value in (word(-20.0), f2u(-12.5), f2u(-6.0 + 1000 * k), f2u(25000.0 if ph else 5000.0), f2u(31000.0)):
+        s.wr(VALUE, value)
+        stock_c_call(s, row[4], 1, VALUE, 0x6000)
+    assert seen == [(1, VALUE, f2u(-12.5)), (1, VALUE, f2u(-6.0))], 'the K 30 word and no field\'s stopped, the trims went on'
+    assert s.rd(syms['USB_MODE']) == 1 and (ph is None or s.rd(ph['PH_MODE']) == 1)
+    want = stock_c_call(s, POWF, f2u(10.0), f2u(f32(decode(word(-20.0))[1] * u2f(0x3D4CCCCD))))
+    assert s.rd(syms['T_TGT']) == f2u(f32(u2f(want) - 1.0)) != 0
+
+
+# ---- no stock parameter map sends a Level gain a value above 500, where CTRL_80's fields are
+
+class ParamMap:
+    """One parameter map, its header at word `at` of a blob's map words pm (docs/research/sharc/model-blobs.md): the nodes
+    {data, _, id, op, ...}, the op-3 curves (table B {values, 0, node, 0, n, 0}), the edges into each node (table C {src, dst,
+    src port, dst port}), the input nodes' slots (table D {node, _, slot, _}) and, through table F, the maps nested in
+    it, each one's header found at a row's first word with its table A right after it."""
+
+    def __init__(self, pm, at, parent):
+        h = pm[at:at + 24]
+        self.at, self.parent = at, parent
+        self.nodes = [pm[h[0] + 10 * k: h[0] + 10 * k + 10] for k in range(h[18])]
+        self.curves = {r[2]: [u2f(x) for x in pm[r[0]: r[0] + r[4]]]
+                       for r in (pm[h[2] + 6 * j: h[2] + 6 * j + 6] for j in range(h[19]))}
+        self.into, self.edges = {}, {}
+        for j in range(h[20]):
+            src, dst, _, port = pm[h[4] + 4 * j: h[4] + 4 * j + 4]
+            self.into.setdefault(dst, []).append(src)
+            self.edges.setdefault(dst, []).append((src, port))
+        self.slots = {pm[h[6] + 4 * j]: pm[h[6] + 4 * j + 2] for j in range(h[21])}
+        self.nested = [r[0] for r in (pm[h[10] + 4 * j: h[10] + 4 * j + 4] for j in range(h[23]))
+                       if r[1] == 0 and at < r[0] < len(pm) - 24 and pm[r[0]] == r[0] + 24]
+
+    def writers(self, pm, b):
+        """(node, path, pid) of each writer (op 1, data {path's offset in the blob, pid, kind})."""
+        for k, n in enumerate(self.nodes):
+            if n[3] == 1:
+                d = pm[n[0]: n[0] + n[6]]
+                yield k, tuple(b[d[0] + 1: d[0] + 1 + b[d[0]]]), d[1]
+
+
+def param_maps(pm):
+    out, todo = {}, [(0, None)]
+    while todo:
+        at, parent = todo.pop()
+        if at not in out:
+            out[at] = ParamMap(pm, at, parent)
+            todo += [(a, out[at]) for a in out[at].nested]
+    return list(out.values())
+
+
+def member_type(b0, b, path):
+    """The type at path in model blob b: its node tree's override, else the member's type in blob 0 (the root member list under
+    the app's root); None where the path cannot be followed."""
+    E = pa.entry4_blob
+    members = lambda t: [m['type_id'] for m in E.parse_composite(b0, t)['members']] if 0x600000 <= t < 0x601000 else None
+    node = b[b[2]: b[2] + 4]
+    types = members(node[1]) or [b0[b0[0xb] + 20 * k + 6] for k in range(b0[0xa])]
+    t = None
+    for depth, slot in enumerate(path):
+        child = next((b[node[2] + 4 * k: node[2] + 4 * k + 4] for k in range(node[3]) if b[node[2] + 4 * k] == slot), None)
+        t = child[1] if child is not None and child[1] != 0xffffffff else (types[slot - 1] if 0 < slot <= len(types) else None)
+        if depth + 1 < len(path):
+            if t is None or not 0x600000 <= t < 0x601000:
+                return None
+            types, node = members(t), child if child is not None else [slot, t, 0, 0]
+    return t
+
+
+def hull(ivs):
+    """The smallest interval holding every interval in ivs; None when one of them is None (not bounded) or there are none."""
+    ivs = list(ivs)
+    return None if not ivs or None in ivs else (min(lo for lo, _ in ivs), max(hi for _, hi in ivs))
+
+
+def times(a, b):
+    p = [x * y for x in a for y in b]
+    return min(p), max(p)
+
+
+SCAN_OPS = {    # op: (its record in the parameter-map op table, the bounds of its output from its two inputs' bounds)
+    0x14: (0x20061e, lambda a, b: (a[0] + b[0], a[1] + b[1])),
+    0x1b: (0x20064e, lambda a, b: (a[0] + b[0], a[1] + b[1])),
+    0x18: (0x20062e, times),
+    0x40: (0x20069e, lambda a, b: (0.0, 1.0)),
+    0x44: (0x2006be, lambda a, b: (0.0, 1.0)),
+}
+
+
+def level_feeds(l6):
+    """Every writer to pid 1 of a Level gain 0x80 in every Entry 3 model's parameter maps, and the bounds of what it sends,
+    walked upstream from each way into it: an op-3 curve stays within its table (test_an_op_3_curve_stays_within_its_table);
+    an input of a top map is its Entry 3 parameter; an input of a nested map takes what the parent's writers send the map's
+    composite at the input's slot as pid, walked on; the ops in SCAN_OPS combine their ports 0 and 1, each holding the node's
+    data word of that port (its state words, from node word 0) until an edge brings a value
+    (test_the_add_multiply_and_compare_ops_are_as_the_scan_takes_them), so a port no edge feeds is that word. A way through
+    any other op, or round a loop, is not bounded. -> {'writers': Counter top/nested, 'verdict': Counter of each writer
+    ('bounded'; 'ops' a way through an op not bounded; 'open' an input of a nested map its parent never writes; 'unfed' no
+    edge into it), 'bounds': (model, (lo, hi)) of each bounded writer, 'curves', 'params' met on any way, 'ops': Counter of
+    the nodes of other ops met, 'open': the open inputs, 'unresolved': writers to pid 1 whose path names no type, 'roots': the
+    type at the model's root for those, 'composite' for any composite}."""
+    import collections
+    E = pa.entry4_blob
+    info = pa.parse_entry3_full(pa.get_entry_swapped(l6, 3))
+    e4 = pa.get_entry_swapped(l6, 4)
+    w4 = struct.unpack('<%dI' % (len(e4) // 4), e4)
+    b0 = E.blob(w4, 0)
+    out = {k: collections.Counter() for k in ('writers', 'verdict', 'ops', 'open', 'unresolved', 'roots')} | \
+        {'bounds': [], 'curves': [], 'params': []}
+    for model in info['models']:
+        b = E.blob(w4, model['blob_index'])
+        if len(b) < 12 or b[0] != 3:
+            continue
+        pm = b[b[6]: b[6] + b[7]]
+        params = {p['slot']: p for p in model['params']}
+        memo = {}
+
+        def join(rs):
+            rs = list(rs)
+            return hull(iv for iv, _ in rs), max((w for _, w in rs), default=0)
+
+        def node(m, s):
+            """(the bounds of node s's output or None, the worst way into it: 0 bounded, 1 an op not bounded, 2 open)."""
+            if (m.at, s) in memo:
+                return memo[(m.at, s)] or (None, 1)             # None: a loop back into a node still being walked
+            memo[(m.at, s)] = None
+            n = m.nodes[s]
+            if n[3] == 3:
+                out['curves'].append((model['name'], m.curves[s]))
+                r = (min(m.curves[s]), max(m.curves[s])), 0
+            elif s in m.slots and m.parent is None:
+                p = params[m.slots[s]]
+                out['params'].append((model['name'], p))
+                r = (p['min'], p['max']), 0
+            elif s in m.slots:
+                comp = {p[:-1] for _, p, _ in m.writers(pm, b) if len(p) > 1}
+                feeds = [k for k, p, pid in m.parent.writers(pm, b) if comp == {p} and pid == m.slots[s]]
+                if not feeds:
+                    out['open'][(model['name'], m.slots[s])] += 1
+                r = join(into(m.parent, k) for k in feeds) if feeds else (None, 2)
+            else:
+                ways = [(port, node(m, src)) for src, port in m.edges.get(s, ())]
+                w = max((r[1] for _, r in ways), default=0)
+                if n[3] in SCAN_OPS and all(port < 2 for port, _ in ways):
+                    args = [hull([(u2f(pm[n[0] + i]),) * 2, *(r[0] for port, r in ways if port == i)]) for i in (0, 1)]
+                    r = (None, w) if None in args else (SCAN_OPS[n[3]][1](*args), 0)
+                else:
+                    out['ops'][n[3]] += 1
+                    r = None, max(w, 1)
+            memo[(m.at, s)] = r
+            return r
+
+        def into(m, k):
+            return join(node(m, s) for s in m.into.get(k, ()))
+
+        for m in param_maps(pm):
+            for k, path, pid in m.writers(pm, b):
+                t = member_type(b0, b, path) if pid == 1 else 0
+                out['unresolved'][path] += t is None
+                if t is None:
+                    root = b[b[2] + 1]
+                    out['roots']['composite' if 0x600000 <= root < 0x601000 else root] += 1
+                if t == pu.GAIN:
+                    out['writers']['top' if m.parent is None else 'nested'] += 1
+                    iv, w = into(m, k)
+                    out['verdict']['unfed' if not m.into.get(k) else ('bounded', 'ops', 'open')[w]] += 1
+                    if iv is not None:
+                        out['bounds'].append((model['name'], iv))
+    return out
+
+
+OPEN = {'HelixStomp_App', 'HD2_AmpLine6Aristocrat', 'HD2_PreampLine6Aristocrat', 'HD2_DelayModChorusEchoMono',
+        'HD2_DelayModChorusEchoStereo', 'HD2_DelayReverseDelayMono', 'HD2_DelayReverseDelayStereo', 'HD2_DelayMultitap4Stereo',
+        'HD2_DelayDualDelayStereo'}         # models with a Level writer on a nested map's input its parent never writes
+
+
+@pytest.mark.firmware
+def test_no_stock_parameter_map_sends_a_level_gain_above_500():
+    """CTRL_80 is 0x80's control function in every block, so whatever the stock maps send a Level gain's pid 1 must be a Level
+    to it, handed to the stock function as it came. The scan bounds what 2294 of the 2471 writers send, within -300..+100: the
+    op-3 curves span -300..+180 (the 160 amps' and preamps' Hum starts at -300), the Entry 3 parameters -120..+36, and the
+    adds, multiplies and compares between them stay within those (SCAN_OPS). Every value it collects (each curve's points, each
+    parameter's ends, every 0x80 member's pid-1 init in blob 0, each bounded writer's ends) and every quarter dB from the
+    lowest to the highest goes through CTRL_80 in ssim and reaches the stock function as it came, as decode() says: the scan
+    holds against the fields wherever they sit, at or under CODE_MIN (500) today.
+
+    What it does not cover, each counted here: 160 writers have a way through an op it does not bound (op 0x2b, 0x36 and
+    others), whose output is not bounded, only what is upstream of it; 16 hang on an input of a nested map that no writer of
+    its parent map feeds (OPEN), so where its value comes from is not known; 1 has no edge into it and sends nothing. 234
+    writers to pid 1 name the block itself (path [0]), no member: the type there is a composite (232), the app's root
+    (0xffffffff) or HD2_AppTuner's (0x271d), never a Level gain. Values the M4 sends past a parameter's Entry 3 range (as USB
+    monitoring sends its fields on usbInGain0_1) and the models HXtra adds are not scanned."""
+    import collections
+    l6 = pa.load_l6ia_from_any(os.environ.get('HX_STOMP_HXF') or pytest.skip('HX_STOMP_HXF is not set'))[0]
+    feeds = level_feeds(l6)
+    assert feeds['writers'] == {'top': 2341, 'nested': 130}
+    assert feeds['verdict'] == {'bounded': 2294, 'ops': 160, 'open': 16, 'unfed': 1}
+    assert {name for name, _ in feeds['open']} == OPEN
+    assert +feeds['unresolved'] == collections.Counter({(0,): 234})
+    assert feeds['roots'] == {'composite': 232, 0xffffffff: 1, 0x271d: 1} and pu.GAIN not in feeds['roots']
+    curves = [v for _, c in feeds['curves'] for v in c]
+    assert {len(c) for _, c in feeds['curves']} == {9}, 'nine points, as the op-3 handler reads them'
+    assert (min(curves), max(curves)) == (-300.0, 180.0)
+    assert (min(p['min'] for _, p in feeds['params']), max(p['max'] for _, p in feeds['params'])) == (-120.0, 36.0)
+    bounds = [iv for _, iv in feeds['bounds']]
+    assert len(bounds) == 2294 and (min(lo for lo, _ in bounds), max(hi for _, hi in bounds)) == (-300.0, 100.0)
+    e4 = pa.get_entry_swapped(l6, 4)
+    b0 = pa.entry4_blob.blob(struct.unpack('<%dI' % (len(e4) // 4), e4), 0)
+    inits = [u2f(v) for c in range(b0[0xf]) for m in pa.entry4_blob.parse_composite(b0, 0x600000 + c)['members']
+             if m['type_id'] == pu.GAIN for pid, v in m['init_params'] if pid == 1]
+    inits += [u2f(v) for t, _, _, _, _, init in root_members() if t == pu.GAIN for pid, v in init if pid == 1]
+    assert len(inits) > 1000
+    ends = [*bounds, *((p['min'], p['max']) for _, p in feeds['params']), *((v, v) for v in inits)]
+    values = {f32(v) for v in curves} | {f32(v) for iv in ends for v in iv}
+    lo, hi = min(values), max(values)
+    values |= {k / 4 for k in range(math.ceil(lo * 4), math.floor(hi * 4) + 1)}
+    code_min = u2f(int(re.search(r'\.equ CODE_MIN,\s*(0x[0-9a-fA-F]+)', open(pu.ASM).read()).group(1), 16))
+    assert code_min == 500.0 and hi <= code_min
+    r = Rig()
+    r.ctrl(word(-20.0))
+    r.ctrl(f2u(2000.0))
+    tgt = r.rd('T_TGT')
+    for v in sorted(values):
+        assert decode(f2u(v)) == ('stock', f2u(v)) and r.ctrl(f2u(v)) == (1, VALUE, f2u(v)), v
+    assert (r.rd('T_TGT'), r.rd('USB_MODE'), len(r.pow_seen)) == (tgt, 1, 1), 'USB In 3/4 Trim and the mode as they were'
+
+
+@pytest.mark.firmware
+def test_the_add_multiply_and_compare_ops_are_as_the_scan_takes_them():
+    """The op records of SCAN_OPS ({0, 3, op, handler}, two inputs, as op 3's {0, 2, ...} has one) and their handlers: each
+    takes an input only at port 0 or 1 (COMPU(R8, M6), else it returns -1), stores it into its node's data word at that
+    port, then reads words 0 and 1 and writes word 2: 0x14 and 0x1b their sum, 0x18 their product, 0x40 1 when word 1 < word
+    0, 0x44 1 when the two are equal, else 0 (the integer: a float of at most 1.4e-45). 0x1b, 0x40 and 0x44 write only on an
+    input at port 0; that only narrows what they send."""
+    import visa_dis
+    for op, (rec, _) in SCAN_OPS.items():
+        assert image().dm[rec + 2] == op and image().dm[rec + 1] == 3 and image().dm[rec] == 0
+    handler = {op: image().dm[rec + 3] for op, (rec, _) in SCAN_OPS.items()}
+    assert handler == {0x14: 0x17b527, 0x1b: 0x17b55d, 0x18: 0x17b607, 0x40: 0x17b8da, 0x44: 0x17b94f}
+    text = lambda a, b: [i.text for i in visa_dis.disasm(image().sw, a, b)]
+    for at, data in ((0x17b532, 'I5'), (0x17b612, 'I5'), (0x17b568, 'I4'), (0x17b8e5, 'I4'), (0x17b95a, 'I4')):
+        assert text(at, at + 5) == ['R2 = M6', f'COMPU(R8, R2), {data} = DM(M5,I4)'], hex(at)
+    assert text(0x17b546, 0x17b54f) == ['R2 = DM(I4,M5)', 'DM(M4,I5) = R2', 'R2 = DM(I5,M6)', 'R1 = DM(I5,M6)',
+                                        'F2 = F1 + F2, R12 = I5', 'DM(I5,M5) = R2']
+    assert text(0x17b626, 0x17b62f) == ['R2 = DM(I4,M5)', 'DM(M4,I5) = R2', 'R2 = DM(I5,M6)', 'R1 = DM(I5,M6)',
+                                        'F2 = F1 * F2, R12 = I5', 'DM(I5,M5) = R2']
+    assert text(0x17b57d, 0x17b589) == ['IF NOT SV JUMP (PC, 0x17b575) (DB)', 'R2 = DM(I5,M5)', 'DM(M4,I4) = R2',
+                                        'R2 = DM(I4,M6)', 'R1 = DM(I4,M6)', 'F2 = F1 + F2, R12 = I4', 'DM(I4,M5) = R2']
+    assert text(0x17b8f7, 0x17b908) == ['R0 = R0 - R0, M4 = R8', 'IF NOT SV JUMP (PC, 0x17b8f2) (DB)', 'R2 = DM(I5,M5)',
+                                        'DM(M4,I4) = R2', 'R2 = DM(I4,M6)', 'R1 = DM(I4,M6)', 'COMP(F1, F2), R12 = I4',
+                                        'IF LT R0 = M6', 'DM(I4,M5) = R0']
+    assert text(0x17b96c, 0x17b97d) == ['R0 = R0 - R0, M4 = R8', 'IF NOT SV JUMP (PC, 0x17b967) (DB)', 'R2 = DM(I5,M5)',
+                                        'DM(M4,I4) = R2', 'R2 = DM(I4,M6)', 'R1 = DM(I4,M6)', 'COMP(R2, R1), R12 = I4',
+                                        'IF EQ R0 = M6', 'DM(I4,M5) = R0']
+
+
+@pytest.mark.firmware
+def test_an_op_3_curve_stays_within_its_table():
+    """The parameter-map op record for op 3 (DM 0x20078e: {0, 2, 3, its handler}) names 0x6178b8, which, for its one input (R8 0),
+    scales the input by 8 and holds it to 0..8 before it looks up the nine points: its output never leaves the table's range."""
+    import visa_dis
+    assert [image().dm[0x20078e + k] for k in range(4)] == [0, 2, 3, 0x6178b8]
+    text = lambda a, b: [i.text for i in visa_dis.disasm(image().sw, a, b)]
+    assert text(0x6178c5, 0x6178d4) == ['R2 = LEFTZ R8, DM(-2,I6) = R2', 'R1 = DM(I4,M5)', 'DM(-4,I6) = R15',
+                                        'IF SV JUMP (PC, 0x6178e1) (DB)', 'R2 = 0x41000000', 'F2 = F1 * F2, I4 = DM(M5,I5)']
+    assert text(0x6178e1, 0x6178e8) == ['R1 = 0x41000000', 'F2 = MIN(F2, F1)', 'F2 = MAX(F2, F8)']
+
+# ---- K 30 stays clear of every mode word
+
+def asm_equ(path, name):
+    return int(re.search(r'^\.equ %s,\s*(\w+)' % name, open(path).read(), re.M).group(1), 0)
+
+
+def test_the_trim_s_k_is_above_every_mode_word_s_k():
+    """USB In 3/4 Trim's K (usb_monitor.asm's T34_K, phones.asm's and src/m4/usb_monitor.s's T34_CODE alike) must sit above every
+    K a mode word carries: phones.asm's K_MAX, read from its source, and what the two features' settings can make, U = Path A Out +
+    1 (1..4) and U + 5 * H with the Phones block, H = 1 for Phones Monitor's Main L/R and Send, else its value. A new Phones
+    Monitor value that pushes K_MAX up to the trim's K fails here before a build sends a mode word the DSP reads as a trim."""
+    import features
+    m4 = os.path.join(os.path.dirname(pu.ASM), '..', 'm4', 'usb_monitor.s')
+    k = asm_equ(pu.ASM, 'T34_K')
+    assert k == T34_K == asm_equ(pp.WRAP_ASM, 'T34_K') == asm_equ(m4, 'T34_CODE')
+    k_max = asm_equ(pp.WRAP_ASM, 'K_MAX')
+    settings = {f'{features.name(m)}.{s.key}': s for m in features.load() for s in getattr(m, 'SETTINGS', ())}
+    u_max = settings['usb_monitor.path_a'].max + 1
+    h_max = max(settings['phones_block.monitor'].max, 1)
+    assert u_max == pu.MODE_MAX + 1 == asm_equ(pu.ASM, 'MODE_MAX') + 1
+    assert u_max + asm_equ(pp.WRAP_ASM, 'H_STEP') * h_max <= k_max, 'phones.asm reads every K the two features send'
+    assert k > k_max >= u_max
+    assert all((decode(f2u(f32(1000.0 * kk + db))) or ('',))[0] != 't34' for kk in range(1, k_max + 1)
+               for db in (-60.0, 0.0, 18.0))
