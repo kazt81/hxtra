@@ -165,6 +165,7 @@
 .equ SLEEP_US, 0x28e24c59           @ (microseconds)
 .equ REQ_STEP, 10000
 .equ REQ_TRIES, 300                 @ 3 s
+.equ LAST_PRESET, 125               @ 126 presets a setlist
 .equ Z_HIDDEN, 24                   @ in a desc: after the three places (x, top, w, h)
 .equ Z_ROW_B, 32                    @ row B's line: its offset in the view, x, top, w, h
 .equ Z_OUTPUT, 42                   @ the Output's picture: its offset, x, y
@@ -1524,6 +1525,8 @@ mb_hx_select:                       @ the bl at 0x28e1b308, 0x14's select (setli
     push {r4-r6, lr}                @ as a MIDI Program Change asks (0x28d9b09c), and waited for. Selected on the USB task within
     mov r5, r0                      @ about a minute of power-on, a stored preset over about 3 KB (one with more than 8 blocks)
     mov r6, r1                      @ hangs the unit for good; selected on the UI task it does not
+    cmp r6, #LAST_PRESET            @ as MIDI's handler checks before it asks (0x28d9b0aa): the UI task hangs on preset 126
+    bhi 8f
     ldr r3, =UI_BUSY
     ldrb r3, [r3]
     cbnz r3, 8f

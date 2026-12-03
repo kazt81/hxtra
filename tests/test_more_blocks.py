@@ -1275,6 +1275,18 @@ def test_hx_edits_select_is_refused_while_the_ui_is_busy(patched):
     assert (emu.r32(REQ_SETLIST), emu.r32(REQ_PRESET), emu.r8(REQ_FLAG)) == (0x77, 0x66, 0), 'nothing asked'
 
 
+@pytest.mark.parametrize('preset', [126, 127, 0xffffffff])
+def test_a_select_past_the_last_preset_is_refused_as_midi_refuses_it(patched, preset):
+    calls, emu, r0 = hx_select(patched, preset=preset)
+    assert calls == [] and r0 == 0xfffffed0
+    assert (emu.r32(REQ_SETLIST), emu.r32(REQ_PRESET), emu.r8(REQ_FLAG)) == (0x77, 0x66, 0), 'nothing asked'
+
+
+def test_the_last_preset_is_asked_for(patched):
+    calls, emu, r0 = hx_select(patched, done_after=1, preset=125)
+    assert ('exit', 0x5a, 0, 125) in calls and r0 == 0
+
+
 def test_hx_edits_select_is_taken_back_when_not_done_in_3_s(patched):
     calls, emu, r0 = hx_select(patched)
     assert [c for c in calls if c[0] == 'sleep'] == [('sleep', 10000)] * 300
