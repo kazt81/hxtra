@@ -15,7 +15,7 @@
 S_I1:     .space 1
 S_SAVE:   .space 9
 S_IN:     .space 1                      // the input the stock writer gets
-S_SUM:    .space 17                     // an input with USB 1 or 2 added (the stock writers read one word past their 16)
+S_SUM:    .space 17                     // an input with USB 1 or 2 added (the stock writers read 18 words: the last is S_USB12's)
 S_USB12:  .space 32                     // USB 1 and 2's input this block
 
 .section pm SM_PM_BASE
