@@ -73,7 +73,6 @@
 .equ SELECTED, 0x28df0281           @ (0) -> the selected block's ID
 .equ PICK, 0x28df0285               @ (ID, 0): select the block, and post the change to the views
 .equ SNAKE_N, 18
-.equ ROWS_N, 20
 
 .equ SLOT_MODEL, 0x2812c590         @ the slot model: [+0x23] a split, [+0x27+k] row A's column k off, [+0x2f+k] row B's,
 .equ SLOT_SPLIT, 0x23               @ [+0x37+k] row A's category, [+0x3f+k] row B's
@@ -594,22 +593,23 @@ mb_merge:                           @ the start of the Merge's insert 0x28e09570
 
 .thumb_func
 mb_step:                            @ the start of the Edit view's block step 0x28dd3b64 (slot model, path, steps, 1)
-    cmp r1, #0                      @ row by row, empty cells too, wrapping at the ends: a serial preset Input, A1..A8, B1..B8,
-    bne 8f                          @ Output; a parallel one with a split also the Split before B1 and the Merge after B8
+    cmp r1, #0                      @ a serial preset: Input, A1..A8, B1..B8, Output, empty cells too, wrapping at the ends; a
+    bne 8f                          @ parallel one with a split: step_parallel; with no split: stock
     cmp r2, #0
     beq 8f
-    push {r0-r3, r4-r6, lr}
+    adr r12, bound
+    ldrb r12, [r12]
+    cmp r12, #0
+    bne 0f
+    ldr r12, =PATH
+    ldrb r12, [r12, #SPLIT_KIND]
+    cmp r12, #0
+    bne step_parallel
+    b 8f
+0:  push {r0-r3, r4-r6, lr}
     adr r5, snake
     movs r6, #SNAKE_N
-    adr r3, bound
-    ldrb r3, [r3]
-    cbnz r3, 1f
-    ldr r3, =PATH
-    ldrb r3, [r3, #SPLIT_KIND]
-    cbz r3, 7f                      @ parallel with no split: stock
-    adr r5, rows
-    movs r6, #ROWS_N
-1:  movs r0, #0
+    movs r0, #0
     ldr r3, =SELECTED
     blx r3
     movs r4, #0
@@ -644,6 +644,62 @@ mb_step:                            @ the start of the Edit view's block step 0x
     add sp, #16
     pop {r4-r6, pc}
 
+step_parallel:                      @ stock's cells, one a column (row B's block where there is one), and also a column's row-A
+    push {r0-r3, r4-r6, lr}         @ block above a row-B one, just before it: no empty cell more than stock stops on
+    movs r0, #0
+    ldr r3, =SELECTED
+    blx r3
+    ldr r5, [sp]
+    ldr r6, [sp, #8]
+    subs r4, r0, #1
+    cmp r4, #8
+    bhs 2f
+    add r4, r5
+    ldrb r4, [r4, #SLOT_CAT_B]
+    cbz r4, 4f                      @ row A's cell of a column with row B empty: stock's own
+    adds r0, #10
+    cmp r6, #0
+    bgt 6f                          @ on: the row-B block below
+    movs r1, #0                     @ back: stock steps back from the row-B block
+    ldr r3, =PICK
+    blx r3
+    b 4f
+2:  subs r4, r0, #11
+    cmp r4, #8
+    bhs 4f
+    cmp r6, #0
+    bgt 4f
+    add r4, r5
+    ldrb r4, [r4, #SLOT_CAT_A]
+    cbz r4, 4f
+    subs r0, #10                    @ back from a row-B block: the row-A block above
+    b 6f
+4:  ldm sp, {r0-r3}
+    ldr r12, =STEP_STOCK
+    blx r12
+    mov r4, r0
+    cmp r6, #0
+    ble 7f                          @ back: stock's cell, a column's row-B block first
+    movs r0, #0
+    ldr r3, =SELECTED
+    blx r3
+    subs r1, r0, #11
+    cmp r1, #8
+    bhs 7f
+    add r1, r5
+    ldrb r1, [r1, #SLOT_CAT_A]
+    cbz r1, 7f
+    subs r0, #10                    @ on to a row-B block: the row-A block above it first
+6:  movs r1, #0
+    ldr r3, =PICK
+    blx r3
+    movs r3, #0xf
+    strb r3, [r5, #0x20]
+    movs r4, #0
+7:  mov r0, r4
+    add sp, #16
+    pop {r4-r6, pc}
+
 .ltorg
 .balign 4
 serial:                             @ the preset being loaded is serial (the low byte)
@@ -659,8 +715,6 @@ serial_title:                       @ 16 bytes at most with its NUL
     .asciz "Serial Main L/R"
 snake:                              @ block IDs: Input, A1..A8, B1..B8, Output
     .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 9
-rows:                               @ Input, A1..A8, Split, B1..B8, Merge, Output
-    .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 9
 .balign 4
 lower_set:                          @ (node, disable parameter) of lower.0..7
     .space 8 * 8

@@ -73,9 +73,9 @@ class Emu:
     def setreg(self, r, v):
         self.uc.reg_write(getattr(A, 'UC_ARM_REG_' + r.upper()), v & 0xffffffff)
 
-    def stub(self, fn, handler):
+    def stub(self, fn, handler, code=b'\x70\x47'):
         fn &= ~1
-        self.uc.mem_write(fn, b'\x70\x47')
+        self.uc.mem_write(fn, code)
         self.uc.hook_add(unicorn.UC_HOOK_CODE, lambda uc, addr, size, data: handler(self), begin=fn, end=fn)
 
     def stop_at(self, *addrs):
@@ -555,7 +555,6 @@ def test_merge_insert_goes_to_the_end_in_a_serial_preset(patched, bound, idx, ki
 
 
 SNAKE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 9]
-ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 9]
 SLOTS = 0x2812c590
 
 
@@ -573,14 +572,83 @@ def step(patched, bound, selected, steps, path=0, split=0):
     return emu, r, picked
 
 
-@pytest.mark.parametrize('order, bound, split', [(SNAKE, 1, 0), (SNAKE, 1, 2), (ROWS, 0, 1), (ROWS, 0, 2)])
+@pytest.mark.parametrize('split', [0, 2])
 @pytest.mark.parametrize('steps', [1, 4, -1, -4])
-def test_step_goes_row_by_row(patched, order, bound, split, steps):
-    for i, selected in enumerate(order):
-        emu, r, picked = step(patched, bound, selected, steps, split=split)
-        want = order[(i + (1 if steps > 0 else -1)) % len(order)]
+def test_serial_step_goes_row_by_row(patched, split, steps):
+    for i, selected in enumerate(SNAKE):
+        emu, r, picked = step(patched, 1, selected, steps, split=split)
+        want = SNAKE[(i + (1 if steps > 0 else -1)) % len(SNAKE)]
         assert emu.stopped is None and r == 0 and picked == [(want, 0)], (selected, want)
         assert emu.r8(SLOTS + 0x20) == 0xf
+
+
+STOCK_EPILOGUE = bytes.fromhex('03b0 f0bd')         # add sp,#0xc; pop {r4-r7,pc}: the stock step's prologue undone
+
+
+def parallel_step(patched, row_a, row_b, selected, steps, lands=None):
+    """A parallel preset with a split, the columns in row_a / row_b holding blocks (1..8), selected, a turn of steps; stock's
+    step, when reached, moves the selection to lands and returns 0x55. -> (emu, r, picks, stock called)."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w8(m['bound'], 0)
+    emu.w8(SERIAL_PATH + 1, 1)
+    emu.w8(SLOTS + 0x20, 0)
+    for c in range(1, 9):
+        emu.w8(SLOTS + 0x37 + c - 1, 3 if c in row_a else 0)
+        emu.w8(SLOTS + 0x3f + c - 1, 3 if c in row_b else 0)
+    now, picked, stock = [selected], [], []
+
+    def pick(e):
+        picked.append((e.reg('r0'), e.reg('r1')))
+        now[0] = e.reg('r0')
+        e.setreg('r0', 0)
+
+    def stock_step(e):
+        stock.append((e.reg('r0'), e.reg('r1'), e.reg('r2'), now[0]))
+        now[0] = lands
+        e.setreg('r0', 0x55)
+    emu.stub(0x28df0280, lambda e: e.setreg('r0', now[0]))
+    emu.stub(0x28df0284, pick)
+    emu.stub(more_blocks.STEP_FN + 4, stock_step, STOCK_EPILOGUE)
+    r = emu.call(more_blocks.STEP_FN, SLOTS, 0, steps, 1)
+    return emu, r, picked, stock
+
+
+@pytest.mark.parametrize('row_a', [{2, 3}, {2}])     # {2}: row A's empty cell above, should it be selected
+@pytest.mark.parametrize('steps', [1, 3])
+def test_parallel_step_on_from_a_row_a_block_above_a_row_b_one_goes_below(patched, row_a, steps):
+    emu, r, picked, stock = parallel_step(patched, row_a, {3}, 3, steps)
+    assert (r, picked, stock) == (0, [(13, 0)], []) and emu.r8(SLOTS + 0x20) == 0xf
+
+
+@pytest.mark.parametrize('steps', [-1, -3])
+def test_parallel_step_back_from_a_row_b_block_under_a_row_a_one_goes_above(patched, steps):
+    emu, r, picked, stock = parallel_step(patched, {3}, {3, 4}, 13, steps)
+    assert (r, picked, stock) == (0, [(3, 0)], []) and emu.r8(SLOTS + 0x20) == 0xf
+
+
+def test_parallel_step_back_from_a_row_a_block_above_a_row_b_one_is_stocks_back_from_below(patched):
+    emu, r, picked, stock = parallel_step(patched, {3}, {3}, 3, -1, lands=12)
+    assert picked == [(13, 0)] and stock == [(SLOTS, 0, 0xffffffff, 13)] and r == 0x55
+
+
+@pytest.mark.parametrize('steps', [1, 2])
+def test_parallel_step_on_to_a_row_b_block_under_a_row_a_one_takes_that_one_first(patched, steps):
+    emu, r, picked, stock = parallel_step(patched, {1, 5}, {5}, 1, steps, lands=15)
+    assert stock == [(SLOTS, 0, steps, 1)] and picked == [(5, 0)] and r == 0 and emu.r8(SLOTS + 0x20) == 0xf
+
+
+@pytest.mark.parametrize('row_a, row_b, selected, steps, lands', [
+    ({1}, {5}, 1, 1, 15),           # on to a row-B block with row A's cell above empty
+    ({1, 5}, {5}, 16, -1, 15),      # back to a row-B block: it comes first that way
+    ({1}, set(), 1, 1, 2),          # on to row A's cell of a column with row B empty, an empty one too
+    ({2}, {2}, 10, 1, 1),           # from the Split
+    ({2}, {2}, 13, 1, 19),          # on from a row-B block: stock's next
+    ({4}, {4}, 0, -1, 9),           # from the Input, back
+])
+def test_parallel_step_leaves_stocks_cells_to_stock(patched, row_a, row_b, selected, steps, lands):
+    emu, r, picked, stock = parallel_step(patched, row_a, row_b, selected, steps, lands)
+    assert stock == [(SLOTS, 0, steps & 0xffffffff, selected)] and picked == [] and r == 0x55
 
 
 @pytest.mark.parametrize('bound, split, selected, steps, path', [
