@@ -1,6 +1,7 @@
 """tools/features/phones_block.py, src/m4/phones_block.s and tools/patch_phones.py: Phones Monitor's virtual setting kept in step with
-the stock one in unicorn (a turn sets the stock setting, HP Block as Main L/R; the stock setting changed elsewhere sets this one; the
-mode sent inside USB In 1/2 Trim with the last destination send's context and app, or by USB monitoring's sender in a build with it),
+the stock one in unicorn (a turn sets the stock setting, HP Block, Dry and Input as Main L/R; the stock setting changed elsewhere sets
+this one; the mode sent inside USB In 1/2 Trim with the last destination send's context and app, or by USB monitoring's sender in a
+build with it),
 the DSP code's room and the firmware it builds; phones.asm's control wrapper splitting the code word both features share."""
 import hashlib
 import os
@@ -29,7 +30,7 @@ PHONES_ID, TRIM_ID, TRIM_NAME, TRIM_TYPE = 0x9e, 0x99, 4209, 1    # USB In 1/2 T
 UM_RESEND = 0x28700600
 DATA = 0x30000000
 CTX, APP, PCTX, INST, HANDLE = DATA, DATA + 0x100, DATA + 0x2000, 0x7777, 0x5150
-MAIN_LR, SEND, HP_BLOCK = 0, 1, 2
+MAIN_LR, SEND, HP_BLOCK, DRY, INPUT = 0, 1, 2, 3, 4
 _code = {}
 
 
@@ -109,10 +110,10 @@ def ph(m4emu):
 def test_feature_setting():
     assert pb.MENU == 'Ins/Outs' and pb.REPLACES == PHONES_ID
     assert pb.WEB == 'dsp' and pb.WEB_WITH == 'HX_MIDI_BLOCK', 'on the page, in the MIDI block\'s box'
-    assert pb.SETTINGS[0].values == (b'Main L/R', b'Send', b'HP Block')
+    assert pb.SETTINGS[0].values == (b'Main L/R', b'Send', b'HP Block', b'Dry', b'Input')
     assert not getattr(pb, 'CONFLICTS', ()), 'builds beside USB monitoring'
     assert pb.ORDER > getattr(__import__('features.usb_monitor').usb_monitor, 'ORDER', 100), 'after usb_monitor: it calls um_resend'
-    assert (ID, 112, 2, 2) in [(v, c, b, n) for v, c, b, n, who, _ in setting_ids.VIRTUAL if who == 'phones_block.monitor']
+    assert (ID, 112, 2, 3) in [(v, c, b, n) for v, c, b, n, who, _ in setting_ids.VIRTUAL if who == 'phones_block.monitor']
     assert ID == 0xeb
 
 
@@ -123,7 +124,7 @@ def test_no_mode_before_a_destination_send(ph):
     assert ph.modes == []
 
 
-@pytest.mark.parametrize('value, mode', ((MAIN_LR, 0), (SEND, 0), (HP_BLOCK, 1)))
+@pytest.mark.parametrize('value, mode', ((MAIN_LR, 0), (SEND, 0), (HP_BLOCK, 1), (DRY, 2), (INPUT, 3)))
 def test_each_destination_send_carries_the_mode(ph, value, mode):
     ph.value = value
     ph.dest_send()
@@ -148,6 +149,10 @@ def test_turns_set_the_stock_setting_and_the_mode(ph):
     assert ph.stored == [2] and ph.modes[-1] == (TRIM_TYPE, 0, -3.0)
     ph.turn(MAIN_LR)
     assert ph.stored == [2, 1]
+    ph.turn(DRY)
+    assert ph.stored == [2, 1] and ph.stock == 1 and ph.modes[-1] == (TRIM_TYPE, 2, -3.0), 'Dry is Main L/R to the stock'
+    ph.turn(INPUT)
+    assert ph.stored == [2, 1] and ph.modes[-1] == (TRIM_TYPE, 3, -3.0)
 
 
 def test_other_settings_are_ignored(ph):
@@ -158,16 +163,17 @@ def test_other_settings_are_ignored(ph):
     assert ph.modes == [] and ph.stored == []
 
 
-@pytest.mark.parametrize('value, stock, now', ((MAIN_LR, 2, SEND), (SEND, 1, MAIN_LR), (HP_BLOCK, 2, SEND), (HP_BLOCK, 1, HP_BLOCK)))
+@pytest.mark.parametrize('value, stock, now', ((MAIN_LR, 2, SEND), (SEND, 1, MAIN_LR), (HP_BLOCK, 2, SEND), (HP_BLOCK, 1, HP_BLOCK),
+                                               (DRY, 1, DRY), (INPUT, 2, SEND), (INPUT, 1, INPUT)))
 def test_the_stock_setting_decides_at_the_first_paint(ph, value, stock, now):
-    """A unit whose stock Phones Monitor was set elsewhere (HX Edit, a stock build): Send is Send, Main L/R keeps HP Block; a change
-    sends the mode, which the boot sent from the old value."""
+    """A unit whose stock Phones Monitor was set elsewhere (HX Edit, a stock build): Send is Send, Main L/R keeps HP Block, Dry and
+    Input; a change sends the mode, which the boot sent from the old value."""
     ph.value, ph.stock = value, stock
     ph.dest_send()
     ph.modes.clear()
     ph.page()
     assert ph.value == now and ph.stored == []
-    assert ph.modes == ([] if now == value else [(TRIM_TYPE, int(now == HP_BLOCK), -3.0)])
+    assert ph.modes == ([] if now == value else [(TRIM_TYPE, max(now, SEND) - 1, -3.0)])
 
 
 def test_with_usb_monitoring_a_turn_asks_its_sender(m4emu):
@@ -209,16 +215,17 @@ def test_firmware(usb):
 
 
 PHONES_BUILT_MD5 = {
-    'HX_PHONES_BLOCK': '2f3e4e6975d8ed250624893607e1eb54',
-    'HX_PHONES_BLOCK HX_USB_MONITOR': 'da8691f099f806ebd45db353286078cc',
-    'HX_PHONES_BLOCK HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=2': 'd41c1032b8dde41ebb1c484ab14708cc',  # every DSP option
+    'HX_PHONES_BLOCK': '6ec3c41b22531720d3227fb1e79f5de2',
+    'HX_PHONES_BLOCK HX_USB_MONITOR': '3172ced0a1d80d3917b408c67248a32e',
+    'HX_PHONES_BLOCK HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=2': 'b90fe7e33a824b8a3ab07be27306200d',  # every DSP option
 }
 
 
 @pytest.mark.firmware
 @pytest.mark.parametrize('flags', PHONES_BUILT_MD5)
 def test_phones_build(tmp_path, flags):
-    """build.py with the Phones block: ALL OK, beside USB monitoring its two wrappers stand for USB monitoring's, the image pinned."""
+    """build.py with the Phones block: ALL OK, beside USB monitoring its control and USB out wrappers stand in front of USB monitoring's,
+    the image pinned."""
     stock = os.environ.get('HX_STOMP_HXF')
     if not stock:
         pytest.skip('HX_STOMP_HXF is not set')
@@ -229,5 +236,7 @@ def test_phones_build(tmp_path, flags):
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'ALL OK' in r.stdout
-    assert ("the phones' writer and the Level gain's control are the Phones block's wrappers" in r.stdout) == ('HX_USB_MONITOR' in flags)
+    assert ("the Level gain's control is the Phones block's wrapper" in r.stdout) == ('HX_USB_MONITOR' in flags)
+    assert ("USB out enters the Phones block's wrapper" in r.stdout) == ('HX_USB_MONITOR' in flags)
+    assert r.stdout.count('primitive 0x2aac @') == 1 and r.stdout.count('primitive 0x2338 @') == 1, 'one wrapper each'
     assert hashlib.md5(out.read_bytes()).hexdigest() == PHONES_BUILT_MD5[flags]

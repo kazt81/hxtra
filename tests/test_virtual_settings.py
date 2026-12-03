@@ -465,7 +465,7 @@ class Built:
 
 ALL = {'HX_TUNER': '1', 'HX_BPM': '1', 'HX_DSP_METER': '1', 'HX_LONG_PRESS': '1', 'HX_MORE_SNAPSHOTS': '1', 'HX_BREATHING_LINE': '1',
        'HX_TAP_COLOR': '1', 'HX_USB_MONITOR': '1', 'HX_PRESET_COLOR': '1', 'HX_LOOPER': '1', 'HX_EXP_DISPLAY': '1',
-       'HX_PHONES_BLOCK': '1', 'HX_LABEL_COLOR': '1'}
+       'HX_PHONES_BLOCK': '1', 'HX_LABEL_COLOR': '1', 'HX_GR': '1', 'HX_VOLUME_OFF': '1'}
 
 
 @pytest.mark.firmware
@@ -488,7 +488,7 @@ def test_every_feature_built_together_reads_and_stores_its_settings_through_the_
     knob_set = seen['src/m4/tuner.s']['knob_set']       # the tuner page's store, through hxtra_setting_set and virt_set
     b.m.call(knob_set, 1, 1)
     assert b.get(setting_ids.by_name()['tuner.lock']) == (0, (2, 1)) and b.get(setting_ids.by_name()['tuner.activate']) == (0, (2, 0))
-    assert struct.unpack('<BxxxI', b.m.read(record(105) + 8, 8)) == (2, 1 << 2)
+    assert struct.unpack('<BxxxI', b.m.read(record(105) + 8, 8)) == (2, 1 << 2 | 1 << 6)     # volume_off.controls' default, Main+HP
 
 
 @pytest.mark.firmware

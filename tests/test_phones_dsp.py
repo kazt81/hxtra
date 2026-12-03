@@ -1,7 +1,10 @@
 """The Phones block's DSP side (src/sharc/phones.asm, phones_send.asm) in ssim: the phones' gains get the Phones bus while the
 mode is on, the writer learns its gain and clears the bus, the code word both the Phones block and USB monitoring ride in USB
-Input Trim (K = U + 5 * H) split by the Level gain's control wrapper, and the Phones kernel sends at Level and passes at Dry Thru."""
+Input Trim (K = U + 5 * H) split by the Level gain's control wrapper, the Phones kernel sends at Level and passes at Dry Thru, and
+in Dry and Input USB out's writer (USB 5/6) and the ramped gain after the Input block fill the bus."""
+import os
 import random
+import struct
 
 import pytest
 
@@ -12,6 +15,8 @@ import ssim
 G132, G133, GPATH = 0xb1000, 0xb1100, 0xb1200     # the phones' two gains' instances, and a block's in the path
 W134, W135, KI = 0xb2000, 0xb2100, 0xb3000         # the phones' writers' instances (channel 0, 1), the kernel's
 B3, B4, IO, T = 0xb8000, 0xb8100, 0xb9000, 0xb4000
+UI, RI, JL, JR = 0xb5000, 0xb5100, 0xb6000, 0xb6100    # USB out's and a ramped gain's instances, the jacks' or Input's buffers
+HP, DRY, INPUT = 2, 3, 4                                # H: Phones Monitor's HP Block, Dry and Input
 DM, PM = 0xe7a00, 0xe5000
 USB_ENV = {'HX_PHONES_BLOCK': '1', 'HX_USB_MONITOR': '1'}
 
@@ -23,10 +28,11 @@ class Dsp:
         ksecs, self.K = pa.sasm.assemble(kernel, 'phones_send.asm')
         self.log, self.rnd = [], random.Random(7)
         usb = pp.usb_monitoring(env)
-        nxt = usb[1] if usb else pp.PHONES_W_PROC
-        self.usb_mode = usb[0] if usb else self.S['C_SINK']
-        self.sim = ssim.Sim(hle={self.S['ORIG_80']: self.stub('gain'), nxt: self.stub('writer'),
-                                 self.S['ORIG_CTRL_80']: self.stub('ctrl')})
+        self.usb_mode = usb if usb else self.S['C_SINK']
+        self.next_2aac = pp.usb_syms(env)['ENTRY_2AAC'] if usb else pp.USB_OUT_PROC
+        self.sim = ssim.Sim(hle={self.S['ORIG_80']: self.stub('gain'), pp.PHONES_W_PROC: self.stub('writer'),
+                                 self.S['ORIG_CTRL_80']: self.stub('ctrl'), self.next_2aac: self.stub('usb'),
+                                 pp.RAMP_PROC: self.stub('ramp')})
         self.sim.load(secs)
         self.sim.load(ksecs)
         self.sim.wr(W134, 0)
@@ -77,6 +83,34 @@ class Dsp:
         self.call(self.S['ENTRY_2AAB'], I0=W134, I1=B3)
         self.call(self.S['ENTRY_2AAB'], I0=W135, I1=B4)
         return [v for t, v in self.log if t == 'gain']
+
+    def usb(self, ch, buf):
+        self.sim.wr(UI, ch)
+        self.call(self.S['ENTRY_2AAC'], I0=UI, I1=buf)
+
+    def ramp(self, buf):
+        self.call(self.S['ENTRY_2338'], I0=RI, I1=buf, I2=buf)
+
+    def inputs(self, jacks, path_b, path_a):
+        """The Input blocks as the root graph runs them, ahead of the phones' gains: path B's (member 0: USB 5, USB 6, then its
+        ramped gains, right then left), two more ramped gains elsewhere (members 19, 24), then path A's (members 26, 27)."""
+        for inp in (path_b, None, path_a):
+            if inp is None:
+                self.fill(JL, 9.0)
+                self.ramp(JL)
+                self.ramp(JL)
+                continue
+            self.fill(JL, jacks[0])
+            self.usb(4, JL)
+            self.fill(JR, jacks[1])
+            self.usb(5, JR)
+            self.fill(JR, inp[1])
+            self.ramp(JR)
+            self.fill(JL, inp[0])
+            self.ramp(JL)
+
+    def bus(self):
+        return [round(ssim.b2f(self.sim.rd(self.S['PH_BUS'] + k)), 4) for k in (0, 16)]
 
     def ctrl(self, value, pid=1):
         """The control function on value -> (the value the stock function got, PH_MODE, USB monitoring's mode word)."""
@@ -129,7 +163,14 @@ def test_usb_monitorings_word_alone_leaves_the_phones_mode(usb):
 
 def test_beyond_the_codes_goes_as_it_came():
     d = Dsp(USB_ENV)
-    assert d.ctrl(15000.0) == (15000.0, 0, 0) and d.ctrl(400.0) == (400.0, 0, 0)
+    assert d.ctrl(25000.0) == (25000.0, 0, 0) and d.ctrl(400.0) == (400.0, 0, 0)
+
+
+@pytest.mark.parametrize('usb', range(5))
+@pytest.mark.parametrize('h', (1, HP, DRY, INPUT))
+def test_every_phones_mode_beside_every_usb_mode(usb, h):
+    d = Dsp(USB_ENV)
+    assert d.ctrl(-1.5 + 1000 * (usb + 5 * h)) == (pytest.approx(-1.5, abs=0.01), h - 1, usb - 1 if usb else 0)
 
 
 @pytest.mark.parametrize('level, dry', ((-6.0, 0.0), (0.0, -60.0)))
@@ -169,7 +210,124 @@ def test_mode_off_again_the_phones_get_their_stock_input():
     assert [round(g[0], 4) for g in d.block()] == [0.5, 0.25]
 
 
-def test_with_usb_monitoring_the_writer_calls_its_wrapper():
-    usb = pp.usb_monitoring(USB_ENV)
-    _, S, _, _ = pp.layout(DM, PM, USB_ENV)
-    assert S['NEXT_2AAB'] == usb[1] and pp.layout(DM, PM, {})[1]['NEXT_2AAB'] == pp.PHONES_W_PROC
+@pytest.mark.parametrize('env', [{}, USB_ENV])
+def test_the_writer_calls_the_stock_writer_with_or_without_usb_monitoring(env):
+    assert pp.layout(DM, PM, env)[1]['ORIG_2AAB'] == pp.PHONES_W_PROC
+
+
+@pytest.mark.parametrize('env', [{}, USB_ENV])
+def test_dry_the_phones_get_the_jacks_as_usb_5_and_6_have_them(env):
+    d = Dsp(env)
+    d.block()
+    d.ctrl(1000 * 5 * DRY)
+    d.inputs((0.125, 0.375), (0.5, 0.625), (0.25, 0.875))
+    assert d.bus() == [0.125, 0.375]
+    gains = d.block()
+    assert [round(g[0], 4) for g in gains] == [0.375, 0.125], 'gain 132 is the right channel, 133 the left'
+
+
+@pytest.mark.parametrize('env', [{}, USB_ENV])
+def test_input_the_phones_get_path_as_input_block_after_its_gate(env):
+    d = Dsp(env)
+    d.block()
+    d.ctrl(1000 * 5 * INPUT)
+    d.inputs((0.125, 0.375), (0.5, 0.625), (0.25, 0.875))
+    assert d.bus() == [0.25, 0.875], 'path A\'s Input runs last'
+    assert [round(g[0], 4) for g in d.block()] == [0.875, 0.25]
+
+
+@pytest.mark.parametrize('h', (1, HP))
+def test_other_modes_take_neither(h):
+    d = Dsp()
+    d.ctrl(1000 * 5 * h)
+    d.inputs((0.125, 0.375), (0.5, 0.625), (0.25, 0.875))
+    assert d.bus() == [0.0, 0.0]
+
+
+def test_only_usb_5_and_6_are_the_jacks():
+    d = Dsp()
+    d.ctrl(1000 * 5 * DRY)
+    for ch in (0, 1, 2, 3, 6, 7):
+        d.fill(JL, 0.5)
+        d.usb(ch, JL)
+    assert d.bus() == [0.0, 0.0] and d.sim.rd(d.S['P_ARM']) == 0
+
+
+def test_the_ramped_gain_takes_two_calls_after_usb_6_only():
+    d = Dsp()
+    d.ctrl(1000 * 5 * INPUT)
+    d.fill(JL, 0.5)
+    d.ramp(JL)
+    assert d.bus() == [0.0, 0.0], 'unarmed: stock'
+    d.fill(JL, 0.25)
+    d.usb(4, JL)
+    assert d.sim.rd(d.S['P_ARM']) == 0, 'USB 5 does not arm'
+    d.usb(5, JL)
+    for v in (0.375, 0.625, 0.875):
+        d.fill(JR, v)
+        d.ramp(JR)
+    assert d.bus() == [0.625, 0.375] and d.sim.rd(d.S['P_ARM']) == 0
+
+
+@pytest.mark.parametrize('env', [{}, USB_ENV])
+def test_the_wrappers_go_on_with_what_they_got(env):
+    """USB out's to main_send.asm's wrapper with USB monitoring, else to the stock writer; the ramped gain to its stock code; each
+    with its own input."""
+    d = Dsp(env)
+    d.ctrl(1000 * 5 * INPUT)
+    d.log.clear()
+    d.fill(JL, 0.5)
+    for ch in (5, 4, 2):
+        d.usb(ch, JL)
+    for _ in range(3):
+        d.ramp(JL)
+    assert [(t, round(v[0], 4)) for t, v in d.log] == [('usb', 0.5)] * 3 + [('ramp', 0.5)] * 3
+    asm = pp.wrap_asm(DM, PM, env)
+    assert ('JUMP ORIG_2AAC;' in asm) == (not env)
+
+
+# ---- the stock app graph Dry and Input rely on
+
+@pytest.mark.firmware
+def test_the_input_blocks_taps_in_the_stock_app():
+    """Path A's and path B's Input blocks run first in the root graph, each followed by a 0x600008 (two ramped gains on its
+    output, the right buffer first); USB out's channels 4 and 5 run only inside them; no ramped gain runs inside them."""
+    stock = os.environ.get('HX_STOMP_HXF')
+    if not stock:
+        pytest.skip('HX_STOMP_HXF is not set')
+    data = pa.load_l6ia_from_any(stock)[0]
+    e4 = pa.get_entry_swapped(data, 4)
+    w4 = struct.unpack('<%dI' % (len(e4) // 4), e4)
+    b0 = pa.entry4_blob.blob(w4, 0)
+    n, at = b0[0xa], b0[0xb]
+    root = [b0[at + 20 * k: at + 20 * k + 20] for k in range(n)]
+    kind = [m[6] for m in root]
+    inputs = [k for k, t in enumerate(kind) if t == 0x600000]
+    assert inputs == [0, 26] and all(kind[k + 1] == 0x600008 for k in inputs)
+    assert max(inputs) < kind.index(pp.GAIN) and kind.index(0x2aab) > kind.index(pp.GAIN)
+    info = pa.parse_entry3_full(pa.get_entry_swapped(data, 3))
+    app = info['models'][0]
+    b = pa.entry4_blob.blob(w4, app['blob_index'])
+    pm = b[b[6]: b[6] + b[7]]
+    nodes = [pm[pm[0] + 10 * k: pm[0] + 10 * k + 10] for k in range(pm[18])]
+    ct = [pm[pm[4] + 4 * k: pm[4] + 4 * k + 4] for k in range(pm[20])]
+    dt = [pm[pm[6] + 4 * k: pm[6] + 4 * k + 4] for k in range(pm[21])]
+
+    def writes(name):
+        slot, = [p['slot'] for p in app['params'] if p['name'] == name]
+        node, = [r[0] for r in dt if r[2] == slot]
+        out = set()
+        for to in [r[1] for r in ct if r[0] == node]:
+            p, pid = pm[nodes[to][0]: nodes[to][0] + 2]
+            out.add((tuple(b[p + 1: p + 1 + b[p]]), pid))
+        return out
+    assert writes('inputSelect.0') == {((27,), 4)} and writes('inputSelect.1') == {((1,), 4)}, 'slot k is member k - 1: A is 26'
+    mute = pa.entry4_blob.parse_composite(b0, 0x600008)['members']
+    assert [(m['type_id'], b0[m['in_off']]) for m in mute if m['flags'] == 0] == [(pp.RAMP, 1), (pp.RAMP, 0)]
+    inp = pa.entry4_blob.parse_composite(b0, 0x600000)['members']
+    usb = [(k, m['init_params']) for k, m in enumerate(inp) if m['type_id'] == pp.USB_OUT]
+    assert usb == [(12, [(1, 4)]), (18, [(1, 5)])] and not [m for m in inp if m['type_id'] == pp.RAMP]
+    elsewhere = [c for c in range(0x600001, 0x600000 + b0[0xf])
+                 if any(m['type_id'] == pp.USB_OUT for m in pa.entry4_blob.parse_composite(b0, c)['members'])]
+    root_usb = [b0[m[12] + 1] for m in root if m[6] == pp.USB_OUT]
+    assert not elsewhere and sorted(root_usb) == [0, 1, 2, 3, 6, 7], 'channels 4 and 5 only in the Input block'

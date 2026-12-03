@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""patch_phones.py - the Phones block and HP Block: a block that sends its input to the headphones only.
+"""patch_phones.py - the Phones block, and Phones Monitor's HP Block, Dry and Input: what the headphones carry instead of Main.
 
 usage: patch_phones.py <in .hxf | L6IA> <out .hxf | L6IA> [--donor stock.hxf]
 
@@ -9,10 +9,12 @@ tools/patch_usbmon.py (build.py does it for HX_PHONES_BLOCK=1 builds). It adds:
     (what it sends to the phones) and Dry Thru (what goes on down the chain; at -60 dB each is off), and its kernel
     src/sharc/phones_send.asm, which adds its input at Level into the Phones bus;
   - src/sharc/phones.asm: the Level gain 0x80 (process and control functions) and the phones' writer 0x2aab wrapped, so that
-    while Global Settings > Ins/Outs > Phones Monitor is HP Block the phones carry the Phones bus, through the Volume knob, and
-    nothing else. The mode rides in USB Input Trim (tools/features/phones_block.py, src/m4/phones_block.s), beside USB
-    monitoring's in the same code word: in a build with both, this control wrapper takes both modes and the writer wrapper calls
-    USB monitoring's (main_send.asm's ENTRY_2AAB), and tools/patch_usbmon.py wraps neither.
+    while Global Settings > Ins/Outs > Phones Monitor is HP Block, Dry or Input the phones carry the Phones bus, through the Volume
+    knob, and nothing else; USB out's writer 0x2aac (its USB 5/6, the guitar jacks) and the ramped gain 0x2338 (the two calls
+    after the Input block) wrapped to fill that bus in Dry and Input. The mode rides in USB Input Trim
+    (tools/features/phones_block.py, src/m4/phones_block.s), beside USB monitoring's in the same code word: in a build with both,
+    this control wrapper takes both modes and this 0x2aac wrapper goes on to main_send.asm's, and tools/patch_usbmon.py leaves
+    0x80's control and 0x2aac to them (USB monitoring never wraps the phones' writer).
 Both go in Block 3 where tools/block3.py places them: phones.asm's data, then its code, then the kernel's.
 """
 import argparse
@@ -42,22 +44,29 @@ PARAMS = [P(1, 'Level', 5, 3, -60.0, 6.0, 0.0, [('displayType', 'db')]),
           P(2, 'Dry Thru', 6, 3, -60.0, 6.0, 0.0, [('displayType', 'db')])]
 GAIN, GAIN_PROC, GAIN_CTRL = 0x80, 0x8d7f5, 0x60f3e2        # the Level gain: process code, control function
 PHONES_W, PHONES_W_PROC = 0x2aab, 0x8ce30                   # the phones' writer and its stock process code
+USB_OUT, USB_OUT_PROC = 0x2aac, 0x8ce11                     # USB out's writer: its channels 4 and 5 are USB 5/6, the dry jacks
+RAMP, RAMP_PROC = 0x2338, 0x8d7cb                           # the ramped gain: the two calls after an Input block take its output
 
 
-def usb_monitoring(env=os.environ):
-    """(USB monitoring's mode word, its phones writer wrapper ENTRY_2AAB) in a build with it (tools/patch_usbmon.py), else None."""
+def usb_syms(env=os.environ):
+    """USB monitoring's symbols (tools/patch_usbmon.py) in a build with it, else None."""
     if not env.get(patch_usbmon.FLAG):
         return None
     dm, pm = block3.place(patch_usbmon.FLAG, env)
-    _, syms = pa.sasm.assemble(patch_usbmon.dsp_asm(dm, pm), 'usb_monitor.asm')
-    return syms['USB_MODE'], syms['ENTRY_2AAB']
+    return pa.sasm.assemble(patch_usbmon.dsp_asm(dm, pm), 'usb_monitor.asm')[1]
+
+
+def usb_monitoring(env=os.environ):
+    """USB monitoring's mode word in a build with it, else None."""
+    usb = usb_syms(env)
+    return usb and usb['USB_MODE']
 
 
 def wrap_asm(dm, pm, env=os.environ):
-    usb = usb_monitoring(env)
-    mode, nxt = (f'{usb[0]:#x}', f'{usb[1]:#x}') if usb else ('C_SINK', f'{PHONES_W_PROC:#x}')
+    usb = usb_syms(env)
     return (open(WRAP_ASM).read().replace('PH_DM_BASE', f'{dm:#x}').replace('PH_PM_BASE', f'{pm:#x}')
-            .replace('@USB_MODE@', mode).replace('@NEXT_2AAB@', nxt))
+            .replace('@USB_MODE@', f"{usb['USB_MODE']:#x}" if usb else 'C_SINK')
+            .replace('@NEXT_2AAC@', f"{usb['ENTRY_2AAC']:#x}" if usb else 'ORIG_2AAC'))
 
 
 def layout(dm, pm, env=os.environ):
@@ -88,8 +97,10 @@ def add_phones(l6ia_bytes, log=print):
         log(f"[+] Entry 2: phones.asm {len(s.words)} {'instructions' if s.kind == 'pm' else 'words'} @ {s.kind.upper()} {s.addr:#x}")
     ldr += pa.wrap_primitive(e2, f'{GAIN:#x}:{GAIN_PROC:#x}', syms['ENTRY_80'], (GAIN_CTRL, syms['CTRL_80']))
     ldr += pa.wrap_primitive(e2, f'{PHONES_W:#x}:{PHONES_W_PROC:#x}', syms['ENTRY_2AAB'])
+    ldr += pa.wrap_primitive(e2, f'{USB_OUT:#x}:{USB_OUT_PROC:#x}', syms['ENTRY_2AAC'])
+    ldr += pa.wrap_primitive(e2, f'{RAMP:#x}:{RAMP_PROC:#x}', syms['ENTRY_2338'])
     if usb_monitoring():
-        log('[+] Entry 2: with USB monitoring: 0x80\'s control takes its mode too, and the phones writer calls its wrapper')
+        log('[+] Entry 2: with USB monitoring: 0x80\'s control takes its mode too, and 0x2aac goes on to main_send.asm\'s')
     out, _, _ = l6ia.rebuild_archive(out, {2: l6ia.swap32(kit.inject_sharc_ldr_blocks(e2, ldr))})
     return out, dict(info, syms=syms)
 

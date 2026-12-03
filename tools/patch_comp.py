@@ -78,7 +78,7 @@ def e3_add_strings(e3, wanted, home=False):
     the model table to the tail (0xcae00), their stock copies at 0x200..h[8] are dead: the section goes back to 0x200 and
     the model table and everything after it move back over the old tail section, their offsets with them; a later call
     (tools/patch_gate.py's, then this tool's) grows it there in place; home=True moves them back with nothing to add
-    (tools/fx_block.py, right after its add-model). That keeps
+    (tools/fx_block.py and tools/patch_hold_sustain.py, right after their add-model). That keeps
     Entry 3 small: one 11 KB larger than the default build's makes the unit drop every amp and preamp [verified on unit]."""
     e3 = bytearray(e3)
     h = list(struct.unpack_from('<10I', e3, 0))

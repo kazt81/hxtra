@@ -45,7 +45,8 @@ def test_cached_module(tmp_path, monkeypatch):
 def test_web_flags_are_every_feature():
     assert set(m4cache.web_flags()) == {"HX_TUNER", "HX_BPM", "HX_DSP_METER", "HX_BREATHING_LINE", "HX_LONG_PRESS",
                                         "HX_MORE_SNAPSHOTS", "HX_TAP_COLOR", "HX_PRESET_COLOR", "HX_CC_TAP", "HX_LABEL_COLOR",
-                                        "HX_LOOPER", "HX_EXP_DISPLAY", "HX_FOOTSWITCH_VIEW", "HX_MORE_BLOCKS"}
+                                        "HX_LOOPER", "HX_EXP_DISPLAY", "HX_FOOTSWITCH_VIEW", "HX_VOLUME_OFF",
+                                        "HX_MORE_BLOCKS"}
 
 
 def test_web_options_are_the_opt_in_features():
@@ -53,7 +54,8 @@ def test_web_options_are_the_opt_in_features():
 
 
 def test_web_dsp_are_the_features_sharing_block_3():
-    assert m4cache.web_dsp() == ["HX_GR", "HX_FX_GATE", "HX_GATE_SC", "HX_CLICK", "HX_MIDI_BLOCK", "HX_USB_MONITOR"]
+    assert m4cache.web_dsp() == ["HX_GR", "HX_FX_GATE", "HX_GATE_SC", "HX_CLICK", "HX_MIDI_BLOCK", "HX_USB_MONITOR",
+                                "HX_HOLD_SUSTAIN"]
 
 
 def test_the_phones_block_rides_on_the_midi_box():
@@ -66,6 +68,19 @@ def test_the_phones_block_rides_on_the_midi_box():
     assert all(block3.fits(int(m4cache.flag_env(c)[block3.VAR]), [f for f in c if f in dict(block3.FEATURES)]) for c in every)
 
 
+def test_the_pages_sums_are_block3_fits():
+    """The page adds up each ticked box's "cost" and "e2_cost" against "room" and "e2_room": that fits exactly when block3.fits
+    the features the boxes build."""
+    import block3
+    dsp = m4cache.web_dsp()
+    e2_room = {s: block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in block3.SLOTS}
+    for s in block3.SLOTS:
+        for d in m4cache.subsets(dsp):
+            page = (sum(m4cache.box_cost(f) for f in d) <= block3.words(s)
+                    and sum(m4cache.box_e2(f) for f in d) <= e2_room[s])
+            assert page == block3.fits(s, m4cache.with_riders(d)), (s, d)
+
+
 def test_make_pins_every_combination_that_fits(monkeypatch):
     import block3
     monkeypatch.delenv(m4asm.CACHE, raising=False)
@@ -75,6 +90,8 @@ def test_make_pins_every_combination_that_fits(monkeypatch):
     monkeypatch.setattr(block3, "SLOTS", (2, 0))
     monkeypatch.setattr(block3, "cost", {"HX_D": 30, "HX_E": 40}.get)
     monkeypatch.setattr(block3, "words", {2: 50, 0: 100}.get)
+    monkeypatch.setattr(block3, "ENTRY2", {"HX_D": 10, "HX_E": 10})                 # D + E: Block 3 alone at 2, Entry 2 alone at 0
+    monkeypatch.setattr(block3, "ENTRY2_BASE", {2: block3.ENTRY2_MAX - 100, 0: block3.ENTRY2_MAX - 15})
     built = {}
 
     def built_md5(stock, flags, cache=None):
@@ -89,9 +106,10 @@ def test_make_pins_every_combination_that_fits(monkeypatch):
     cache = m4cache.make("stock.hxf", "v1")
     assert cache["features"] == ["HX_B", "HX_A"] and cache["options"] == ["HX_X"]
     assert cache["dsp"] == {"features": ["HX_D", "HX_E"], "slots": [2, 0], "room": {"2": 50, "0": 100},
-                            "cost": {"HX_D": 30, "HX_E": 40}, "with": {}}
+                            "cost": {"HX_D": 30, "HX_E": 40}, "with": {},
+                            "e2_room": {"2": 100, "0": 15}, "e2_cost": {"HX_D": 10, "HX_E": 10}}
     want = sorted(m4cache.combo_key(["HX_A", "HX_B", f"HX_NAM_SLOTS={s}"] + d + o) for s in (2, 0)
-                  for d in ([], ["HX_D"], ["HX_E"], ["HX_D", "HX_E"]) if not (s == 2 and len(d) == 2) for o in ([], ["HX_X"]))
+                  for d in ([], ["HX_D"], ["HX_E"]) for o in ([], ["HX_X"]))
     assert sorted(cache["md5"]["HX_Stomp"]) == want
     # every combination's modules, NAM A2 Lite's image but with 0 slots, and each build reads them all, as the page does
     assert cache["modules"] == {k: "HX_NAM_SLOTS=0" not in k for k in want}

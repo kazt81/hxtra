@@ -292,7 +292,7 @@ def inject_sharc_ldr_blocks(e2_raw_bytes, new_blocks_words):
 
 
 # Registered primitives in Entry 2 (0x200000..0x20060f) that no stock model, composite or root graph uses, as kit_patch_amp's.
-# 0x2aa8, 0x2aaa and 0x2aab are the phones', Send's and Main's writers [verified on unit], 0x261a and 0x238f root-graph members.
+# 0x2aa8, 0x2aaa and 0x2aab are the Main, Send and phones' writers [verified on unit], 0x261a and 0x238f root-graph members.
 UNUSED_SHARC_PRIMS = (
     (0x9c75, 0x200590),
     (0x0128, 0x200050),

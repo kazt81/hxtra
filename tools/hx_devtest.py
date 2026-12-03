@@ -1044,6 +1044,23 @@ def t_gr(u):
         u.reload(at)
 
 
+VOLUME_CONTROLS = re.compile(r'volume(controls)?$')
+VOLUME_VALUES = ('Phones', 'Main+HP', 'Off')
+
+
+@case('volume_off', 'Volume Off: Ins/Outs > Volume Controls reads Phones, Main+HP or Off and turns to each')
+def t_volume_off(u):
+    u.global_settings('Ins/Outs')
+    knob = label_knob(u, VOLUME_CONTROLS)
+    was = u.dial(knob, 'Off', VOLUME_VALUES)
+    try:
+        for want in VOLUME_VALUES:
+            u.dial(knob, want, VOLUME_VALUES)
+    finally:
+        u.dial(knob, was, VOLUME_VALUES)
+        u.home()
+
+
 def run(names=None, record=None, stop=False):
     results = []
     with hm.Session(window=False, record=record, render=False) as s:

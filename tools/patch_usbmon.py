@@ -8,9 +8,11 @@ path A's destination: trim + 1000 * (mode + 1). The app's parameter map hands th
 (blob 0's root members 98 and 104), Level gains 0x80, as pid 1. Blob 1 cannot change at all: any edit hangs the unit at boot
 (docs/research/sharc/usb-routing.md).
   Entry 2: src/sharc/usb_monitor.asm in Block 3 where tools/block3.py places it; 0x80's control function keeps the mode in USB_MODE
-           and hands the trim on, and the Send jacks' writer 0x2aaa writes silence while it is USB Only; src/sharc/main_send.asm
-           after it: while it is Main+Snd the Main jacks' writer 0x2aa8 keeps its samples and the phones' writer 0x2aab, which
-           runs after the Send writer, adds them into the Send jacks; USB out's writer 0x2aac adds them into USB 3/4.
+           and hands the trim on; src/sharc/main_send.asm after it: USB out's writer 0x2aac, the first output writer in a block,
+           keeps its USB 1/2 input (Main before Global EQ and the Volume knob) and adds it into USB 3/4 while it is Main+Snd, and
+           the Send jacks' writer 0x2aaa writes silence while it is USB Only and gets that copy added while it is Main+Snd.
+           With the Phones block (tools/patch_phones.py), its wrappers stand in front: 0x80's control takes this mode too, and its
+           0x2aac wrapper goes on to this one, so neither is wrapped here.
 """
 import argparse
 import os
@@ -25,8 +27,6 @@ FLAG = 'HX_USB_MONITOR'
 PHONES_FLAG = 'HX_PHONES_BLOCK'       # tools/patch_phones.py
 MODE_MAX = 3                            # 0 Main L/R, 1 Send/USB, 2 USB Only, 3 Main+Snd (DECISIONS.md)
 SEND, SEND_PROC = 0x2aaa, 0x8ce36       # the Send jacks' writer and its stock process code
-MAIN, MAIN_PROC = 0x2aa8, 0x8ce33       # the Main jacks' writer and its stock process code
-PHONES, PHONES_PROC = 0x2aab, 0x8ce30   # the phones' writer and its stock process code
 USB_OUT, USB_OUT_PROC = 0x2aac, 0x8ce11 # USB out's writer and its stock process code
 GAIN, GAIN_PROC, GAIN_CTRL = 0x80, 0x8d7f5, 0x60f3e2   # the Level gain: process code (unchanged) and control function
 
@@ -61,8 +61,8 @@ def mode_word(env=os.environ):
 
 
 def patch_dsp(l6ia_bytes, log=print):
-    """Entry 2: the DSP code at dsp_place(); the Send, Main, phones and USB out writers' process functions and the gain's control
-    function entering it."""
+    """Entry 2: the DSP code at dsp_place(); the Send and USB out writers' process functions and the gain's control function
+    entering it."""
     dm, pm = dsp_place()
     secs, syms = pa.sasm.assemble(dsp_asm(dm, pm), 'usb_monitor.asm')
     entries = pa.l6ia.parse(l6ia_bytes)
@@ -72,15 +72,12 @@ def patch_dsp(l6ia_bytes, log=print):
         ldr += (pa.pack_init_l48 if sec.kind == 'pm' else pa.pack_init_l32)(sec.addr, sec.words)
         log(f"[+] Entry 2: USB monitor {len(sec.words)} {'instructions' if sec.kind == 'pm' else 'words'} @ {sec.kind.upper()} {sec.addr:#x}")
     ldr += pa.wrap_primitive(e2, f'{SEND:#x}:{SEND_PROC:#x}', syms['ENTRY_2AAA'])
-    ldr += pa.wrap_primitive(e2, f'{MAIN:#x}:{MAIN_PROC:#x}', syms['ENTRY_2AA8'])
-    phones = os.environ.get(PHONES_FLAG)
-    if not phones:      # with the Phones block, tools/patch_phones.py's wrappers take these: its writer's calls this one's ENTRY_2AAB,
-        ldr += pa.wrap_primitive(e2, f'{PHONES:#x}:{PHONES_PROC:#x}', syms['ENTRY_2AAB'])     # and its control both modes
-    ldr += pa.wrap_primitive(e2, f'{USB_OUT:#x}:{USB_OUT_PROC:#x}', syms['ENTRY_2AAC'])
-    if not phones:
+    if not os.environ.get(PHONES_FLAG):     # with the Phones block, tools/patch_phones.py's wrappers take both modes and go on here
+        ldr += pa.wrap_primitive(e2, f'{USB_OUT:#x}:{USB_OUT_PROC:#x}', syms['ENTRY_2AAC'])
         ldr += pa.wrap_primitive(e2, f'{GAIN:#x}:{GAIN_PROC:#x}', GAIN_PROC, (GAIN_CTRL, syms['CTRL_80']))
     else:
-        log("[+] Entry 2: the phones' writer and the Level gain's control are the Phones block's wrappers (tools/patch_phones.py)")
+        log("[+] Entry 2: the Level gain's control is the Phones block's wrapper (tools/patch_phones.py)")
+        log("[+] Entry 2: USB out enters the Phones block's wrapper, which goes on to ENTRY_2AAC")
     log(f"[+] Entry 2: the mode word is DM {syms['USB_MODE']:#x}")
     new, _, _ = pa.l6ia.rebuild_archive(l6ia_bytes, {2: pa.l6ia.swap32(pa.inject_sharc_ldr_blocks(e2, ldr))})
     return new
