@@ -1523,7 +1523,7 @@ mb_hx_move:                         @ the bl at 0x28e1c4b2, HX Edit's move 0x2b 
 .thumb_func
 mb_hx_select:                       @ the bl at 0x28e1b308, 0x14's select (setlist, preset) on the USB task: asked of the UI task,
     push {r4-r6, lr}                @ as a MIDI Program Change asks (0x28d9b09c), and waited for. Selected on the USB task within
-    mov r5, r0                      @ about a minute of power-on, a stored preset over about 3 KB (one with more than 8 blocks)
+    mov r5, r0                      @ about a minute of power-on, a stored 13- or 14-block preset (not a big one as such: 8 blocks in 7 KB did not)
     mov r6, r1                      @ hangs the unit for good; selected on the UI task it does not
     cmp r6, #LAST_PRESET            @ as MIDI's handler checks before it asks (0x28d9b0aa): the UI task hangs on preset 126
     bhi 8f

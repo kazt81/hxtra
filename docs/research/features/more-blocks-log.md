@@ -30,6 +30,7 @@ Every result below is [verified on unit]. Unless said otherwise, the image was t
 | footswitches and knobs right after a power-on; a MIDI Program Change, also with a USB session open and its notices read | no hang |
 | `0x14` with no notify stream open; HX Edit selecting right after it connects (code −8212) | hangs; HX Edit after a minute's wait does not |
 | builds without this module: the other HXtra features, without EXP display too, the DSP-side features only, none of the features that hook a stored preset's load | hangs |
+| a build without this module (2026-12-04: upstream next 26cdf0a's Footswitch View, `screen_mirror` and `usb_input` over the installed build's other entries), started on an empty preset: a stored 8-block preset of stock models, 6945 bytes, selected at 37.9 s | no hang; answered 10 s later |
 | after a hang, USB watched every 10 s for 5 min | never answered |
 | a trial that selected under the engine's lock | hangs |
 | a trial that selected on the UI task, its flag set after the post | the UI task missed the request |
