@@ -99,7 +99,7 @@ Global Settings > Ins/Outs > USB In 3/4 Trim sets the level at which the compute
 - **At 0 dB, bit for bit**: Block 3's data starts at 0, so at the default `T_TGT` and d are 0 and `ENTRY_2AAA` skips the add: the stock writer gets its input as it came. Back at 0 dB the snap makes d exactly 0 and the same skip runs.
 - **Registers**: every register `ENTRY_2AAA` uses comes back before the stock writer is called, except L1 = 0. It leaves I7, L7, B7 and M15 alone, which the executor's loop (PM `0x8cb37`) keeps across its calls.
 
-### With the Phones block [verified offline: ssim, tests/test_usb34_trim.py, tests/test_phones_dsp.py; on unit, 2026-12-03, K 20 builds on 946566f]
+### With the Phones block [verified offline: ssim, tests/test_usb34_trim.py, tests/test_phones_dsp.py; on unit, 2026-12-03 with K 20 builds on 946566f, and 2026-12-04 with K 30]
 
 - `src/sharc/phones.asm`'s `CTRL_80` takes `0x80`'s control function instead ([phones-block.md](phones-block.md)). For K 30 it jumps to `usb_monitor.asm`'s `CTRL_T34` (`@T34@`, which `tools/patch_phones.py` fills from `usb_monitor.asm`'s symbols), so one reader serves both. The two `CTRL_80`s do the same with every value outside the Phones block's K 5..24. A build's registry row `0x200298` names the `CTRL_80` it installs, and a K 30 word sent through it sets `T_TGT`, with every Block 3 feature and with all but the Phones block.
 - Any other K above 24 returns through `phones.asm`'s own C return. That holds in a build with the Phones block alone too, where K 30 also goes there (nothing sends it without USB monitoring), and it changes that build's Entry 2 by 36 bytes.
@@ -122,14 +122,28 @@ Global Settings > Ins/Outs > USB In 3/4 Trim sets the level at which the compute
 - Beside Hold Sustain and one NAM slot, Input Sidechain and USB & Send Routing no longer fit together: Block 3 takes 7140 of 7290 words, but Entry 2 is 48 bytes over (300 bytes were left before). Every other pair of the Metronome, the FX Loop gate, Input Sidechain and USB & Send Routing still fits ([hold-sustain.md](hold-sustain.md)).
 - Entry 2's worst case is now the FX Loop gate, USB monitoring and Hold Sustain beside one NAM slot: 28 bytes left (64 before, with Input Sidechain and the MIDI block in place of the FX Loop gate).
 
+### On the unit with K 30 [verified on unit, 2026-12-04, #273]
+
+Three builds of this branch (09e97d1, every M4 feature but Volume Off in the first, NAM 0, the Metronome, FX Loop gate, GR meter and Input Sidechain, the screen mirror and USB input): k30a with USB & Send Routing alone (MD5 `eff450d6…`), k30b with USB & Send Routing, the Phones block and Volume Off (`bacb53da…`), k30c with the Phones block and Volume Off (`57a26940…`). RAM runs with the overlay diffed against the installed build. A 440 Hz sine at -23 dBFS RMS from the Mac; Send L cabled into Return L (USB 7) and Main L into Return R (USB 8), with Return Type set to Return in the run before Main L went in; for Main+Snd and the phones, a guitar in Input L. Main L's level depends on the Volume knob, which stayed put through the runs.
+
+- k30b: Ins/Outs page 3 reads Phones Monitor, Volume Controls and an empty slot, page 4 Path A Out and the row (its second slot), the labels whole. A count moved the row 0.1 dB and a click put it back to 0.0dB.
+- k30b: at -20.0 dB, USB 3 on Send L went from -22.96 to -42.94 dBFS; USB 1/2's playback on Main L read -52.03 at both.
+- k30b, Main+Snd with the guitar strummed: Send L carried the front-of-house feed at -22.76 dBFS with the row at -20 dB and -24.51 after a click put it to 0 dB, while Main L moved from -36.79 to -39.41 with the playing: Send L stayed 14.0 and 14.9 dB above Main L, so the trim does not touch the feed. With Path A Out back on Main L/R the guitar left Send L (-99.7). USB 1/2's playback does not reach Send in Main+Snd (Send L at its floor), as the feed is taken before the USB 1/2 playback is added (#133).
+- k30b: with Phones Monitor on Send, HP Block, Dry, Input and Main L/R in turn, Send L read -42.94 and Main L -52.03 each time. A preset change (MIDI program change 1, then 0) with Path A Out on Main+Snd, Phones Monitor on HP Block and the row at -20 dB kept all three, and Send L at -42.94.
+- k30b: a Global Settings reset took the row from -20.0dB to 0.0dB and USB In 1/2 Trim to its default 0.0dB; Send L went from -42.94 to -23.47 (Send/Return L back to Inst).
+- k30b, `--writes pass`: the row saved at -20 dB; the installed build, which has no such row, booted normally with its Ins/Outs as before and Send L untrimmed (-22.97); k30b again, the menu untouched, gave Send L -42.95, so the boot's re-apply reaches `CTRL_T34` through `phones.asm` with K 30. 0 dB was saved back.
+- k30a: Ins/Outs page 3 reads Phones Monitor, Volume Knob Controls and Path A Out, page 4 the row alone (its first slot). At -20.0 dB, Send L went from -22.96 to -42.95 and Main L stayed at -52.03.
+- k30c: with Phones Monitor on Send, HP Block, Dry, Input and Main L/R in turn, USB 1/2 on Main L read -52.03 each time, USB In 1/2 Trim at -15.0 dB. With the guitar strummed and headphones on, HP Block was silent (no Phones block in the preset) and Input brought the guitar in (by ear): the Phones block's K 20 word still sets Input.
+- Not run with K 30: Send R (only Send L was cabled), USB out 3/4, the click's ramp, HX Edit, and the phones on Send; the K 20 runs below covered them, on the same DSP and M4 instructions.
+
 ### The unit runs and this code [verified offline: diff of the 946566f-based code and this one]
 
-The unit runs below (2026-12-02 and 2026-12-03) were of builds from before `next` 03a4124, on `next` 946566f, where the trim's word was K 20: 20000 + dB. They have not been run again with K 30. What differs from the builds that ran:
+The unit runs below (2026-12-02 and 2026-12-03) were of builds from before `next` 03a4124, on `next` 946566f, where the trim's word was K 20: 20000 + dB. The K 30 code here ran on the unit on 2026-12-04 (On the unit with K 30, below). What differs from the K 20 builds:
 
 - The word is 30000 + dB. The M4 and both `CTRL_80`s compute it and read it with the same instructions and another constant; the float32 step is 1/512 dB at both.
 - The trim's code moved from `usb_monitor.asm`'s `ENTRY_2AAA` to `main_send.asm`'s, which wraps the Send writer since #133, with the same instructions. It runs before USB Only's swap and Main+Snd's add. On 946566f Main+Snd added Main, after Global EQ and the Volume knob, from the phones' writer into the Send words after the Send writer; now the Send writer gets the trimmed input with USB out's USB 1/2 input added (Main before Global EQ and the knob). The 2026-12-03 Main+Snd reading (USB 1/2 on Send L -38.01) is of the old add.
 - `phones.asm` read K 1..14 then and K 1..24 now (Dry and Input), and returns for any other K above 24 instead of above 14.
-- Volume Off's Volume Controls, which replaces `0x9c` in builds with it, puts Path A Out and the row on page 4 as the Phones block does [verified offline]; no build with it ran on the unit.
+- Volume Off's Volume Controls, which replaces `0x9c` in builds with it, puts Path A Out and the row on page 4 as the Phones block does [verified offline; on unit, 2026-12-04, with the Phones block].
 
 ### On the unit [verified on unit, 2026-12-02, #242]
 
