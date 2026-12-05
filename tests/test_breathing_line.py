@@ -38,7 +38,7 @@ def test_settings_values_defaults_and_ids():
     assert s['thickness'].default == 0
     ids = setting_ids.by_name()
     assert (ids['breathing_line.color'], ids['breathing_line.motion'], ids['breathing_line.speed'],
-            ids['breathing_line.thickness']) == (0xd7, 0xd8, 0xd9, 0xe9)
+            ids['breathing_line.thickness']) == (0xd7, 0xd8, 0xd9, 0xf5)
     fields = {who: (cid, bit, bits) for _, cid, bit, bits, who, _ in setting_ids.VIRTUAL}
     assert [fields[f'breathing_line.{k}'] for k in ('color', 'motion', 'speed', 'thickness')] == [
         (109, 0, 4), (109, 4, 4), (109, 8, 4), (109, 12, 4)]
@@ -251,7 +251,7 @@ def colour(scheme, strip, t16, lvl):
 MOD = 0x28e60000
 SEGMENTS, NODES = 0x2812a594, 0x2812b000
 REDRAW, GET_VALUE, CLOCK, LOCK, UNLOCK, FILL = 0x28db8508, 0x28e1f844, 0x28da6458, 0x28e24970, 0x28e24ae8, 0x100017e8
-IDS = {'color': 0xd7, 'motion': 0xd8, 'speed': 0xd9, 'thickness': 0xe9}
+IDS = {'color': 0xd7, 'motion': 0xd8, 'speed': 0xd9, 'thickness': 0xf5}
 START_MS = 2000                     # the line starts this long after the first Home paint
 _code = {}
 
