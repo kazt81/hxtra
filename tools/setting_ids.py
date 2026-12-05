@@ -85,6 +85,9 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xf2, 115, 4, 4, 'gr.seg_size', "beside looper's bits 0..3"),
     (0xf3, 115, 8, 2, 'gr.show_db', ''),
     (0xf4, 105, 6, 2, 'volume_off.controls', "beside tuner.notes' bits 4..5"),
+    (0xed, 116, 0, 4, 'long_press.fs6_hold', ''),
+    (0xee, 116, 4, 4, 'long_press.fs7_hold', ''),
+    (0xef, 116, 8, 4, 'long_press.fs8_hold', ''),
 )
 
 
