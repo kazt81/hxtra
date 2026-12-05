@@ -151,8 +151,10 @@ Then install it with Line 6 Updater, as the [setup page](https://wisemandenny.gi
 python3 build.py path/to/HX_Stomp_XL_v3.80.0_0x103966115.hxf
 ```
 
-This writes `build/HX_Stomp_XL_v3.80.0_HXtra.hxf` (`-o` names another file). The setup page doesn't make HX Stomp XL builds yet.
+This writes `build/HX_Stomp_XL_v3.80.0_HXtra.hxf` (`-o` names another file). The published setup page can build XL only from a release that includes its XL cache, `m4cache-xl.json`; older releases without that cache cannot build XL firmware.
 
-The port goes feature by feature ([#222](https://github.com/wisemandenny/hxtra/issues/222)). So far the HX Stomp XL gets NAM A2 Lite, the boot screen and the features whose `tools/features` module sets `XL_PORTED = True`: `HX_BPM`, `HX_BREATHING_LINE`, `HX_DSP_METER`, `HX_GR` (without its Global Settings section), `HX_LABEL_COLOR`, `HX_REAL_NAMES`, `HX_TAP_COLOR`, `HX_CC_TAP` and `HX_VOLUME_OFF`. Any other feature's switch stops the build with `patch-menu: HX Stomp XL features are not ported yet`, except `HX_FX_GATE` and `HX_GATE_SC`: that check misses them, but neither has been ported to or tried on an HX Stomp XL yet.
+The port goes feature by feature ([#222](https://github.com/wisemandenny/hxtra/issues/222)). The XL browser release includes NAM A2 Lite with two slots, the boot screen and all supported web features: `HX_BPM`, `HX_BREATHING_LINE`, `HX_CC_TAP`, `HX_CLICK`, `HX_DSP_METER`, `HX_FX_GATE`, `HX_GATE_SC`, `HX_GR` (without its Global Settings section), `HX_LABEL_COLOR`, `HX_LONG_PRESS`, `HX_MORE_SNAPSHOTS`, `HX_PRESET_COLOR`, `HX_REAL_NAMES`, `HX_TAP_COLOR`, `HX_TUNER`, `HX_USB_MONITOR` and `HX_VOLUME_OFF`. Real Names is the only release option, off or on. `HX_SCREEN_MIRROR` and `HX_USB_INPUT` are XL-ported developer tools; they are not included in browser release builds.
+
+The remaining feature switches, `HX_EXP_DISPLAY`, `HX_FOOTSWITCH_VIEW`, `HX_HOLD_SUSTAIN`, `HX_LOOPER`, `HX_MIDI_BLOCK` and `HX_PHONES_BLOCK`, are not ported. Enabling one for an XL build stops `patch-menu` with `patch-menu: HX Stomp XL features are not ported yet`.
 
 Then run it from RAM as in [Try it first, from RAM](#try-it-first-from-ram), with `--stock` naming your HX Stomp XL file (the HX Stomp XL must have stock 3.80.0 installed), or install it with Line 6 Updater.
