@@ -11,9 +11,9 @@ does it for HX_HOLD_SUSTAIN=1 builds). It adds:
     parameter's followEnable meta. Its browser item is Poly Pitch's, block kind 24, so turning the block off does not
     bypass the kernel: it plays the input and the release itself. The instance has the kernel's DM_WORDS of DM and its
     SDR_NEED of SDRAM (the ring), in whole 0x400 words;
-  - in the two lists of models that load off (the block loader's and the add-block command's), Hold Sustain's name
-    where they compare Infinite Sustain's, which no HX Stomp browser list has: a new block and a loaded preset start off
-    and hold nothing;
+  - in the two created-off lists (the block constructor's and the add-block command's), Hold Sustain's name where they
+    compare Infinite Sustain's, which no HX Stomp browser list has: a new block starts off and holds nothing (a loaded
+    preset's through tools/features/blocks_off.py);
   - the kernel src/sharc/hold_sustain.asm (Entry 2), in Block 3 where tools/block3.py places it, as the primitive's process
     function. Its data that is all zeros goes in as one zero-fill block, so its sections go through patch_amp's packers,
     not kit.patch_kernel's.
@@ -60,7 +60,7 @@ PARAMS = ((1, 'Attack', 5, 3, 0.01, 4.0, 0.1, SECONDS),
           (4, 'DryLevel', 8, 3, -60.0, 6.0, 0.0, [('displayName', 'Dry Level'), ('displayNameShort', 'Dry Lvl')] + LEVEL),
           (5, 'Hold', 9, 1, 0, 0, 0, [('false', 'Off'), ('true', 'On'), ('followEnable', 'true')]))
 SHOWN = 4                           # Table 2's displayParamCount: Hold is not shown
-LOAD_OFF = 0x661                    # Infinite Sustain's name: the entry of the load-off lists Hold Sustain takes
+LOAD_OFF = 0x661                    # Infinite Sustain's name: the entry of the created-off lists Hold Sustain takes
 
 
 def word(ty, v):
@@ -122,8 +122,8 @@ def kernel_ldr(e2_raw, log=print):
 
 
 def load_off(e0, name_idx):
-    """Entry 0 with the two load-off lists comparing name_idx where they compared LOAD_OFF: each a run of
-    `movw r2, #name; cmp r3, r2; beq ...`, LOAD_OFF's right after 3 Note Generator Stereo's (0xad5). Returns (new Entry
+    """Entry 0 with the two created-off lists comparing name_idx where they compared LOAD_OFF: each a run of
+    `movw r2, #name; cmp r3, r2; beq ...`, LOAD_OFF's right after 4 OSC Generator Stereo's (0xad5). Returns (new Entry
     0, the two movw addresses)."""
     e0 = bytearray(e0)
     _, poff, slen, dst, _ = kit._parse_e0_segments(e0)[6]
@@ -172,7 +172,7 @@ def add_hold_sustain(l6ia_bytes, log=print, home=True):
         n_params=len(params), shown=SHOWN, follow_enable=True, fx=True)
     log(f"[+] Entry 0: preset_id {pid}, dsp_cost {cost}, Pitch/Synth > Mono")
     new_e0, sites = load_off(new_e0, m['words'][2])
-    log(f"[+] Entry 0: loads off ({', '.join(f'{a:#x}' for a in sites)})")
+    log(f"[+] Entry 0: created off ({', '.join(f'{a:#x}' for a in sites)})")
 
     entries = l6ia.parse(l6ia_bytes)
     e2_raw = l6ia_bytes[entries[2]['payload_off']: entries[2]['payload_off'] + entries[2]['payload_len']]

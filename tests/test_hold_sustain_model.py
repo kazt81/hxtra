@@ -20,6 +20,7 @@ import patch_hold_sustain as phs
 from features import hold_sustain as feature
 from test_click import blob_words, browser, check_counts, pmap
 from test_gate import DEFAULT_E3, build_steps, ldr_blocks, stock_l6ia, table1
+from test_metronome import assert_hooks_name_the_metronome
 
 ROOT = Path(__file__).resolve().parent.parent
 QUIET = {'log': lambda *a: None}
@@ -87,7 +88,7 @@ def test_web_worker_runs_it_after_the_metronome_and_before_the_knob_tools():
 
 def test_off_unless_asked_for_and_last_on_the_page():
     assert feature.FLAG not in m4cache.web_flags() + m4cache.web_options() and m4cache.web_dsp()[-1] == feature.FLAG
-    assert callable(feature.apply) and not hasattr(feature, 'SETTINGS')       # its hooks only (src/m4/hold_sustain.s)
+    assert not hasattr(feature, 'apply') and not hasattr(feature, 'SETTINGS')    # its M4 hooks are tools/features/blocks_off.py's
 
 
 # ---- the firmware it builds (from the stock file: it needs nothing else)
@@ -237,11 +238,11 @@ def test_a_second_run_is_refused(built):
 
 
 HOLD_SUSTAIN_BUILT_MD5 = {
-    'HX_HOLD_SUSTAIN': '181c409a31dc8f8d895bfd2ef2aa50c7',                                      # beside 1 NAM slot
-    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': 'd18bd19dd772c69c2e6c81c109df9ee8',  # no NAM
+    'HX_HOLD_SUSTAIN': 'fd34ffe21429dfe8df7af82274ba77ba',                                      # beside 1 NAM slot
+    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': 'e3ce104c7cb3c41ac4b7e2724c306742',  # no NAM
     'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES':
-        '5b082600621f9e8f59691eb01485bcae',                                                     # every DSP step, no NAM
-    'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_NAM_SLOTS=0': '5cde2ee23c2f9d7ef7f9ba5105df2b7a',  # beside 1 slot: past Entry 2
+        'e13f823a578ede755515c95acd0e57da',                                                     # every DSP step, no NAM
+    'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_NAM_SLOTS=0': '81689c7349b732359677ef57c77ee8b3',  # beside 1 slot: past Entry 2
 }
 
 
@@ -267,5 +268,7 @@ def test_hold_sustain_build(tmp_path, flags):
     name_idx = kit.find_model(kit.parse_entry3_full(pa.get_entry_swapped(data, 3)), phs.NAME)['words'][2]
     for va in (0x28dfc668, 0x28dfd20a):                   # (the later steps keep its name's index)
         assert movws(kit.get_entry_swapped(data, 0), va, 1) == [name_idx]
+    if 'HX_CLICK' in env:
+        assert_hooks_name_the_metronome(data)
     assert len(pa.get_entry_swapped(data, 3)) <= DEFAULT_E3
     assert pa.l6ia.parse(data)[2]['payload_len'] == block3.entry2(block3.slots(env), block3.on(env))

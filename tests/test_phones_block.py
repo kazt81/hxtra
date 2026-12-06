@@ -14,10 +14,12 @@ import pytest
 
 import block3
 import features
+import patch_amp as pa
 import patch_phones
 import setting_ids
 from features import phones_block as pb
 from firmware import assert_virtual, branch_target, built, built_e0
+from test_metronome import assert_hooks_name_the_metronome
 
 ROOT = Path(__file__).resolve().parent.parent
 MODS = features.load()
@@ -217,7 +219,7 @@ def test_firmware(usb):
 PHONES_BUILT_MD5 = {
     'HX_PHONES_BLOCK': '6ec3c41b22531720d3227fb1e79f5de2',
     'HX_PHONES_BLOCK HX_USB_MONITOR': '3172ced0a1d80d3917b408c67248a32e',
-    'HX_PHONES_BLOCK HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=2': 'b90fe7e33a824b8a3ab07be27306200d',  # every DSP option
+    'HX_PHONES_BLOCK HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=2': '08a6f21bab97641e07f0e83129ba62ed',  # every DSP option
 }
 
 
@@ -240,3 +242,5 @@ def test_phones_build(tmp_path, flags):
     assert ("USB out enters the Phones block's wrapper" in r.stdout) == ('HX_USB_MONITOR' in flags)
     assert r.stdout.count('primitive 0x2aac @') == 1 and r.stdout.count('primitive 0x2338 @') == 1, 'one wrapper each'
     assert hashlib.md5(out.read_bytes()).hexdigest() == PHONES_BUILT_MD5[flags]
+    if 'HX_CLICK' in env:
+        assert_hooks_name_the_metronome(pa.load_l6ia_from_any(str(out))[0])
