@@ -126,7 +126,7 @@ def test_the_model_and_its_knobs(built):
     for k, rng in (('Attack', (0.01, 4.0, 0.1)), ('Release', (0.05, 10.0, 0.5))):
         assert (p[k]['meta']['displayType'], p[k]['meta']['units']) == ('time', 'sec')
         assert (p[k]['min'], p[k]['max'], p[k]['default']) == pytest.approx(rng)
-    for k, name, short, dflt in (('FXLevel', 'FX Level', 'FX Lvl', -12.0), ('DryLevel', 'Dry Level', 'Dry Lvl', 0.0)):
+    for k, name, short, dflt in (('FXLevel', 'FX Level', 'FX Lvl', -6.0), ('DryLevel', 'Dry Level', 'Dry Lvl', 0.0)):
         assert (p[k]['meta']['displayName'], p[k]['meta']['displayNameShort']) == (name, short)
         assert (p[k]['meta']['displayType'], p[k]['meta']['valueMinString']) == ('db', 'Off')
         assert (p[k]['min'], p[k]['max'], p[k]['default']) == (-60.0, 6.0, dflt)
@@ -238,11 +238,11 @@ def test_a_second_run_is_refused(built):
 
 
 HOLD_SUSTAIN_BUILT_MD5 = {
-    'HX_HOLD_SUSTAIN': 'fd34ffe21429dfe8df7af82274ba77ba',                                      # beside 1 NAM slot
-    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': 'e3ce104c7cb3c41ac4b7e2724c306742',  # no NAM
+    'HX_HOLD_SUSTAIN': 'b354cf1f662f1459610e2a3e872265fd',                                      # beside 1 NAM slot
+    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': '9f514f926d4631f49d7e44000dfbc3c5',  # no NAM
     'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES':
-        'e13f823a578ede755515c95acd0e57da',                                                     # every DSP step, no NAM
-    'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_NAM_SLOTS=0': '81689c7349b732359677ef57c77ee8b3',  # beside 1 slot: past Entry 2
+        'b0a471b4d36ae39522df295ac748d6d3',                                                     # every DSP step, no NAM
+    'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_NAM_SLOTS=0': 'abd3a38260ce6ea280417746078b79c2',  # beside 1 slot: past Entry 2
 }
 
 

@@ -56,7 +56,7 @@ SECONDS = [('displayType', 'time'), ('units', 'sec')]
 # (slot, name, pid, type, min, max, default, meta) by display order, Hold last and hidden. Types: 3 float, 1 bool.
 PARAMS = ((1, 'Attack', 5, 3, 0.01, 4.0, 0.1, SECONDS),
           (2, 'Release', 6, 3, 0.05, 10.0, 0.5, SECONDS),
-          (3, 'FXLevel', 7, 3, -60.0, 6.0, -12.0, [('displayName', 'FX Level'), ('displayNameShort', 'FX Lvl')] + LEVEL),
+          (3, 'FXLevel', 7, 3, -60.0, 6.0, -6.0, [('displayName', 'FX Level'), ('displayNameShort', 'FX Lvl')] + LEVEL),
           (4, 'DryLevel', 8, 3, -60.0, 6.0, 0.0, [('displayName', 'Dry Level'), ('displayNameShort', 'Dry Lvl')] + LEVEL),
           (5, 'Hold', 9, 1, 0, 0, 0, [('false', 'Off'), ('true', 'On'), ('followEnable', 'true')]))
 SHOWN = 4                           # Table 2's displayParamCount: Hold is not shown
