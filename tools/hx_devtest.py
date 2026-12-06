@@ -628,12 +628,13 @@ def t_tuner(u):
         u.home()
 
 
-@case('long_press', 'Long press: Footswitches has FS1..FS5 Hold Function and FS6..FS10 Function')
+@case('long_press', 'Long press: Footswitches has FS1..FS5 Hold Function, VFS1..VFS5 Function and Banks')
 def t_long_press(u):
     u.global_settings('Footswitches')
     try:
         u.page_to('FS1 Hold')
-        u.page_to('FS6')
+        u.page_to('VFS1')
+        u.page_to('Banks')
     finally:
         u.home()
 
@@ -663,7 +664,7 @@ def foot_tap(u, fs, settle=SETTLE):
 
 def label_knob(u, label, steps=6):
     """Pages a Global Settings section to the knob labelled label (a string, or a compiled pattern matched on the normalised line),
-    matched on the label's last line so a value that reads the same (FS1 Hold's FS6) is not it; returns the knob's number."""
+    matched on the label's last line so a value that reads the same (FS1 Hold's VFS1) is not it; returns the knob's number."""
     want = label if isinstance(label, re.Pattern) else re.compile(re.escape(norm(label)) + '$')
     for direction in ('page_right', 'page_left'):
         for _ in range(steps):
@@ -753,8 +754,8 @@ def t_global_eq(u):
     fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
     u.global_settings('Footswitches')
     knob = label_knob(u, f'FS{fs[2]} Hold')
-    hold_was = u.dial(knob, 'FS6', holds)
-    fn = label_knob(u, 'FS6')
+    hold_was = u.dial(knob, 'VFS1', holds)
+    fn = label_knob(u, 'VFS1')
     fn_was = own_value(u, fn)
     try:
         step_to(u, fn, 'GlobalEQ', 1)
@@ -801,7 +802,7 @@ def t_global_eq(u):
         u.home()
         u.global_settings('Footswitches')
         u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
-        fn = label_knob(u, 'FS6')
+        fn = label_knob(u, 'VFS1')
         if norm(fn_was) == norm(long_press.FUNCTIONS[0].values[1].decode()):
             u.press(f'knob{fn}', settle=0.6)    # a knob press resets to the default, Stomp 6
         else:

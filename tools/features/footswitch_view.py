@@ -30,7 +30,9 @@ INC = (f'.equ TAB1_BASE_PTR, {TAB1_BASE_PTR:#x}\n.equ TAB1_CNT_INSN, {TAB1_CNT_I
 def apply(p):
     for insn in (TAB1_CNT_INSN, TAB2_CNT_INSN):
         pa._decode_thumb_movw(p.read(insn, 4))     # a movw, as model_row reads it at run time
-    m = p.module('src/m4/footswitch_view.s', {'footswitch_view.inc': INC})
+    long_press = p.modules.get('src/m4/long_press.s')
+    view_cc = long_press['lp_view_cc'] | 1 if long_press else 0     # the top row follows the live Stomp bank's VFS1..VFS3
+    m = p.module('src/m4/footswitch_view.s', {'footswitch_view.inc': INC + f'.equ LP_VIEW_CC, {view_cc:#x}\n'})
     p.chain_entry(POST, POST_STOCK, before=m['footswitch_view_post'])
     p.chain_entry(CONTROLLER, CONTROLLER_STOCK, before=m['footswitch_view_controller'])
     p.chain_ptr(TOP_PAINT_LIT, TOP_PAINT, after=m['footswitch_view_paint'])

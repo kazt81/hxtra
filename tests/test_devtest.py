@@ -177,17 +177,17 @@ def test_a_ring_is_waited_for_until_it_is_wanted():
     assert dt.ring(u, 0, timeout=0, want=lambda c, mode: dt.teal(c)) == (0xffffff, 1), 'the last one when time is up'
 
 
-# Global Settings > Footswitches: FS1..FS3 Hold on one page (FS1 Hold's value reads FS6), FS6..FS8 Function on a later one
-HOLD_PAGE = [('Footswitches', 100, 120, 120, 20), ('FS6', 30, 160, 40, 16), ('FS7', 136, 160, 40, 16), ('FS8', 242, 160, 40, 16),
+# Global Settings > Footswitches: FS1..FS3 Hold on one page (FS1 Hold's value reads VFS1), VFS1..VFS3 Function on a later one
+HOLD_PAGE = [('Footswitches', 100, 120, 120, 20), ('VFS1', 30, 160, 40, 16), ('VFS2', 136, 160, 40, 16), ('VFS3', 242, 160, 40, 16),
              ('Function', 15, 200, 80, 16), ('FS1 Hold', 15, 218, 80, 16), ('FS2 Hold', 121, 218, 80, 16)]
-FUNCTION_PAGE = [('Footswitches', 100, 120, 120, 20), ('Stomp 6', 20, 160, 70, 16), ('Function', 121, 200, 80, 16),
-                 ('FS6', 30, 218, 40, 16), ('FS7', 136, 218, 40, 16), ('FS8', 242, 218, 40, 16)]
+FUNCTION_PAGE = [('Footswitches', 100, 120, 120, 20), ('Stomp V1', 20, 160, 70, 16), ('Function', 121, 200, 80, 16),
+                 ('VFS1', 30, 218, 40, 16), ('VFS2', 136, 218, 40, 16), ('VFS3', 242, 218, 40, 16)]
 
 
 def test_a_knob_is_found_by_its_label_not_by_a_value_that_reads_the_same():
     u = unit(HOLD_PAGE, HOLD_PAGE, FUNCTION_PAGE)
     assert dt.label_knob(u, 'FS2 Hold') == 2
-    assert dt.label_knob(u, 'FS6') == 1, 'FS1 Hold\'s value FS6 is not the label'
+    assert dt.label_knob(u, 'VFS1') == 1, 'FS1 Hold\'s value VFS1 is not the label'
     page_right = hm.STOMP['page_right']['press'][1]
     assert [blob[1] for _, _, blob in u.s.sent] == [page_right, page_right], 'one page right: PAGE▶ pressed, then released'
     with pytest.raises(dt.Fail, match='no knob labelled'):

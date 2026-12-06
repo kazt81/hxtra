@@ -25,7 +25,7 @@ VIEW, NO_KEY = 5, 0xff
 class View:
     def __init__(self, m4emu):
         inc = (f'.equ TAB1_BASE_PTR, {INFO:#x}\n.equ TAB1_CNT_INSN, {INFO + 4:#x}\n'
-               f'.equ TAB2_BASE_PTR, {INFO + 8:#x}\n.equ TAB2_CNT_INSN, {INFO + 12:#x}\n')
+               f'.equ TAB2_BASE_PTR, {INFO + 8:#x}\n.equ TAB2_CNT_INSN, {INFO + 12:#x}\n.equ LP_VIEW_CC, 0\n')
         code, self.sym = m4emu.assemble('src/m4/footswitch_view.s', MODS, IDS, inc={'footswitch_view.inc': inc})
         self.m = m4emu.M4(code, CODE)
         self.requests, self.handlers = [], []
@@ -137,3 +137,25 @@ def test_firmware():
         assert branch_target(site, read(site, 4)) is not None, f'{site:#x} not hooked'
     for lit, stock in ((fv.TOP_PAINT_LIT, fv.TOP_PAINT), (fv.HOME_PAINT_LIT, fv.HOME_PAINT)):
         assert struct.unpack('<I', read(lit, 4))[0] != stock
+
+
+def test_with_long_press_the_virtual_tiles_scan_the_cc_it_gives(m4emu):
+    """LP_VIEW_CC (Long press's lp_view_cc): the CC of the live Stomp bank's VFS at each top-row position; a CC with no block
+    leaves the tile empty."""
+    view_cc, controllers, record = 0x28e50000, 0x28480000, 0x28f60000
+    inc = (f'.equ TAB1_BASE_PTR, {INFO:#x}\n.equ TAB1_CNT_INSN, {INFO + 4:#x}\n'
+           f'.equ TAB2_BASE_PTR, {INFO + 8:#x}\n.equ TAB2_CNT_INSN, {INFO + 12:#x}\n.equ LP_VIEW_CC, {view_cc | 1:#x}\n')
+    code, sym = m4emu.assemble('src/m4/footswitch_view.s', MODS, IDS, inc={'footswitch_view.inc': inc})
+    m = m4emu.M4(code, CODE)
+    asked = []
+    m.stub(view_cc, lambda m: (asked.append(m.reg('r0')), m.reg('r0', 87 + m.reg('r0'))))
+    m.stub(0x28d9608c, lambda m: m.reg('r0', controllers))
+    for fn in (0x28e24c00, 0x28e24bb0):
+        m.stub(fn)
+    for i in range(64):
+        m.u8(controllers + 0xac + 0x48 * i + 0x44, 0x40)
+    for i in range(3):
+        m.write(record, b'\xff' * 32)
+        m.call(CODE + sym['virtual_tile'], i, record)
+        assert m.u32(record + 0x1c) == 0
+    assert asked == [0, 1, 2]

@@ -458,12 +458,18 @@ strlen_done:
 
     .ltorg
 
-@ r0 virtual footswitch 0..2, r1 its tile record: the first block on MIDI CC 20 + r0, its name, colour, and whether there is one
+@ r0 virtual footswitch 0..2, r1 its tile record: the first block on MIDI CC 20 + r0 (with Long press, the live Stomp bank's VFS
+@ there, LP_VIEW_CC), its name, colour, and whether there is one
 virtual_tile:
     push {r4-r8, lr}
     sub sp, #0x80                   @ 0 bypass, 4 the block (0x34), 0x40 its category (0x2c)
     mov r8, r1
+.if LP_VIEW_CC
+    CALL LP_VIEW_CC
+    mov r7, r0
+.else
     add.w r7, r0, #VIRTUAL_CC
+.endif
     movs r0, #0
     str r0, [r8, #0x1c]
     CALL 0x28d9608c                 @ the parameter controllers
