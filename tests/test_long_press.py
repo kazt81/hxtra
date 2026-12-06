@@ -45,6 +45,7 @@ BANKS_ID, BANK_NEXT = IDS['long_press.banks'], 9
 FIRST_NODE, CUSTOM_COLOUR, CUSTOM_LABEL, LOOPER_FIRST = 0x28dd71e4, 0x28dd8340, 0x28dd7fc0, 0x28dd7270
 CATEGORY, RING_COLOUR, NAME_COPY = 0x28e0f0ec, 0x28db7e1c, 0x28e0ee1c
 STOCK_NODE, COLOURS = 0x28640000, 0x28650000
+FILL, TEXT, REDRAW, FB = 0x100017e8, 0x28db7aa4, 0x28db8508, 0x28660000
 
 
 class Handler:
@@ -98,6 +99,11 @@ class Handler:
         self.m.stub(RING_COLOUR, lambda m: (self.order.append(('colour', m.reg('r0'), m.reg('r1'))),
                                             m.write(COLOURS, bytes([m.reg('r0'), m.reg('r1'), 0x5a])), m.reg('r0', COLOURS)))
         self.m.stub(NAME_COPY, self._name)
+        self.drawn = []                                 # ('fill', x, y, w, h, colour) and ('text', letter, x, y, font, colour)
+        self.m.stub(FILL, lambda m: self.drawn.append(('fill', m.reg('r1'), m.reg('r2'), m.reg('r3'), *m.stack_args(3))))
+        self.m.stub(TEXT, lambda m: self.drawn.append(('text', m.read(m.reg('r1'), m.reg('r2')).decode(), m.reg('r3'),
+                                                       *m.stack_args(5))))
+        self.m.stub(REDRAW)
 
     def _category(self, m):
         assert (m.reg('r0'), m.reg('r2')) == (TONE, 1)
@@ -1098,6 +1104,73 @@ def test_a_preset_load_goes_back_to_bank_a(h):
     assert tick(h) == ([(OBJ, 0)], [(HOME, 0)])
 
 
+STREAM, STREAM_STATE, STREAM_WRITE, DATA = 0x28670000, 0x28671000, 0x28672000, 0x28673000
+
+
+def key_write(h):
+    """lp_key_write on a fake stream {state, write} -> (its return, the bytes written)."""
+    written = []
+    h.m.stub(STREAM_WRITE, lambda m: (written.append(m.read(m.reg('r1'), m.reg('r2'))), m.reg('r0') == STREAM_STATE or None))
+    h.m.u32(STREAM, STREAM_STATE)
+    h.m.u32(STREAM + 4, STREAM_WRITE | 1)
+    return h.m.call(CODE + h.sym['lp_key_write'], STREAM), written
+
+
+def key_found(h, key, payload):
+    h.m.write(DATA, payload)
+    h.m.call(CODE + h.sym['lp_key_found'], key & 0xffffffff, DATA, len(payload))
+
+
+def file_bank(h):
+    return h.m.read(CODE + h.sym['file_bank'], 1)[0]
+
+
+def test_bank_key():
+    assert long_press.BANK_KEY == 0x67, 'after More Snapshots 0x64, Preset Color 0x65 and the third snapshot bank 0x66'
+
+
+def test_a_save_in_bank_a_writes_no_key(h):
+    banks(h, 3)
+    assert key_write(h) == (0, [])
+
+
+def test_a_save_in_a_later_bank_writes_it_under_its_key(h):
+    banks(h, 3)
+    set_bank(h, 2)
+    assert key_write(h) == (1, [bytes([0x67, 0xc4, 5]) + b'HXSB' + bytes([2])])
+
+
+def test_a_bank_past_stomp_banks_saves_as_bank_a(h):
+    banks(h, 2)
+    set_bank(h, 3)
+    assert key_write(h) == (0, [])
+
+
+def test_the_files_bank_is_read_from_its_key_and_reset_at_start(h):
+    key_found(h, 0x67, b'HXSB' + bytes([3]))
+    assert file_bank(h) == 3
+    key_found(h, -1, b'')
+    assert file_bank(h) == 0, 'START: a file without the key opens bank A'
+
+
+@pytest.mark.parametrize('key, payload', [(0x66, b'HXSB\x02'), (0x67, b'HXSB\x02\x00'), (0x67, b'HXPC\x02'), (0x67, b'HXSB\x05')])
+def test_other_keys_and_bad_payloads_are_ignored(h, key, payload):
+    key_found(h, 0x67, b'HXSB' + bytes([1]))
+    key_found(h, key, payload)
+    assert file_bank(h) == 1
+
+
+def test_a_load_opens_the_bank_its_file_was_saved_in_once(h):
+    banks(h, 3)
+    key_found(h, -1, b'')
+    key_found(h, 0x67, b'HXSB' + bytes([2]))
+    h.m.call(CODE + h.sym['lp_loaded'])
+    assert (live_bank(h), file_bank(h)) == (2, 0)
+    assert tick(h) == ([(OBJ, 0)], [(HOME, 0)])
+    h.m.call(CODE + h.sym['lp_loaded'])
+    assert live_bank(h) == 0, 'a parse with no file read before it (an HX Edit write) opens bank A'
+
+
 @pytest.mark.parametrize('value', [6, 7, 8, 9, 10])
 def test_cc71_6_to_10_pick_bank_a_to_e_and_stomp_mode(h, m4emu, value):
     banks(h, 5)
@@ -1209,6 +1282,52 @@ def test_a_tap_in_a_later_bank_has_the_tick_show_it(h):
     assert tick(h) == ([(OBJ, 0)], [(HOME, 0)])
 
 
+def paint(h):
+    """lp_top_paint after the top view's paint -> what it drew, and the full repaints it asked for."""
+    h.drawn.clear()
+    h.m.log.clear()
+    h.m.call(CODE + h.sym['lp_top_paint'], FB, HOME)
+    return list(h.drawn), [regs[:2] for regs in h.m.calls(REDRAW)]
+
+
+BADGE_FILLS = [('fill', 215, 205, 30, 30, 0, 0),                # black, the whole square, then the white outline
+               ('fill', 215, 205, 30, 2, 0xffffff, 0), ('fill', 215, 233, 30, 2, 0xffffff, 0),
+               ('fill', 215, 205, 2, 30, 0xffffff, 0), ('fill', 243, 205, 2, 30, 0xffffff, 0)]
+
+
+def test_with_one_bank_no_badge_is_drawn(h):
+    assert paint(h) == ([], [])
+
+
+@pytest.mark.parametrize('bank, letter', [(0, 'A'), (1, 'B'), (4, 'E')])
+def test_with_banks_one_badge_shows_the_live_banks_letter_beside_the_preset_number(h, bank, letter):
+    banks(h, 5)
+    set_bank(h, bank)
+    drawn, repaints = paint(h)
+    assert drawn == BADGE_FILLS + [('text', letter, 230, 206, 2, 0xffffff, 1, 1)], 'hx28_boldFont, centred, glyphs only'
+    assert repaints == []
+
+
+def test_the_badge_shows_while_any_footswitch_is_a_stomp(h):
+    banks(h, 2)
+    h.function(2, 1)                                    # FS3 on TAP
+    assert [d[1] for d in paint(h)[0] if d[0] == 'text'] == ['A']
+
+
+def test_when_the_badge_is_no_longer_wanted_one_full_repaint_takes_it_away(h):
+    banks(h, 2)
+    paint(h)
+    for k in range(3):
+        h.function(k, 14)                               # Snapshot mode
+    assert paint(h) == ([], [(1, 1)])
+    assert paint(h) == ([], []), 'once'
+    for k in range(3):
+        h.function(k, 2)
+    paint(h)
+    banks(h, 1)
+    assert paint(h) == ([], [(1, 1)])
+
+
 @pytest.mark.parametrize('bank, ccs', [(0, [20, 21, 22]), (1, [87, 88, 89]), (2, [97, 98, 99]), (4, [117, 118, 119])])
 def test_footswitch_views_top_row_reads_the_live_banks_vfs(h, bank, ccs):
     banks(h, 5)
@@ -1284,6 +1403,9 @@ def test_build_places_the_stomp_bank_hooks(m4emu):
     tick = struct.unpack('<I', read(long_press.TICK_LIT, 4))[0]
     assert tick & 1 and tick != long_press.TICK
     assert chain_handlers(read, tick & ~1, 0, 1) == ([], [module + sym['lp_tick']])
+    top = struct.unpack('<I', read(long_press.TOP_PAINT_LIT, 4))[0]
+    assert top & 1 and top != long_press.TOP_PAINT
+    assert chain_handlers(read, top & ~1, 0, 1) == ([], [module + sym['lp_top_paint']])
 
 
 @pytest.mark.firmware

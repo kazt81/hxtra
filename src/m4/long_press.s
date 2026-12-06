@@ -34,6 +34,18 @@
 .equ LED_REFRESH, 0x28dd0b3d        @ (the handler's object, 0): the footswitch rings, as the handler's events call it (0x28dd26cc)
 .equ HOME_GET, 0x28d960f5           @ () -> the Home view
 .equ LAYOUT, 0x28dc87cd             @ (Home, 0): its labels for the Footswitch Mode, as the stomp toggle lays them out from the key task
+.equ FS_FUNCTIONS, 0x28128a74       @ footswitch k's function, two bytes apart
+.equ FILL, 0x100017e9               @ (fb, x, y, w, h, colour, anchor): framebuffer y counts up from the bottom
+.equ TEXT, 0x28db7aa5               @ (fb, text, length, x, y, font, colour, anchor, mode): mode 1 draws only the glyphs' pixels
+.equ REDRAW, 0x28db8509             @ (full, partial): the UI repaints
+.equ BANK_KEY, 0x67                 @ the preset file's key for the bank a preset was saved in; tools/features/long_press.py's BANK_KEY
+.equ BANK_MAGIC, 0x42535848         @ "HXSB", its bin8's first four bytes read as a word
+.equ BADGE_FONT, 2                  @ hx28_boldFont: fonts 0 and 4 have no E
+.equ BADGE_X, 215                   @ the bank badge, a 30 px square between the preset number (to x 200) and the snapshot
+.equ BADGE_Y, 205                   @ icon (from x 260), level with them (screen rows 5..34) [seen on the unit]
+.equ BADGE_SIZE, 30
+.equ BADGE_LINE, 2                  @ its outline
+.equ BADGE_INK, 1                   @ the letter's cell bottom above the badge's: hx28_boldFont's capitals sit high in the cell
 .equ CONTROLLERS, 0x28d9608d        @ () -> the parameter controllers; +4 their lock, 64 nodes of 0x48 bytes from +0xac
 .equ MIDI_CC, 8                     @ the MIDI CC controller
 .equ LABEL, 0x28dc63d1              @ (knob, text): a knob's label
@@ -423,7 +435,7 @@ action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (
     cmp r0, #1
     bls none
 mode_ok:
-    ldr r3, =0x28128a74             @ footswitch k's function, at +2k
+    ldr r3, =FS_FUNCTIONS
     ldrb.w r0, [r3, r4, lsl #1]
     cmp r0, #STOMP
     bne none
@@ -577,9 +589,55 @@ bank_next:                          @ the next bank, past the last one back to A
     pop {r4, pc}
 
 .thumb_func
-lp_loaded:                          @ before the preset parser fills the preset in: bank A
-    movs r0, #0
+lp_loaded:                          @ before the preset parser fills the preset in: the bank its file was saved in (lp_key_found), else A;
+    adr.w r1, file_bank             @ used once, so a parse with no file read before it (an HX Edit write) opens bank A
+    ldrb r0, [r1]
+    movs r2, #0
+    strb r2, [r1]
     b bank_set
+
+.thumb_func
+lp_key_write:                       @ preset_keys.s's writer (stream): the live bank as key BANK_KEY, none in bank A; -> the keys written
+    push {r4, lr}
+    mov r4, r0
+    bl current_bank
+    cbz r0, key_written
+    adr.w r1, bank_key
+    strb r0, [r1, #7]
+    movs r2, #8
+    ldr r0, [r4]
+    ldr r3, [r4, #4]
+    blx r3
+    movs r0, #1
+key_written:
+    pop {r4, pc}
+
+.thumb_func
+lp_key_found:                       @ preset_keys.s's finder (key, data, length): the bank the file was saved in, for lp_loaded; A at START
+    cmn r0, #1
+    beq key_none
+    cmp r0, #BANK_KEY
+    it ne
+    bxne lr
+    cmp r2, #5
+    it ne
+    bxne lr
+    ldr r0, [r1]
+    ldr r3, =BANK_MAGIC
+    cmp r0, r3
+    it ne
+    bxne lr
+    ldrb r0, [r1, #4]
+    cmp r0, #4
+    it hi
+    bxhi lr
+    b key_set
+key_none:
+    movs r0, #0
+key_set:
+    adr.w r1, file_bank
+    strb r0, [r1]
+    bx lr
 
 .thumb_func
 lp_cc71:                            @ in place of MIDI CC 71's VIEW_IS(5) (r0 5), the CC's value in r4, in the request task: 6..10 make
@@ -766,6 +824,114 @@ synth_flag_zero:
     bx lr
 
 .thumb_func
+lp_top_paint:                       @ after the top view's paint (framebuffer, view): the bank badge; once it is no longer wanted, a full
+    push {r4, lr}                   @ repaint takes away the last one
+    bl lp_badge
+    adr.w r1, bank
+    ldrb r2, [r1, #1]               @ a badge the paint before drew
+    strb r0, [r1, #1]
+    cbz r2, top_paint_out
+    cbnz r0, top_paint_out
+    movs r0, #1
+    movs r1, #1
+    ldr r3, =REDRAW
+    blx r3
+top_paint_out:
+    pop {r4, pc}
+
+.thumb_func
+lp_badge:                           @ r0 the framebuffer -> r0 1 when it drew the bank badge: with Stomp Banks 2 and up and a stomp
+    push {r4-r6, lr}                @ footswitch among FS1..FS3 (Stomp and Scroll modes), the live bank's letter in a white square beside
+    sub sp, #24                     @ the preset number, on black (lp_top_paint; Footswitch View's screen too). 0..19 the calls' stack
+    mov r4, r0                      @ arguments, 20 the letter
+    movs r6, #0
+    bl bank_count
+    cmp r0, #2
+    blo top_paint_done
+    ldr r3, =FS_FUNCTIONS
+    movs r5, #0
+top_paint_mode:
+    ldrb.w r0, [r3, r5, lsl #1]
+    cmp r0, #STOMP
+    beq top_paint_draw
+    adds r5, #1
+    cmp r5, #3
+    blo top_paint_mode
+    b top_paint_done
+top_paint_draw:
+    bl current_bank
+    adds r0, #'A'
+    strh r0, [sp, #20]              @ with its NUL: the renderer draws to the NUL
+    movs r0, #0
+    mov r1, #BADGE_SIZE
+    bl badge_fill                   @ black, the whole square
+    movs r5, #0
+top_paint_lines:                    @ the outline: bottom, top, left, right
+    adr r3, badge_lines
+    add.w r3, r3, r5, lsl #2
+    ldrb r1, [r3]
+    ldrb r2, [r3, #1]
+    ldrb r12, [r3, #2]
+    ldrb r3, [r3, #3]
+    str r3, [sp]
+    mvn r3, #0xff000000
+    str r3, [sp, #4]
+    movs r3, #0
+    str r3, [sp, #8]
+    mov r0, r4
+    add.w r1, r1, #BADGE_X
+    add.w r2, r2, #BADGE_Y
+    mov r3, r12
+    ldr r12, =FILL
+    blx r12
+    adds r5, #1
+    cmp r5, #4
+    blo top_paint_lines
+    movs r0, #BADGE_Y + BADGE_INK
+    str r0, [sp]
+    movs r0, #BADGE_FONT
+    str r0, [sp, #4]
+    mvn r0, #0xff000000             @ white
+    str r0, [sp, #8]
+    movs r0, #1                     @ anchor 1: x the centre, y the bottom; mode 1: the glyphs' pixels only
+    str r0, [sp, #12]
+    str r0, [sp, #16]
+    mov r0, r4
+    add r1, sp, #20
+    movs r2, #1
+    movs r3, #BADGE_X + BADGE_SIZE / 2
+    ldr r12, =TEXT
+    blx r12
+    movs r6, #1
+top_paint_done:
+    mov r0, r6
+    add sp, #24
+    pop {r4-r6, pc}
+
+badge_fill:                         @ r0 a colour, r1 the size: a square of it at the badge (r4 the framebuffer)
+    push {lr}
+    sub sp, #12
+    str r1, [sp]
+    str r0, [sp, #4]
+    movs r0, #0
+    str r0, [sp, #8]                @ anchor 0: x, y the bottom left corner
+    mov r0, r4
+    movs r3, r1
+    mov r1, #BADGE_X
+    movs r2, #BADGE_Y
+    ldr r12, =FILL
+    blx r12
+    add sp, #12
+    pop {pc}
+
+.balign 4
+badge_lines:                        @ x, y (from the badge's corner), width, height of each side of the outline
+    .byte 0, 0, BADGE_SIZE, BADGE_LINE
+    .byte 0, BADGE_SIZE - BADGE_LINE, BADGE_SIZE, BADGE_LINE
+    .byte 0, 0, BADGE_LINE, BADGE_SIZE
+    .byte BADGE_SIZE - BADGE_LINE, 0, BADGE_LINE, BADGE_SIZE
+
+.thumb_func
 lp_view_cc:                         @ r0 a VFS position 0..4 -> r0 the MIDI CC of the live bank's VFS there, for Footswitch View's top row:
     push {r4, lr}                   @ CC 20 + r0 in bank A, VFS(5b+1+r0)'s in bank b (slot 10b + r0)
     mov r4, r0
@@ -908,7 +1074,11 @@ led_nodes:                          @ and for the ring refresh, which more than 
     .space 3 * 0x38
 redo:                               @ the rings, the Home labels: lp_tick does them again after a bank change; each only stored whole
     .byte 0, 0
-bank:                               @ the live Stomp bank, 0 A .. 4 E, as current_bank reads it against Stomp Banks; a spare byte after it
-    .byte 0, 0                      @ keeps the code after the data aligned
+bank:                               @ the live Stomp bank, 0 A .. 4 E, as current_bank reads it against Stomp Banks; then 1 while
+    .byte 0, 0                      @ lp_top_paint's last paint drew the bank badge
+file_bank:                          @ the bank the file being read was saved in (lp_key_found), until lp_loaded takes it; 3 spare bytes
+    .byte 0, 0, 0, 0
+bank_key:                           @ key BANK_KEY: a positive fixint, then bin8 of 5 bytes, "HXSB" and the bank (lp_key_write)
+    .byte BANK_KEY, 0xc4, 5, 'H', 'X', 'S', 'B', 0
 
 HXTRA_SETTING_GET

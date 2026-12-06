@@ -9,7 +9,7 @@ import features
 import setting_ids
 import kit_patch_amp as kit
 from features import footswitch_view as fv
-from firmware import branch_target, built
+from firmware import branch_target, built, built_e0
 
 MODS = features.load()
 IDS = setting_ids.by_name()
@@ -25,7 +25,7 @@ VIEW, NO_KEY = 5, 0xff
 class View:
     def __init__(self, m4emu):
         inc = (f'.equ TAB1_BASE_PTR, {INFO:#x}\n.equ TAB1_CNT_INSN, {INFO + 4:#x}\n'
-               f'.equ TAB2_BASE_PTR, {INFO + 8:#x}\n.equ TAB2_CNT_INSN, {INFO + 12:#x}\n.equ LP_VIEW_CC, 0\n')
+               f'.equ TAB2_BASE_PTR, {INFO + 8:#x}\n.equ TAB2_CNT_INSN, {INFO + 12:#x}\n.equ LP_VIEW_CC, 0\n.equ LP_BADGE, 0\n')
         code, self.sym = m4emu.assemble('src/m4/footswitch_view.s', MODS, IDS, inc={'footswitch_view.inc': inc})
         self.m = m4emu.M4(code, CODE)
         self.requests, self.handlers = [], []
@@ -144,7 +144,7 @@ def test_with_long_press_the_virtual_tiles_scan_the_cc_it_gives(m4emu):
     leaves the tile empty."""
     view_cc, controllers, record = 0x28e50000, 0x28480000, 0x28f60000
     inc = (f'.equ TAB1_BASE_PTR, {INFO:#x}\n.equ TAB1_CNT_INSN, {INFO + 4:#x}\n'
-           f'.equ TAB2_BASE_PTR, {INFO + 8:#x}\n.equ TAB2_CNT_INSN, {INFO + 12:#x}\n.equ LP_VIEW_CC, {view_cc | 1:#x}\n')
+           f'.equ TAB2_BASE_PTR, {INFO + 8:#x}\n.equ TAB2_CNT_INSN, {INFO + 12:#x}\n.equ LP_VIEW_CC, {view_cc | 1:#x}\n.equ LP_BADGE, 0\n')
     code, sym = m4emu.assemble('src/m4/footswitch_view.s', MODS, IDS, inc={'footswitch_view.inc': inc})
     m = m4emu.M4(code, CODE)
     asked = []
@@ -159,3 +159,16 @@ def test_with_long_press_the_virtual_tiles_scan_the_cc_it_gives(m4emu):
         m.call(CODE + sym['virtual_tile'], i, record)
         assert m.u32(record + 0x1c) == 0
     assert asked == [0, 1, 2]
+
+
+@pytest.mark.firmware
+def test_with_long_press_the_screen_reads_the_live_bank_through_long_press(m4emu):
+    """Built with Long press, the module holds lp_view_cc's and lp_badge's addresses (as LP_VIEW_CC and LP_BADGE, called with
+    their Thumb bit): the top row follows the live Stomp bank and the screen shows the bank badge."""
+    from features import long_press
+    e0 = built_e0({'HX_FOOTSWITCH_VIEW': '1', 'HX_LONG_PRESS': '1'})
+    _, sym = m4emu.assemble('src/m4/long_press.s', MODS, setting_ids.by_name())
+    read, _ = built({'HX_FOOTSWITCH_VIEW': '1', 'HX_LONG_PRESS': '1'})
+    module = branch_target(long_press.STOMP_TAIL, read(long_press.STOMP_TAIL, 4)) - sym['lp_stomp']
+    for name in ('lp_view_cc', 'lp_badge'):
+        assert struct.pack('<I', (module + sym[name]) | 1) in bytes(e0), f'{name} not referenced'

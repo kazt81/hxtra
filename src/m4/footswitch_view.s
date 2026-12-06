@@ -238,6 +238,10 @@ fs_tile_next:
     cmp r5, #6
     blt fs_tiles
     CALL 0x28e24ae8
+.if LP_BADGE
+    mov r0, r11                     @ the live Stomp bank's badge beside the preset number, as the Play view has it
+    CALL LP_BADGE
+.endif
 fs_out:
     add sp, #0xa0
     pop {r4-r11, pc}
