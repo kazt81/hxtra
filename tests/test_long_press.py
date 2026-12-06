@@ -1069,25 +1069,45 @@ def test_in_bank_a_a_vfs_hold_keeps_cc_20_to_24_and_its_function(h):
     assert len(h.m.calls(REQUEST_TUNER)) == 1
 
 
-def test_a_bank_change_has_the_tick_refresh_the_rings_and_lay_home_out_once(h):
+def repaints(h):
+    return [regs[:2] for regs in h.m.calls(REDRAW)]
+
+
+def test_a_bank_next_hold_refreshes_at_once_with_a_full_repaint(h):
+    """In the handler, as the stock toggle lays its labels out: the rings, the labels, then a full repaint for the badge."""
     banks(h, 2)
     h.hold_action(1, BANK_NEXT)
+    h.m.log.clear()
+    h.run(*held(12))
+    assert ([regs[:2] for regs in h.m.calls(LED_REFRESH)], [regs[:2] for regs in h.m.calls(LAYOUT)], repaints(h)) == \
+        ([(OBJ, 0)], [(HOME, 0)], [(1, 1)])
+    assert tick(h) == ([], []) and repaints(h) == [], 'nothing left for the tick'
+
+
+def test_a_bank_change_from_midi_is_done_by_the_tick_once_with_a_full_repaint(h, m4emu):
+    banks(h, 2)
     assert tick(h) == ([], []), 'nothing to do before a change'
-    h.run(*held(12))
-    assert tick(h) == ([(OBJ, 0)], [(HOME, 0)])
-    assert tick(h) == ([], [])
+    cc71(h, m4emu, 7)
+    assert tick(h) == ([(OBJ, 0)], [(HOME, 0)]) and repaints(h) == [(1, 1)]
+    assert tick(h) == ([], []) and repaints(h) == []
 
 
-def test_the_tick_waits_with_the_rings_for_the_tuner_and_with_the_labels_for_home(h):
+def test_the_tick_waits_with_the_rings_for_the_tuner_and_with_the_labels_for_home(h, m4emu):
     banks(h, 2)
-    h.hold_action(1, BANK_NEXT)
-    h.run(*held(12))
+    cc71(h, m4emu, 7)
     h.view = TUNER_VIEW
     assert tick(h) == ([], [])
     h.view = GLOBAL_EQ_VIEW
     assert tick(h) == ([(OBJ, 0)], [])
     h.view = HOME_VIEW
-    assert tick(h) == ([], [(HOME, 0)])
+    assert tick(h) == ([], [(HOME, 0)]) and repaints(h) == [(1, 1)]
+
+
+def test_a_tap_in_a_later_bank_lays_the_labels_out_without_a_full_repaint(h):
+    banks(h, 2)
+    set_bank(h, 1)
+    stomp(h, 0, 1)
+    assert tick(h) == ([(OBJ, 0)], [(HOME, 0)]) and repaints(h) == []
 
 
 def test_the_same_bank_again_asks_for_nothing(h):
@@ -1275,13 +1295,6 @@ def test_the_labels_and_the_rings_build_their_nodes_apart(h):
     assert [h.m.read(n + 0x24, 9) for n in label] == [h.m.read(n + 0x24, 9) for n in led] == [f'MODEL {500 + k}'.encode() for k in range(3)]
 
 
-def test_a_tap_in_a_later_bank_has_the_tick_show_it(h):
-    banks(h, 2)
-    set_bank(h, 1)
-    stomp(h, 0, 1)
-    assert tick(h) == ([(OBJ, 0)], [(HOME, 0)])
-
-
 def paint(h):
     """lp_top_paint after the top view's paint -> what it drew, and the full repaints it asked for."""
     h.drawn.clear()
@@ -1290,9 +1303,9 @@ def paint(h):
     return list(h.drawn), [regs[:2] for regs in h.m.calls(REDRAW)]
 
 
-BADGE_FILLS = [('fill', 215, 205, 30, 30, 0, 0),                # black, the whole square, then the white outline
-               ('fill', 215, 205, 30, 2, 0xffffff, 0), ('fill', 215, 233, 30, 2, 0xffffff, 0),
-               ('fill', 215, 205, 2, 30, 0xffffff, 0), ('fill', 243, 205, 2, 30, 0xffffff, 0)]
+BADGE_FILLS = [('fill', 216, 205, 30, 30, 0, 0),                # black, the whole square, then the white outline
+               ('fill', 216, 205, 30, 2, 0xffffff, 0), ('fill', 216, 233, 30, 2, 0xffffff, 0),
+               ('fill', 216, 205, 2, 30, 0xffffff, 0), ('fill', 244, 205, 2, 30, 0xffffff, 0)]
 
 
 def test_with_one_bank_no_badge_is_drawn(h):
@@ -1304,7 +1317,7 @@ def test_with_banks_one_badge_shows_the_live_banks_letter_beside_the_preset_numb
     banks(h, 5)
     set_bank(h, bank)
     drawn, repaints = paint(h)
-    assert drawn == BADGE_FILLS + [('text', letter, 230, 206, 2, 0xffffff, 1, 1)], 'hx28_boldFont, centred, glyphs only'
+    assert drawn == BADGE_FILLS + [('text', letter, 231, 205, 2, 0xffffff, 1, 1)], 'hx28_boldFont, centred, glyphs only'
     assert repaints == []
 
 

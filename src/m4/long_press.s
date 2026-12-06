@@ -41,11 +41,11 @@
 .equ BANK_KEY, 0x67                 @ the preset file's key for the bank a preset was saved in; tools/features/long_press.py's BANK_KEY
 .equ BANK_MAGIC, 0x42535848         @ "HXSB", its bin8's first four bytes read as a word
 .equ BADGE_FONT, 2                  @ hx28_boldFont: fonts 0 and 4 have no E
-.equ BADGE_X, 215                   @ the bank badge, a 30 px square between the preset number (to x 200) and the snapshot
+.equ BADGE_X, 216                   @ the bank badge, a 30 px square between the preset number (to x 200) and the snapshot
 .equ BADGE_Y, 205                   @ icon (from x 260), level with them (screen rows 5..34) [seen on the unit]
 .equ BADGE_SIZE, 30
 .equ BADGE_LINE, 2                  @ its outline
-.equ BADGE_INK, 1                   @ the letter's cell bottom above the badge's: hx28_boldFont's capitals sit high in the cell
+.equ BADGE_INK, 0                   @ the letter's cell bottom on the badge's: hx28_boldFont's capitals sit high in the cell
 .equ CONTROLLERS, 0x28d9608d        @ () -> the parameter controllers; +4 their lock, 64 nodes of 0x48 bytes from +0xac
 .equ MIDI_CC, 8                     @ the MIDI CC controller
 .equ LABEL, 0x28dc63d1              @ (knob, text): a knob's label
@@ -117,8 +117,10 @@ virtual_switch:
     subs r0, #VIRTUAL
     bl vfs_press
     b out
-bank_switch:
+bank_switch:                        @ in the handler, as the stock toggle lays its labels out: at once, not on the next tick
     bl bank_next
+    mov r0, r5
+    bl redo_now
     b out
 tuner:
     bl open_tuner
@@ -525,10 +527,13 @@ lp_stomp:                           @ in place of the dispatch's Stomp tail call
     subs r0, #VIRTUALS
     add r0, r5
     bl toggle_slot
-    movs r0, #1                     @ FS1..FS3's labels and rings show the block (lp_label_node, lp_led_node)
-    adr.w r1, redo
+    movs r0, #1                     @ FS1..FS3's labels and rings show the block (lp_label_node, lp_led_node); a bank change's full
+    adr.w r1, redo                  @ repaint, asked for already, stays
     strb r0, [r1]
+    ldrb r2, [r1, #1]
+    cbnz r2, stomp_done
     strb r0, [r1, #1]
+stomp_done:
     pop {r4-r6, pc}
 stomp_release:
     ldrb r0, [r6, r5]
@@ -563,16 +568,17 @@ current_bank_out:
     mov r0, r4
     pop {r4, pc}
 
-bank_set:                           @ r0 a bank: the live one; a change has lp_tick refresh the rings and lay the Home labels out again
-    adr.w r1, bank
+bank_set:                           @ r0 a bank: the live one; a change has redo_now refresh the rings, lay the Home labels out again and
+    adr.w r1, bank                  @ repaint the whole screen, the bank badge with it
     ldrb r2, [r1]
     cmp r2, r0
     it eq
     bxeq lr
     strb r0, [r1]
-    movs r0, #1
     adr.w r1, redo
+    movs r0, #1
     strb r0, [r1]
+    movs r0, #2
     strb r0, [r1, #1]
     bx lr
 
@@ -665,10 +671,14 @@ cc71_view:
     pop {r4, r5, pc}
 
 .thumb_func
-lp_tick:                            @ after the footswitch tick (event, the handler's object), in the key task: the rings and the Home
-    push {r4, lr}                   @ labels a bank change asked for, each flag cleared before its refresh reads the bank; the rings wait
-    mov r4, r1                      @ while the tuner is open and the labels while Home is not the view, as stock's refreshes do
-    adr.w r0, redo
+lp_tick:                            @ after the footswitch tick (event, the handler's object), in the key task
+    mov r0, r1
+    b redo_now
+
+redo_now:                           @ r0 the handler's object: the rings and the Home labels that redo asks for, each flag cleared before
+    push {r4, lr}                   @ its refresh reads the bank; the rings wait while the tuner is open and the labels while Home is not
+    mov r4, r0                      @ the view, as stock's refreshes do. After a bank change (labels flag 2) a full repaint follows the
+    adr.w r0, redo                  @ layout: the badge is drawn after the top view's paint, which the layout does not ask for
     ldrb r0, [r0]
     cbz r0, tick_labels
     movs r0, #TUNER_VIEW
@@ -690,12 +700,19 @@ tick_labels:
     blx r3
     cbz r0, tick_done
     adr.w r1, redo
+    ldrb r4, [r1, #1]
     movs r0, #0
     strb r0, [r1, #1]
     ldr r3, =HOME_GET
     blx r3
     movs r1, #0
     ldr r3, =LAYOUT
+    blx r3
+    cmp r4, #2
+    bne tick_done
+    movs r0, #1
+    movs r1, #1
+    ldr r3, =REDRAW
     blx r3
 tick_done:
     pop {r4, pc}
@@ -1072,7 +1089,8 @@ label_nodes:                        @ FS1..FS3's synthetic nodes for the label b
     .space 3 * 0x38
 led_nodes:                          @ and for the ring refresh, which more than one task runs
     .space 3 * 0x38
-redo:                               @ the rings, the Home labels: lp_tick does them again after a bank change; each only stored whole
+redo:                               @ the rings, the Home labels (2: and a full repaint, after a bank change): redo_now does them; each
+                                    @ only stored whole
     .byte 0, 0
 bank:                               @ the live Stomp bank, 0 A .. 4 E, as current_bank reads it against Stomp Banks; then 1 while
     .byte 0, 0                      @ lp_top_paint's last paint drew the bank badge
