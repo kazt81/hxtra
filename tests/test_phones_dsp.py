@@ -1,4 +1,4 @@
-"""The Phones block's DSP side (src/sharc/phones.asm, phones_send.asm) in ssim: the phones' gains get the Phones bus while the
+"""The Phones block's DSP side (src/sharc/phones_block.asm, phones_send.asm) in ssim: the phones' gains get the Phones bus while the
 mode is on, the writer learns its gain and clears the bus, the code word both the Phones block and USB monitoring ride in USB
 Input Trim (K = U + 5 * H) split by the Level gain's control wrapper, the Phones kernel sends at Level and passes at Dry Thru, and
 in Dry and Input USB out's writer (USB 5/6) and the ramped gain after the Input block fill the bus."""

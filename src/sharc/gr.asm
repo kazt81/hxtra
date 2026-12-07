@@ -1,7 +1,7 @@
-// frame_probe.asm - the GR meter's DSP side: a wrapper around the compressor cores (primitives 0x271a, 0x2719, 0x2710) that calls
+// gr.asm - the GR meter's DSP side: a wrapper around the compressor cores (primitives 0x271a, 0x2719, 0x2710) that calls
 // the stock process code and, for the metered core, measures the peaks of its input and output over a window; and their control
 // functions, which keep the blocks' Mtr knobs. It finds the DSP's outgoing SPI frames in memory and writes into their unused tail
-// what the M4 (src/m4/gr_meter.s) reads. tools/patch_comp.py places it in Block 3 above NAM's slots (GR_DM_BASE, GR_PM_BASE), and
+// what the M4 (src/m4/gr.s) reads. tools/patch_comp.py places it in Block 3 above NAM's slots (GR_DM_BASE, GR_PM_BASE), and
 // fc_slot in the stock code of an unused primitive (GR_SLOT_PM, tools/block3.py STOCK_PM): at most 38 instructions there.
 //
 // A frame is 256 words: FACEF00D first, D00FECAF last (or both halfword-swapped). Once per block it scans a slice of internal

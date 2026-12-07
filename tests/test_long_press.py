@@ -384,8 +384,8 @@ def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu):
 def test_xl_hold_snapshot_steps_return_through_real_snapshot_module(m4emu, physical, function, bank, current, expected_bank, expected):
     snapshot_address = 0x28e80000
     snapshot_code, snapshot_symbols = m4emu.assemble(
-        'src/m4/more_snapshots.s', MODS, IDS,
-        inc={'snapshots.inc': more_snapshots.snapshots_inc(more_snapshots.XL)}, layout=pm.XL_MENU)
+        more_snapshots.XL_MODULE, MODS, IDS,
+        inc={'snapshots.inc': more_snapshots.snapshots_inc()}, layout=pm.XL_MENU)
     code, symbols = m4emu.assemble(
         'src/m4/long_press_xl.s', MODS, IDS,
         inc={'long_press_xl.inc': long_press.xl_long_press_inc(snapshot_address + snapshot_symbols['snaps_xl_action'])},

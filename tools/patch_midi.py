@@ -6,7 +6,7 @@ usage: patch_midi.py <in .hxf | L6IA> <out .hxf | L6IA> [--donor stock.hxf]
 Run after tools/patch_amp.py patch and tools/patch_click.py, before tools/patch_gate.py (build.py does it for HX_MIDI_BLOCK=1
 builds). It adds the model Modulation > MIDI > MIDI
 (Entries 0, 3, 4; preset ID PRESET_ID) on the mono effect host, with the knobs Chan (All, 1..16), Type (CC, PC), Num, On and
-Off, and its kernel src/sharc/midi_thru.asm (Entry 2), which passes the sound through unchanged, in Block 3
+Off, and its kernel src/sharc/midi_block.asm (Entry 2), which passes the sound through unchanged, in Block 3
 where tools/block3.py places it. The M4 side, which reads the knobs and sends the message, is tools/features/midi_block.py.
 """
 import argparse
@@ -22,7 +22,7 @@ import fx_block
 import kit_patch_amp as kit
 
 FLAG = 'HX_MIDI_BLOCK'
-ASM = os.path.join(SCRIPT_DIR, '..', 'src', 'sharc', 'midi_thru.asm')
+ASM = os.path.join(SCRIPT_DIR, '..', 'src', 'sharc', 'midi_block.asm')
 NAME, DISPLAY = 'HD2_Midi', 'MIDI'      # short: Entry 3's strings (fx_block.param)
 FOLDER = (5, 'MIDI')                # Modulation > MIDI
 PRESET_ID = 380                     # fixed for ever: presets store it (tools/features/midi_block.py looks for it)
@@ -42,12 +42,12 @@ def asm(pm):
 
 def dsp_size():
     """(data words, instructions): the kernel keeps nothing outside the block's own DM."""
-    return 0, fx_block.pm_words(asm(0xe0000), 'midi_thru.asm')
+    return 0, fx_block.pm_words(asm(0xe0000), 'midi_block.asm')
 
 
 def add_midi(l6ia_bytes, log=print):
     pm = block3.place(FLAG)[1]
-    return fx_block.add_block(l6ia_bytes, NAME, DISPLAY, FOLDER, PRESET_ID, DSP_COST, PARAMS, asm(pm), 'midi_thru.asm', pm, log)
+    return fx_block.add_block(l6ia_bytes, NAME, DISPLAY, FOLDER, PRESET_ID, DSP_COST, PARAMS, asm(pm), 'midi_block.asm', pm, log)
 
 
 def main():

@@ -27,8 +27,8 @@ No stock graph runs the 19 primitives of `UNUSED_SHARC_PRIMS` (Blob 0's root gra
 
 | range | stock code | instructions | ours now | ceiling |
 |---|---|---|---|---|
-| `0x8cfdc..0x8d001` | `0x100`'s process (row `0x2000a0`) | 38 | the GR meter's `fc_slot` (34; `src/sharc/frame_probe.asm`) | 38 |
-| `0x8e938..0x8e970` | `0x105`'s (row `0x200550`, to `0x8e958`), then `0x104`'s (row `0x200558`) | 57 | Input Sidechain's `CTRL_2720` (49; `src/sharc/gate_sc.asm`) | 56: an odd count's LDR block loads a NOP after it (`patch_amp.pack_init_l48`), over the next function |
+| `0x8cfdc..0x8d001` | `0x100`'s process (row `0x2000a0`) | 38 | the GR meter's `fc_slot` (34; `src/sharc/gr.asm`) | 38 |
+| `0x8e938..0x8e970` | `0x105`'s (row `0x200550`, to `0x8e958`), then `0x104`'s (row `0x200558`) | 57 | Input Sidechain's `CTRL_2720` (49; `src/sharc/gate_sidechain.asm`) | 56: an odd count's LDR block loads a NOP after it (`patch_amp.pack_init_l48`), over the next function |
 
 - Nothing else reaches them: no ISA or VISA branch, call, loop end or immediate names an address in either range, no DM word but those three rows' word 5, and the code before each ends in a return (`0x8cfdb` `RTS (LR)`; `0x8e935` `RTS (DB, LR)` with its two delay slots) (`tests/test_stock_pm.py`). The rows' control functions are VISA in DDR2, so they don't run there either.
 - A build checks the SHA-256 of a range's 38 or 57 stock instructions before writing it (`block3.check_stock_pm`), so a second writer, or a file that isn't stock 3.80.0, stops the build. Entries 2, 4 and 6 are the same on the HX Stomp XL's 3.80.0, so the same addresses hold there.

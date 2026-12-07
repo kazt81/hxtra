@@ -1,4 +1,4 @@
-"""The Metronome block: its kernel (src/sharc/click.asm) in ssim, and the model and kernel
+"""The Metronome block: its kernel (src/sharc/metronome.asm) in ssim, and the model and kernel
 tools/patch_click.py adds to the stock firmware."""
 import math
 import os
@@ -21,7 +21,7 @@ FS = 48000
 
 
 def assemble(base=0xE5000):
-    return sasm.assemble(open(patch_click.ASM).read().replace('KIT_PM_BASE', f'{base:#x}'), 'click.asm')
+    return sasm.assemble(open(patch_click.ASM).read().replace('KIT_PM_BASE', f'{base:#x}'), 'metronome.asm')
 
 
 N_CODE = len(assemble()[0][0].words)

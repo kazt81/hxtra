@@ -1,4 +1,4 @@
-// phones.asm - Phones Monitor = HP Block, Dry or Input (tools/features/phones_block.py): the phones carry only what Phones blocks
+// phones_block.asm - Phones Monitor = HP Block, Dry or Input (tools/features/phones_block.py): the phones carry only what Phones blocks
 // (phones_send.asm) send them, the guitar jacks as USB 5/6 has them, or path A's Input block after its noise gate, through the
 // Volume knob as stock; Main, Send and USB stay as they are. Four stock primitives are wrapped (tools/patch_phones.py):
 //   the Level gain 0x80: its process notes each call's instance and input. The phones' two gains are the root graph's members 132
