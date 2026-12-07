@@ -10,7 +10,7 @@
 .equ TRIM_NAME, 4209                @ usbInGain0_1, USB Input Trim: a float the DSP's Level gains [99] and [105] take as it comes
 .equ TRIM_ID, 0x99                  @ its Global Setting, USB In 1/2 Trim (an I/O setting): GET_VALUE gives what the stock last sent
 .equ CODE_STEP, 1000                @ trim + CODE_STEP * (mode + 1): above any trim, as usb_monitor.asm splits it; with the Phones
-                                    @ block, trim + CODE_STEP * K, K = mode + 1 + 5 * H, as phones.asm splits it
+                                    @ block, trim + CODE_STEP * K, K = mode + 1 + 5 * H, as phones_block.asm splits it
 .equ PHONES_SEND, 1                 @ the Phones block's Phones Monitor: 0 Main L/R, 1 Send, 2 HP Block, 3 Dry, 4 Input
 .equ OUTPUT_A, 9                    @ path A's Output block's grid position
 .equ MAIN, 1
@@ -82,7 +82,7 @@ um_mode_trim:
     strb r0, [r1, #1]
     adds r0, #1
 .ifdef UM_PHONES
-    mov r7, r0                      @ with the Phones block, its mode in the same word: K = U + 5 * H (phones.asm)
+    mov r7, r0                      @ with the Phones block, its mode in the same word: K = U + 5 * H (phones_block.asm)
     movs r0, #SETTING_PHONES_BLOCK_MONITOR
     movs r1, #SETTING_PHONES_BLOCK_MONITOR_MAX
     movs r2, #SETTING_PHONES_BLOCK_MONITOR_DEFAULT

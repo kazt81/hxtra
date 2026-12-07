@@ -1,4 +1,4 @@
-# Metronome (`HX_CLICK=1`, `tools/patch_click.py`, `src/sharc/click.asm`, `tools/features/metronome.py`, `src/m4/metronome.s`)
+# Metronome (`HX_CLICK=1`, `tools/patch_click.py`, `src/sharc/metronome.asm`, `tools/features/metronome.py`, `src/m4/metronome.s`)
 
 A click-track block, Volume/Pan > Metronome, with a tempo-synced Time and its own DSP kernel. Status tags as in [conventions.md](../conventions.md).
 

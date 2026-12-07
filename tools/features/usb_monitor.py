@@ -44,7 +44,7 @@ def monitor_inc(profile):
 def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
     hook = p.own_entry(profile.send, SEND_FN_STOCK, 'the send of a path\'s destination to the DSP')
-    phones = 'phones_block' in p.values
+    phones = 'phones_block' in p.values     # built with it (p.mods is every feature): its mode rides in the same code word (phones_block.asm)
     inc = monitor_inc(profile) + ('.equ UM_PHONES, 1\n' if phones else '@ no Phones block\n')
     m = p.module('src/m4/usb_monitor.s', inc={'usb_monitor.inc': inc})
     p.chain_entry(profile.changed, CHANGED_STOCK, after=m['um_changed'])
