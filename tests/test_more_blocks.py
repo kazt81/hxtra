@@ -561,6 +561,22 @@ def test_output_title_in_a_serial_preset(patched, bound, title):
     assert len(title) < 0x11
 
 
+@pytest.mark.parametrize('bound', [0, 1])
+def test_input_on_usb_5_6_keeps_its_title_in_a_serial_preset(patched, bound):
+    e0, m = patched
+    emu = fresh(e0, m)
+    emu.w8(m['bound'], bound)
+    copied = []
+
+    def copy(e):
+        src = bytes(e.uc.mem_read(e.reg('r1'), 0x11))
+        copied.append(src[:src.index(0)])
+    emu.stub(more_blocks.COPY_FN, copy)
+    emu.stop_at(0x28dbee38)
+    emu.call(0x28dbee8e)                  # the Input on USB 5/6 takes the Output's copy
+    assert emu.stopped == 0x28dbee38 and copied == [b'Input USB 5/6']
+
+
 @pytest.mark.parametrize('bound, idx, kind, position, ended', [
     (1, 0, 6, 3, True), (1, 0, 6, 0, True), (1, 0, 6, 9, True), (1, 0, 6, 0x19, True), (1, 0, 6, 0x18, True),
     (1, 0, 6, 0xffffffff, True), (1, 0, 1, 0, True), (1, 0, 1, 7, True), (1, 0, 8, 0xffffffff, True), (1, 0, 0, 5, True),

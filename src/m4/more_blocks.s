@@ -60,6 +60,7 @@
 .equ OUTPUT_A, 9                    @ block IDs: the Output, and path B's output (the Merge)
 .equ OUTPUT_B, 0x13
 .equ COPY, 0x28daadb1               @ (dst, src, n): the title's copy
+.equ OUTPUT_TITLE, 0x28e3a764       @ "Output Main L/R"; the same copy takes "Input USB 5/6" (0x28dbee8e)
 .equ EXPORT_BUF, 0x2821fcc8         @ the edit buffer as 0x16 writes it out (0x28dea8b4), EXPORT_SIZE bytes (0x28dea8bc)
 .equ EXPORT_SIZE, 0x5000
 .equ EXPORT_WRITE, 0x28e1b2b1       @ (state, src, n): 0x16's writer callback, appends to the state's buffer
@@ -569,11 +570,14 @@ reapply:                            @ (serial wanted): the edit buffer written o
     pop {r4-r8, pc}
 
 .thumb_func
-mb_title:                           @ the bl at 0x28dbee34: the Output's title copied (dst, "Output Main L/R", 0x11)
+mb_title:                           @ the bl at 0x28dbee34: a title copied (dst, src, 0x11), the Output's or the Input's
     adr r12, bound
     ldrb r12, [r12]
     cmp r12, #0
     beq 9f
+    ldr r12, =OUTPUT_TITLE
+    cmp r1, r12
+    bne 9f
     adr r1, serial_title
 9:  ldr r12, =COPY
     bx r12
