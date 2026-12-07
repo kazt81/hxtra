@@ -161,7 +161,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
   | D | FS16 … FS20: CC 102 … 106 | VFS16 … VFS20: CC 107 … 111 |
   | E | FS21 … FS25: CC 112 … 116 | VFS21 … VFS25: CC 117 … 121 |
 
-- **Change bank**: hold a footswitch whose Hold is Bank&gt; (after the last bank comes A), or send MIDI CC 71 with a value of 6 … 10 (Stomp mode in bank A … E) or 11 (Stomp mode in the next bank). Changing footswitch mode or opening the tuner keeps the bank, and MIDI CC 49 … 53, which press FS1 … FS5, follow it.
+- **Change bank**: hold a footswitch whose Hold is Bank&gt;: it visits bank A and the banks the preset assigns a block or a parameter to (Bypass Assign or Controller Assign), and after the last comes A. Or send MIDI CC 71 with a value of 6 … 10 (Stomp mode in bank A … E, even one with nothing assigned) or 11 (Stomp mode in the next bank, as Bank&gt; picks it). Changing footswitch mode or opening the tuner keeps the bank, and MIDI CC 49 … 53, which press FS1 … FS5, follow it.
 - **Each preset** opens in the bank it was saved in, or in bank A if Banks is now lower. A preset saved in bank A is saved as before.
 - **Limits**:
   - Bank B and up only latch: keep momentary blocks and loopers on bank A's footswitches (a looper's Bypass Assign has no MIDI In).

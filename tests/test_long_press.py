@@ -951,6 +951,12 @@ def set_bank(h, b):
     h.m.u8(CODE + h.sym['bank'], b)
 
 
+def use_banks(h, *bs):
+    """The preset assigns a block's bypass to FS(5b+1) (CC 82 + 10(b - 1)) of each bank b in bs, so Bank> visits them."""
+    for i, b in enumerate(bs):
+        h.node(10 + i, kind=2, cc=long_press.BANK_CC + 10 * (b - 1), block=20 + i)
+
+
 def stomp(h, k, pressed):
     """The dispatch's Stomp tail call for footswitch k, as a press (pressed 1) or a momentary release (0) reaches it -> the stock
     toggle calls (object, k) and the (CC, value) sent."""
@@ -1028,6 +1034,7 @@ def test_a_bank_past_stomp_banks_acts_as_bank_a(h):
 @pytest.mark.parametrize('n, seen', [(1, [0, 0, 0]), (2, [1, 0, 1]), (3, [1, 2, 0]), (5, [1, 2, 3])])
 def test_bank_next_moves_on_and_after_the_last_bank_back_to_a(h, n, seen):
     banks(h, n)
+    use_banks(h, 1, 2, 3, 4)
     h.hold_action(1, BANK_NEXT)
     got = []
     for _ in seen:
@@ -1036,8 +1043,52 @@ def test_bank_next_moves_on_and_after_the_last_bank_back_to_a(h, n, seen):
     assert got == seen
 
 
+@pytest.mark.parametrize('assigned, seen', [((), [0, 0]), ((3,), [3, 0, 3]), ((2, 4), [2, 4, 0, 2]), ((4, 1), [1, 4, 0])])
+def test_bank_next_visits_bank_a_and_the_banks_the_preset_assigns_anything_to(h, assigned, seen):
+    banks(h, 5)
+    use_banks(h, *assigned)
+    h.hold_action(1, BANK_NEXT)
+    got = []
+    for _ in seen:
+        h.run(*held(12))
+        got.append(live_bank(h))
+    assert got == seen
+
+
+@pytest.mark.parametrize('cc', [87, 91, 92, 121])
+def test_a_parameter_on_a_banks_fs_or_vfs_puts_the_bank_in_use(h, cc):
+    """Controller Assign: a parameter (kind not 2) on any of the bank's ten CCs counts, as a block's bypass does."""
+    banks(h, 5)
+    h.node(5, kind=1, cc=cc, block=7)
+    h.hold_action(1, BANK_NEXT)
+    h.run(*held(12))
+    assert live_bank(h) == (cc - long_press.BANK_CC) // 10 + 1
+
+
+def test_free_nodes_other_controllers_and_other_ccs_put_no_bank_in_use(h):
+    banks(h, 5)
+    h.node(0, kind=None, cc=92, block=1)
+    h.node(1, kind=2, controller=3, cc=92, block=2)
+    for i, cc in enumerate((20, 24, 81, 122, 127)):
+        h.node(2 + i, kind=2, cc=cc, block=3 + i)
+    h.hold_action(1, BANK_NEXT)
+    h.run(*held(12))
+    assert live_bank(h) == 0
+
+
+def test_bank_next_looks_at_the_assignments_under_the_controllers_lock(h):
+    banks(h, 2)
+    use_banks(h, 1)
+    h.hold_action(1, BANK_NEXT)
+    h.order.clear()
+    h.run(*held(12))
+    locks = [o for o in h.order if o[0] in ('lock', 'unlock')]
+    assert locks == [('lock', CONTROLLERS + 4), ('unlock', CONTROLLERS + 4)] and live_bank(h) == 1
+
+
 def test_bank_next_toggles_nothing_and_opens_nothing(h):
     banks(h, 2)
+    use_banks(h, 1)
     h.hold_action(2, BANK_NEXT)
     assert h.hold(13) == [] and len(h.m.calls(REQUEST_TUNER)) == 0
     assert h.run(*tap(13)) == ([(13, RELEASE), (13, PRESS), (13, RELEASE)], 0), 'its tap still toggles, on the click'
@@ -1076,6 +1127,7 @@ def repaints(h):
 def test_a_bank_next_hold_refreshes_at_once_with_a_full_repaint(h):
     """In the handler, as the stock toggle lays its labels out: the rings, the labels, then a full repaint for the badge."""
     banks(h, 2)
+    use_banks(h, 1)
     h.hold_action(1, BANK_NEXT)
     h.m.log.clear()
     h.run(*held(12))
@@ -1193,6 +1245,7 @@ def test_a_load_opens_the_bank_its_file_was_saved_in_once(h):
 
 @pytest.mark.parametrize('value', [6, 7, 8, 9, 10])
 def test_cc71_6_to_10_pick_bank_a_to_e_and_stomp_mode(h, m4emu, value):
+    """Even a bank the preset assigns nothing to (here none is in use): a controller calling a bank gets it in every preset."""
     banks(h, 5)
     set_bank(h, 3 if value != 9 else 1)
     assert cc71(h, m4emu, value) == (0, 0)
@@ -1201,9 +1254,17 @@ def test_cc71_6_to_10_pick_bank_a_to_e_and_stomp_mode(h, m4emu, value):
 
 def test_cc71_11_moves_to_the_next_bank_and_stomp_mode(h, m4emu):
     banks(h, 3)
+    use_banks(h, 1, 2)
     set_bank(h, 2)
     assert cc71(h, m4emu, 11) == (0, 0) and live_bank(h) == 0
     assert cc71(h, m4emu, 11) == (0, 0) and live_bank(h) == 1
+
+
+def test_cc71_11_skips_the_banks_the_preset_assigns_nothing_to(h, m4emu):
+    banks(h, 5)
+    use_banks(h, 3)
+    assert cc71(h, m4emu, 11) == (0, 0) and live_bank(h) == 3
+    assert cc71(h, m4emu, 11) == (0, 0) and live_bank(h) == 0
 
 
 @pytest.mark.parametrize('value', [0, 3, 4, 5, 9, 12, 127])

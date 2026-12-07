@@ -5,7 +5,8 @@
 @ and any other function runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as
 @ one leaves the tuner. Stomp Banks 2..5 add banks B..E, which only a stomp footswitch's tap and a hold on VFS1..VFS5 see: in bank b a tap
 @ of FS k toggles FS(5b+k) and the hold VFS(5b+j), virtual footswitches on ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp.
-@ Bank> moves on, MIDI CC 71's values 6..10 pick bank A..E in Stomp mode and 11 the next one, and a preset load opens the bank it was saved in.
+@ Bank> and MIDI CC 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..10 pick bank A..E
+@ in Stomp mode, and a preset load opens the bank it was saved in.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
@@ -582,17 +583,65 @@ bank_set:                           @ r0 a bank: the live one; a change has redo
     strb r0, [r1, #1]
     bx lr
 
-bank_next:                          @ the next bank, past the last one back to A
-    push {r4, lr}
+bank_next:                          @ the next bank the preset assigns anything to (used_banks), past the last one back to A
+    push {r4-r6, lr}
+    bl used_banks
+    mov r5, r0
     bl current_bank
-    adds r4, r0, #1
+    mov r4, r0
     bl bank_count
-    cmp r4, r0
-    it hs
-    movhs r4, #0
+    mov r6, r0
+next_try:
+    adds r4, #1
+    cmp r4, r6
+    bhs next_a
+    lsr.w r0, r5, r4
+    lsls r0, r0, #31
+    beq next_try
+    b next_set
+next_a:
+    movs r4, #0
+next_set:
     mov r0, r4
     bl bank_set
-    pop {r4, pc}
+    pop {r4-r6, pc}
+
+used_banks:                         @ -> r0 bits 1..4 for banks B..E with a MIDI CC assignment on one of their ten CCs: a block's bypass
+    push {r4-r6, lr}                @ or a parameter (Controller Assign), read under the controllers' lock as cc_block reads them
+    ldr r3, =CONTROLLERS
+    blx r3
+    mov r5, r0
+    adds r0, r5, #4
+    ldr r3, =0x28e24c01
+    blx r3
+    movs r6, #0
+    add.w r3, r5, #0xac
+    movs r2, #64
+used_scan:
+    ldrb r1, [r3, #0x44]
+    cmp r1, #0x40                   @ a free node
+    beq used_next
+    ldrb r1, [r3, #0x10]
+    cmp r1, #MIDI_CC
+    bne used_next
+    ldr r1, [r3, #0x14]
+    subs r1, #BANK_CC
+    cmp r1, #4 * 10 - 1
+    bhi used_next
+    movs r0, #10
+    udiv r1, r1, r0                 @ the bank - 1
+    movs r0, #2
+    lsls r0, r1
+    orrs r6, r0
+used_next:
+    adds r3, #0x48
+    subs r2, #1
+    bne used_scan
+    adds r0, r5, #4
+    ldr r3, =0x28e24bb1
+    blx r3
+    mov r0, r6
+    pop {r4-r6, pc}
 
 .thumb_func
 lp_loaded:                          @ before the preset parser fills the preset in: the bank its file was saved in (lp_key_found), else A;
