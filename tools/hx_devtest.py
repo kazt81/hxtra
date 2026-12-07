@@ -219,7 +219,9 @@ class Unit:
         img = self.frame() if img is None else img
         lines = self.read(img) if lines is None else lines
         number = re.compile(r'(?<![a-z0-9])(\d{3}|\d{2}[a-d])[a-e]?$')
-        big = any(number.search(norm(ln.text)) and ln.h > 24 and ln.y < 40 for ln in lines)
+        word = re.compile(r'[^a-z0-9]*(\d{3}|\d{2}[a-d])')     # the number as a word of its own: the badge may read as [ or |
+        big = any(ln.y < 40 and (ln.h > 24 and number.search(norm(ln.text)) or
+                                 ln.h > 30 and any(word.fullmatch(norm(w.text)) for w in ln.words)) for ln in lines)
         return big and not self.find('menu', (0, 120, 160, 30), lines) and not self.footswitches(img)
 
     def footswitches(self, img=None):
