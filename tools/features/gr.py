@@ -2,7 +2,7 @@
 Mtr knobs (tools/patch_comp.py).
 
 Global Settings > GR Meter (HX Stomp only): Segment Size draws it, on Home and in the Edit view, as the ten lights (Large) or as 24
-segments of 1 dB (Small); Show dB adds the reduction as a -NNdb readout. The DSP side (src/sharc/frame_probe.asm) goes in with the
+segments of 1 dB (Small); Show dB adds the reduction as a -NNdb readout. The DSP side (src/sharc/gr.asm) goes in with the
 knobs, in Block 3 room that NAM's third slot would take (tools/block3.py)."""
 import types
 

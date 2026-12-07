@@ -147,7 +147,7 @@ def test_sources_cover_the_build():
             "tools/patch_hold_sustain.py", "src/sharc/hold_sustain.asm",                # the Hold Sustain block
             "tools/patch_gate.py", "src/sharc/fx_gate.asm",                 # the gate in the FX Loop and Return blocks
             "tools/patch_sidechain.py", "src/sharc/gate_sidechain.asm",            # the Noise Gate's Input Sidechain
-            "tools/patch_comp.py", "src/sharc/frame_probe.asm"}             # the GR meter's knobs and DSP code
+            "tools/patch_comp.py", "src/sharc/gr.asm"}             # the GR meter's knobs and DSP code
     for d in ("tools", "tools/sharc"):
         for f in listed:
             if not f.endswith(".py"):

@@ -1,4 +1,4 @@
-"""The gain-reduction meter: the DSP wrapper (src/sharc/frame_probe.asm) in ssim, the compressor knobs (tools/patch_comp.py),
+"""The gain-reduction meter: the DSP wrapper (src/sharc/gr.asm) in ssim, the compressor knobs (tools/patch_comp.py),
 its place beside the NAM and Metronome kernels, --wrap-prim (tools/patch_amp.py), the M4 meter (src/m4/gr.s) in unicorn and its feature (tools/features/gr.py)."""
 import math
 import os
@@ -37,7 +37,7 @@ SCALE = 0.25                                            # the stand-in core: I2 
 
 
 def probe(span=256, image=None):
-    """(sim, symbol lookup) of frame_probe.asm, with a stand-in core and control function and the scan over `span` words from FRAME;
+    """(sim, symbol lookup) of gr.asm, with a stand-in core and control function and the scan over `span` words from FRAME;
     with the stock Entry 2 `image` (visa_dis.Image), the stock cores' own code instead of the stand-in core."""
     src = pc.dsp_asm(0xe4850, 0xc4ef8)
     cores = (('ORIG', CORE), ('ORIG_2719', CORE)) if image is None else ()
@@ -298,7 +298,7 @@ def test_probe_output_in_i1_for_a_core_that_says_so():
 
 def test_dsp_stays_small():
     """The GR meter's room in Block 3 (normal words): other DSP features need what is left."""
-    secs, _ = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'frame_probe.asm')
+    secs, _ = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'gr.asm')
     n_dm, n_pm = (sum(len(x.words) for x in secs if x.kind == k) for k in ('dm', 'pm'))
     assert n_dm + (n_pm + (n_pm & 1)) * 3 // 2 <= 800
 
@@ -332,7 +332,7 @@ def test_wrap_prim_refuses_a_stock_address_that_differs():
 def dsp_ranges():
     """[start, end) normal-word ranges of the wrapper's data and code, beside two NAM slots."""
     dm, pm = block3.place('HX_GR', {})
-    secs, _ = sasm.assemble(pc.dsp_asm(dm, pm), 'frame_probe.asm')
+    secs, _ = sasm.assemble(pc.dsp_asm(dm, pm), 'gr.asm')
     (n_dm,), (n_pm,) = ([len(s.words) for s in secs if s.kind == k] for k in ('dm', 'pm'))
     return (dm, dm + n_dm), (pc.nw(pm), pc.nw(pm + n_pm + (n_pm & 1)))
 
@@ -364,7 +364,7 @@ def test_dsp_does_not_fit_beside_three_slots():
 
 
 def test_wraps_call_the_stock_code_the_wrapper_calls():
-    _, syms = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'frame_probe.asm')
+    _, syms = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'gr.asm')
     assert dict(pc.WRAPS) == {0x271a: syms['ORIG'], 0x2719: syms['ORIG_2719'], 0x2710: syms['ORIG_2719']}
     assert {prim for _, prim in pc.COMP_MODELS} == set(dict(pc.WRAPS))
 
@@ -545,7 +545,7 @@ def test_dsp_patch_points_each_core_and_its_control_function_at_the_wrapper():
     data = stock_l6ia()
     stock, _ = e2_words(data)
     _, words = e2_words(pc.patch_dsp(data, log=lambda *_: None))
-    _, syms = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'frame_probe.asm')
+    _, syms = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'gr.asm')
     joined = f",{','.join(map(str, words))},"
     for prim, orig in pc.WRAPS:
         block = pa.wrap_primitive(stock, f'{prim:#x}:{orig:#x}', syms[f'ENTRY_{prim:X}'],
