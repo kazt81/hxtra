@@ -38,10 +38,10 @@ XL_SETTINGS = XL_HOLDS + XL_FUNCTIONS
 
 # The footswitch event handler (event, object): owned, as a held-back press means not running it for that event.
 HANDLER, HANDLER_STOCK = 0x28dd1978, bytes.fromhex('2de9 f043')    # push.w {r4-r9,lr}
-# Bypass Assign > MIDI In: the first step up from Off is CC 4 (movs r2,#4); it lands on FS6's CC instead, and CC 4..19 stay below it.
+# Bypass Assign > MIDI In: the first step up from Off is CC 4 (movs r2,#4); it lands on VFS1's CC instead, and CC 4..19 stay below it.
 MIDI_IN_FIRST, MIDI_IN_FIRST_STOCK = 0x28dbc2b4, bytes.fromhex('0422')
-# A CC shows as "CC" then the digits itoa writes; after it, CC 20..24 read FS6..FS10. Bypass Assign's redraw and knob refresh, and
-# Controller Assign's CC# (a parameter on CC 20 follows FS6 too). The Command Center's CCs are ones it sends, so they keep their numbers.
+# A CC shows as "CC" then the digits itoa writes; after it, CC 20..24 read VFS1..VFS5. Bypass Assign's redraw and knob refresh, and
+# Controller Assign's CC# (a parameter on CC 20 follows VFS1 too). The Command Center's CCs are ones it sends, so they keep their numbers.
 ITOA, CC_TEXT_CALLS = 0x28daaf6c, (0x28dbb6b2, 0x28dbbcd6, 0x28d8ff4c)
 # A virtual footswitch's function runs in the stock dispatch's own code (src/m4/long_press.s enters it at these addresses), so the
 # hooks other features put in it hold: its switch on the function byte, and TogglEXP's body past its press check.

@@ -118,6 +118,7 @@ class Unit:
         os.makedirs(OUT, exist_ok=True)
         self.shot = os.path.join(OUT, 'screen.png')
         self.start = None
+        self.in_stomp = None                # True when the run found Stomp footswitch mode and left Home in it, False when not
 
     # -- the screen
 
@@ -212,11 +213,13 @@ class Unit:
     # -- where the UI is
 
     def at_home(self, lines=None, img=None):
-        """The Home screen: the preset number large at the top, the Menu's panel not over the bottom half, and not Footswitch View's
-        screen, which shows the preset number too."""
+        """The Home screen: the preset number large at the top (041, or 11B in bank numbering; then the Stomp bank's letter when
+        Vision reads the badge with it, and the BPM before it on the same line), the Menu's panel not over the bottom half, and not
+        Footswitch View's screen, which shows the preset number too."""
         img = self.frame() if img is None else img
         lines = self.read(img) if lines is None else lines
-        big = any(re.fullmatch(r'\d{3}', norm(ln.text)) and ln.h > 24 and ln.y < 40 for ln in lines)
+        number = re.compile(r'(?<![a-z0-9])(\d{3}|\d{2}[a-d])[a-e]?$')
+        big = any(number.search(norm(ln.text)) and ln.h > 24 and ln.y < 40 for ln in lines)
         return big and not self.find('menu', (0, 120, 160, 30), lines) and not self.footswitches(img)
 
     def footswitches(self, img=None):
@@ -804,9 +807,92 @@ def t_global_eq(u):
         u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
         fn = label_knob(u, 'VFS1')
         if norm(fn_was) == norm(long_press.FUNCTIONS[0].values[1].decode()):
-            u.press(f'knob{fn}', settle=0.6)    # a knob press resets to the default, Stomp 6
+            u.press(f'knob{fn}', settle=0.6)    # a knob press resets to the default, Stomp V1
         else:
             step_to(u, fn, fn_was, -1)
+        u.home()
+
+
+def bank_badge(u, img=None):
+    """The Stomp bank badge right of the preset number (screen x 216..245, y 5..34: long press's BADGE_X, BADGE_Y and BADGE_SIZE):
+    the pixels inside it while its white outline shows, else None. Vision rarely reads its lone letter."""
+    img = u.frame() if img is None else img
+    if all(u.pixels((x, 5, 2, 30), img).min() >= 128 for x in (216, 244)):
+        return u.pixels((219, 8, 24, 24), img)
+    return None
+
+
+def until_badge(u, want, timeout=3.0):
+    """Waits for want(the badge's inside, or None) to hold; returns the badge's inside."""
+    end = time.monotonic() + timeout
+    while True:
+        now = bank_badge(u)
+        if want(now):
+            return now
+        if time.monotonic() > end:
+            raise Fail('the bank badge ' + ('is not shown' if now is None else 'did not change as expected'))
+
+
+def banks_box(u, knob):
+    """Footswitches > Banks's value box (knob 1..3), as pixels: Vision misses a one-digit value."""
+    return u.pixels(((knob - 1) * hm.W // 3, 150, hm.W // 3, 36)).copy()
+
+
+def banks_to_one(u, knob):
+    """Turns Banks (knob 1..3) down to 1, where it stops: five values, each a few knob counts."""
+    for _ in range(4 * 5 + 4):
+        u.turn(f'knob{knob}', -1, settle=0.1)
+    u.s.wait(SETTLE)
+
+
+def set_banks(u, knob, want=None):
+    """Turns Banks (knob 1..3) to 1, then up a click at a time until its value box shows want (banks_box read earlier), or, with
+    no want, until the box changes, which is 2."""
+    banks_to_one(u, knob)
+    one = banks_box(u, knob)
+    for _ in range(4 * 5 + 4):
+        now = banks_box(u, knob)
+        reached = not (now != want).any() if want is not None else (now != one).any()
+        if reached:
+            return
+        u.turn(f'knob{knob}', 1, settle=0.25)
+    raise Fail('Banks did not reach the value wanted')
+
+
+@case('stomp_banks', 'Stomp banks: with Banks on 1 no bank badge shows; on 2 it shows bank A right of the preset number, a hold on '
+                     'Bank> changes its letter, and a second hold brings bank A back')
+def t_stomp_banks(u):
+    from features import long_press
+    holds = [v.decode() for v in long_press.VALUES]
+    if u.in_stomp is False:
+        raise Skip('the run found no Stomp footswitch mode (no TAP/TUNER label), and the badge shows only in Stomp and Scroll '
+                   'modes, with a stomp switch among FS1..FS3')
+    u.home()
+    tap = u.find(TAP, TAP_LABELS)               # a hold of TAP opens the tuner, so the case holds another footswitch
+    tap = int(tap.cx // (hm.W / 3)) if tap else None
+    fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
+    u.global_settings('Footswitches')
+    hold_was = u.dial(label_knob(u, f'FS{fs[2]} Hold'), 'Bank>', holds)
+    knob = label_knob(u, 'Banks')
+    banks_was = banks_box(u, knob)
+    try:
+        banks_to_one(u, knob)
+        u.home()
+        if bank_badge(u) is not None:
+            raise Fail('a bank badge shows with Banks on 1')
+        u.global_settings('Footswitches')
+        set_banks(u, label_knob(u, 'Banks'))
+        u.home()
+        bank_a = until_badge(u, lambda b: b is not None)
+        foot_hold(u, fs)
+        until_badge(u, lambda b: b is not None and (b != bank_a).any())
+        foot_hold(u, fs)
+        until_badge(u, lambda b: b is not None and not (b != bank_a).any())
+    finally:
+        u.home()
+        u.global_settings('Footswitches')
+        u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
+        set_banks(u, label_knob(u, 'Banks'), banks_was)
         u.home()
 
 
@@ -1074,6 +1160,7 @@ def run(names=None, record=None, stop=False):
         except Fail as e:
             mode = None
             os.write(1, f'WARN  {"footswitch mode":16s} {e}\n'.encode())
+        u.in_stomp = mode is not None
         try:
             for name, what, fn in CASES:
                 if names and name not in names:

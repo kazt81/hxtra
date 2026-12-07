@@ -164,7 +164,7 @@
     </tr>
     <tr>
     <td><a href="#long-press" data-i18n="long-press.name">Foot Switch Long Press</a></td>
-    <td data-i18n="long-press.desc">In Stomp mode, holding FS1–FS5 for a second does something else: opens the tuner, presses FS4 or FS5, or switches a virtual footswitch (by default FS1 switches FS6, up to FS5 and FS10).</td>
+    <td data-i18n="long-press.desc">In Stomp mode, holding FS1–FS5 for a second does something else: opens the tuner, presses FS4 or FS5, or switches a virtual footswitch (by default FS1 switches VFS1, up to FS5 and VFS5). A hold can also step to the next Stomp bank.</td>
     <td data-i18n="long-press.floc">FS1–FS5, in Stomp footswitch mode</td>
     <td data-i18n="long-press.where">Global Settings &gt; Footswitches, pages 2 and 3</td>
     </tr>
@@ -184,7 +184,7 @@
     <td><a href="#looper" data-i18n="looper.name">Looper</a></td>
     <td data-i18n="looper.desc">Lets a stopped loop of the 1 Switch Looper start when you lift its footswitch instead of when you press it (Looper Stop&gt;Ply: Release), so holding the footswitch clears the loop without playing it first, and makes a quick double press stop the loop whenever its second press comes before the overdub would start (Looper DblPress: Release).</td>
     <td data-i18n="looper.floc">The 1 Switch Looper's footswitch</td>
-    <td data-i18n="looper.where">Global Settings &gt; Footswitches, pages 5 and 6 (page 2 in a build without Foot Switch Long Press)</td>
+    <td data-i18n="looper.where">Global Settings &gt; Footswitches, page 6 (page 2 in a build without Foot Switch Long Press)</td>
     </tr>
     <tr>
     <td><a href="#metronome" data-i18n="metronome.name">Metronome</a></td>
@@ -223,6 +223,12 @@
     <td>-</td>
     </tr>
     <tr>
+    <td><a href="#stomp-banks" data-i18n="stomp-banks.name">Stomp Banks</a></td>
+    <td data-i18n="stomp-banks.desc">Up to five banks for FS1–FS5 in Stomp mode: in bank B their taps and holds switch the virtual footswitches FS6–FS10 and VFS6–VFS10, and so on up to bank E. Change bank with a hold or MIDI CC 71; each preset opens in the bank it was saved in.</td>
+    <td data-i18n="stomp-banks.floc">FS1–FS5, in Stomp footswitch mode</td>
+    <td data-i18n="stomp-banks.where">Global Settings &gt; Footswitches, page 5</td>
+    </tr>
+    <tr>
     <td><a href="#tap-command" data-i18n="tap-command.name">Tap Command</a></td>
     <td data-i18n="tap-command.desc">Tap tempo only in the presets that want it: a Tap command in the Command Center, saved with the preset, turns FS1–FS5 into a tap tempo switch; on FS1–FS3 its ring blinks the tempo.</td>
     <td data-i18n="tap-command.floc">Menu &gt; Command Center, on an FS slot</td>
@@ -242,7 +248,7 @@
     </tr>
     <tr>
     <td><a href="#footswitch-view" data-i18n="footswitch-view.name">Footswitch View</a></td>
-    <td data-i18n="footswitch-view.desc">A third screen on VIEW that shows your footswitches as the HX Stomp XL does: FS1–FS3 and the virtual FS6–FS8, each with its block's name and colour, lit when on.</td>
+    <td data-i18n="footswitch-view.desc">A third screen on VIEW that shows your footswitches as the HX Stomp XL does: FS1–FS3 and the virtual VFS1–VFS3, each with its block's name and colour, lit when on.</td>
     <td data-i18n="footswitch-view.floc">The VIEW button</td>
     <td data-i18n="footswitch-view.where">No settings</td>
     </tr>
@@ -259,8 +265,8 @@
     <td data-i18n="phones-block.where">The block's Level and Dry Thru knobs; Global Settings &gt; Ins/Outs &gt; Phones Monitor</td>
     </tr>
     <tr>
-    <td><a href="#virtual-footswitches" data-i18n="virtual-footswitches.name">Virtual Footswitches (FS6&#8209;10)</a></td>
-    <td data-i18n="virtual-footswitches.desc">FS6–FS10, footswitches without a switch: assign blocks to them in Bypass Assign (MIDI In), and switch them by holding FS1–FS5 or with MIDI CC 20–24. Each can instead run a footswitch function, such as Bank, Snapshot or Global EQ.</td>
+    <td><a href="#virtual-footswitches" data-i18n="virtual-footswitches.name">Virtual Footswitches (VFS1&#8209;5)</a></td>
+    <td data-i18n="virtual-footswitches.desc">VFS1–VFS5, footswitches without a switch: assign blocks to them in Bypass Assign (MIDI In), and switch them by holding FS1–FS5 or with MIDI CC 20–24. Each can instead run a footswitch function, such as Bank, Snapshot or Global EQ.</td>
     <td data-i18n="virtual-footswitches.floc">A block's Bypass Assign &gt; MIDI In, or Controller Assign</td>
     <td data-i18n="virtual-footswitches.where">Global Settings &gt; Footswitches, pages 4 and 5</td>
     </tr>
@@ -548,15 +554,16 @@
       <h2><img class="ico" src="../docs/assets/icons/long-press.svg" width="28" height="28" alt=""><span data-i18n="long-press.name">Foot Switch Long Press</span></h2>
       <!-- demo: long-press -->
       <div class="demos two">
-        <figure><img src="https://github.com/user-attachments/assets/6f839e48-dc1f-4ad2-a67e-d5c203f5107e" width="480" height="360" alt="Holding FS1 turns the block on FS6 off, and holding it again turns it back on" data-i18n-alt="long-press.alt1" loading="lazy"></figure>
+        <figure><img src="https://github.com/user-attachments/assets/6f839e48-dc1f-4ad2-a67e-d5c203f5107e" width="480" height="360" alt="Holding FS1 turns the block on VFS1 off, and holding it again turns it back on" data-i18n-alt="long-press.alt1" loading="lazy"></figure>
         <figure><img src="https://github.com/user-attachments/assets/dda82971-c7d5-4ac3-93a4-598f3714dead" width="480" height="360" alt="Holding FS2, its Hold set to Tuner, opens the tuner" data-i18n-alt="long-press.alt2" loading="lazy"></figure>
       </div>
       <p data-i18n="long-press.p1">In Stomp footswitch mode, each of FS1–FS5 can have a Hold action (Global Settings &gt; Footswitches, pages 2 and 3: FS1 Hold Function … FS5 Hold Function). Holding the switch for 1 s runs it; a tap still toggles the switch's own blocks, on release instead of on press, since the press can't tell yet whether it will become a hold. A switch with a looper on it (1 Switch Looper or Shuffling Looper) ignores its Hold action and works as stock, so the looper keeps its own press, undo and clear.</p>
   <ul>
   <li data-i18n="long-press.li1"><strong>Tuner</strong> opens the tuner, as holding TAP does.</li>
   <li data-i18n="long-press.li2"><strong>FS4, FS5</strong> press that footswitch, as an external switch would.</li>
-  <li data-i18n="long-press.li3"><strong>FS6 … FS10</strong> switch a virtual footswitch: see <a href="#virtual-footswitches">Virtual Footswitches (FS6-10)</a>.</li>
+  <li data-i18n="long-press.li3"><strong>VFS1 … VFS5</strong> switch a virtual footswitch: see <a href="#virtual-footswitches">Virtual Footswitches (VFS1-5)</a>. In Stomp bank B they switch VFS6 … VFS10, and so on.</li>
   <li data-i18n="long-press.li4">A switch with Hold <strong>Off</strong>, a momentary switch, and the Preset and Snapshot footswitch modes work as stock.</li>
+  <li data-i18n="long-press.li5"><strong>Bank&gt;</strong> steps to the next Stomp bank, and from the last one back to A: see <a href="#stomp-banks">Stomp Banks</a>.</li>
   </ul>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
@@ -572,8 +579,8 @@
         <tbody>
         <tr>
         <td><strong>FS1 Hold Function</strong> … <strong>FS5 Hold Function</strong></td>
-        <td>Off, Tuner, FS4, FS5, <strong>FS6 … FS10</strong></td>
-        <td data-i18n="long-press.what1">What holding that footswitch for 1 s does. FS4 and FS5 are external switches. By default FS1 holds FS6, and so on up to FS5 and FS10.</td>
+        <td>Off, Tuner, FS4, FS5, <strong>VFS1 … VFS5</strong>, Bank&gt;</td>
+        <td data-i18n="long-press.what1">What holding that footswitch for 1 s does. FS4 and FS5 are external switches. By default FS1 holds VFS1, and so on up to FS5 and VFS5. Bank&gt; steps to the next Stomp bank.</td>
         </tr>
         </tbody>
         </table></div>
@@ -690,7 +697,7 @@
   <p data-i18n="looper.p2">On a stock HX Stomp, a quick double press stops the loop only if the second press comes within about 0.2 s of the first press, and a press on a playing loop starts an overdub about 0.2 s after you lift it. A second press between the two does nothing, and the overdub starts about 0.2 s after you lift it, so a double press whose first press you hold a moment overdubs instead of stopping. With <strong>DblPress</strong> on <strong>Release</strong>, a second press stops the loop until the moment the overdub would start, and a press after that ends the overdub as stock.</p>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
-        <p class="where" data-i18n="looper.where">Global Settings &gt; Footswitches, pages 5 and 6 (page 2 in a build without Foot Switch Long Press)</p>
+        <p class="where" data-i18n="looper.where">Global Settings &gt; Footswitches, page 6 (page 2 in a build without Foot Switch Long Press)</p>
         <div class="tbl"><table>
         <thead>
         <tr>
@@ -929,6 +936,38 @@
       </div>
     </section>
 
+    <section class="card feat" id="stomp-banks">
+      <h2><img class="ico" src="../docs/assets/icons/long-press.svg" width="28" height="28" alt=""><span data-i18n="stomp-banks.name">Stomp Banks</span></h2>
+      <p data-i18n="stomp-banks.p1">Set <strong>Banks</strong> to 2–5 and Stomp mode gets banks B–E besides bank A, which is FS1–FS5 and <a href="#virtual-footswitches">VFS1–VFS5</a> as before. In bank B, a tap of FS1–FS5 presses the virtual footswitches FS6–FS10 instead, and a hold set to VFS1–VFS5 presses VFS6–VFS10; bank C has FS11–FS15 and VFS11–VFS15, and so on up to bank E. FS1–FS3's labels and rings show the live bank's blocks, and its letter (A–E) shows right of the preset number, in bank A too.</p>
+  <ul>
+  <li data-i18n="stomp-banks.li1"><strong>Assigning a block:</strong> in its Bypass Assign, turn MIDI In up past VFS5 and the plain CCs 25–48 to reach FS6–FS10, VFS6–VFS10 and the further banks' switches, as many banks as Banks is set to. Underneath they are MIDI CC 82–121, ten a bank: bank B's FS6–FS10 are CC 82–86 and its VFS6–VFS10 CC 87–91; bank C starts at CC 92, D at 102 and E at 112.</li>
+  <li data-i18n="stomp-banks.li2"><strong>Changing bank:</strong> hold a footswitch whose Hold is <strong>Bank&gt;</strong> (after the last bank comes A), or send MIDI CC 71 with a value of 6–10 (Stomp mode in bank A–E) or 11 (Stomp mode in the next bank). Changing footswitch mode or opening the tuner keeps the bank, and MIDI CC 49–53, which press FS1–FS5, follow it.</li>
+  <li data-i18n="stomp-banks.li3"><strong>Each preset</strong> opens in the bank it was saved in, or in bank A if Banks is now lower. A preset saved in bank A is saved as before. When HX Edit writes a whole preset to the HX Stomp, as importing one or restoring a backup does, the preset opens in bank A.</li>
+  <li data-i18n="stomp-banks.li4"><strong>Bank B and up</strong> only latch: keep momentary blocks and loopers on bank A's footswitches (a looper's Bypass Assign has no MIDI In). A momentary footswitch, or one with a looper on it, has no hold in any bank, as with <a href="#long-press">Foot Switch Long Press</a>.</li>
+  <li data-i18n="stomp-banks.li5"><strong>In bank B and up</strong>, a tap doesn't send FS1–FS5's Command Center commands. A footswitch set to TAP stays TAP in every bank. The HX Stomp XL has no Stomp banks.</li>
+  </ul>
+      <div class="settings">
+        <h3 data-i18n="settings">Settings</h3>
+        <p class="where" data-i18n="stomp-banks.where">Global Settings &gt; Footswitches, page 5</p>
+        <div class="tbl"><table>
+        <thead>
+        <tr>
+        <th data-i18n="th.setting">Setting</th>
+        <th data-i18n="th.values">Values</th>
+        <th data-i18n="th.what">What it does</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+        <td><strong>Banks</strong></td>
+        <td>1, 2, 3, 4, 5</td>
+        <td data-i18n="stomp-banks.what1">How many banks Stomp mode has. 1, the default, is bank A alone, as without this setting.</td>
+        </tr>
+        </tbody>
+        </table></div>
+      </div>
+    </section>
+
     <section class="card feat" id="tap-command">
       <h2><img class="ico" src="../docs/assets/icons/tap-command.svg" width="28" height="28" alt=""><span data-i18n="tap-command.name">Tap Command</span></h2>
       <!-- demo: tap-command -->
@@ -1025,10 +1064,10 @@
 
     <section class="card feat" id="footswitch-view">
       <h2><img class="ico" src="../docs/assets/icons/footswitch-view.svg" width="28" height="28" alt=""><span data-i18n="footswitch-view.name">Footswitch View</span></h2>
-      <p data-i18n="footswitch-view.p1">Press <strong>VIEW</strong> to go from the Play view to the Edit view, then to the Footswitches screen, then back to Play. The screen shows the preset's number and name over two rows of tiles laid out like an HX Stomp XL's switches: FS6, FS7 and FS8 on top, FS1, FS2 and FS3 below.</p>
+      <p data-i18n="footswitch-view.p1">Press <strong>VIEW</strong> to go from the Play view to the Edit view, then to the Footswitches screen, then back to Play. The screen shows the preset's number and name over two rows of tiles laid out like an HX Stomp XL's switches: VFS1, VFS2 and VFS3 on top, FS1, FS2 and FS3 below.</p>
   <ul>
   <li data-i18n="footswitch-view.li1"><strong>Each tile</strong> shows its block's name, lit in the block's category colour while the block is on and dimmed while it is off. FS1–FS3 show what the Play view's own labels show.</li>
-  <li data-i18n="footswitch-view.li2"><strong>FS6–FS8</strong> are the <a href="#virtual-footswitches">virtual footswitches</a>: each tile shows the block whose Bypass Assign has MIDI In set to FS6, FS7 or FS8 (MIDI CC 20–22).</li>
+  <li data-i18n="footswitch-view.li2"><strong>VFS1–VFS3</strong> are the <a href="#virtual-footswitches">virtual footswitches</a>: each tile shows the block whose Bypass Assign has MIDI In set to VFS1, VFS2 or VFS3 (MIDI CC 20–22). With <a href="#stomp-banks">Stomp banks</a>, the top row is the live bank's (VFS6–VFS8 in bank B), and the bank's letter shows beside the preset number.</li>
   <li data-i18n="footswitch-view.li3"><strong>The footswitches and knobs</strong> work as they do in the Play view while the screen is up.</li>
   </ul>
       <div class="settings">
@@ -1128,15 +1167,15 @@
     </section>
 
     <section class="card feat" id="virtual-footswitches">
-      <h2><img class="ico" src="../docs/assets/icons/long-press.svg" width="28" height="28" alt=""><span data-i18n="virtual-footswitches.name">Virtual Footswitches (FS6&#8209;10)</span></h2>
+      <h2><img class="ico" src="../docs/assets/icons/long-press.svg" width="28" height="28" alt=""><span data-i18n="virtual-footswitches.name">Virtual Footswitches (VFS1&#8209;5)</span></h2>
       <!-- demo: virtual-footswitches -->
       <div class="demos">
-        <figure><img src="https://github.com/user-attachments/assets/f0261c29-ef31-4527-8d96-21ef176b67aa" width="480" height="360" alt="A block's Bypass Assign: MIDI In set to the virtual footswitch FS6, then holding FS2 toggles it" data-i18n-alt="virtual-footswitches.alt1" loading="lazy"></figure>
+        <figure><img src="https://github.com/user-attachments/assets/f0261c29-ef31-4527-8d96-21ef176b67aa" width="480" height="360" alt="A block's Bypass Assign: MIDI In set to the virtual footswitch VFS1, then holding FS2 toggles it" data-i18n-alt="virtual-footswitches.alt1" loading="lazy"></figure>
       </div>
-      <p data-i18n="virtual-footswitches.p1">FS6–FS10 are five more footswitches with no switch of their own. Hold a real one to press one (<a href="#long-press">Foot Switch Long Press</a>), or send MIDI CC 20–24. Each has a function (Global Settings &gt; Footswitches, pages 4 and 5: FS6 Function … FS10 Function).</p>
+      <p data-i18n="virtual-footswitches.p1">VFS1–VFS5 are five more footswitches with no switch of their own. Hold a real one to press one (<a href="#long-press">Foot Switch Long Press</a>), or send MIDI CC 20–24. Each has a function (Global Settings &gt; Footswitches, pages 4 and 5: VFS1 Function … VFS5 Function).</p>
   <ul>
-  <li data-i18n="virtual-footswitches.li1"><strong>FS6 … FS10</strong> are virtual footswitches. Each toggles the blocks you assign to it: in a block's Bypass Assign, set MIDI In to FS6 … FS10 (the first five steps up from Off; the knob's label reads FootswIn while it's on one). The assignment is saved in the preset, and parameters assigned to the same footswitch through Controller Assign follow it too. They are MIDI CC 20–24 underneath, which is how HX Edit and other MIDI gear see them.</li>
-  <li data-i18n="virtual-footswitches.li2"><strong>FS6 Function … FS10 Function</strong> give a virtual footswitch the same choices FS3 … FS5 Function give a real one, with <strong>Tuner</strong> (opens the tuner) in place of TAP/Tunr, since a hold has no use for a tap. <strong>Stomp</strong>, the default, toggles its blocks as above. The others do what that function does on a press and release of a real footswitch: <strong>Bank Up/Dn</strong> opens the bank in Preset mode, <strong>PresetUp/Dn</strong> and <strong>SnpshtUp/Dn</strong> step the preset or snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> step the footswitch mode, <strong>AllBypas</strong> bypasses everything, and <strong>TogglEXP</strong> switches EXP 1/2 and toggles the virtual footswitch's blocks. <strong>GlobalEQ</strong>, which no real footswitch offers, opens Global EQ for room or stage correction; it does nothing while the tuner is open. While Global EQ is open, however you got there, a press of any footswitch goes back to Home, as one leaves the tuner, and toggles nothing. Holds act only in Stomp mode, so after a function that leaves it (FS Mode, Bank), come back with a real footswitch or the menu. A MIDI CC 20–24 from outside still toggles the blocks, whatever the function.</li>
+  <li data-i18n="virtual-footswitches.li1"><strong>VFS1 … VFS5</strong> are virtual footswitches. Each toggles the blocks you assign to it: in a block's Bypass Assign, set MIDI In to VFS1 … VFS5 (the first five steps up from Off; the knob's label reads FootswIn while it's on one). The assignment is saved in the preset, and parameters assigned to the same footswitch through Controller Assign follow it too. They are MIDI CC 20–24 underneath, which is how HX Edit and other MIDI gear see them.</li>
+  <li data-i18n="virtual-footswitches.li2"><strong>VFS1 Function … VFS5 Function</strong> give a virtual footswitch the same choices FS3 … FS5 Function give a real one, with <strong>Tuner</strong> (opens the tuner) in place of TAP/Tunr, since a hold has no use for a tap. <strong>Stomp</strong>, the default, toggles its blocks as above. The others do what that function does on a press and release of a real footswitch: <strong>Bank Up/Dn</strong> opens the bank in Preset mode, <strong>PresetUp/Dn</strong> and <strong>SnpshtUp/Dn</strong> step the preset or snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> step the footswitch mode, <strong>AllBypas</strong> bypasses everything, and <strong>TogglEXP</strong> switches EXP 1/2 and toggles the virtual footswitch's blocks. <strong>GlobalEQ</strong>, which no real footswitch offers, opens Global EQ for room or stage correction; it does nothing while the tuner is open. While Global EQ is open, however you got there, a press of any footswitch goes back to Home, as one leaves the tuner, and toggles nothing. Holds act only in Stomp mode, so after a function that leaves it (FS Mode, Bank), come back with a real footswitch or the menu. A MIDI CC 20–24 from outside still toggles the blocks, whatever the function.</li>
   </ul>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
@@ -1151,8 +1190,8 @@
         </thead>
         <tbody>
         <tr>
-        <td><strong>FS6 Function</strong> … <strong>FS10 Function</strong></td>
-        <td>Tuner, <strong>Stomp 6 … 10</strong>, Bank Up, Bank Dn, PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, &lt;FS Mode, AllBypas, TogglEXP, GlobalEQ</td>
+        <td><strong>VFS1 Function</strong> … <strong>VFS5 Function</strong></td>
+        <td>Tuner, <strong>Stomp V1 … V5</strong>, Bank Up, Bank Dn, PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, &lt;FS Mode, AllBypas, TogglEXP, GlobalEQ</td>
         <td data-i18n="virtual-footswitches.what1">What that virtual footswitch does, as FS3 … FS5 Function do for the real ones, with Tuner in place of TAP/Tunr, and GlobalEQ added.</td>
         </tr>
         </tbody>
@@ -1235,7 +1274,7 @@ var LANGS = {
     "tuner-settings.where": "Los ajustes del afinador, página 3 (página a la derecha tras Trails, Offsets y String 6)",
     "long-press.name": "Pulsación larga de footswitch",
     "long-press.alt2": "Mantener FS2, con su Hold en Tuner, abre el afinador",
-    "long-press.desc": "En modo Stomp, mantener FS1–FS5 un segundo hace otra cosa: abre el afinador, pulsa FS4 o FS5, o conmuta un footswitch virtual (por defecto, FS1 conmuta FS6, y así hasta FS5 y FS10).",
+    "long-press.desc": "En modo Stomp, mantener FS1–FS5 un segundo hace otra cosa: abre el afinador, pulsa FS4 o FS5, o conmuta un footswitch virtual (por defecto, FS1 conmuta VFS1, y así hasta FS5 y VFS5). Una pulsación larga también puede pasar al siguiente banco de Stomp.",
     "long-press.floc": "FS1–FS5, en el modo de footswitch Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, páginas 2 y 3",
     "fx-loop-gate.name": "Puerta de ruido del FX Loop",
@@ -1249,7 +1288,7 @@ var LANGS = {
     "looper.name": "Looper",
     "looper.desc": "Permite que un loop detenido del 1 Switch Looper arranque al soltar su footswitch en lugar de al pulsarlo (Looper Stop&gt;Ply: Release), así que mantenerlo pulsado borra el loop sin reproducirlo antes, y hace que una doble pulsación rápida detenga el loop siempre que la segunda pulsación llegue antes de que empiece el overdub (Looper DblPress: Release).",
     "looper.floc": "El footswitch del 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, páginas 5 y 6 (página 2 en un build sin Pulsación larga de footswitch)",
+    "looper.where": "Global Settings &gt; Footswitches, página 6 (página 2 en un build sin Pulsación larga de footswitch)",
     "metronome.name": "Metrónomo",
     "metronome.desc": "Una pista de clic al tempo, como bloque: ajusta su pulso, su nivel y un tiempo fuerte acentuado, y tócalo bajo tu señal o solo.",
     "metronome.floc": "Navegador de modelos: Volume/Pan &gt; Metronome",
@@ -1274,6 +1313,17 @@ var LANGS = {
     "real-block-names.name": "Nombres reales de los bloques",
     "real-block-names.desc": "Cambia el nombre de los bloques por el del equipo en que se basan: p. ej., Deez One Mod pasa a ser Boss DS-1 Mod.",
     "real-block-names.floc": "Navegador de modelos y vista Edit",
+    "stomp-banks.name": "Bancos de Stomp",
+    "stomp-banks.desc": "Hasta cinco bancos para FS1–FS5 en modo Stomp: en el banco B, sus toques y pulsaciones largas conmutan los footswitches virtuales FS6–FS10 y VFS6–VFS10, y así hasta el banco E. Cambia de banco con una pulsación larga o con MIDI CC 71; cada preset se abre en el banco en que se guardó.",
+    "stomp-banks.floc": "FS1–FS5, en el modo de footswitch Stomp",
+    "stomp-banks.where": "Global Settings &gt; Footswitches, página 5",
+    "stomp-banks.p1": "Pon <strong>Banks</strong> en 2–5 y el modo Stomp tendrá los bancos B–E además del banco A, que sigue siendo FS1–FS5 y <a href=\"#virtual-footswitches\">VFS1–VFS5</a>. En el banco B, un toque de FS1–FS5 pulsa en su lugar los footswitches virtuales FS6–FS10, y una pulsación larga ajustada a VFS1–VFS5 pulsa VFS6–VFS10; el banco C tiene FS11–FS15 y VFS11–VFS15, y así hasta el banco E. Las etiquetas y los anillos de FS1–FS3 muestran los bloques del banco activo, y su letra (A–E) aparece a la derecha del número del preset, también en el banco A.",
+    "stomp-banks.li1": "<strong>Asignar un bloque:</strong> en su Bypass Assign, sube MIDI In más allá de VFS5 y de los CC normales 25–48 para llegar a FS6–FS10, VFS6–VFS10 y los footswitches de los demás bancos, tantos bancos como indique Banks. Por debajo son MIDI CC 82–121, diez por banco: FS6–FS10 del banco B son los CC 82–86 y sus VFS6–VFS10 los CC 87–91; el banco C empieza en el CC 92, el D en el 102 y el E en el 112.",
+    "stomp-banks.li2": "<strong>Cambiar de banco:</strong> mantén un footswitch cuyo Hold sea <strong>Bank&gt;</strong> (después del último banco viene el A), o envía MIDI CC 71 con un valor de 6–10 (modo Stomp en el banco A–E) u 11 (modo Stomp en el siguiente banco). Cambiar el modo de footswitch o abrir el afinador conserva el banco, y MIDI CC 49–53, que pulsan FS1–FS5, lo siguen.",
+    "stomp-banks.li3": "<strong>Cada preset</strong> se abre en el banco en que se guardó, o en el banco A si Banks es ahora menor. Un preset guardado en el banco A se guarda como antes. Cuando HX Edit escribe un preset completo en el HX Stomp, como al importar uno o restaurar una copia de seguridad, el preset se abre en el banco A.",
+    "stomp-banks.li4": "<strong>Los bancos B y siguientes</strong> solo encienden y apagan (latch): deja los bloques momentáneos y los loopers en los footswitches del banco A (el Bypass Assign de un looper no tiene MIDI In). Un footswitch momentáneo, o uno con un looper, no tiene pulsación larga en ningún banco, igual que con <a href=\"#long-press\">Pulsación larga de footswitch</a>.",
+    "stomp-banks.li5": "<strong>En el banco B y siguientes</strong>, un toque no envía los comandos del Command Center de FS1–FS5. Un footswitch ajustado a TAP sigue siendo TAP en todos los bancos. El HX Stomp XL no tiene bancos de Stomp.",
+    "stomp-banks.what1": "Cuántos bancos tiene el modo Stomp. 1, el valor por defecto, es solo el banco A, como sin este ajuste.",
     "tap-command.name": "Comando Tap",
     "tap-command.alt1": "Tap en FS2: al pulsarlo se fija el tempo y su anillo parpadea con el pulso; el siguiente preset tiene ahí un efecto",
     "tap-command.alt2": "Reloj MIDI: el anillo Tap de FS1 se vuelve azul y sigue 75 BPM, luego 150, y vuelve a rojo cuando el reloj se detiene",
@@ -1288,8 +1338,8 @@ var LANGS = {
     "usb-monitoring.desc": "Adónde va la salida del path A: al ordenador por USB 3/4, para oír tu sonido a través de tu DAW y sus plugins (Send/USB, USB Only), o a Main L/R y además a las salidas Send y a USB 3/4 (Main+Snd).",
     "usb-monitoring.floc": "La salida del path A: Main L/R, las salidas Send y USB 3/4",
     "usb-monitoring.where": "Global Settings &gt; Ins/Outs, página 3",
-    "virtual-footswitches.name": "Footswitches virtuales (FS6&#8209;10)",
-    "virtual-footswitches.desc": "FS6–FS10, footswitches sin interruptor físico: asígnales bloques en Bypass Assign (MIDI In) y actívalos manteniendo FS1–FS5 o con MIDI CC 20–24. En su lugar, cada uno puede ejecutar una función de footswitch, como Bank, Snapshot o Global EQ.",
+    "virtual-footswitches.name": "Footswitches virtuales (VFS1&#8209;5)",
+    "virtual-footswitches.desc": "VFS1–VFS5, footswitches sin interruptor físico: asígnales bloques en Bypass Assign (MIDI In) y actívalos manteniendo FS1–FS5 o con MIDI CC 20–24. En su lugar, cada uno puede ejecutar una función de footswitch, como Bank, Snapshot o Global EQ.",
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In de un bloque, o Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, páginas 4 y 5",
     "overview.name": "Demos",
@@ -1345,13 +1395,14 @@ var LANGS = {
     "tuner-settings.what1": "Un footswitch asignado a TAP/Tunr normalmente marca el tempo, y al mantenerlo se abre el afinador. En <strong>Press</strong>, pulsarlo abre el afinador al instante y ya no marca el tempo. Sigue la asignación, así que funciona en cualquier footswitch que tenga TAP/Tunr.",
     "tuner-settings.what2": "On impide que cambien los demás ajustes del afinador (Output, Refrnc, Type, Trails, Offsets): se ignoran los giros de perilla y las pulsaciones de perilla que devuelven un elemento a su valor por defecto. Se puede seguir pasando de página, y las perillas de esta página siguen girando, así que Lock se puede desactivar donde se activó.",
     "tuner-settings.what3": "Cómo nombra el afinador las cinco notas que quedan entre dos letras. <strong>Flats</strong> las nombra como de fábrica, con la letra de arriba y un bemol (Db, Eb, Gb, Ab, Bb); <strong>Sharps</strong>, con la letra de abajo y un sostenido (C#, D#, F#, G#, A#).",
-    "long-press.alt1": "Mantener FS1 apaga el bloque de FS6, y mantenerlo otra vez lo vuelve a encender",
+    "long-press.alt1": "Mantener FS1 apaga el bloque de VFS1, y mantenerlo otra vez lo vuelve a encender",
     "long-press.p1": "En el modo de footswitch Stomp, cada uno de FS1–FS5 puede tener una acción Hold (Global Settings &gt; Footswitches, páginas 2 y 3: FS1 Hold Function … FS5 Hold Function). Mantener el footswitch 1 s la ejecuta; un toque sigue activando y desactivando los bloques del propio footswitch, al soltarlo en vez de al pulsarlo, porque al pulsar aún no se sabe si será una pulsación larga. Un footswitch con un looper (1 Switch Looper o Shuffling Looper) ignora su acción Hold y funciona como de serie, así el looper conserva su propia pulsación, deshacer y borrar.",
     "long-press.li1": "<strong>Tuner</strong> abre el afinador, como al mantener TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> pulsan ese footswitch, como lo haría un interruptor externo.",
-    "long-press.li3": "<strong>FS6 … FS10</strong> conmutan un footswitch virtual: consulta <a href=\"#virtual-footswitches\">Footswitches virtuales (FS6-10)</a>.",
+    "long-press.li3": "<strong>VFS1 … VFS5</strong> conmutan un footswitch virtual: consulta <a href=\"#virtual-footswitches\">Footswitches virtuales (VFS1-5)</a>. En el banco B de Stomp conmutan VFS6 … VFS10, y así sucesivamente.",
     "long-press.li4": "Un footswitch con Hold en <strong>Off</strong>, un footswitch momentáneo y los modos de footswitch Preset y Snapshot funcionan como en el original.",
-    "long-press.what1": "Qué hace mantener ese footswitch 1 s. FS4 y FS5 son interruptores externos. Por defecto, mantener FS1 activa FS6, y así hasta FS5 y FS10.",
+    "long-press.li5": "<strong>Bank&gt;</strong> pasa al siguiente banco de Stomp, y del último vuelve al A: consulta <a href=\"#stomp-banks\">Bancos de Stomp</a>.",
+    "long-press.what1": "Qué hace mantener ese footswitch 1 s. FS4 y FS5 son interruptores externos. Por defecto, mantener FS1 activa VFS1, y así hasta FS5 y VFS5. Bank&gt; pasa al siguiente banco de Stomp.",
     "fx-loop-gate.p1": "Una puerta de ruido integrada en los bloques FX Loop y Return, como la que tiene el bloque Input, para que un pedal ruidoso en el loop no necesite su propio bloque Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Actúa sobre lo que vuelve del loop, antes del nivel Return y del Mix del bloque; la señal seca y el Send no pasan por la puerta.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> cada bloque FX Loop y Return cuesta un 0.2% más (0.4% en estéreo), tenga la puerta activada o no. Puede que un preset que ya está en el límite con uno de estos bloques no cargue.",
     "fx-loop-gate.li2": "<strong>Los bloques estéreo</strong> aplican la puerta a cada lado por separado, sin vincularlos.",
@@ -1462,22 +1513,22 @@ var LANGS = {
     "usb-monitoring.li7": "<strong>Al guardar un preset</strong> con Send/USB o USB Only activado, se almacena Send para el path A. Un HX Stomp con firmware original rechaza ese valor al cargar el preset y mantiene el path A en Main L/R.",
     "usb-monitoring.li8": "El firmware original solo puede llegar a esa misma salida desde el path B: pon un bloque en el path B, mueve el merge al final (su salida pasa a ser Send L/R) y baja el Output Level del path A.",
     "usb-monitoring.what1": "Adónde va el bloque Output del path A. Send/USB lo envía al ordenador por USB 3/4 en lugar de a Main L/R, para monitorizarlo en un DAW; Main y los auriculares solo suenan con lo que vuelve por USB 1/2. Las salidas Send llevan el mismo sonido. USB Only lo envía solo al ordenador, con las salidas Send en silencio. Main+Snd lo mantiene en Main L/R y copia Main también a las salidas Send y a USB 3/4.",
-    "virtual-footswitches.alt1": "Bypass Assign de un bloque: MIDI In en el footswitch virtual FS6, y luego mantener FS2 lo activa y desactiva",
-    "virtual-footswitches.p1": "FS6–FS10 son cinco footswitches más sin interruptor propio. Mantén uno real para pulsar uno de ellos (<a href=\"#long-press\">Pulsación larga de footswitch</a>), o envía MIDI CC 20–24. Cada uno tiene una función (Global Settings &gt; Footswitches, páginas 4 y 5: FS6 Function … FS10 Function).",
-    "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> son footswitches virtuales. Cada uno activa y desactiva los bloques que le asignes: en el Bypass Assign de un bloque, pon MIDI In en FS6 … FS10 (los cinco primeros pasos por encima de Off; la etiqueta de la perilla dice FootswIn mientras está en uno de ellos). La asignación se guarda en el preset, y los parámetros asignados al mismo footswitch con Controller Assign también lo siguen. Por debajo son MIDI CC 20–24, que es como los ven HX Edit y otros equipos MIDI.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> dan a un footswitch virtual las mismas opciones que FS3 … FS5 Function dan a uno real, con <strong>Tuner</strong> (abre el afinador) en lugar de TAP/Tunr, ya que una pulsación larga no sirve para marcar el tempo. <strong>Stomp</strong>, el valor por defecto, activa y desactiva sus bloques como se indica arriba. Las demás hacen lo que esa función hace al pulsar y soltar un footswitch real: <strong>Bank Up/Dn</strong> abre el banco en modo Preset, <strong>PresetUp/Dn</strong> y <strong>SnpshtUp/Dn</strong> pasan al preset o snapshot siguiente o anterior, <strong>FS Mode&gt; / &lt;FS Mode</strong> cambian el modo de footswitch, <strong>AllBypas</strong> pone todo en bypass y <strong>TogglEXP</strong> alterna EXP 1/2 y activa o desactiva los bloques del footswitch virtual. <strong>GlobalEQ</strong>, que ningún footswitch real ofrece, abre el Global EQ para corregir la sala o el escenario; no hace nada mientras el afinador está abierto. Mientras el Global EQ está abierto, llegues como llegues, pulsar cualquier footswitch vuelve a la pantalla de inicio, igual que al salir del afinador, y no conmuta nada. Las pulsaciones largas solo actúan en modo Stomp, así que tras una función que sale de él (FS Mode, Bank), vuelve con un footswitch real o con el menú. Un MIDI CC 20–24 desde fuera sigue activando y desactivando los bloques, sea cual sea la función.",
+    "virtual-footswitches.alt1": "Bypass Assign de un bloque: MIDI In en el footswitch virtual VFS1, y luego mantener FS2 lo activa y desactiva",
+    "virtual-footswitches.p1": "VFS1–VFS5 son cinco footswitches más sin interruptor propio. Mantén uno real para pulsar uno de ellos (<a href=\"#long-press\">Pulsación larga de footswitch</a>), o envía MIDI CC 20–24. Cada uno tiene una función (Global Settings &gt; Footswitches, páginas 4 y 5: VFS1 Function … VFS5 Function).",
+    "virtual-footswitches.li1": "<strong>VFS1 … VFS5</strong> son footswitches virtuales. Cada uno activa y desactiva los bloques que le asignes: en el Bypass Assign de un bloque, pon MIDI In en VFS1 … VFS5 (los cinco primeros pasos por encima de Off; la etiqueta de la perilla dice FootswIn mientras está en uno de ellos). La asignación se guarda en el preset, y los parámetros asignados al mismo footswitch con Controller Assign también lo siguen. Por debajo son MIDI CC 20–24, que es como los ven HX Edit y otros equipos MIDI.",
+    "virtual-footswitches.li2": "<strong>VFS1 Function … VFS5 Function</strong> dan a un footswitch virtual las mismas opciones que FS3 … FS5 Function dan a uno real, con <strong>Tuner</strong> (abre el afinador) en lugar de TAP/Tunr, ya que una pulsación larga no sirve para marcar el tempo. <strong>Stomp</strong>, el valor por defecto, activa y desactiva sus bloques como se indica arriba. Las demás hacen lo que esa función hace al pulsar y soltar un footswitch real: <strong>Bank Up/Dn</strong> abre el banco en modo Preset, <strong>PresetUp/Dn</strong> y <strong>SnpshtUp/Dn</strong> pasan al preset o snapshot siguiente o anterior, <strong>FS Mode&gt; / &lt;FS Mode</strong> cambian el modo de footswitch, <strong>AllBypas</strong> pone todo en bypass y <strong>TogglEXP</strong> alterna EXP 1/2 y activa o desactiva los bloques del footswitch virtual. <strong>GlobalEQ</strong>, que ningún footswitch real ofrece, abre el Global EQ para corregir la sala o el escenario; no hace nada mientras el afinador está abierto. Mientras el Global EQ está abierto, llegues como llegues, pulsar cualquier footswitch vuelve a la pantalla de inicio, igual que al salir del afinador, y no conmuta nada. Las pulsaciones largas solo actúan en modo Stomp, así que tras una función que sale de él (FS Mode, Bank), vuelve con un footswitch real o con el menú. Un MIDI CC 20–24 desde fuera sigue activando y desactivando los bloques, sea cual sea la función.",
     "virtual-footswitches.what1": "Lo que hace ese footswitch virtual, como FS3 … FS5 Function para los reales, con Tuner en lugar de TAP/Tunr, y con GlobalEQ añadido.",
     "footer.1": "Crea e instala HXtra en la página de instalación",
     "footer.2": "HXtra en GitHub",
     "doc.title": "Recorrido por las funciones de HXtra",
     "lang": "Idioma",
     "footswitch-view.name": "Vista de footswitches",
-    "footswitch-view.desc": "Una tercera pantalla en VIEW que muestra tus footswitches como el HX Stomp XL: FS1–FS3 y los virtuales FS6–FS8, cada uno con el nombre y el color de su bloque, encendido cuando está activo.",
+    "footswitch-view.desc": "Una tercera pantalla en VIEW que muestra tus footswitches como el HX Stomp XL: FS1–FS3 y los virtuales VFS1–VFS3, cada uno con el nombre y el color de su bloque, encendido cuando está activo.",
     "footswitch-view.floc": "El botón VIEW",
     "footswitch-view.where": "Sin ajustes",
-    "footswitch-view.p1": "Pulsa <strong>VIEW</strong> para pasar de la vista Play a la vista Edit, luego a la pantalla de footswitches y de vuelta a Play. La pantalla muestra el número y el nombre del preset sobre dos filas de casillas dispuestas como los footswitches de un HX Stomp XL: FS6, FS7 y FS8 arriba, FS1, FS2 y FS3 abajo.",
+    "footswitch-view.p1": "Pulsa <strong>VIEW</strong> para pasar de la vista Play a la vista Edit, luego a la pantalla de footswitches y de vuelta a Play. La pantalla muestra el número y el nombre del preset sobre dos filas de casillas dispuestas como los footswitches de un HX Stomp XL: VFS1, VFS2 y VFS3 arriba, FS1, FS2 y FS3 abajo.",
     "footswitch-view.li1": "<strong>Cada casilla</strong> muestra el nombre de su bloque, iluminada en el color de la categoría del bloque mientras está activo y atenuada mientras está apagado. FS1–FS3 muestran lo mismo que las etiquetas de la vista Play.",
-    "footswitch-view.li2": "<strong>FS6–FS8</strong> son los <a href=\"#virtual-footswitches\">footswitches virtuales</a>: cada casilla muestra el bloque cuyo Bypass Assign tiene MIDI In en FS6, FS7 o FS8 (MIDI CC 20–22).",
+    "footswitch-view.li2": "<strong>VFS1–VFS3</strong> son los <a href=\"#virtual-footswitches\">footswitches virtuales</a>: cada casilla muestra el bloque cuyo Bypass Assign tiene MIDI In en VFS1, VFS2 o VFS3 (MIDI CC 20–22). Con los <a href=\"#stomp-banks\">bancos de Stomp</a>, la fila de arriba es la del banco activo (VFS6–VFS8 en el banco B), y la letra del banco aparece junto al número del preset.",
     "footswitch-view.li3": "<strong>Los footswitches y los mandos</strong> funcionan como en la vista Play mientras la pantalla está visible.",
     "midi-block.name": "Bloque MIDI",
     "midi-block.desc": "Un bloque que envía un CC o PC de MIDI por MIDI Out y USB cuando se activa o se apaga, o cuando se carga un preset que lo tiene.",
@@ -1553,7 +1604,7 @@ var LANGS = {
     "tuner-settings.where": "Ajustes do afinador, página 3 (avance uma página depois de Trails, Offsets e String 6)",
     "long-press.name": "Pressão longa nos footswitches",
     "long-press.alt2": "Segurar FS2, com o Hold em Tuner, abre o afinador",
-    "long-press.desc": "No modo Stomp, segurar FS1–FS5 por um segundo faz outra coisa: abre o afinador, pressiona FS4 ou FS5, ou aciona um footswitch virtual (por padrão, FS1 aciona FS6, e assim por diante até FS5 e FS10).",
+    "long-press.desc": "No modo Stomp, segurar FS1–FS5 por um segundo faz outra coisa: abre o afinador, pressiona FS4 ou FS5, ou aciona um footswitch virtual (por padrão, FS1 aciona VFS1, e assim por diante até FS5 e VFS5). Segurar também pode passar para o próximo banco do Stomp.",
     "long-press.floc": "FS1–FS5, no modo de footswitch Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, páginas 2 e 3",
     "fx-loop-gate.name": "Noise gate no FX Loop",
@@ -1567,7 +1618,7 @@ var LANGS = {
     "looper.name": "Looper",
     "looper.desc": "Permite que um loop parado do 1 Switch Looper comece quando você solta o footswitch, e não quando o pressiona (Looper Stop&gt;Ply: Release), então segurar o footswitch apaga o loop sem tocá-lo antes, e faz uma pressão dupla rápida parar o loop sempre que a segunda pressão vem antes de o overdub começar (Looper DblPress: Release).",
     "looper.floc": "O footswitch do 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, páginas 5 e 6 (página 2 numa build sem Pressão longa nos footswitches)",
+    "looper.where": "Global Settings &gt; Footswitches, página 6 (página 2 numa build sem Pressão longa nos footswitches)",
     "metronome.name": "Metrônomo",
     "metronome.desc": "Um click no andamento, em forma de bloco: ajuste a batida, o nível e um tempo forte acentuado, e ouça-o junto com o seu sinal ou sozinho.",
     "metronome.floc": "Navegador de modelos: Volume/Pan &gt; Metronome",
@@ -1592,6 +1643,17 @@ var LANGS = {
     "real-block-names.name": "Nomes reais dos blocos",
     "real-block-names.desc": "Renomeia os blocos com o nome do equipamento em que se basearam: p. ex., Deez One Mod vira Boss DS-1 Mod.",
     "real-block-names.floc": "Navegador de modelos e tela Edit",
+    "stomp-banks.name": "Bancos do Stomp",
+    "stomp-banks.desc": "Até cinco bancos para FS1–FS5 no modo Stomp: no banco B, os toques e holds deles acionam os footswitches virtuais FS6–FS10 e VFS6–VFS10, e assim por diante até o banco E. Troque de banco com um hold ou com MIDI CC 71; cada preset abre no banco em que foi salvo.",
+    "stomp-banks.floc": "FS1–FS5, no modo de footswitch Stomp",
+    "stomp-banks.where": "Global Settings &gt; Footswitches, página 5",
+    "stomp-banks.p1": "Ajuste <strong>Banks</strong> para 2–5 e o modo Stomp ganha os bancos B–E além do banco A, que continua sendo FS1–FS5 e <a href=\"#virtual-footswitches\">VFS1–VFS5</a>. No banco B, um toque em FS1–FS5 pressiona no lugar deles os footswitches virtuais FS6–FS10, e um hold ajustado para VFS1–VFS5 pressiona VFS6–VFS10; o banco C tem FS11–FS15 e VFS11–VFS15, e assim por diante até o banco E. Os rótulos e anéis de FS1–FS3 mostram os blocos do banco ativo, e a letra dele (A–E) aparece à direita do número do preset, inclusive no banco A.",
+    "stomp-banks.li1": "<strong>Atribuindo um bloco:</strong> no Bypass Assign dele, gire MIDI In para cima, além de VFS5 e dos CCs comuns 25–48, para chegar a FS6–FS10, VFS6–VFS10 e aos footswitches dos outros bancos, tantos bancos quanto Banks indicar. Por baixo, eles são MIDI CC 82–121, dez por banco: FS6–FS10 do banco B são os CC 82–86 e seus VFS6–VFS10 os CC 87–91; o banco C começa no CC 92, o D no 102 e o E no 112.",
+    "stomp-banks.li2": "<strong>Trocando de banco:</strong> segure um footswitch cujo Hold seja <strong>Bank&gt;</strong> (depois do último banco vem o A), ou envie MIDI CC 71 com valor 6–10 (modo Stomp no banco A–E) ou 11 (modo Stomp no próximo banco). Trocar o modo de footswitch ou abrir o afinador mantém o banco, e MIDI CC 49–53, que pressionam FS1–FS5, o seguem.",
+    "stomp-banks.li3": "<strong>Cada preset</strong> abre no banco em que foi salvo, ou no banco A se Banks agora for menor. Um preset salvo no banco A é salvo como antes. Quando o HX Edit grava um preset inteiro no HX Stomp, como ao importar um ou restaurar um backup, o preset abre no banco A.",
+    "stomp-banks.li4": "<strong>Os bancos B em diante</strong> só ligam e desligam (latch): deixe blocos momentâneos e loopers nos footswitches do banco A (o Bypass Assign de um looper não tem MIDI In). Um footswitch momentâneo, ou um com looper, não tem hold em nenhum banco, como na <a href=\"#long-press\">Pressão longa nos footswitches</a>.",
+    "stomp-banks.li5": "<strong>No banco B em diante</strong>, um toque não envia os comandos do Command Center de FS1–FS5. Um footswitch ajustado para TAP continua TAP em todos os bancos. O HX Stomp XL não tem bancos do Stomp.",
+    "stomp-banks.what1": "Quantos bancos o modo Stomp tem. 1, o padrão, é só o banco A, como sem este ajuste.",
     "tap-command.name": "Comando Tap",
     "tap-command.alt1": "Tap no FS2: tocá-lo define o andamento e o anel pisca com a batida; o preset seguinte tem um efeito ali",
     "tap-command.alt2": "Clock MIDI: o anel Tap do FS1 fica azul e segue 75 BPM, depois 150, e volta ao vermelho quando o clock para",
@@ -1606,8 +1668,8 @@ var LANGS = {
     "usb-monitoring.desc": "Para onde vai a saída do path A: para o computador pelo USB 3/4, para você ouvir seu timbre pela DAW e pelos plugins dela (Send/USB, USB Only), ou para Main L/R e também para as saídas Send e o USB 3/4 (Main+Snd).",
     "usb-monitoring.floc": "A saída do path A: Main L/R, as saídas Send e o USB 3/4",
     "usb-monitoring.where": "Global Settings &gt; Ins/Outs, página 3",
-    "virtual-footswitches.name": "Footswitches virtuais (FS6&#8209;10)",
-    "virtual-footswitches.desc": "FS6–FS10, footswitches sem chave física: atribua blocos a eles em Bypass Assign (MIDI In) e acione-os segurando FS1–FS5 ou com MIDI CC 20–24. Cada um pode, em vez disso, executar uma função de footswitch, como Bank, Snapshot ou Global EQ.",
+    "virtual-footswitches.name": "Footswitches virtuais (VFS1&#8209;5)",
+    "virtual-footswitches.desc": "VFS1–VFS5, footswitches sem chave física: atribua blocos a eles em Bypass Assign (MIDI In) e acione-os segurando FS1–FS5 ou com MIDI CC 20–24. Cada um pode, em vez disso, executar uma função de footswitch, como Bank, Snapshot ou Global EQ.",
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In de um bloco, ou Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, páginas 4 e 5",
     "overview.name": "Demonstrações",
@@ -1663,13 +1725,14 @@ var LANGS = {
     "tuner-settings.what1": "Um footswitch com TAP/Tunr normalmente marca o andamento, e segurá-lo abre o afinador. Em <strong>Press</strong>, pressioná-lo abre o afinador na hora e o andamento deixa de ser marcado. Segue a atribuição, então funciona em qualquer footswitch que tenha TAP/Tunr.",
     "tuner-settings.what2": "On impede que os outros ajustes do afinador (Output, Refrnc, Type, Trails, Offsets) mudem: giros de knob e os toques no knob que voltam um item ao padrão são ignorados. A troca de página continua funcionando, e os knobs desta página continuam girando, então dá para desligar o Lock onde ele foi ligado.",
     "tuner-settings.what3": "Como o afinador nomeia as cinco notas que ficam entre duas letras. <strong>Flats</strong> nomeia como o afinador original, com a letra de cima e um bemol (Db, Eb, Gb, Ab, Bb); <strong>Sharps</strong>, com a letra de baixo e um sustenido (C#, D#, F#, G#, A#).",
-    "long-press.alt1": "Segurar FS1 desliga o bloco do FS6, e segurar de novo o liga outra vez",
+    "long-press.alt1": "Segurar FS1 desliga o bloco do VFS1, e segurar de novo o liga outra vez",
     "long-press.p1": "No modo de footswitch Stomp, cada um de FS1–FS5 pode ter uma ação de Hold (Global Settings &gt; Footswitches, páginas 2 e 3: FS1 Hold Function … FS5 Hold Function). Segurar o footswitch por 1 s a executa; um toque ainda liga e desliga os blocos do próprio footswitch, mas ao soltar em vez de ao pressionar, já que no momento da pressão ainda não dá para saber se ele vai ser segurado. Um footswitch com um looper (1 Switch Looper ou Shuffling Looper) ignora sua ação de Hold e funciona como de fábrica, assim o looper mantém seu próprio toque, desfazer e apagar.",
     "long-press.li1": "<strong>Tuner</strong> abre o afinador, como segurar o TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> pressionam esse footswitch, como faria um footswitch externo.",
-    "long-press.li3": "<strong>FS6 … FS10</strong> acionam um footswitch virtual: veja <a href=\"#virtual-footswitches\">Footswitches virtuais (FS6-10)</a>.",
+    "long-press.li3": "<strong>VFS1 … VFS5</strong> acionam um footswitch virtual: veja <a href=\"#virtual-footswitches\">Footswitches virtuais (VFS1-5)</a>. No banco B do Stomp eles acionam VFS6 … VFS10, e assim por diante.",
     "long-press.li4": "Um footswitch com Hold em <strong>Off</strong>, um footswitch momentâneo e os modos de footswitch Preset e Snapshot funcionam como no original.",
-    "long-press.what1": "O que segurar esse footswitch por 1 s faz. FS4 e FS5 são footswitches externos. Por padrão, segurar FS1 aciona FS6, e assim por diante até FS5 e FS10.",
+    "long-press.li5": "<strong>Bank&gt;</strong> passa para o próximo banco do Stomp, e do último volta para o A: veja <a href=\"#stomp-banks\">Bancos do Stomp</a>.",
+    "long-press.what1": "O que segurar esse footswitch por 1 s faz. FS4 e FS5 são footswitches externos. Por padrão, segurar FS1 aciona VFS1, e assim por diante até FS5 e VFS5. Bank&gt; passa para o próximo banco do Stomp.",
     "fx-loop-gate.p1": "Um noise gate embutido nos blocos FX Loop e Return, como o do bloco Input, para que um pedal ruidoso no loop não precise de um bloco Noise Gate só para ele (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Ele age sobre o que volta do loop, antes do Return level e do Mix do bloco; o sinal seco e o Send não passam pelo gate.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> cada bloco FX Loop e Return custa 0,2% a mais (0,4% em estéreo), com o gate ligado ou desligado. Um preset já no limite com um desses blocos pode não carregar.",
     "fx-loop-gate.li2": "<strong>Blocos estéreo</strong> aplicam o gate em cada lado separadamente, sem vínculo entre eles.",
@@ -1780,22 +1843,22 @@ var LANGS = {
     "usb-monitoring.li7": "<strong>Salvar um preset</strong> com Send/USB ou USB Only ligado guarda Send para o path A. Um HX Stomp original recusa esse valor ao carregar o preset e mantém o path A em Main L/R.",
     "usb-monitoring.li8": "O firmware original só consegue chegar à mesma saída pelo path B: ponha um bloco no path B, mova o merge para o final (a saída dele passa a ser Send L/R) e abaixe o Output Level do path A.",
     "usb-monitoring.what1": "Para onde vai o bloco Output do path A. Send/USB o manda ao computador pelo USB 3/4 em vez de Main L/R, para uma DAW monitorá-lo; Main e os fones tocam só o que volta pelo USB 1/2. As saídas Send levam o mesmo som. USB Only o manda só ao computador, com as saídas Send em silêncio. Main+Snd o mantém em Main L/R e copia Main também para as saídas Send e o USB 3/4.",
-    "virtual-footswitches.alt1": "Bypass Assign de um bloco: MIDI In no footswitch virtual FS6, depois segurar FS2 o liga e desliga",
-    "virtual-footswitches.p1": "FS6–FS10 são mais cinco footswitches, sem chave própria. Segure um real para pressionar um deles (<a href=\"#long-press\">Pressão longa nos footswitches</a>), ou envie MIDI CC 20–24. Cada um tem uma função (Global Settings &gt; Footswitches, páginas 4 e 5: FS6 Function … FS10 Function).",
-    "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> são footswitches virtuais. Cada um liga e desliga os blocos atribuídos a ele: no Bypass Assign de um bloco, ajuste MIDI In para FS6 … FS10 (os cinco primeiros passos acima de Off; o rótulo do knob mostra FootswIn enquanto está num deles). A atribuição fica salva no preset, e os parâmetros atribuídos ao mesmo footswitch pelo Controller Assign também o seguem. Por baixo, eles são MIDI CC 20–24, e é assim que o HX Edit e outros equipamentos MIDI os veem.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> dão a um footswitch virtual as mesmas opções que FS3 … FS5 Function dão a um real, com <strong>Tuner</strong> (abre o afinador) no lugar de TAP/Tunr, já que marcar o andamento não faz sentido num footswitch acionado por hold. <strong>Stomp</strong>, o padrão, liga e desliga os blocos como acima. Os outros fazem o que essa função faz ao pressionar e soltar um footswitch real: <strong>Bank Up/Dn</strong> abre o banco no modo Preset, <strong>PresetUp/Dn</strong> e <strong>SnpshtUp/Dn</strong> avançam ou voltam o preset ou o snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> trocam o modo de footswitch, <strong>AllBypas</strong> coloca tudo em bypass e <strong>TogglEXP</strong> alterna EXP 1/2 e liga e desliga os blocos do footswitch virtual. <strong>GlobalEQ</strong>, que nenhum footswitch real oferece, abre o Global EQ para corrigir a sala ou o palco; ele não faz nada enquanto o afinador está aberto. Com o Global EQ aberto, não importa como você chegou lá, pressionar qualquer footswitch volta para a tela inicial, como ao sair do afinador, e não liga nem desliga nada. Os holds só funcionam no modo Stomp, então depois de uma função que sai dele (FS Mode, Bank), volte com um footswitch real ou pelo menu. Um MIDI CC 20–24 vindo de fora continua ligando e desligando os blocos, seja qual for a função.",
+    "virtual-footswitches.alt1": "Bypass Assign de um bloco: MIDI In no footswitch virtual VFS1, depois segurar FS2 o liga e desliga",
+    "virtual-footswitches.p1": "VFS1–VFS5 são mais cinco footswitches, sem chave própria. Segure um real para pressionar um deles (<a href=\"#long-press\">Pressão longa nos footswitches</a>), ou envie MIDI CC 20–24. Cada um tem uma função (Global Settings &gt; Footswitches, páginas 4 e 5: VFS1 Function … VFS5 Function).",
+    "virtual-footswitches.li1": "<strong>VFS1 … VFS5</strong> são footswitches virtuais. Cada um liga e desliga os blocos atribuídos a ele: no Bypass Assign de um bloco, ajuste MIDI In para VFS1 … VFS5 (os cinco primeiros passos acima de Off; o rótulo do knob mostra FootswIn enquanto está num deles). A atribuição fica salva no preset, e os parâmetros atribuídos ao mesmo footswitch pelo Controller Assign também o seguem. Por baixo, eles são MIDI CC 20–24, e é assim que o HX Edit e outros equipamentos MIDI os veem.",
+    "virtual-footswitches.li2": "<strong>VFS1 Function … VFS5 Function</strong> dão a um footswitch virtual as mesmas opções que FS3 … FS5 Function dão a um real, com <strong>Tuner</strong> (abre o afinador) no lugar de TAP/Tunr, já que marcar o andamento não faz sentido num footswitch acionado por hold. <strong>Stomp</strong>, o padrão, liga e desliga os blocos como acima. Os outros fazem o que essa função faz ao pressionar e soltar um footswitch real: <strong>Bank Up/Dn</strong> abre o banco no modo Preset, <strong>PresetUp/Dn</strong> e <strong>SnpshtUp/Dn</strong> avançam ou voltam o preset ou o snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> trocam o modo de footswitch, <strong>AllBypas</strong> coloca tudo em bypass e <strong>TogglEXP</strong> alterna EXP 1/2 e liga e desliga os blocos do footswitch virtual. <strong>GlobalEQ</strong>, que nenhum footswitch real oferece, abre o Global EQ para corrigir a sala ou o palco; ele não faz nada enquanto o afinador está aberto. Com o Global EQ aberto, não importa como você chegou lá, pressionar qualquer footswitch volta para a tela inicial, como ao sair do afinador, e não liga nem desliga nada. Os holds só funcionam no modo Stomp, então depois de uma função que sai dele (FS Mode, Bank), volte com um footswitch real ou pelo menu. Um MIDI CC 20–24 vindo de fora continua ligando e desligando os blocos, seja qual for a função.",
     "virtual-footswitches.what1": "O que esse footswitch virtual faz, como FS3 … FS5 Function fazem nos reais, com Tuner no lugar de TAP/Tunr e GlobalEQ a mais.",
     "footer.1": "Gere e instale o HXtra na página de instalação",
     "footer.2": "HXtra no GitHub",
     "doc.title": "Tour pelos recursos do HXtra",
     "lang": "Idioma",
     "footswitch-view.name": "Tela dos footswitches",
-    "footswitch-view.desc": "Uma terceira tela no VIEW que mostra seus footswitches como o HX Stomp XL: FS1–FS3 e os virtuais FS6–FS8, cada um com o nome e a cor do seu bloco, aceso quando ligado.",
+    "footswitch-view.desc": "Uma terceira tela no VIEW que mostra seus footswitches como o HX Stomp XL: FS1–FS3 e os virtuais VFS1–VFS3, cada um com o nome e a cor do seu bloco, aceso quando ligado.",
     "footswitch-view.floc": "O botão VIEW",
     "footswitch-view.where": "Sem ajustes",
-    "footswitch-view.p1": "Aperte <strong>VIEW</strong> para ir da visão Play para a visão Edit, depois para a tela dos footswitches e de volta para Play. A tela mostra o número e o nome do preset sobre duas fileiras de quadros dispostas como os footswitches de um HX Stomp XL: FS6, FS7 e FS8 em cima, FS1, FS2 e FS3 embaixo.",
+    "footswitch-view.p1": "Aperte <strong>VIEW</strong> para ir da visão Play para a visão Edit, depois para a tela dos footswitches e de volta para Play. A tela mostra o número e o nome do preset sobre duas fileiras de quadros dispostas como os footswitches de um HX Stomp XL: VFS1, VFS2 e VFS3 em cima, FS1, FS2 e FS3 embaixo.",
     "footswitch-view.li1": "<strong>Cada quadro</strong> mostra o nome do seu bloco, aceso na cor da categoria do bloco enquanto ele está ligado e escurecido enquanto está desligado. FS1–FS3 mostram o mesmo que as etiquetas da visão Play.",
-    "footswitch-view.li2": "<strong>FS6–FS8</strong> são os <a href=\"#virtual-footswitches\">footswitches virtuais</a>: cada quadro mostra o bloco cujo Bypass Assign tem MIDI In em FS6, FS7 ou FS8 (MIDI CC 20–22).",
+    "footswitch-view.li2": "<strong>VFS1–VFS3</strong> são os <a href=\"#virtual-footswitches\">footswitches virtuais</a>: cada quadro mostra o bloco cujo Bypass Assign tem MIDI In em VFS1, VFS2 ou VFS3 (MIDI CC 20–22). Com os <a href=\"#stomp-banks\">bancos do Stomp</a>, a fileira de cima é a do banco ativo (VFS6–VFS8 no banco B), e a letra do banco aparece ao lado do número do preset.",
     "footswitch-view.li3": "<strong>Os footswitches e os knobs</strong> funcionam como na visão Play enquanto a tela está aberta.",
     "midi-block.name": "Bloco MIDI",
     "midi-block.desc": "Um bloco que envia um CC ou PC de MIDI pelo MIDI Out e pelo USB quando liga ou desliga, ou quando um preset com ele é carregado.",
@@ -1871,7 +1934,7 @@ var LANGS = {
     "tuner-settings.where": "Réglages de l'accordeur, page 3 (page suivante après Trails, Offsets et String 6)",
     "long-press.name": "Appui long sur les footswitchs",
     "long-press.alt2": "Maintenir FS2, son Hold sur Tuner, ouvre l'accordeur",
-    "long-press.desc": "En mode Stomp, maintenir FS1–FS5 une seconde fait autre chose : ouvrir l'accordeur, appuyer sur FS4 ou FS5, ou actionner un footswitch virtuel (par défaut, FS1 actionne FS6, et ainsi de suite jusqu'à FS5 et FS10).",
+    "long-press.desc": "En mode Stomp, maintenir FS1–FS5 une seconde fait autre chose : ouvrir l'accordeur, appuyer sur FS4 ou FS5, ou actionner un footswitch virtuel (par défaut, FS1 actionne VFS1, et ainsi de suite jusqu'à FS5 et VFS5). Un maintien peut aussi passer à la banque Stomp suivante.",
     "long-press.floc": "FS1–FS5, en mode de footswitch Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, pages 2 et 3",
     "fx-loop-gate.name": "Noise gate de la boucle d'effets",
@@ -1885,7 +1948,7 @@ var LANGS = {
     "looper.name": "Looper",
     "looper.desc": "Permet de lancer une boucle arrêtée du 1 Switch Looper au relâchement de son footswitch plutôt qu'à l'appui (Looper Stop&gt;Ply : Release), pour qu'un maintien efface la boucle sans la jouer d'abord, et fait qu'un double appui rapide arrête la boucle chaque fois que le second appui arrive avant le début de l'overdub (Looper DblPress : Release).",
     "looper.floc": "Le footswitch du 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, pages 5 et 6 (page 2 dans un build sans Appui long sur les footswitchs)",
+    "looper.where": "Global Settings &gt; Footswitches, page 6 (page 2 dans un build sans Appui long sur les footswitchs)",
     "metronome.name": "Métronome",
     "metronome.desc": "Un clic calé sur le tempo, sous forme de bloc : réglez sa pulsation, son niveau et un premier temps accentué, et jouez-le sous votre signal ou seul.",
     "metronome.floc": "Navigateur de modèles : Volume/Pan &gt; Metronome",
@@ -1910,6 +1973,17 @@ var LANGS = {
     "real-block-names.name": "Vrais noms des blocs",
     "real-block-names.desc": "Renomme les blocs d'après le matériel dont ils s'inspirent : p. ex. Deez One Mod devient Boss DS-1 Mod.",
     "real-block-names.floc": "Navigateur de modèles et vue Edit",
+    "stomp-banks.name": "Banques Stomp",
+    "stomp-banks.desc": "Jusqu'à cinq banques pour FS1–FS5 en mode Stomp : dans la banque B, leurs appuis brefs et leurs maintiens actionnent les footswitchs virtuels FS6–FS10 et VFS6–VFS10, et ainsi de suite jusqu'à la banque E. Changez de banque par un maintien ou avec le MIDI CC 71 ; chaque preset s'ouvre dans la banque où il a été enregistré.",
+    "stomp-banks.floc": "FS1–FS5, en mode de footswitch Stomp",
+    "stomp-banks.where": "Global Settings &gt; Footswitches, page 5",
+    "stomp-banks.p1": "Réglez <strong>Banks</strong> sur 2–5 et le mode Stomp gagne les banques B–E en plus de la banque A, qui reste FS1–FS5 et <a href=\"#virtual-footswitches\">VFS1–VFS5</a>. Dans la banque B, un appui bref sur FS1–FS5 actionne à la place les footswitchs virtuels FS6–FS10, et un maintien réglé sur VFS1–VFS5 actionne VFS6–VFS10 ; la banque C a FS11–FS15 et VFS11–VFS15, et ainsi de suite jusqu'à la banque E. Les étiquettes et les anneaux de FS1–FS3 montrent les blocs de la banque active, et sa lettre (A–E) s'affiche à droite du numéro du preset, y compris dans la banque A.",
+    "stomp-banks.li1": "<strong>Assigner un bloc :</strong> dans son Bypass Assign, tournez MIDI In au-delà de VFS5 et des CC ordinaires 25–48 pour atteindre FS6–FS10, VFS6–VFS10 et les footswitchs des banques suivantes, autant de banques que Banks en indique. Ce sont en réalité les MIDI CC 82–121, dix par banque : FS6–FS10 de la banque B sont les CC 82–86 et ses VFS6–VFS10 les CC 87–91 ; la banque C commence au CC 92, la D au 102 et la E au 112.",
+    "stomp-banks.li2": "<strong>Changer de banque :</strong> maintenez un footswitch dont le Hold est <strong>Bank&gt;</strong> (après la dernière banque revient A), ou envoyez le MIDI CC 71 avec une valeur de 6–10 (mode Stomp dans la banque A–E) ou 11 (mode Stomp dans la banque suivante). Changer de mode de footswitch ou ouvrir l'accordeur garde la banque, et les MIDI CC 49–53, qui actionnent FS1–FS5, la suivent.",
+    "stomp-banks.li3": "<strong>Chaque preset</strong> s'ouvre dans la banque où il a été enregistré, ou dans la banque A si Banks est désormais plus petit. Un preset enregistré dans la banque A est enregistré comme avant. Quand HX Edit écrit un preset entier dans le HX Stomp, comme lors d'une importation ou de la restauration d'une sauvegarde, le preset s'ouvre dans la banque A.",
+    "stomp-banks.li4": "<strong>Les banques B et suivantes</strong> ne font qu'activer et désactiver (latch) : gardez les blocs momentanés et les loopers sur les footswitchs de la banque A (le Bypass Assign d'un looper n'a pas de MIDI In). Un footswitch momentané, ou qui porte un looper, n'a de maintien dans aucune banque, comme avec l'<a href=\"#long-press\">Appui long sur les footswitchs</a>.",
+    "stomp-banks.li5": "<strong>Dans la banque B et les suivantes</strong>, un appui bref n'envoie pas les commandes Command Center de FS1–FS5. Un footswitch réglé sur TAP reste TAP dans toutes les banques. Le HX Stomp XL n'a pas de banques Stomp.",
+    "stomp-banks.what1": "Le nombre de banques du mode Stomp. 1, la valeur par défaut, est la banque A seule, comme sans ce réglage.",
     "tap-command.name": "Commande Tap",
     "tap-command.alt1": "Tap sur FS2 : le taper règle le tempo et son anneau clignote au rythme ; le preset suivant a un effet à cet endroit",
     "tap-command.alt2": "Horloge MIDI : l'anneau Tap de FS1 passe au bleu et suit 75 BPM, puis 150, et redevient rouge quand l'horloge s'arrête",
@@ -1924,8 +1998,8 @@ var LANGS = {
     "usb-monitoring.desc": "La destination de la sortie du path A : l'ordinateur sur USB 3/4, pour entendre votre son à travers votre DAW et ses plugins (Send/USB, USB Only), ou Main L/R ainsi que les sorties Send et USB 3/4 (Main+Snd).",
     "usb-monitoring.floc": "La sortie du path A : Main L/R, les sorties Send et USB 3/4",
     "usb-monitoring.where": "Global Settings &gt; Ins/Outs, page 3",
-    "virtual-footswitches.name": "Footswitchs virtuels (FS6&#8209;10)",
-    "virtual-footswitches.desc": "FS6–FS10, des footswitchs sans interrupteur : assignez-leur des blocs dans Bypass Assign (MIDI In), et actionnez-les en maintenant FS1–FS5 ou avec les MIDI CC 20–24. Chacun peut aussi exécuter une fonction de footswitch, comme Bank, Snapshot ou Global EQ.",
+    "virtual-footswitches.name": "Footswitchs virtuels (VFS1&#8209;5)",
+    "virtual-footswitches.desc": "VFS1–VFS5, des footswitchs sans interrupteur : assignez-leur des blocs dans Bypass Assign (MIDI In), et actionnez-les en maintenant FS1–FS5 ou avec les MIDI CC 20–24. Chacun peut aussi exécuter une fonction de footswitch, comme Bank, Snapshot ou Global EQ.",
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In d'un bloc, ou Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, pages 4 et 5",
     "overview.name": "Démos",
@@ -1981,13 +2055,14 @@ var LANGS = {
     "tuner-settings.what1": "Un footswitch assigné à TAP/Tunr bat normalement le tempo, et le maintenir ouvre l'accordeur. Sur <strong>Press</strong>, un appui ouvre l'accordeur aussitôt et le tempo n'est plus battu. Le réglage suit l'assignation : il fonctionne sur n'importe quel footswitch assigné à TAP/Tunr.",
     "tuner-settings.what2": "On empêche les autres réglages de l'accordeur (Output, Refrnc, Type, Trails, Offsets) de changer : les rotations de potentiomètre et les appuis qui remettent un élément à sa valeur par défaut sont ignorés. Le changement de page fonctionne toujours, et les potentiomètres de cette page tournent toujours : Lock peut donc être désactivé là où il a été activé.",
     "tuner-settings.what3": "Le nom que l'accordeur donne aux cinq notes situées entre deux lettres. <strong>Flats</strong> les nomme comme d'origine, avec la lettre du dessus et un bémol (Db, Eb, Gb, Ab, Bb) ; <strong>Sharps</strong>, avec la lettre du dessous et un dièse (C#, D#, F#, G#, A#).",
-    "long-press.alt1": "Maintenir FS1 coupe le bloc de FS6, et le maintenir à nouveau le rallume",
+    "long-press.alt1": "Maintenir FS1 coupe le bloc de VFS1, et le maintenir à nouveau le rallume",
     "long-press.p1": "En mode de footswitch Stomp, chacun des FS1–FS5 peut avoir une action Hold (Global Settings &gt; Footswitches, pages 2 et 3 : FS1 Hold Function … FS5 Hold Function). Maintenir le footswitch 1 s la déclenche ; un appui bref active ou désactive toujours les blocs du footswitch, mais au relâchement plutôt qu'à l'appui, car au moment de l'appui on ne sait pas encore s'il deviendra un maintien. Un footswitch qui porte un looper (1 Switch Looper ou Shuffling Looper) ignore son action Hold et fonctionne comme d'origine : le looper garde sa propre pression, son annulation et son effacement.",
     "long-press.li1": "<strong>Tuner</strong> ouvre l'accordeur, comme le maintien de TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> appuient sur ce footswitch, comme le ferait un footswitch externe.",
-    "long-press.li3": "<strong>FS6 … FS10</strong> actionnent un footswitch virtuel : voir <a href=\"#virtual-footswitches\">Footswitchs virtuels (FS6-10)</a>.",
+    "long-press.li3": "<strong>VFS1 … VFS5</strong> actionnent un footswitch virtuel : voir <a href=\"#virtual-footswitches\">Footswitchs virtuels (VFS1-5)</a>. Dans la banque Stomp B, ils actionnent VFS6 … VFS10, et ainsi de suite.",
     "long-press.li4": "Un footswitch avec Hold sur <strong>Off</strong>, un footswitch momentané, ainsi que les modes de footswitch Preset et Snapshot fonctionnent comme d'origine.",
-    "long-press.what1": "Ce que fait le maintien de ce footswitch pendant 1 s. FS4 et FS5 sont des footswitchs externes. Par défaut, maintenir FS1 actionne FS6, et ainsi de suite jusqu'à FS5 et FS10.",
+    "long-press.li5": "<strong>Bank&gt;</strong> passe à la banque Stomp suivante, et de la dernière revient à A : voir <a href=\"#stomp-banks\">Banques Stomp</a>.",
+    "long-press.what1": "Ce que fait le maintien de ce footswitch pendant 1 s. FS4 et FS5 sont des footswitchs externes. Par défaut, maintenir FS1 actionne VFS1, et ainsi de suite jusqu'à FS5 et VFS5. Bank&gt; passe à la banque Stomp suivante.",
     "fx-loop-gate.p1": "Un noise gate intégré aux blocs FX Loop et Return, comme celui du bloc Input : une pédale bruyante dans la boucle n'a plus besoin de son propre bloc Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Il agit sur ce qui revient de la boucle, avant le niveau Return et le Mix du bloc ; le signal sec et le Send ne passent pas par le gate.",
     "fx-loop-gate.li1": "<strong>DSP :</strong> chaque bloc FX Loop et Return coûte 0,2 % de plus (0,4 % en stéréo), que son gate soit activé ou non. Un preset déjà à la limite avec l'un de ces blocs peut ne pas se charger.",
     "fx-loop-gate.li2": "<strong>Les blocs stéréo</strong> traitent chaque côté séparément, sans les lier.",
@@ -2098,22 +2173,22 @@ var LANGS = {
     "usb-monitoring.li7": "<strong>Enregistrer un preset</strong> avec Send/USB ou USB Only actif stocke Send pour le path A. Un HX Stomp d'origine refuse cette valeur au chargement du preset et garde le path A sur Main L/R.",
     "usb-monitoring.li8": "Le firmware d'origine ne peut atteindre la même sortie que depuis le path B : placez un bloc sur le path B, déplacez le merge à la fin (sa sortie est alors Send L/R) et baissez l'Output Level du path A.",
     "usb-monitoring.what1": "Où va le bloc Output du path A. Send/USB l'envoie à l'ordinateur sur USB 3/4 au lieu de Main L/R, pour l'écouter dans un DAW ; Main et le casque ne jouent que ce qui revient sur USB 1/2. Les sorties Send transportent le même son. USB Only l'envoie à l'ordinateur seul, sorties Send muettes. Main+Snd le garde sur Main L/R et copie aussi Main vers les sorties Send et USB 3/4.",
-    "virtual-footswitches.alt1": "Bypass Assign d'un bloc : MIDI In réglé sur le footswitch virtuel FS6, puis le maintien de FS2 l'active ou le désactive",
-    "virtual-footswitches.p1": "FS6–FS10 sont cinq footswitchs supplémentaires sans interrupteur physique. Maintenez un vrai footswitch pour en actionner un (<a href=\"#long-press\">Appui long sur les footswitchs</a>), ou envoyez les MIDI CC 20–24. Chacun a une fonction (Global Settings &gt; Footswitches, pages 4 et 5 : FS6 Function … FS10 Function).",
-    "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> sont des footswitchs virtuels. Chacun active ou désactive les blocs que vous lui assignez : dans le Bypass Assign d'un bloc, réglez MIDI In sur FS6 … FS10 (les cinq premiers crans après Off ; l'étiquette du potentiomètre affiche FootswIn tant qu'il est sur l'un d'eux). L'assignation est enregistrée dans le preset, et les paramètres assignés au même footswitch via Controller Assign le suivent aussi. Ce sont en réalité les MIDI CC 20–24, et c'est ainsi que HX Edit et les autres appareils MIDI les voient.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> offrent à un footswitch virtuel les mêmes choix que FS3 … FS5 Function à un vrai, avec <strong>Tuner</strong> (ouvre l'accordeur) à la place de TAP/Tunr, puisqu'un maintien n'a que faire d'un tap. <strong>Stomp</strong>, le choix par défaut, active ou désactive ses blocs comme ci-dessus. Les autres font ce que fait cette fonction à l'appui puis au relâchement d'un vrai footswitch : <strong>Bank Up/Dn</strong> ouvre la banque en mode Preset, <strong>PresetUp/Dn</strong> et <strong>SnpshtUp/Dn</strong> passent au preset ou au snapshot suivant ou précédent, <strong>FS Mode&gt; / &lt;FS Mode</strong> changent de mode de footswitch, <strong>AllBypas</strong> désactive tout, et <strong>TogglEXP</strong> bascule entre EXP 1/2 et active ou désactive les blocs du footswitch virtuel. <strong>GlobalEQ</strong>, qu'aucun vrai footswitch ne propose, ouvre le Global EQ pour corriger la pièce ou la scène ; il ne fait rien tant que l'accordeur est ouvert. Tant que le Global EQ est ouvert, quelle que soit la façon dont vous y êtes arrivé, un appui sur n'importe quel footswitch ramène à l'écran d'accueil, comme on quitte l'accordeur, et n'active ni ne désactive rien. Les maintiens n'agissent qu'en mode Stomp : après une fonction qui en sort (FS Mode, Bank), revenez-y avec un vrai footswitch ou le menu. Un MIDI CC 20–24 venu de l'extérieur active ou désactive toujours les blocs, quelle que soit la fonction.",
+    "virtual-footswitches.alt1": "Bypass Assign d'un bloc : MIDI In réglé sur le footswitch virtuel VFS1, puis le maintien de FS2 l'active ou le désactive",
+    "virtual-footswitches.p1": "VFS1–VFS5 sont cinq footswitchs supplémentaires sans interrupteur physique. Maintenez un vrai footswitch pour en actionner un (<a href=\"#long-press\">Appui long sur les footswitchs</a>), ou envoyez les MIDI CC 20–24. Chacun a une fonction (Global Settings &gt; Footswitches, pages 4 et 5 : VFS1 Function … VFS5 Function).",
+    "virtual-footswitches.li1": "<strong>VFS1 … VFS5</strong> sont des footswitchs virtuels. Chacun active ou désactive les blocs que vous lui assignez : dans le Bypass Assign d'un bloc, réglez MIDI In sur VFS1 … VFS5 (les cinq premiers crans après Off ; l'étiquette du potentiomètre affiche FootswIn tant qu'il est sur l'un d'eux). L'assignation est enregistrée dans le preset, et les paramètres assignés au même footswitch via Controller Assign le suivent aussi. Ce sont en réalité les MIDI CC 20–24, et c'est ainsi que HX Edit et les autres appareils MIDI les voient.",
+    "virtual-footswitches.li2": "<strong>VFS1 Function … VFS5 Function</strong> offrent à un footswitch virtuel les mêmes choix que FS3 … FS5 Function à un vrai, avec <strong>Tuner</strong> (ouvre l'accordeur) à la place de TAP/Tunr, puisqu'un maintien n'a que faire d'un tap. <strong>Stomp</strong>, le choix par défaut, active ou désactive ses blocs comme ci-dessus. Les autres font ce que fait cette fonction à l'appui puis au relâchement d'un vrai footswitch : <strong>Bank Up/Dn</strong> ouvre la banque en mode Preset, <strong>PresetUp/Dn</strong> et <strong>SnpshtUp/Dn</strong> passent au preset ou au snapshot suivant ou précédent, <strong>FS Mode&gt; / &lt;FS Mode</strong> changent de mode de footswitch, <strong>AllBypas</strong> désactive tout, et <strong>TogglEXP</strong> bascule entre EXP 1/2 et active ou désactive les blocs du footswitch virtuel. <strong>GlobalEQ</strong>, qu'aucun vrai footswitch ne propose, ouvre le Global EQ pour corriger la pièce ou la scène ; il ne fait rien tant que l'accordeur est ouvert. Tant que le Global EQ est ouvert, quelle que soit la façon dont vous y êtes arrivé, un appui sur n'importe quel footswitch ramène à l'écran d'accueil, comme on quitte l'accordeur, et n'active ni ne désactive rien. Les maintiens n'agissent qu'en mode Stomp : après une fonction qui en sort (FS Mode, Bank), revenez-y avec un vrai footswitch ou le menu. Un MIDI CC 20–24 venu de l'extérieur active ou désactive toujours les blocs, quelle que soit la fonction.",
     "virtual-footswitches.what1": "Ce que fait ce footswitch virtuel, comme FS3 … FS5 Function pour les vrais, avec Tuner à la place de TAP/Tunr, et GlobalEQ en plus.",
     "footer.1": "Créer et installer HXtra sur la page d'installation",
     "footer.2": "HXtra sur GitHub",
     "doc.title": "Visite des fonctions HXtra",
     "lang": "Langue",
     "footswitch-view.name": "Vue des footswitches",
-    "footswitch-view.desc": "Un troisième écran sur VIEW qui montre vos footswitches comme le HX Stomp XL : FS1–FS3 et les virtuels FS6–FS8, chacun avec le nom et la couleur de son bloc, allumé quand il est actif.",
+    "footswitch-view.desc": "Un troisième écran sur VIEW qui montre vos footswitches comme le HX Stomp XL : FS1–FS3 et les virtuels VFS1–VFS3, chacun avec le nom et la couleur de son bloc, allumé quand il est actif.",
     "footswitch-view.floc": "Le bouton VIEW",
     "footswitch-view.where": "Aucun réglage",
-    "footswitch-view.p1": "Appuyez sur <strong>VIEW</strong> pour passer de la vue Play à la vue Edit, puis à l'écran des footswitches, puis de nouveau à Play. L'écran affiche le numéro et le nom du preset au-dessus de deux rangées de cases disposées comme les footswitches d'un HX Stomp XL : FS6, FS7 et FS8 en haut, FS1, FS2 et FS3 en bas.",
+    "footswitch-view.p1": "Appuyez sur <strong>VIEW</strong> pour passer de la vue Play à la vue Edit, puis à l'écran des footswitches, puis de nouveau à Play. L'écran affiche le numéro et le nom du preset au-dessus de deux rangées de cases disposées comme les footswitches d'un HX Stomp XL : VFS1, VFS2 et VFS3 en haut, FS1, FS2 et FS3 en bas.",
     "footswitch-view.li1": "<strong>Chaque case</strong> affiche le nom de son bloc, allumée dans la couleur de la catégorie du bloc quand il est actif et atténuée quand il est coupé. FS1–FS3 affichent la même chose que les étiquettes de la vue Play.",
-    "footswitch-view.li2": "<strong>FS6–FS8</strong> sont les <a href=\"#virtual-footswitches\">footswitches virtuels</a> : chaque case montre le bloc dont le Bypass Assign a MIDI In sur FS6, FS7 ou FS8 (MIDI CC 20–22).",
+    "footswitch-view.li2": "<strong>VFS1–VFS3</strong> sont les <a href=\"#virtual-footswitches\">footswitches virtuels</a> : chaque case montre le bloc dont le Bypass Assign a MIDI In sur VFS1, VFS2 ou VFS3 (MIDI CC 20–22). Avec les <a href=\"#stomp-banks\">banques Stomp</a>, la rangée du haut est celle de la banque active (VFS6–VFS8 dans la banque B), et la lettre de la banque s'affiche à côté du numéro du preset.",
     "footswitch-view.li3": "<strong>Les footswitches et les boutons</strong> fonctionnent comme dans la vue Play tant que l'écran est affiché.",
     "midi-block.name": "Bloc MIDI",
     "midi-block.desc": "Un bloc qui envoie un CC ou un PC MIDI par MIDI Out et USB quand il s'active ou se coupe, ou quand un preset qui le contient est chargé.",
@@ -2189,7 +2264,7 @@ var LANGS = {
     "tuner-settings.where": "Die Einstellungen des Tuners, Seite 3 (nach rechts weiterblättern, an Trails, Offsets und String 6 vorbei)",
     "long-press.name": "Langes Drücken der Fußschalter",
     "long-press.alt2": "FS2 halten, dessen Hold auf Tuner steht, öffnet den Tuner",
-    "long-press.desc": "Im Stomp-Modus löst einsekündiges Halten von FS1–FS5 etwas anderes aus: Es öffnet den Tuner, drückt FS4 oder FS5 oder schaltet einen virtuellen Fußschalter (standardmäßig schaltet FS1 FS6, bis FS5 und FS10).",
+    "long-press.desc": "Im Stomp-Modus löst einsekündiges Halten von FS1–FS5 etwas anderes aus: Es öffnet den Tuner, drückt FS4 oder FS5 oder schaltet einen virtuellen Fußschalter (standardmäßig schaltet FS1 VFS1, bis FS5 und VFS5). Ein Halten kann auch zur nächsten Stomp-Bank wechseln.",
     "long-press.floc": "FS1–FS5 im Fußschaltermodus Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, Seiten 2 und 3",
     "fx-loop-gate.name": "Noise Gate im FX Loop",
@@ -2203,7 +2278,7 @@ var LANGS = {
     "looper.name": "Looper",
     "looper.desc": "Lässt einen gestoppten Loop des 1 Switch Looper beim Loslassen seines Fußschalters statt beim Drücken starten (Looper Stop&gt;Ply: Release), sodass Halten den Loop löscht, ohne ihn vorher abzuspielen, und lässt einen schnellen Doppeldruck den Loop immer stoppen, wenn der zweite Druck vor dem Start des Overdubs kommt (Looper DblPress: Release).",
     "looper.floc": "Der Fußschalter des 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, Seiten 5 und 6 (Seite 2 in einem Build ohne „Langes Drücken der Fußschalter“)",
+    "looper.where": "Global Settings &gt; Footswitches, Seite 6 (Seite 2 in einem Build ohne „Langes Drücken der Fußschalter“)",
     "metronome.name": "Metronom",
     "metronome.desc": "Ein Click-Track im Tempo, als Block: Stell den Schlag, die Lautstärke und einen betonten Schlag ein und spiel ihn unter deinem Signal oder allein.",
     "metronome.floc": "Modell-Browser: Volume/Pan &gt; Metronome",
@@ -2228,6 +2303,17 @@ var LANGS = {
     "real-block-names.name": "Echte Blocknamen",
     "real-block-names.desc": "Benennt Blöcke nach dem Gerät um, auf dem sie basieren: z. B. wird aus Deez One Mod Boss DS-1 Mod.",
     "real-block-names.floc": "Modell-Browser und Edit-Ansicht",
+    "stomp-banks.name": "Stomp-Bänke",
+    "stomp-banks.desc": "Bis zu fünf Bänke für FS1–FS5 im Stomp-Modus: In Bank B schalten ihr Antippen und Halten die virtuellen Fußschalter FS6–FS10 und VFS6–VFS10, und so weiter bis Bank E. Wechsle die Bank durch Halten oder mit MIDI CC 71; jedes Preset öffnet sich in der Bank, in der es gespeichert wurde.",
+    "stomp-banks.floc": "FS1–FS5 im Fußschaltermodus Stomp",
+    "stomp-banks.where": "Global Settings &gt; Footswitches, Seite 5",
+    "stomp-banks.p1": "Stell <strong>Banks</strong> auf 2–5, und der Stomp-Modus bekommt neben Bank A, die wie bisher FS1–FS5 und <a href=\"#virtual-footswitches\">VFS1–VFS5</a> ist, die Bänke B–E. In Bank B drückt ein Antippen von FS1–FS5 stattdessen die virtuellen Fußschalter FS6–FS10, und ein Halten, das auf VFS1–VFS5 steht, drückt VFS6–VFS10; Bank C hat FS11–FS15 und VFS11–VFS15, und so weiter bis Bank E. Beschriftungen und Ringe von FS1–FS3 zeigen die Blöcke der aktiven Bank, und ihr Buchstabe (A–E) steht rechts neben der Preset-Nummer, auch in Bank A.",
+    "stomp-banks.li1": "<strong>Einen Block zuweisen:</strong> Dreh in seinem Bypass Assign MIDI In über VFS5 und die gewöhnlichen CCs 25–48 hinaus; dann folgen FS6–FS10, VFS6–VFS10 und die Schalter der weiteren Bänke, so viele Bänke, wie Banks angibt. Intern sind sie MIDI CC 82–121, zehn pro Bank: FS6–FS10 von Bank B sind CC 82–86 und ihre VFS6–VFS10 CC 87–91; Bank C beginnt bei CC 92, D bei 102 und E bei 112.",
+    "stomp-banks.li2": "<strong>Bank wechseln:</strong> Halte einen Fußschalter, dessen Hold auf <strong>Bank&gt;</strong> steht (nach der letzten Bank kommt A), oder sende MIDI CC 71 mit einem Wert von 6–10 (Stomp-Modus in Bank A–E) oder 11 (Stomp-Modus in der nächsten Bank). Ein Wechsel des Fußschaltermodus oder das Öffnen des Tuners behält die Bank bei, und MIDI CC 49–53, die FS1–FS5 drücken, folgen ihr.",
+    "stomp-banks.li3": "<strong>Jedes Preset</strong> öffnet sich in der Bank, in der es gespeichert wurde, oder in Bank A, wenn Banks jetzt kleiner ist. Ein in Bank A gespeichertes Preset wird wie bisher gespeichert. Schreibt HX Edit ein ganzes Preset auf den HX Stomp, wie beim Importieren oder beim Wiederherstellen eines Backups, öffnet sich das Preset in Bank A.",
+    "stomp-banks.li4": "<strong>Bänke ab B</strong> schalten nur um (Latch): Leg Momentary-Blöcke und Looper auf die Fußschalter von Bank A (das Bypass Assign eines Loopers hat kein MIDI In). Ein Fußschalter im Momentary-Betrieb oder mit einem Looper hat in keiner Bank ein Halten, wie bei <a href=\"#long-press\">Langes Drücken der Fußschalter</a>.",
+    "stomp-banks.li5": "<strong>Ab Bank B</strong> sendet ein Antippen die Command-Center-Befehle von FS1–FS5 nicht. Ein Fußschalter auf TAP bleibt in jeder Bank TAP. Das HX Stomp XL hat keine Stomp-Bänke.",
+    "stomp-banks.what1": "Wie viele Bänke der Stomp-Modus hat. 1, der Standard, ist nur Bank A, wie ohne diese Einstellung.",
     "tap-command.name": "Tap-Befehl",
     "tap-command.alt1": "Tap auf FS2: Antippen setzt das Tempo, und sein Ring blinkt im Takt; das nächste Preset hat dort einen Effekt",
     "tap-command.alt2": "MIDI-Clock: Der Tap-Ring auf FS1 wird blau und folgt 75 BPM, dann 150, und wird wieder rot, wenn die Clock stoppt",
@@ -2242,8 +2328,8 @@ var LANGS = {
     "usb-monitoring.desc": "Wohin der Ausgang von Path A geht: über USB 3/4 an den Computer, damit du deinen Sound durch deine DAW und ihre Plugins hörst (Send/USB, USB Only), oder an Main L/R und zusätzlich an die Send-Ausgänge und USB 3/4 (Main+Snd).",
     "usb-monitoring.floc": "Der Ausgang von Path A: Main L/R, die Send-Ausgänge und USB 3/4",
     "usb-monitoring.where": "Global Settings &gt; Ins/Outs, Seite 3",
-    "virtual-footswitches.name": "Virtuelle Fußschalter (FS6&#8209;10)",
-    "virtual-footswitches.desc": "FS6–FS10, Fußschalter ohne Schalter: Weise ihnen in Bypass Assign (MIDI In) Blöcke zu und schalte sie durch Halten von FS1–FS5 oder mit MIDI CC 20–24. Jeder kann stattdessen eine Fußschalterfunktion ausführen, etwa Bank, Snapshot oder Global EQ.",
+    "virtual-footswitches.name": "Virtuelle Fußschalter (VFS1&#8209;5)",
+    "virtual-footswitches.desc": "VFS1–VFS5, Fußschalter ohne Schalter: Weise ihnen in Bypass Assign (MIDI In) Blöcke zu und schalte sie durch Halten von FS1–FS5 oder mit MIDI CC 20–24. Jeder kann stattdessen eine Fußschalterfunktion ausführen, etwa Bank, Snapshot oder Global EQ.",
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In eines Blocks oder Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, Seiten 4 und 5",
     "overview.name": "Demos",
@@ -2299,13 +2385,14 @@ var LANGS = {
     "tuner-settings.what1": "Ein Fußschalter mit TAP/Tunr tappt normalerweise das Tempo, und Halten öffnet den Tuner. Auf <strong>Press</strong> öffnet ein Druck sofort den Tuner, und es wird kein Tempo mehr getappt. Die Einstellung folgt der Zuweisung und wirkt also auf jedem Fußschalter mit TAP/Tunr.",
     "tuner-settings.what2": "On verhindert, dass sich die übrigen Einstellungen des Tuners (Output, Refrnc, Type, Trails, Offsets) ändern: Reglerdrehungen und Reglerdrücke, die einen Wert auf den Standard zurücksetzen, werden ignoriert. Blättern funktioniert weiterhin, und die Regler dieser Seite lassen sich weiter drehen, sodass Lock dort wieder ausgeschaltet werden kann, wo es eingeschaltet wurde.",
     "tuner-settings.what3": "Wie der Tuner die fünf Töne zwischen zwei Buchstaben benennt. <strong>Flats</strong> benennt sie wie ab Werk mit dem Buchstaben darüber und einem b (Db, Eb, Gb, Ab, Bb), <strong>Sharps</strong> mit dem Buchstaben darunter und einem Kreuz (C#, D#, F#, G#, A#).",
-    "long-press.alt1": "FS1 halten schaltet den Block auf FS6 aus, erneut halten schaltet ihn wieder ein",
+    "long-press.alt1": "FS1 halten schaltet den Block auf VFS1 aus, erneut halten schaltet ihn wieder ein",
     "long-press.p1": "Im Fußschaltermodus Stomp kann jeder von FS1–FS5 eine Hold-Aktion haben (Global Settings &gt; Footswitches, Seiten 2 und 3: FS1 Hold Function … FS5 Hold Function). Hältst du den Schalter 1 s lang, wird sie ausgeführt; ein kurzes Antippen schaltet weiterhin die eigenen Blöcke des Schalters, aber beim Loslassen statt beim Drücken, denn beim Drücken steht noch nicht fest, ob daraus ein Halten wird. Ein Schalter mit einem Looper (1 Switch Looper oder Shuffling Looper) ignoriert seine Hold-Aktion und arbeitet wie ab Werk, sodass der Looper sein eigenes Drücken, Rückgängig und Löschen behält.",
     "long-press.li1": "<strong>Tuner</strong> öffnet den Tuner, wie das Halten von TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> drücken diesen Fußschalter, wie es ein externer Schalter täte.",
-    "long-press.li3": "<strong>FS6 … FS10</strong> schalten einen virtuellen Fußschalter: siehe <a href=\"#virtual-footswitches\">Virtuelle Fußschalter (FS6-10)</a>.",
+    "long-press.li3": "<strong>VFS1 … VFS5</strong> schalten einen virtuellen Fußschalter: siehe <a href=\"#virtual-footswitches\">Virtuelle Fußschalter (VFS1-5)</a>. In Stomp-Bank B schalten sie VFS6 … VFS10 und so weiter.",
     "long-press.li4": "Ein Schalter mit Hold auf <strong>Off</strong>, ein Schalter im Momentary-Betrieb sowie die Fußschaltermodi Preset und Snapshot funktionieren wie im Original.",
-    "long-press.what1": "Was das Halten dieses Fußschalters für 1 s bewirkt. FS4 und FS5 sind externe Schalter. Standardmäßig hält FS1 FS6 und so weiter bis FS5 und FS10.",
+    "long-press.li5": "<strong>Bank&gt;</strong> wechselt zur nächsten Stomp-Bank und von der letzten zurück zu A: siehe <a href=\"#stomp-banks\">Stomp-Bänke</a>.",
+    "long-press.what1": "Was das Halten dieses Fußschalters für 1 s bewirkt. FS4 und FS5 sind externe Schalter. Standardmäßig hält FS1 VFS1 und so weiter bis FS5 und VFS5. Bank&gt; wechselt zur nächsten Stomp-Bank.",
     "fx-loop-gate.p1": "Ein Noise Gate, eingebaut in die Blöcke FX Loop und Return, wie es auch der Input-Block hat, damit ein rauschendes Pedal im Loop keinen eigenen Noise-Gate-Block braucht (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Es wirkt auf das, was aus dem Loop zurückkommt, vor Return-Pegel und Mix des Blocks; das trockene Signal und der Send werden nicht gegated.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> Jeder FX-Loop- und Return-Block kostet 0,2 % mehr (0,4 % in Stereo), ob sein Gate an oder aus ist. Ein Preset, das mit einem dieser Blöcke schon am Limit ist, lädt eventuell nicht.",
     "fx-loop-gate.li2": "<strong>Stereo-Blöcke</strong> gaten jede Seite für sich, nicht gekoppelt.",
@@ -2416,22 +2503,22 @@ var LANGS = {
     "usb-monitoring.li7": "<strong>Speicherst du ein Preset</strong> mit Send/USB oder USB Only, wird für Path A Send gespeichert. Ein HX Stomp mit Original-Firmware lehnt diesen Wert beim Laden des Presets ab und lässt Path A auf Main L/R.",
     "usb-monitoring.li8": "Die Original-Firmware erreicht denselben Ausgang nur über Path B: Setz einen Block auf Path B, schieb den Merge ans Ende (sein Ausgang ist dann Send L/R) und dreh das Output Level von Path A herunter.",
     "usb-monitoring.what1": "Wohin der Output-Block von Path A geht. Send/USB schickt ihn über USB 3/4 statt an Main L/R an den Computer, damit eine DAW ihn abhört; Main und Kopfhörer spielen nur, was über USB 1/2 zurückkommt. Die Send-Ausgänge führen denselben Klang. USB Only schickt ihn nur an den Computer, die Send-Ausgänge bleiben stumm. Main+Snd lässt ihn auf Main L/R und kopiert Main zusätzlich an die Send-Ausgänge und USB 3/4.",
-    "virtual-footswitches.alt1": "Bypass Assign eines Blocks: MIDI In auf den virtuellen Fußschalter FS6 gestellt, dann schaltet Halten von FS2 ihn um",
-    "virtual-footswitches.p1": "FS6–FS10 sind fünf weitere Fußschalter ohne eigenen Schalter. Halte einen echten, um einen davon zu drücken (<a href=\"#long-press\">Langes Drücken der Fußschalter</a>), oder sende MIDI CC 20–24. Jeder hat eine Funktion (Global Settings &gt; Footswitches, Seiten 4 und 5: FS6 Function … FS10 Function).",
-    "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> sind virtuelle Fußschalter. Jeder schaltet die Blöcke, die du ihm zuweist: Stell in Bypass Assign eines Blocks MIDI In auf FS6 … FS10 (die ersten fünf Schritte über Off; die Beschriftung des Reglers lautet FootswIn, solange er auf einem davon steht). Die Zuweisung wird im Preset gespeichert, und Parameter, die über Controller Assign demselben Fußschalter zugewiesen sind, folgen ihm ebenfalls. Intern sind sie MIDI CC 20–24, und so sehen HX Edit und andere MIDI-Geräte sie.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> geben einem virtuellen Fußschalter dieselbe Auswahl, die FS3 … FS5 Function einem echten geben, mit <strong>Tuner</strong> (öffnet den Tuner) anstelle von TAP/Tunr, da ein Halten mit einem Tap nichts anfangen kann. <strong>Stomp</strong>, der Standard, schaltet seine Blöcke wie oben beschrieben. Die anderen tun, was diese Funktion beim Drücken und Loslassen eines echten Fußschalters tut: <strong>Bank Up/Dn</strong> öffnet im Preset-Modus die Bank, <strong>PresetUp/Dn</strong> und <strong>SnpshtUp/Dn</strong> wechseln das Preset bzw. den Snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> wechseln den Fußschaltermodus, <strong>AllBypas</strong> schaltet alles auf Bypass, und <strong>TogglEXP</strong> schaltet zwischen EXP 1/2 um und schaltet die Blöcke des virtuellen Fußschalters. <strong>GlobalEQ</strong>, das kein echter Fußschalter bietet, öffnet Global EQ zur Anpassung an Raum oder Bühne; bei geöffnetem Tuner tut es nichts. Solange Global EQ offen ist, egal wie du dorthin gekommen bist, führt ein Druck auf einen beliebigen Fußschalter zurück zu Home, so wie man den Tuner verlässt, und schaltet nichts. Halten wirkt nur im Stomp-Modus; nach einer Funktion, die ihn verlässt (FS Mode, Bank), kehr also mit einem echten Fußschalter oder über das Menü zurück. Ein MIDI CC 20–24 von außen schaltet weiterhin die Blöcke, egal welche Funktion eingestellt ist.",
+    "virtual-footswitches.alt1": "Bypass Assign eines Blocks: MIDI In auf den virtuellen Fußschalter VFS1 gestellt, dann schaltet Halten von FS2 ihn um",
+    "virtual-footswitches.p1": "VFS1–VFS5 sind fünf weitere Fußschalter ohne eigenen Schalter. Halte einen echten, um einen davon zu drücken (<a href=\"#long-press\">Langes Drücken der Fußschalter</a>), oder sende MIDI CC 20–24. Jeder hat eine Funktion (Global Settings &gt; Footswitches, Seiten 4 und 5: VFS1 Function … VFS5 Function).",
+    "virtual-footswitches.li1": "<strong>VFS1 … VFS5</strong> sind virtuelle Fußschalter. Jeder schaltet die Blöcke, die du ihm zuweist: Stell in Bypass Assign eines Blocks MIDI In auf VFS1 … VFS5 (die ersten fünf Schritte über Off; die Beschriftung des Reglers lautet FootswIn, solange er auf einem davon steht). Die Zuweisung wird im Preset gespeichert, und Parameter, die über Controller Assign demselben Fußschalter zugewiesen sind, folgen ihm ebenfalls. Intern sind sie MIDI CC 20–24, und so sehen HX Edit und andere MIDI-Geräte sie.",
+    "virtual-footswitches.li2": "<strong>VFS1 Function … VFS5 Function</strong> geben einem virtuellen Fußschalter dieselbe Auswahl, die FS3 … FS5 Function einem echten geben, mit <strong>Tuner</strong> (öffnet den Tuner) anstelle von TAP/Tunr, da ein Halten mit einem Tap nichts anfangen kann. <strong>Stomp</strong>, der Standard, schaltet seine Blöcke wie oben beschrieben. Die anderen tun, was diese Funktion beim Drücken und Loslassen eines echten Fußschalters tut: <strong>Bank Up/Dn</strong> öffnet im Preset-Modus die Bank, <strong>PresetUp/Dn</strong> und <strong>SnpshtUp/Dn</strong> wechseln das Preset bzw. den Snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> wechseln den Fußschaltermodus, <strong>AllBypas</strong> schaltet alles auf Bypass, und <strong>TogglEXP</strong> schaltet zwischen EXP 1/2 um und schaltet die Blöcke des virtuellen Fußschalters. <strong>GlobalEQ</strong>, das kein echter Fußschalter bietet, öffnet Global EQ zur Anpassung an Raum oder Bühne; bei geöffnetem Tuner tut es nichts. Solange Global EQ offen ist, egal wie du dorthin gekommen bist, führt ein Druck auf einen beliebigen Fußschalter zurück zu Home, so wie man den Tuner verlässt, und schaltet nichts. Halten wirkt nur im Stomp-Modus; nach einer Funktion, die ihn verlässt (FS Mode, Bank), kehr also mit einem echten Fußschalter oder über das Menü zurück. Ein MIDI CC 20–24 von außen schaltet weiterhin die Blöcke, egal welche Funktion eingestellt ist.",
     "virtual-footswitches.what1": "Was dieser virtuelle Fußschalter tut, so wie FS3 … FS5 Function bei den echten, mit Tuner anstelle von TAP/Tunr und zusätzlich GlobalEQ.",
     "footer.1": "HXtra auf der Einrichtungsseite bauen und installieren",
     "footer.2": "HXtra auf GitHub",
     "doc.title": "HXtra Funktionsübersicht",
     "lang": "Sprache",
     "footswitch-view.name": "Footswitch-Ansicht",
-    "footswitch-view.desc": "Ein dritter Bildschirm auf VIEW, der deine Footswitches wie das HX Stomp XL zeigt: FS1–FS3 und die virtuellen FS6–FS8, jeder mit Name und Farbe seines Blocks, hell, wenn er an ist.",
+    "footswitch-view.desc": "Ein dritter Bildschirm auf VIEW, der deine Footswitches wie das HX Stomp XL zeigt: FS1–FS3 und die virtuellen VFS1–VFS3, jeder mit Name und Farbe seines Blocks, hell, wenn er an ist.",
     "footswitch-view.floc": "Die VIEW-Taste",
     "footswitch-view.where": "Keine Einstellungen",
-    "footswitch-view.p1": "Drücke <strong>VIEW</strong>, um von der Play-Ansicht zur Edit-Ansicht, dann zum Footswitch-Bildschirm und zurück zu Play zu wechseln. Der Bildschirm zeigt Nummer und Name des Presets über zwei Reihen von Kacheln, angeordnet wie die Schalter eines HX Stomp XL: oben FS6, FS7 und FS8, unten FS1, FS2 und FS3.",
+    "footswitch-view.p1": "Drücke <strong>VIEW</strong>, um von der Play-Ansicht zur Edit-Ansicht, dann zum Footswitch-Bildschirm und zurück zu Play zu wechseln. Der Bildschirm zeigt Nummer und Name des Presets über zwei Reihen von Kacheln, angeordnet wie die Schalter eines HX Stomp XL: oben VFS1, VFS2 und VFS3, unten FS1, FS2 und FS3.",
     "footswitch-view.li1": "<strong>Jede Kachel</strong> zeigt den Namen ihres Blocks, in der Farbe seiner Kategorie hell, solange er an ist, und gedimmt, solange er aus ist. FS1–FS3 zeigen dasselbe wie die Beschriftungen der Play-Ansicht.",
-    "footswitch-view.li2": "<strong>FS6–FS8</strong> sind die <a href=\"#virtual-footswitches\">virtuellen Footswitches</a>: Jede Kachel zeigt den Block, dessen Bypass Assign MIDI In auf FS6, FS7 oder FS8 hat (MIDI CC 20–22).",
+    "footswitch-view.li2": "<strong>VFS1–VFS3</strong> sind die <a href=\"#virtual-footswitches\">virtuellen Footswitches</a>: Jede Kachel zeigt den Block, dessen Bypass Assign MIDI In auf VFS1, VFS2 oder VFS3 hat (MIDI CC 20–22). Mit <a href=\"#stomp-banks\">Stomp-Bänken</a> zeigt die obere Reihe die Schalter der aktiven Bank (VFS6–VFS8 in Bank B), und der Buchstabe der Bank steht neben der Preset-Nummer.",
     "footswitch-view.li3": "<strong>Footswitches und Regler</strong> funktionieren wie in der Play-Ansicht, solange der Bildschirm angezeigt wird.",
     "midi-block.name": "MIDI-Block",
     "midi-block.desc": "Ein Block, der über MIDI Out und USB einen MIDI-CC oder -PC sendet, wenn er an- oder ausgeht oder ein Preset mit ihm geladen wird.",
@@ -2507,7 +2594,7 @@ var LANGS = {
     "tuner-settings.where": "Le impostazioni dell'accordatore, pagina 3 (la pagina a destra dopo Trails, Offsets e String 6)",
     "long-press.name": "Pressione lunga dei footswitch",
     "long-press.alt2": "Tenere premuto FS2, con Hold su Tuner, apre l'accordatore",
-    "long-press.desc": "In modalità Stomp, tenere premuto FS1–FS5 per un secondo fa altro: apre l'accordatore, preme FS4 o FS5 o aziona un footswitch virtuale (di default FS1 aziona FS6, fino a FS5 e FS10).",
+    "long-press.desc": "In modalità Stomp, tenere premuto FS1–FS5 per un secondo fa altro: apre l'accordatore, preme FS4 o FS5 o aziona un footswitch virtuale (di default FS1 aziona VFS1, fino a FS5 e VFS5). Una pressione lunga può anche passare al banco Stomp successivo.",
     "long-press.floc": "FS1–FS5, in modalità footswitch Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, pagine 2 e 3",
     "fx-loop-gate.name": "Noise gate nell'FX Loop",
@@ -2521,7 +2608,7 @@ var LANGS = {
     "looper.name": "Looper",
     "looper.desc": "Permette di avviare un loop fermo del 1 Switch Looper quando rilasci il suo footswitch invece che quando lo premi (Looper Stop&gt;Ply: Release), così tenerlo premuto cancella il loop senza prima riprodurlo, e fa sì che una doppia pressione rapida fermi il loop ogni volta che la seconda pressione arriva prima che parta l'overdub (Looper DblPress: Release).",
     "looper.floc": "Il footswitch del 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, pagine 5 e 6 (pagina 2 in una build senza Pressione lunga dei footswitch)",
+    "looper.where": "Global Settings &gt; Footswitches, pagina 6 (pagina 2 in una build senza Pressione lunga dei footswitch)",
     "metronome.name": "Metronomo",
     "metronome.desc": "Un click a tempo, sotto forma di blocco: imposta la suddivisione, il livello e l'accento sul battere, e suonalo sotto il tuo segnale o da solo.",
     "metronome.floc": "Browser dei modelli: Volume/Pan &gt; Metronome",
@@ -2546,6 +2633,17 @@ var LANGS = {
     "real-block-names.name": "Nomi reali dei blocchi",
     "real-block-names.desc": "Rinomina i blocchi con il nome dell'apparecchio a cui si ispirano: ad es. Deez One Mod diventa Boss DS-1 Mod.",
     "real-block-names.floc": "Browser dei modelli e vista Edit",
+    "stomp-banks.name": "Banchi Stomp",
+    "stomp-banks.desc": "Fino a cinque banchi per FS1–FS5 in modalità Stomp: nel banco B i loro tocchi e le pressioni lunghe azionano i footswitch virtuali FS6–FS10 e VFS6–VFS10, e così via fino al banco E. Cambia banco con una pressione lunga o con MIDI CC 71; ogni preset si apre nel banco in cui è stato salvato.",
+    "stomp-banks.floc": "FS1–FS5, in modalità footswitch Stomp",
+    "stomp-banks.where": "Global Settings &gt; Footswitches, pagina 5",
+    "stomp-banks.p1": "Imposta <strong>Banks</strong> su 2–5 e la modalità Stomp ottiene i banchi B–E oltre al banco A, che resta FS1–FS5 e <a href=\"#virtual-footswitches\">VFS1–VFS5</a> come prima. Nel banco B, un tocco di FS1–FS5 preme invece i footswitch virtuali FS6–FS10, e una pressione lunga impostata su VFS1–VFS5 preme VFS6–VFS10; il banco C ha FS11–FS15 e VFS11–VFS15, e così via fino al banco E. Le etichette e gli anelli di FS1–FS3 mostrano i blocchi del banco attivo, e la sua lettera (A–E) compare a destra del numero del preset, anche nel banco A.",
+    "stomp-banks.li1": "<strong>Assegnare un blocco:</strong> nel suo Bypass Assign, gira MIDI In oltre VFS5 e i normali CC 25–48 per arrivare a FS6–FS10, VFS6–VFS10 e ai footswitch degli altri banchi, tanti banchi quanti ne indica Banks. Dietro le quinte sono MIDI CC 82–121, dieci per banco: FS6–FS10 del banco B sono i CC 82–86 e i suoi VFS6–VFS10 i CC 87–91; il banco C inizia dal CC 92, il D dal 102 e l'E dal 112.",
+    "stomp-banks.li2": "<strong>Cambiare banco:</strong> tieni premuto un footswitch il cui Hold è <strong>Bank&gt;</strong> (dopo l'ultimo banco viene A), oppure invia MIDI CC 71 con un valore di 6–10 (modalità Stomp nel banco A–E) o 11 (modalità Stomp nel banco successivo). Cambiare la modalità footswitch o aprire l'accordatore mantiene il banco, e i MIDI CC 49–53, che premono FS1–FS5, lo seguono.",
+    "stomp-banks.li3": "<strong>Ogni preset</strong> si apre nel banco in cui è stato salvato, o nel banco A se ora Banks è più basso. Un preset salvato nel banco A viene salvato come prima. Quando HX Edit scrive un preset intero nell'HX Stomp, come quando ne importi uno o ripristini un backup, il preset si apre nel banco A.",
+    "stomp-banks.li4": "<strong>I banchi da B in poi</strong> attivano e disattivano soltanto (latch): tieni i blocchi momentanei e i looper sui footswitch del banco A (il Bypass Assign di un looper non ha MIDI In). Un footswitch momentaneo, o uno con un looper, non ha pressione lunga in nessun banco, come con <a href=\"#long-press\">Pressione lunga dei footswitch</a>.",
+    "stomp-banks.li5": "<strong>Dal banco B in poi</strong>, un tocco non invia i comandi del Command Center di FS1–FS5. Un footswitch impostato su TAP resta TAP in ogni banco. L'HX Stomp XL non ha banchi Stomp.",
+    "stomp-banks.what1": "Quanti banchi ha la modalità Stomp. 1, il default, è solo il banco A, come senza questa impostazione.",
     "tap-command.name": "Comando Tap",
     "tap-command.alt1": "Tap su FS2: toccarlo imposta il tempo e il suo anello lampeggia a tempo; il preset successivo ha lì un effetto",
     "tap-command.alt2": "Clock MIDI: l'anello Tap su FS1 diventa blu e segue 75 BPM, poi 150, e torna rosso quando il clock si ferma",
@@ -2560,8 +2658,8 @@ var LANGS = {
     "usb-monitoring.desc": "Dove va l'uscita del path A: al computer su USB 3/4, così senti il tuo suono attraverso la DAW e i suoi plugin (Send/USB, USB Only), oppure su Main L/R e anche alle uscite Send e su USB 3/4 (Main+Snd).",
     "usb-monitoring.floc": "L'uscita del path A: Main L/R, le uscite Send e USB 3/4",
     "usb-monitoring.where": "Global Settings &gt; Ins/Outs, pagina 3",
-    "virtual-footswitches.name": "Footswitch virtuali (FS6&#8209;10)",
-    "virtual-footswitches.desc": "FS6–FS10, footswitch senza un interruttore fisico: assegna loro dei blocchi in Bypass Assign (MIDI In) e azionali tenendo premuto FS1–FS5 o con MIDI CC 20–24. Ognuno può invece eseguire una funzione da footswitch, come Bank, Snapshot o Global EQ.",
+    "virtual-footswitches.name": "Footswitch virtuali (VFS1&#8209;5)",
+    "virtual-footswitches.desc": "VFS1–VFS5, footswitch senza un interruttore fisico: assegna loro dei blocchi in Bypass Assign (MIDI In) e azionali tenendo premuto FS1–FS5 o con MIDI CC 20–24. Ognuno può invece eseguire una funzione da footswitch, come Bank, Snapshot o Global EQ.",
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In di un blocco, o Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, pagine 4 e 5",
     "overview.name": "Demo",
@@ -2617,13 +2715,14 @@ var LANGS = {
     "tuner-settings.what1": "Un footswitch assegnato a TAP/Tunr normalmente batte il tempo, e tenendolo premuto si apre l'accordatore. Su <strong>Press</strong>, premerlo apre subito l'accordatore e il tempo non viene più battuto. Segue l'assegnazione, quindi funziona su qualunque footswitch abbia TAP/Tunr.",
     "tuner-settings.what2": "On impedisce alle altre impostazioni dell'accordatore (Output, Refrnc, Type, Trails, Offsets) di cambiare: le rotazioni delle manopole e le pressioni che riportano una voce al default vengono ignorate. Si può ancora cambiare pagina, e le manopole di questa pagina girano ancora, quindi Lock si può disattivare da dove lo si è attivato.",
     "tuner-settings.what3": "Come l'accordatore chiama le cinque note che stanno tra due lettere. <strong>Flats</strong> le chiama come di serie, con la lettera sopra e un bemolle (Db, Eb, Gb, Ab, Bb); <strong>Sharps</strong> con la lettera sotto e un diesis (C#, D#, F#, G#, A#).",
-    "long-press.alt1": "Tenere premuto FS1 spegne il blocco su FS6, e tenerlo di nuovo lo riaccende",
+    "long-press.alt1": "Tenere premuto FS1 spegne il blocco su VFS1, e tenerlo di nuovo lo riaccende",
     "long-press.p1": "In modalità footswitch Stomp, ciascuno di FS1–FS5 può avere un'azione Hold (Global Settings &gt; Footswitches, pagine 2 e 3: FS1 Hold Function … FS5 Hold Function). Tenere premuto il footswitch per 1 s la esegue; un tocco attiva/disattiva ancora i blocchi del footswitch, al rilascio invece che alla pressione, perché alla pressione non si sa ancora se diventerà una pressione lunga. Un footswitch con un looper (1 Switch Looper o Shuffling Looper) ignora la sua azione Hold e funziona come di fabbrica, così il looper mantiene la propria pressione, annullamento e cancellazione.",
     "long-press.li1": "<strong>Tuner</strong> apre l'accordatore, come tenere premuto TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> premono quel footswitch, come farebbe un interruttore esterno.",
-    "long-press.li3": "<strong>FS6 … FS10</strong> azionano un footswitch virtuale: vedi <a href=\"#virtual-footswitches\">Footswitch virtuali (FS6-10)</a>.",
+    "long-press.li3": "<strong>VFS1 … VFS5</strong> azionano un footswitch virtuale: vedi <a href=\"#virtual-footswitches\">Footswitch virtuali (VFS1-5)</a>. Nel banco Stomp B azionano VFS6 … VFS10, e così via.",
     "long-press.li4": "Un footswitch con Hold su <strong>Off</strong>, un footswitch momentaneo e le modalità footswitch Preset e Snapshot funzionano come in origine.",
-    "long-press.what1": "Cosa fa tenere premuto quel footswitch per 1 s. FS4 e FS5 sono interruttori esterni. Di default FS1 aziona FS6, e così via fino a FS5 e FS10.",
+    "long-press.li5": "<strong>Bank&gt;</strong> passa al banco Stomp successivo, e dall'ultimo torna ad A: vedi <a href=\"#stomp-banks\">Banchi Stomp</a>.",
+    "long-press.what1": "Cosa fa tenere premuto quel footswitch per 1 s. FS4 e FS5 sono interruttori esterni. Di default FS1 aziona VFS1, e così via fino a FS5 e VFS5. Bank&gt; passa al banco Stomp successivo.",
     "fx-loop-gate.p1": "Un noise gate integrato nei blocchi FX Loop e Return, come quello del blocco Input, così un pedale rumoroso nel loop non richiede un blocco Noise Gate a parte (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Agisce su ciò che torna dal loop, prima del livello Return e del Mix del blocco; il segnale dry e il Send non passano dal gate.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> ogni blocco FX Loop e Return costa lo 0.2% in più (0.4% in stereo), che il gate sia acceso o spento. Un preset già al limite con uno di questi blocchi potrebbe non caricarsi.",
     "fx-loop-gate.li2": "<strong>I blocchi stereo</strong> applicano il gate a ciascun lato separatamente, senza collegarli.",
@@ -2734,22 +2833,22 @@ var LANGS = {
     "usb-monitoring.li7": "<strong>Salvare un preset</strong> con Send/USB o USB Only attivo memorizza Send per il path A. Un HX Stomp con firmware originale rifiuta quel valore quando carica il preset e tiene il path A su Main L/R.",
     "usb-monitoring.li8": "Il firmware originale può raggiungere la stessa uscita solo dal path B: metti un blocco sul path B, sposta il merge alla fine (la sua uscita è allora Send L/R) e abbassa l'Output Level del path A.",
     "usb-monitoring.what1": "Dove va il blocco Output del path A. Send/USB lo invia al computer su USB 3/4 invece che a Main L/R, così una DAW lo monitora; Main e le cuffie suonano solo ciò che torna su USB 1/2. Le uscite Send portano lo stesso suono. USB Only lo invia solo al computer, con le uscite Send mute. Main+Snd lo lascia su Main L/R e copia Main anche sulle uscite Send e su USB 3/4.",
-    "virtual-footswitches.alt1": "Bypass Assign di un blocco: MIDI In impostato sul footswitch virtuale FS6, poi tenendo premuto FS2 lo si attiva e disattiva",
-    "virtual-footswitches.p1": "FS6–FS10 sono cinque footswitch in più senza un interruttore proprio. Tieni premuto uno reale per premerne uno (<a href=\"#long-press\">Pressione lunga dei footswitch</a>), o invia MIDI CC 20–24. Ognuno ha una funzione (Global Settings &gt; Footswitches, pagine 4 e 5: FS6 Function … FS10 Function).",
-    "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> sono footswitch virtuali. Ognuno attiva/disattiva i blocchi che gli assegni: nel Bypass Assign di un blocco, imposta MIDI In su FS6 … FS10 (i primi cinque passi sopra Off; l'etichetta della manopola diventa FootswIn quando è su uno di questi). L'assegnazione è salvata nel preset, e anche i parametri assegnati allo stesso footswitch tramite Controller Assign lo seguono. Dietro le quinte sono MIDI CC 20–24, ed è così che li vedono HX Edit e gli altri dispositivi MIDI.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> danno a un footswitch virtuale le stesse scelte che FS3 … FS5 Function danno a uno reale, con <strong>Tuner</strong> (apre l'accordatore) al posto di TAP/Tunr, perché una pressione lunga non ha bisogno di un tap. <strong>Stomp</strong>, il default, attiva/disattiva i suoi blocchi come sopra. Le altre fanno ciò che quella funzione fa alla pressione e al rilascio di un footswitch reale: <strong>Bank Up/Dn</strong> apre il banco in modalità Preset, <strong>PresetUp/Dn</strong> e <strong>SnpshtUp/Dn</strong> passano al preset o allo snapshot successivo o precedente, <strong>FS Mode&gt; / &lt;FS Mode</strong> cambiano la modalità footswitch, <strong>AllBypas</strong> mette tutto in bypass e <strong>TogglEXP</strong> commuta EXP 1/2 e attiva/disattiva i blocchi del footswitch virtuale. <strong>GlobalEQ</strong>, che nessun footswitch reale offre, apre il Global EQ per correggere la stanza o il palco; non fa nulla mentre l'accordatore è aperto. Mentre il Global EQ è aperto, comunque tu ci sia arrivato, una pressione di qualsiasi footswitch torna a Home, come quando si esce dall'accordatore, e non attiva/disattiva nulla. Le pressioni lunghe agiscono solo in modalità Stomp, quindi dopo una funzione che ne esce (FS Mode, Bank), torna indietro con un footswitch reale o dal menu. Un MIDI CC 20–24 dall'esterno attiva/disattiva comunque i blocchi, qualunque sia la funzione.",
+    "virtual-footswitches.alt1": "Bypass Assign di un blocco: MIDI In impostato sul footswitch virtuale VFS1, poi tenendo premuto FS2 lo si attiva e disattiva",
+    "virtual-footswitches.p1": "VFS1–VFS5 sono cinque footswitch in più senza un interruttore proprio. Tieni premuto uno reale per premerne uno (<a href=\"#long-press\">Pressione lunga dei footswitch</a>), o invia MIDI CC 20–24. Ognuno ha una funzione (Global Settings &gt; Footswitches, pagine 4 e 5: VFS1 Function … VFS5 Function).",
+    "virtual-footswitches.li1": "<strong>VFS1 … VFS5</strong> sono footswitch virtuali. Ognuno attiva/disattiva i blocchi che gli assegni: nel Bypass Assign di un blocco, imposta MIDI In su VFS1 … VFS5 (i primi cinque passi sopra Off; l'etichetta della manopola diventa FootswIn quando è su uno di questi). L'assegnazione è salvata nel preset, e anche i parametri assegnati allo stesso footswitch tramite Controller Assign lo seguono. Dietro le quinte sono MIDI CC 20–24, ed è così che li vedono HX Edit e gli altri dispositivi MIDI.",
+    "virtual-footswitches.li2": "<strong>VFS1 Function … VFS5 Function</strong> danno a un footswitch virtuale le stesse scelte che FS3 … FS5 Function danno a uno reale, con <strong>Tuner</strong> (apre l'accordatore) al posto di TAP/Tunr, perché una pressione lunga non ha bisogno di un tap. <strong>Stomp</strong>, il default, attiva/disattiva i suoi blocchi come sopra. Le altre fanno ciò che quella funzione fa alla pressione e al rilascio di un footswitch reale: <strong>Bank Up/Dn</strong> apre il banco in modalità Preset, <strong>PresetUp/Dn</strong> e <strong>SnpshtUp/Dn</strong> passano al preset o allo snapshot successivo o precedente, <strong>FS Mode&gt; / &lt;FS Mode</strong> cambiano la modalità footswitch, <strong>AllBypas</strong> mette tutto in bypass e <strong>TogglEXP</strong> commuta EXP 1/2 e attiva/disattiva i blocchi del footswitch virtuale. <strong>GlobalEQ</strong>, che nessun footswitch reale offre, apre il Global EQ per correggere la stanza o il palco; non fa nulla mentre l'accordatore è aperto. Mentre il Global EQ è aperto, comunque tu ci sia arrivato, una pressione di qualsiasi footswitch torna a Home, come quando si esce dall'accordatore, e non attiva/disattiva nulla. Le pressioni lunghe agiscono solo in modalità Stomp, quindi dopo una funzione che ne esce (FS Mode, Bank), torna indietro con un footswitch reale o dal menu. Un MIDI CC 20–24 dall'esterno attiva/disattiva comunque i blocchi, qualunque sia la funzione.",
     "virtual-footswitches.what1": "Cosa fa quel footswitch virtuale, come FS3 … FS5 Function per quelli reali, con Tuner al posto di TAP/Tunr e in più GlobalEQ.",
     "footer.1": "Crea e installa HXtra dalla pagina di installazione",
     "footer.2": "HXtra su GitHub",
     "doc.title": "Tour delle funzioni di HXtra",
     "lang": "Lingua",
     "footswitch-view.name": "Vista dei footswitch",
-    "footswitch-view.desc": "Una terza schermata su VIEW che mostra i footswitch come l'HX Stomp XL: FS1–FS3 e i virtuali FS6–FS8, ciascuno con il nome e il colore del suo blocco, acceso quando è attivo.",
+    "footswitch-view.desc": "Una terza schermata su VIEW che mostra i footswitch come l'HX Stomp XL: FS1–FS3 e i virtuali VFS1–VFS3, ciascuno con il nome e il colore del suo blocco, acceso quando è attivo.",
     "footswitch-view.floc": "Il tasto VIEW",
     "footswitch-view.where": "Nessuna impostazione",
-    "footswitch-view.p1": "Premi <strong>VIEW</strong> per passare dalla vista Play alla vista Edit, poi alla schermata dei footswitch e di nuovo a Play. La schermata mostra il numero e il nome del preset sopra due file di riquadri disposti come i footswitch di un HX Stomp XL: FS6, FS7 e FS8 in alto, FS1, FS2 e FS3 in basso.",
+    "footswitch-view.p1": "Premi <strong>VIEW</strong> per passare dalla vista Play alla vista Edit, poi alla schermata dei footswitch e di nuovo a Play. La schermata mostra il numero e il nome del preset sopra due file di riquadri disposti come i footswitch di un HX Stomp XL: VFS1, VFS2 e VFS3 in alto, FS1, FS2 e FS3 in basso.",
     "footswitch-view.li1": "<strong>Ogni riquadro</strong> mostra il nome del suo blocco, acceso nel colore della categoria del blocco quando è attivo e attenuato quando è spento. FS1–FS3 mostrano lo stesso delle etichette della vista Play.",
-    "footswitch-view.li2": "<strong>FS6–FS8</strong> sono i <a href=\"#virtual-footswitches\">footswitch virtuali</a>: ogni riquadro mostra il blocco il cui Bypass Assign ha MIDI In su FS6, FS7 o FS8 (MIDI CC 20–22).",
+    "footswitch-view.li2": "<strong>VFS1–VFS3</strong> sono i <a href=\"#virtual-footswitches\">footswitch virtuali</a>: ogni riquadro mostra il blocco il cui Bypass Assign ha MIDI In su VFS1, VFS2 o VFS3 (MIDI CC 20–22). Con i <a href=\"#stomp-banks\">banchi Stomp</a>, la fila in alto è quella del banco attivo (VFS6–VFS8 nel banco B), e la lettera del banco compare accanto al numero del preset.",
     "footswitch-view.li3": "<strong>I footswitch e le manopole</strong> funzionano come nella vista Play finché la schermata è visibile.",
     "midi-block.name": "Blocco MIDI",
     "midi-block.desc": "Un blocco che invia un CC o un PC MIDI da MIDI Out e USB quando si attiva o si spegne, o quando si carica un preset che lo contiene.",
@@ -2825,7 +2924,7 @@ var LANGS = {
     "tuner-settings.where": "チューナーの設定の 3 ページ目（Trails、Offsets、String 6 のページから右へ送った先）",
     "long-press.name": "フットスイッチ長押し",
     "long-press.alt2": "Hold を Tuner にした FS2 の長押しでチューナーが開きます",
-    "long-press.desc": "Stomp モードでは、FS1–FS5 を 1 秒押し続けると別の動作をします。チューナーを開く、FS4 や FS5 を押す、仮想フットスイッチを切り替える、のいずれかです（初期設定では FS1 で FS6、以下同様に FS5 で FS10 を切り替えます）。",
+    "long-press.desc": "Stomp モードでは、FS1–FS5 を 1 秒押し続けると別の動作をします。チューナーを開く、FS4 や FS5 を押す、仮想フットスイッチを切り替える、のいずれかです（初期設定では FS1 で VFS1、以下同様に FS5 で VFS5 を切り替えます）。長押しで次の Stomp バンクに進むこともできます。",
     "long-press.floc": "FS1–FS5（Stomp フットスイッチ・モード時）",
     "long-press.where": "Global Settings &gt; Footswitches、2 ページ目と 3 ページ目",
     "fx-loop-gate.name": "FX Loop ノイズゲート",
@@ -2839,7 +2938,7 @@ var LANGS = {
     "looper.name": "ルーパー",
     "looper.desc": "Looper Stop&gt;Ply を Release にすると、停止中の 1 Switch Looper のループはフットスイッチを押したときではなく離したときに再生されます。そのため、長押しでループを先に再生せずに消去できます。また Looper DblPress を Release にすると、2 回目をオーバーダブが始まる前に押せば、すばやい 2 回押しで必ずループが止まります。",
     "looper.floc": "1 Switch Looper のフットスイッチ",
-    "looper.where": "Global Settings &gt; Footswitches、5 ページ目と 6 ページ目（フットスイッチ長押しのないビルドでは 2 ページ目）",
+    "looper.where": "Global Settings &gt; Footswitches、6 ページ目（フットスイッチ長押しのないビルドでは 2 ページ目）",
     "metronome.name": "メトロノーム",
     "metronome.desc": "テンポに合わせて鳴るクリック・トラックをブロックとして使えます。拍の間隔、音量、アクセントを付けるダウンビートを設定し、自分の音の下で鳴らすことも、クリックだけを鳴らすこともできます。",
     "metronome.floc": "モデルブラウザ：Volume/Pan &gt; Metronome",
@@ -2864,6 +2963,17 @@ var LANGS = {
     "real-block-names.name": "ブロックの実機名",
     "real-block-names.desc": "ブロックの名前を、元になった実機の名前に変えます。例：Deez One Mod は Boss DS-1 Mod になります。",
     "real-block-names.floc": "モデルブラウザと Edit 画面",
+    "stomp-banks.name": "Stomp バンク",
+    "stomp-banks.desc": "Stomp モードの FS1–FS5 に最大 5 つのバンクを持たせます。バンク B では、タップと長押しが仮想フットスイッチ FS6–FS10 と VFS6–VFS10 を切り替え、バンク E まで同様です。バンクは長押しか MIDI CC 71 で切り替え、プリセットは保存したときのバンクで開きます。",
+    "stomp-banks.floc": "FS1–FS5（Stomp フットスイッチ・モード時）",
+    "stomp-banks.where": "Global Settings &gt; Footswitches、5 ページ目",
+    "stomp-banks.p1": "<strong>Banks</strong> を 2–5 にすると、Stomp モードにバンク A に加えてバンク B–E ができます。バンク A は従来どおり FS1–FS5 と <a href=\"#virtual-footswitches\">VFS1–VFS5</a> です。バンク B では、FS1–FS5 のタップが代わりに仮想フットスイッチ FS6–FS10 を押し、VFS1–VFS5 に設定した長押しが VFS6–VFS10 を押します。バンク C は FS11–FS15 と VFS11–VFS15 で、バンク E まで同様です。FS1–FS3 のラベルとリングは今のバンクのブロックを表示し、プリセット番号の右にそのバンクの文字（A–E）が出ます。バンク A でも出ます。",
+    "stomp-banks.li1": "<strong>ブロックの割り当て：</strong>ブロックの Bypass Assign で MIDI In を VFS5 と通常の CC 25–48 より先まで回すと、FS6–FS10、VFS6–VFS10、その先のバンクのスイッチが、Banks で設定したバンクの数だけ出ます。内部的には MIDI CC 82–121 で、1 バンクに 10 個ずつです。バンク B の FS6–FS10 が CC 82–86、VFS6–VFS10 が CC 87–91 で、バンク C は CC 92、D は 102、E は 112 から始まります。",
+    "stomp-banks.li2": "<strong>バンクの切り替え：</strong>Hold が <strong>Bank&gt;</strong> のフットスイッチを長押しする（最後のバンクの次は A）か、MIDI CC 71 を値 6–10（Stomp モードのバンク A–E）または 11（Stomp モードの次のバンク）で送ります。フットスイッチ・モードを変えたりチューナーを開いたりしてもバンクは変わりません。FS1–FS5 を押す MIDI CC 49–53 も今のバンクに従います。",
+    "stomp-banks.li3": "<strong>各プリセット</strong>は保存したときのバンクで開きます。Banks をそれより小さくしたときはバンク A で開きます。バンク A で保存したプリセットは従来どおりに保存されます。HX Edit がプリセットを丸ごと HX Stomp に書き込むと（プリセットのインポートやバックアップの復元など）、そのプリセットはバンク A で開きます。",
+    "stomp-banks.li4": "<strong>バンク B 以降</strong>はラッチ動作だけです。モーメンタリーのブロックとルーパーはバンク A のフットスイッチに置いてください（ルーパーの Bypass Assign には MIDI In がありません）。モーメンタリーのフットスイッチやルーパーを載せたフットスイッチは、<a href=\"#long-press\">フットスイッチ長押し</a>と同じく、どのバンクでも長押しが使えません。",
+    "stomp-banks.li5": "<strong>バンク B 以降</strong>では、タップしても FS1–FS5 の Command Center のコマンドは送られません。TAP に設定したフットスイッチはどのバンクでも TAP のままです。HX Stomp XL には Stomp バンクはありません。",
+    "stomp-banks.what1": "Stomp モードのバンクの数。初期設定の 1 はバンク A だけで、この設定がないのと同じです。",
     "tap-command.name": "Tap コマンド",
     "tap-command.alt1": "FS2 の Tap：タップでテンポが決まり、リングが拍に合わせて点滅。次のプリセットではそこはストンプです",
     "tap-command.alt2": "MIDI クロック：FS1 の Tap リングが青になり 75 BPM、続いて 150 に追従し、クロックが止まると赤に戻ります",
@@ -2878,8 +2988,8 @@ var LANGS = {
     "usb-monitoring.desc": "Path A の出力先を選びます。USB 3/4 でコンピューターに送り、DAW とそのプラグインを通した音を聴く（Send/USB、USB Only）か、Main L/R に出しつつ Send 端子と USB 3/4 にも送る（Main+Snd）かです。",
     "usb-monitoring.floc": "Path A の出力：Main L/R、Send 端子、USB 3/4",
     "usb-monitoring.where": "Global Settings &gt; Ins/Outs、3 ページ目",
-    "virtual-footswitches.name": "仮想フットスイッチ (FS6&#8209;10)",
-    "virtual-footswitches.desc": "FS6–FS10 は物理スイッチのないフットスイッチです。Bypass Assign (MIDI In) でブロックを割り当て、FS1–FS5 の長押しか MIDI CC 20–24 で切り替えます。代わりに Bank、Snapshot、Global EQ などのフットスイッチ機能を割り当てることもできます。",
+    "virtual-footswitches.name": "仮想フットスイッチ (VFS1&#8209;5)",
+    "virtual-footswitches.desc": "VFS1–VFS5 は物理スイッチのないフットスイッチです。Bypass Assign (MIDI In) でブロックを割り当て、FS1–FS5 の長押しか MIDI CC 20–24 で切り替えます。代わりに Bank、Snapshot、Global EQ などのフットスイッチ機能を割り当てることもできます。",
     "virtual-footswitches.floc": "ブロックの Bypass Assign &gt; MIDI In、または Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches、4 ページ目と 5 ページ目",
     "overview.name": "デモ",
@@ -2935,13 +3045,14 @@ var LANGS = {
     "tuner-settings.what1": "TAP/Tunr を割り当てたフットスイッチは、通常はテンポをタップし、長押しでチューナーを開きます。<strong>Press</strong> にすると、押した瞬間にチューナーが開き、テンポはタップされなくなります。割り当てに従うので、TAP/Tunr を割り当てたどのフットスイッチでも機能します。",
     "tuner-settings.what2": "On にすると、チューナーのほかの設定（Output、Refrnc、Type、Trails、Offsets）が変わらなくなります。ノブを回す操作と、項目を初期値に戻すノブ押しは無視されます。ページ送りはでき、このページのノブも回せるので、Lock をオンにした場所でオフに戻せます。",
     "tuner-settings.what3": "2 つの文字のあいだにある 5 つの音をチューナーがどう表示するかを決めます。<strong>Flats</strong> は標準どおり上の文字とフラットで（Db、Eb、Gb、Ab、Bb）、<strong>Sharps</strong> は下の文字とシャープで（C#、D#、F#、G#、A#）表示します。",
-    "long-press.alt1": "FS1 の長押しで FS6 のブロックがオフに、もう一度長押しでオンに戻ります",
+    "long-press.alt1": "FS1 の長押しで VFS1 のブロックがオフに、もう一度長押しでオンに戻ります",
     "long-press.p1": "Stomp フットスイッチ・モードでは、FS1–FS5 のそれぞれに Hold の動作を設定できます（Global Settings &gt; Footswitches、2 ページ目と 3 ページ目：FS1 Hold Function … FS5 Hold Function）。スイッチを 1 s 押し続けるとその動作をします。タップすると従来どおりそのスイッチのブロックが切り替わりますが、押した時点ではまだ長押しになるか分からないため、切り替わるのは押したときではなく離したときになります。ルーパー（1 Switch Looper または Shuffling Looper）を割り当てたスイッチは Hold の動作を無視して純正どおりに動くので、ルーパー本来の押し・アンドゥ・クリアがそのまま使えます。",
     "long-press.li1": "<strong>Tuner</strong> は TAP の長押しと同じく、チューナーを開きます。",
     "long-press.li2": "<strong>FS4, FS5</strong> は外部スイッチと同じように、そのフットスイッチを押します。",
-    "long-press.li3": "<strong>FS6 … FS10</strong> は仮想フットスイッチを切り替えます。<a href=\"#virtual-footswitches\">仮想フットスイッチ (FS6-10)</a> をご覧ください。",
+    "long-press.li3": "<strong>VFS1 … VFS5</strong> は仮想フットスイッチを切り替えます。<a href=\"#virtual-footswitches\">仮想フットスイッチ (VFS1-5)</a> をご覧ください。Stomp バンク B では VFS6 … VFS10 を切り替え、以降のバンクも同様です。",
     "long-press.li4": "Hold が <strong>Off</strong> のスイッチ、モーメンタリーのスイッチ、Preset と Snapshot のフットスイッチ・モードは純正どおりに動作します。",
-    "long-press.what1": "そのフットスイッチを 1 s 押し続けたときの動作。FS4 と FS5 は外部スイッチです。初期設定では FS1 の長押しで FS6、以下同様に FS5 で FS10 になります。",
+    "long-press.li5": "<strong>Bank&gt;</strong> は次の Stomp バンクに進み、最後のバンクの次は A に戻ります。<a href=\"#stomp-banks\">Stomp バンク</a>をご覧ください。",
+    "long-press.what1": "そのフットスイッチを 1 s 押し続けたときの動作。FS4 と FS5 は外部スイッチです。初期設定では FS1 の長押しで VFS1、以下同様に FS5 で VFS5 になります。Bank&gt; は次の Stomp バンクに進みます。",
     "fx-loop-gate.p1": "Input ブロックと同じように、FX Loop と Return ブロックにノイズゲートを内蔵します。ループ内のノイズの多いペダルのために専用の Noise Gate ブロックを使わずに済みます（<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>）。ゲートはループから戻る信号に、ブロックの Return レベルと Mix の前でかかります。ドライ信号と Send にはかかりません。",
     "fx-loop-gate.li1": "<strong>DSP：</strong>FX Loop と Return ブロックは、ゲートのオン・オフにかかわらず、それぞれ0.2%（ステレオは 0.4%）多く DSP を使います。これらのブロックを含み、すでに上限に近いプリセットは読み込めないことがあります。",
     "fx-loop-gate.li2": "<strong>ステレオ・ブロック</strong>は左右を連動させず、それぞれ個別にゲートします。",
@@ -3052,22 +3163,22 @@ var LANGS = {
     "usb-monitoring.li7": "Send/USB または USB Only がオンの状態で<strong>プリセットを保存</strong>すると、Path A には Send が保存されます。純正の HX Stomp はプリセットの読み込み時にこの値を受け付けず、Path A を Main L/R のままにします。",
     "usb-monitoring.li8": "純正ファームウェアで同じ出力を得られるのは Path B からだけです。Path B にブロックを置き、マージを末尾に移動して（出力が Send L/R になります）、Path A の Output Level を下げます。",
     "usb-monitoring.what1": "Path A の Output ブロックの出力先。Send/USB は Main L/R ではなく USB 3/4 でコンピューターに送り、DAW でモニターできるようにします。Main とヘッドホンには USB 1/2 で戻ってくる音だけが出ます。Send 端子にも同じ音が出ます。USB Only はコンピューターだけに送り、Send 端子は無音です。Main+Snd は Main L/R のままにし、Main の音を Send 端子と USB 3/4 にもコピーします。",
-    "virtual-footswitches.alt1": "ブロックの Bypass Assign：MIDI In を仮想フットスイッチ FS6 にし、FS2 の長押しで切り替える",
-    "virtual-footswitches.p1": "FS6–FS10 は、物理スイッチを持たない 5 つの追加フットスイッチです。実際のフットスイッチを長押しする（<a href=\"#long-press\">フットスイッチ長押し</a>）か、MIDI CC 20–24 を送ると押せます。それぞれに機能を設定できます（Global Settings &gt; Footswitches、4 ページ目と 5 ページ目：FS6 Function … FS10 Function）。",
-    "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> は仮想フットスイッチです。それぞれ割り当てたブロックを切り替えます。ブロックの Bypass Assign で MIDI In を FS6 … FS10 に設定してください（Off から上に 5 段階。いずれかを選んでいる間、ノブのラベルは FootswIn と表示されます）。割り当てはプリセットに保存され、Controller Assign で同じフットスイッチに割り当てたパラメーターも連動します。内部的には MIDI CC 20–24 なので、HX Edit やほかの MIDI 機器からはそのように見えます。",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> では、FS3 … FS5 Function が実際のフットスイッチに与えるのと同じ選択肢を仮想フットスイッチに与えます。ただし長押しでタップしても意味がないので、TAP/Tunr の代わりに <strong>Tuner</strong>（チューナーを開く）があります。初期設定の <strong>Stomp</strong> は上記のとおりブロックを切り替えます。ほかは、実際のフットスイッチを押して離したときにその機能がする動作を行います。<strong>Bank Up/Dn</strong> は Preset モードでバンクを開き、<strong>PresetUp/Dn</strong> と <strong>SnpshtUp/Dn</strong> はプリセットやスナップショットを順に送り、<strong>FS Mode&gt; / &lt;FS Mode</strong> はフットスイッチ・モードを切り替え、<strong>AllBypas</strong> はすべてをバイパスし、<strong>TogglEXP</strong> は EXP 1/2 を切り替えて仮想フットスイッチのブロックも切り替えます。実際のフットスイッチにはない <strong>GlobalEQ</strong> は、部屋やステージに合わせた補正のために Global EQ を開きます。チューナーが開いている間は何もしません。Global EQ が開いている間は、どのように開いたかにかかわらず、どのフットスイッチを押してもチューナーを抜けるときと同じようにホーム画面に戻り、何も切り替えません。長押しは Stomp モードでのみ動作するので、Stomp モードから離れる機能（FS Mode、Bank）の後は、実際のフットスイッチかメニューで戻ってください。外部からの MIDI CC 20–24 は、機能にかかわらずブロックを切り替えます。",
+    "virtual-footswitches.alt1": "ブロックの Bypass Assign：MIDI In を仮想フットスイッチ VFS1 にし、FS2 の長押しで切り替える",
+    "virtual-footswitches.p1": "VFS1–VFS5 は、物理スイッチを持たない 5 つの追加フットスイッチです。実際のフットスイッチを長押しする（<a href=\"#long-press\">フットスイッチ長押し</a>）か、MIDI CC 20–24 を送ると押せます。それぞれに機能を設定できます（Global Settings &gt; Footswitches、4 ページ目と 5 ページ目：VFS1 Function … VFS5 Function）。",
+    "virtual-footswitches.li1": "<strong>VFS1 … VFS5</strong> は仮想フットスイッチです。それぞれ割り当てたブロックを切り替えます。ブロックの Bypass Assign で MIDI In を VFS1 … VFS5 に設定してください（Off から上に 5 段階。いずれかを選んでいる間、ノブのラベルは FootswIn と表示されます）。割り当てはプリセットに保存され、Controller Assign で同じフットスイッチに割り当てたパラメーターも連動します。内部的には MIDI CC 20–24 なので、HX Edit やほかの MIDI 機器からはそのように見えます。",
+    "virtual-footswitches.li2": "<strong>VFS1 Function … VFS5 Function</strong> では、FS3 … FS5 Function が実際のフットスイッチに与えるのと同じ選択肢を仮想フットスイッチに与えます。ただし長押しでタップしても意味がないので、TAP/Tunr の代わりに <strong>Tuner</strong>（チューナーを開く）があります。初期設定の <strong>Stomp</strong> は上記のとおりブロックを切り替えます。ほかは、実際のフットスイッチを押して離したときにその機能がする動作を行います。<strong>Bank Up/Dn</strong> は Preset モードでバンクを開き、<strong>PresetUp/Dn</strong> と <strong>SnpshtUp/Dn</strong> はプリセットやスナップショットを順に送り、<strong>FS Mode&gt; / &lt;FS Mode</strong> はフットスイッチ・モードを切り替え、<strong>AllBypas</strong> はすべてをバイパスし、<strong>TogglEXP</strong> は EXP 1/2 を切り替えて仮想フットスイッチのブロックも切り替えます。実際のフットスイッチにはない <strong>GlobalEQ</strong> は、部屋やステージに合わせた補正のために Global EQ を開きます。チューナーが開いている間は何もしません。Global EQ が開いている間は、どのように開いたかにかかわらず、どのフットスイッチを押してもチューナーを抜けるときと同じようにホーム画面に戻り、何も切り替えません。長押しは Stomp モードでのみ動作するので、Stomp モードから離れる機能（FS Mode、Bank）の後は、実際のフットスイッチかメニューで戻ってください。外部からの MIDI CC 20–24 は、機能にかかわらずブロックを切り替えます。",
     "virtual-footswitches.what1": "その仮想フットスイッチの動作。実際のフットスイッチに対する FS3 … FS5 Function と同様で、TAP/Tunr の代わりに Tuner があり、GlobalEQ が追加されています。",
     "footer.1": "セットアップページで HXtra をビルドしてインストール",
     "footer.2": "GitHub の HXtra",
     "doc.title": "HXtra 機能ツアー",
     "lang": "言語",
     "footswitch-view.name": "フットスイッチ画面",
-    "footswitch-view.desc": "VIEW に3つ目の画面を追加し、HX Stomp XL のようにフットスイッチを表示します。FS1–FS3 と仮想の FS6–FS8 を、それぞれブロックの名前と色で、オンのときは明るく表示します。",
+    "footswitch-view.desc": "VIEW に3つ目の画面を追加し、HX Stomp XL のようにフットスイッチを表示します。FS1–FS3 と仮想の VFS1–VFS3 を、それぞれブロックの名前と色で、オンのときは明るく表示します。",
     "footswitch-view.floc": "VIEW ボタン",
     "footswitch-view.where": "設定なし",
-    "footswitch-view.p1": "<strong>VIEW</strong> を押すと、Play ビューから Edit ビュー、フットスイッチ画面へと進み、Play に戻ります。画面にはプリセットの番号と名前、その下に HX Stomp XL のスイッチのように並んだ2段のタイルが表示されます。上段が FS6、FS7、FS8、下段が FS1、FS2、FS3 です。",
+    "footswitch-view.p1": "<strong>VIEW</strong> を押すと、Play ビューから Edit ビュー、フットスイッチ画面へと進み、Play に戻ります。画面にはプリセットの番号と名前、その下に HX Stomp XL のスイッチのように並んだ2段のタイルが表示されます。上段が VFS1、VFS2、VFS3、下段が FS1、FS2、FS3 です。",
     "footswitch-view.li1": "<strong>各タイル</strong>にはブロックの名前が表示され、ブロックがオンのときはカテゴリーの色で明るく、オフのときは暗くなります。FS1–FS3 には Play ビュー自身のラベルと同じ内容が表示されます。",
-    "footswitch-view.li2": "<strong>FS6–FS8</strong> は<a href=\"#virtual-footswitches\">仮想フットスイッチ</a>です。各タイルには、Bypass Assign の MIDI In が FS6、FS7、FS8（MIDI CC 20–22）になっているブロックが表示されます。",
+    "footswitch-view.li2": "<strong>VFS1–VFS3</strong> は<a href=\"#virtual-footswitches\">仮想フットスイッチ</a>です。各タイルには、Bypass Assign の MIDI In が VFS1、VFS2、VFS3（MIDI CC 20–22）になっているブロックが表示されます。<a href=\"#stomp-banks\">Stomp バンク</a>を使うと、上段は今のバンクのもの（バンク B なら VFS6–VFS8）になり、プリセット番号の横にバンクの文字が出ます。",
     "footswitch-view.li3": "画面の表示中も、<strong>フットスイッチとノブ</strong>は Play ビューと同じように動作します。",
     "midi-block.name": "MIDI ブロック",
     "midi-block.desc": "オン／オフしたとき、またはそのブロックを含むプリセットを読み込んだときに、MIDI Out と USB から MIDI の CC または PC を送るブロックです。",
@@ -3143,7 +3254,7 @@ var LANGS = {
     "tuner-settings.where": "调音器设置第 3 页（在 Trails、Offsets 和 String 6 那一页向右翻一页）",
     "long-press.name": "脚踏开关长按",
     "long-press.alt2": "按住 Hold 设为 Tuner 的 FS2 打开调音器",
-    "long-press.desc": "在 Stomp 模式下，按住 FS1–FS5 一秒会执行另一项操作：打开调音器、按下 FS4 或 FS5，或切换一个虚拟脚踏开关（默认 FS1 切换 FS6，依此类推，直到 FS5 切换 FS10）。",
+    "long-press.desc": "在 Stomp 模式下，按住 FS1–FS5 一秒会执行另一项操作：打开调音器、按下 FS4 或 FS5，或切换一个虚拟脚踏开关（默认 FS1 切换 VFS1，依此类推，直到 FS5 切换 VFS5）。长按也可以切换到下一个 Stomp 组。",
     "long-press.floc": "FS1–FS5，在 Stomp 脚踏开关模式下",
     "long-press.where": "Global Settings &gt; Footswitches，第 2 和第 3 页",
     "fx-loop-gate.name": "FX Loop 噪声门",
@@ -3157,7 +3268,7 @@ var LANGS = {
     "looper.name": "循环器",
     "looper.desc": "将 Looper Stop&gt;Ply 设为 Release 后，停止的 1 Switch Looper 循环会在松开脚踏开关时开始播放，而不是在踩下时，这样按住脚踏开关即可清除循环，不会先播放一遍；将 Looper DblPress 设为 Release 后，只要第二次踩下发生在叠录开始之前，快速双踩就一定会停止循环。",
     "looper.floc": "1 Switch Looper 的脚踏开关",
-    "looper.where": "Global Settings &gt; Footswitches，第 5 和第 6 页（在不含脚踏开关长按的构建中为第 2 页）",
+    "looper.where": "Global Settings &gt; Footswitches，第 6 页（在不含脚踏开关长按的构建中为第 2 页）",
     "metronome.name": "节拍器",
     "metronome.desc": "以模块形式提供、与速度同步的节拍音：设置节拍、音量和加重音的强拍，可以叠在你的信号下播放，也可以单独播放。",
     "metronome.floc": "模型浏览器：Volume/Pan &gt; Metronome",
@@ -3182,6 +3293,17 @@ var LANGS = {
     "real-block-names.name": "模块的真实名称",
     "real-block-names.desc": "将模块重命名为其原型设备的名称：例如 Deez One Mod 变为 Boss DS-1 Mod。",
     "real-block-names.floc": "模型浏览器和 Edit 界面",
+    "stomp-banks.name": "Stomp 组",
+    "stomp-banks.desc": "在 Stomp 模式下为 FS1–FS5 提供最多五组：在 B 组中，它们的轻踩和长按切换虚拟脚踏开关 FS6–FS10 和 VFS6–VFS10，依此类推直到 E 组。用长按或 MIDI CC 71 切换组；每个预设都在保存时所在的组中打开。",
+    "stomp-banks.floc": "FS1–FS5，在 Stomp 脚踏开关模式下",
+    "stomp-banks.where": "Global Settings &gt; Footswitches，第 5 页",
+    "stomp-banks.p1": "把 <strong>Banks</strong> 设为 2–5，Stomp 模式除 A 组外还会有 B–E 组；A 组仍是原来的 FS1–FS5 和 <a href=\"#virtual-footswitches\">VFS1–VFS5</a>。在 B 组中，轻踩 FS1–FS5 会改为按下虚拟脚踏开关 FS6–FS10，设为 VFS1–VFS5 的长按会按下 VFS6–VFS10；C 组是 FS11–FS15 和 VFS11–VFS15，依此类推直到 E 组。FS1–FS3 的标签和灯环显示当前组的模块，预设编号右侧显示该组的字母（A–E），A 组也会显示。",
+    "stomp-banks.li1": "<strong>分配模块：</strong>在模块的 Bypass Assign 中，把 MIDI In 往上转过 VFS5 和普通的 CC 25–48，即可到达 FS6–FS10、VFS6–VFS10 以及后面各组的开关，组数与 Banks 的设置相同。它们底层是 MIDI CC 82–121，每组十个：B 组的 FS6–FS10 是 CC 82–86，其 VFS6–VFS10 是 CC 87–91；C 组从 CC 92 开始，D 组从 102，E 组从 112。",
+    "stomp-banks.li2": "<strong>切换组：</strong>按住 Hold 设为 <strong>Bank&gt;</strong> 的脚踏开关（最后一组之后是 A 组），或发送值为 6–10（Stomp 模式的 A–E 组）或 11（Stomp 模式的下一组）的 MIDI CC 71。切换脚踏开关模式或打开调音器不会改变组，按下 FS1–FS5 的 MIDI CC 49–53 也跟随当前组。",
+    "stomp-banks.li3": "<strong>每个预设</strong>都在保存时所在的组中打开；如果 Banks 现在更小，则在 A 组中打开。在 A 组中保存的预设与原来一样保存。当 HX Edit 把整个预设写入 HX Stomp 时（例如导入预设或恢复备份），该预设会在 A 组中打开。",
+    "stomp-banks.li4": "<strong>B 组及之后</strong>只能锁定式切换：请把瞬时模块和 Looper 放在 A 组的脚踏开关上（Looper 的 Bypass Assign 没有 MIDI In）。瞬时脚踏开关或带有 Looper 的脚踏开关在任何组中都不能长按，与<a href=\"#long-press\">脚踏开关长按</a>相同。",
+    "stomp-banks.li5": "<strong>在 B 组及之后</strong>，轻踩不会发送 FS1–FS5 的 Command Center 命令。设为 TAP 的脚踏开关在每一组中都保持 TAP。HX Stomp XL 没有 Stomp 组。",
+    "stomp-banks.what1": "Stomp 模式有几组。默认值 1 只有 A 组，与没有此设置时相同。",
     "tap-command.name": "Tap 命令",
     "tap-command.alt1": "FS2 上的 Tap：轻踩设定速度，光环随节拍闪烁；下一个预设在这里是效果开关",
     "tap-command.alt2": "MIDI 时钟：FS1 的 Tap 光环变蓝，跟随 75 BPM，然后 150，时钟停止后变回红色",
@@ -3196,8 +3318,8 @@ var LANGS = {
     "usb-monitoring.desc": "决定 Path A 输出的去向：经 USB 3/4 送到电脑，让你通过 DAW 及其插件听到自己的音色（Send/USB、USB Only）；或送到 Main L/R，同时也送到 Send 接口和 USB 3/4（Main+Snd）。",
     "usb-monitoring.floc": "Path A 的输出：Main L/R、Send 接口和 USB 3/4",
     "usb-monitoring.where": "Global Settings &gt; Ins/Outs，第 3 页",
-    "virtual-footswitches.name": "虚拟脚踏开关 (FS6&#8209;10)",
-    "virtual-footswitches.desc": "FS6–FS10 是没有实体开关的脚踏开关：在 Bypass Assign（MIDI In）中把模块分配给它们，然后按住 FS1–FS5 或用 MIDI CC 20–24 切换。每个也可以改为执行一项脚踏开关功能，例如 Bank、Snapshot 或 Global EQ。",
+    "virtual-footswitches.name": "虚拟脚踏开关 (VFS1&#8209;5)",
+    "virtual-footswitches.desc": "VFS1–VFS5 是没有实体开关的脚踏开关：在 Bypass Assign（MIDI In）中把模块分配给它们，然后按住 FS1–FS5 或用 MIDI CC 20–24 切换。每个也可以改为执行一项脚踏开关功能，例如 Bank、Snapshot 或 Global EQ。",
     "virtual-footswitches.floc": "模块的 Bypass Assign &gt; MIDI In，或 Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches，第 4 和第 5 页",
     "overview.name": "演示",
@@ -3253,13 +3375,14 @@ var LANGS = {
     "tuner-settings.what1": "分配为 TAP/Tunr 的脚踏开关通常用于敲击速度，长按则打开调音器。设为 <strong>Press</strong> 时，按下即立刻打开调音器，不再敲击速度。它跟随分配，所以对任何分配了 TAP/Tunr 的脚踏开关都有效。",
     "tuner-settings.what2": "On 会锁定调音器的其他设置（Output、Refrnc、Type、Trails、Offsets）：旋转旋钮以及按下旋钮恢复默认值的操作都会被忽略。翻页仍然可用，本页的旋钮也仍可旋转，因此可以在开启 Lock 的地方再将它关闭。",
     "tuner-settings.what3": "调音器如何显示位于两个字母之间的五个音。<strong>Flats</strong> 与原厂相同，用上方的字母加降号（Db、Eb、Gb、Ab、Bb）；<strong>Sharps</strong> 用下方的字母加升号（C#、D#、F#、G#、A#）。",
-    "long-press.alt1": "按住 FS1 关闭 FS6 上的模块，再次按住又重新打开",
+    "long-press.alt1": "按住 FS1 关闭 VFS1 上的模块，再次按住又重新打开",
     "long-press.p1": "在 Stomp 脚踏开关模式下，FS1–FS5 每个都可以设置一个 Hold 动作（Global Settings &gt; Footswitches，第 2 和第 3 页：FS1 Hold Function … FS5 Hold Function）。按住开关 1 s 即执行；轻踩仍会切换该开关自己的模块，但改为在松开时而不是按下时生效，因为按下时还无法判断是否会变成长按。带有 Looper（1 Switch Looper 或 Shuffling Looper）的开关会忽略其 Hold 动作，按原厂方式工作，因此 Looper 保留自己的按下、撤销和清除操作。",
     "long-press.li1": "<strong>Tuner</strong> 打开调音器，与长按 TAP 相同。",
     "long-press.li2": "<strong>FS4、FS5</strong> 按下对应的脚踏开关，就像外接开关一样。",
-    "long-press.li3": "<strong>FS6 … FS10</strong> 切换一个虚拟脚踏开关：参见<a href=\"#virtual-footswitches\">虚拟脚踏开关 (FS6-10)</a>。",
+    "long-press.li3": "<strong>VFS1 … VFS5</strong> 切换一个虚拟脚踏开关：参见<a href=\"#virtual-footswitches\">虚拟脚踏开关 (VFS1-5)</a>。在 Stomp 的 B 组中，它们切换 VFS6 … VFS10，依此类推。",
     "long-press.li4": "Hold 设为 <strong>Off</strong> 的开关、瞬时开关，以及 Preset 和 Snapshot 脚踏开关模式，均与原厂相同。",
-    "long-press.what1": "按住该脚踏开关 1 s 时执行的操作。FS4 和 FS5 是外接开关。默认 FS1 按住时触发 FS6，依此类推，直到 FS5 触发 FS10。",
+    "long-press.li5": "<strong>Bank&gt;</strong> 切换到下一个 Stomp 组，最后一组之后回到 A 组：参见<a href=\"#stomp-banks\">Stomp 组</a>。",
+    "long-press.what1": "按住该脚踏开关 1 s 时执行的操作。FS4 和 FS5 是外接开关。默认 FS1 按住时触发 VFS1，依此类推，直到 FS5 触发 VFS5。Bank&gt; 切换到下一个 Stomp 组。",
     "fx-loop-gate.p1": "FX Loop 和 Return 模块内置噪声门，就像 Input 模块那样，因此回路中噪声较大的单块不必再单独占用一个 Noise Gate 模块（<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>）。它处理从回路返回的信号，位于模块的 Return 电平和 Mix 之前；干信号和 Send 不经过噪声门。",
     "fx-loop-gate.li1": "<strong>DSP：</strong>无论噪声门开或关，每个 FX Loop 和 Return 模块都会多占用 0.2%（立体声 0.4%）。已到上限且含有这类模块的预设可能无法载入。",
     "fx-loop-gate.li2": "<strong>立体声模块</strong>的左右两侧各自独立处理，互不联动。",
@@ -3370,22 +3493,22 @@ var LANGS = {
     "usb-monitoring.li7": "<strong>保存预设</strong>时若开启了 Send/USB 或 USB Only，Path A 会存为 Send。原厂 HX Stomp 载入该预设时会拒绝这个值，让 Path A 保持在 Main L/R。",
     "usb-monitoring.li8": "原厂固件只能从 Path B 送到同一路输出：在 Path B 上放一个模块，把合并点移到末尾（其输出随即为 Send L/R），再调低 Path A 的 Output Level。",
     "usb-monitoring.what1": "Path A 的 Output 模块的去向。Send/USB 将它经 USB 3/4 送到电脑而不是 Main L/R，供 DAW 监听；Main 和耳机只播放经 USB 1/2 送回的声音。Send 接口输出相同的声音。USB Only 只送到电脑，Send 接口静音。Main+Snd 保持在 Main L/R，并把 Main 也复制到 Send 接口和 USB 3/4。",
-    "virtual-footswitches.alt1": "模块的 Bypass Assign：MIDI In 设为虚拟脚踏开关 FS6，然后按住 FS2 即可切换它",
-    "virtual-footswitches.p1": "FS6–FS10 是另外五个没有实体开关的脚踏开关。按住一个实体开关即可按下其中一个（<a href=\"#long-press\">脚踏开关长按</a>），也可以发送 MIDI CC 20–24。每个都有一项功能（Global Settings &gt; Footswitches，第 4 和第 5 页：FS6 Function … FS10 Function）。",
-    "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> 是虚拟脚踏开关。每个都会切换你分配给它的模块：在模块的 Bypass Assign 中，把 MIDI In 设为 FS6 … FS10（从 Off 往上的前五档；选中其中之一时旋钮标签显示 FootswIn）。分配保存在预设中，通过 Controller Assign 分配给同一脚踏开关的参数也会跟着切换。它们底层是 MIDI CC 20–24，HX Edit 和其他 MIDI 设备看到的就是这些。",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> 为虚拟脚踏开关提供与 FS3 … FS5 Function 为实体开关提供的相同选项，只是以 <strong>Tuner</strong>（打开调音器）代替 TAP/Tunr，因为长按用不到敲击。<strong>Stomp</strong> 为默认值，按上文所述切换它的模块。其他选项的作用与实体脚踏开关按下并松开时相同：<strong>Bank Up/Dn</strong> 在 Preset 模式下打开预设库，<strong>PresetUp/Dn</strong> 和 <strong>SnpshtUp/Dn</strong> 逐个切换预设或快照，<strong>FS Mode&gt; / &lt;FS Mode</strong> 切换脚踏开关模式，<strong>AllBypas</strong> 旁通所有模块，<strong>TogglEXP</strong> 在 EXP 1/2 之间切换并切换该虚拟脚踏开关的模块。<strong>GlobalEQ</strong> 是实体脚踏开关所没有的，它打开 Global EQ，用于针对房间或舞台的校正；调音器打开时它不起作用。Global EQ 打开期间，无论从哪里进入，按任意脚踏开关都会回到主屏幕，就像退出调音器一样，且不会切换任何东西。长按只在 Stomp 模式下起作用，因此在执行了离开该模式的功能（FS Mode、Bank）后，请用实体脚踏开关或菜单返回。来自外部的 MIDI CC 20–24 无论设置了什么功能，仍会切换模块。",
+    "virtual-footswitches.alt1": "模块的 Bypass Assign：MIDI In 设为虚拟脚踏开关 VFS1，然后按住 FS2 即可切换它",
+    "virtual-footswitches.p1": "VFS1–VFS5 是另外五个没有实体开关的脚踏开关。按住一个实体开关即可按下其中一个（<a href=\"#long-press\">脚踏开关长按</a>），也可以发送 MIDI CC 20–24。每个都有一项功能（Global Settings &gt; Footswitches，第 4 和第 5 页：VFS1 Function … VFS5 Function）。",
+    "virtual-footswitches.li1": "<strong>VFS1 … VFS5</strong> 是虚拟脚踏开关。每个都会切换你分配给它的模块：在模块的 Bypass Assign 中，把 MIDI In 设为 VFS1 … VFS5（从 Off 往上的前五档；选中其中之一时旋钮标签显示 FootswIn）。分配保存在预设中，通过 Controller Assign 分配给同一脚踏开关的参数也会跟着切换。它们底层是 MIDI CC 20–24，HX Edit 和其他 MIDI 设备看到的就是这些。",
+    "virtual-footswitches.li2": "<strong>VFS1 Function … VFS5 Function</strong> 为虚拟脚踏开关提供与 FS3 … FS5 Function 为实体开关提供的相同选项，只是以 <strong>Tuner</strong>（打开调音器）代替 TAP/Tunr，因为长按用不到敲击。<strong>Stomp</strong> 为默认值，按上文所述切换它的模块。其他选项的作用与实体脚踏开关按下并松开时相同：<strong>Bank Up/Dn</strong> 在 Preset 模式下打开预设库，<strong>PresetUp/Dn</strong> 和 <strong>SnpshtUp/Dn</strong> 逐个切换预设或快照，<strong>FS Mode&gt; / &lt;FS Mode</strong> 切换脚踏开关模式，<strong>AllBypas</strong> 旁通所有模块，<strong>TogglEXP</strong> 在 EXP 1/2 之间切换并切换该虚拟脚踏开关的模块。<strong>GlobalEQ</strong> 是实体脚踏开关所没有的，它打开 Global EQ，用于针对房间或舞台的校正；调音器打开时它不起作用。Global EQ 打开期间，无论从哪里进入，按任意脚踏开关都会回到主屏幕，就像退出调音器一样，且不会切换任何东西。长按只在 Stomp 模式下起作用，因此在执行了离开该模式的功能（FS Mode、Bank）后，请用实体脚踏开关或菜单返回。来自外部的 MIDI CC 20–24 无论设置了什么功能，仍会切换模块。",
     "virtual-footswitches.what1": "该虚拟脚踏开关的作用，与 FS3 … FS5 Function 对实体开关的作用相同，只是以 Tuner 代替 TAP/Tunr，并新增 GlobalEQ。",
     "footer.1": "在安装页面制作并安装 HXtra",
     "footer.2": "GitHub 上的 HXtra",
     "doc.title": "HXtra 功能导览",
     "lang": "语言",
     "footswitch-view.name": "脚踏开关视图",
-    "footswitch-view.desc": "在 VIEW 上增加第三个画面，像 HX Stomp XL 那样显示脚踏开关：FS1–FS3 和虚拟的 FS6–FS8，每个都带有其模块的名称和颜色，开启时点亮。",
+    "footswitch-view.desc": "在 VIEW 上增加第三个画面，像 HX Stomp XL 那样显示脚踏开关：FS1–FS3 和虚拟的 VFS1–VFS3，每个都带有其模块的名称和颜色，开启时点亮。",
     "footswitch-view.floc": "VIEW 按钮",
     "footswitch-view.where": "无设置",
-    "footswitch-view.p1": "按 <strong>VIEW</strong> 从 Play 视图进入 Edit 视图，再进入脚踏开关画面，然后回到 Play。画面显示预设的编号和名称，下方是两排按 HX Stomp XL 开关布局排列的方块：上排 FS6、FS7、FS8，下排 FS1、FS2、FS3。",
+    "footswitch-view.p1": "按 <strong>VIEW</strong> 从 Play 视图进入 Edit 视图，再进入脚踏开关画面，然后回到 Play。画面显示预设的编号和名称，下方是两排按 HX Stomp XL 开关布局排列的方块：上排 VFS1、VFS2、VFS3，下排 FS1、FS2、FS3。",
     "footswitch-view.li1": "<strong>每个方块</strong>显示其模块的名称，模块开启时以其类别颜色点亮，关闭时变暗。FS1–FS3 显示的内容与 Play 视图自身的标签相同。",
-    "footswitch-view.li2": "<strong>FS6–FS8</strong> 是<a href=\"#virtual-footswitches\">虚拟脚踏开关</a>：每个方块显示 Bypass Assign 中 MIDI In 设为 FS6、FS7 或 FS8（MIDI CC 20–22）的模块。",
+    "footswitch-view.li2": "<strong>VFS1–VFS3</strong> 是<a href=\"#virtual-footswitches\">虚拟脚踏开关</a>：每个方块显示 Bypass Assign 中 MIDI In 设为 VFS1、VFS2 或 VFS3（MIDI CC 20–22）的模块。使用<a href=\"#stomp-banks\">Stomp 组</a>时，上排显示当前组的开关（B 组为 VFS6–VFS8），预设编号旁会显示组的字母。",
     "footswitch-view.li3": "画面显示时，<strong>脚踏开关和旋钮</strong>的工作方式与 Play 视图相同。",
     "midi-block.name": "MIDI 模块",
     "midi-block.desc": "一个在开启或关闭时、或加载含有它的预设时，通过 MIDI Out 和 USB 发送 MIDI CC 或 PC 的模块。",
@@ -3461,7 +3584,7 @@ var LANGS = {
     "tuner-settings.where": "튜너 설정 3페이지 (Trails, Offsets, String 6 페이지에서 오른쪽으로 넘긴 페이지)",
     "long-press.name": "풋스위치 길게 누르기",
     "long-press.alt2": "Hold를 Tuner로 둔 FS2를 길게 누르면 튜너가 열립니다",
-    "long-press.desc": "Stomp 모드에서 FS1–FS5를 1초 동안 누르고 있으면 다른 동작을 합니다. 튜너를 열거나, FS4나 FS5를 누르거나, 가상 풋스위치를 전환합니다(기본값은 FS1이 FS6을 전환하고, 같은 식으로 FS5는 FS10까지).",
+    "long-press.desc": "Stomp 모드에서 FS1–FS5를 1초 동안 누르고 있으면 다른 동작을 합니다. 튜너를 열거나, FS4나 FS5를 누르거나, 가상 풋스위치를 전환합니다(기본값은 FS1이 VFS1을 전환하고, 같은 식으로 FS5는 VFS5까지). 길게 눌러 다음 Stomp 뱅크로 넘어갈 수도 있습니다.",
     "long-press.floc": "Stomp 풋스위치 모드의 FS1–FS5",
     "long-press.where": "Global Settings &gt; Footswitches, 2페이지와 3페이지",
     "fx-loop-gate.name": "FX Loop 노이즈 게이트",
@@ -3475,7 +3598,7 @@ var LANGS = {
     "looper.name": "루퍼",
     "looper.desc": "Looper Stop&gt;Ply를 Release로 하면 정지된 1 Switch Looper 루프를 풋스위치를 누를 때가 아니라 뗄 때 재생하므로, 길게 누르면 루프를 먼저 재생하지 않고 지울 수 있습니다. 또 Looper DblPress를 Release로 하면 두 번째 누르기가 오버더빙이 시작되기 전이기만 하면 빠르게 두 번 눌렀을 때 항상 루프가 정지합니다.",
     "looper.floc": "1 Switch Looper의 풋스위치",
-    "looper.where": "Global Settings &gt; Footswitches, 5페이지와 6페이지(풋스위치 길게 누르기가 없는 빌드에서는 2페이지)",
+    "looper.where": "Global Settings &gt; Footswitches, 6페이지(풋스위치 길게 누르기가 없는 빌드에서는 2페이지)",
     "metronome.name": "메트로놈",
     "metronome.desc": "템포에 맞춰 울리는 클릭 트랙 블록입니다. 박자, 레벨, 강세를 줄 첫 박을 정하고, 내 신호 아래에 깔거나 클릭만 단독으로 재생합니다.",
     "metronome.floc": "모델 브라우저: Volume/Pan &gt; Metronome",
@@ -3500,6 +3623,17 @@ var LANGS = {
     "real-block-names.name": "블록의 실제 이름",
     "real-block-names.desc": "블록 이름을 원본 장비 이름으로 바꿉니다. 예: Deez One Mod는 Boss DS-1 Mod가 됩니다.",
     "real-block-names.floc": "모델 브라우저와 Edit 화면",
+    "stomp-banks.name": "Stomp 뱅크",
+    "stomp-banks.desc": "Stomp 모드의 FS1–FS5에 최대 다섯 개의 뱅크를 둡니다. 뱅크 B에서는 탭과 길게 누르기가 가상 풋스위치 FS6–FS10과 VFS6–VFS10을 전환하고, 뱅크 E까지 같은 식입니다. 뱅크는 길게 누르기나 MIDI CC 71로 바꾸며, 각 프리셋은 저장할 때의 뱅크로 열립니다.",
+    "stomp-banks.floc": "Stomp 풋스위치 모드의 FS1–FS5",
+    "stomp-banks.where": "Global Settings &gt; Footswitches, 5페이지",
+    "stomp-banks.p1": "<strong>Banks</strong>를 2–5로 설정하면 Stomp 모드에 뱅크 A 외에 뱅크 B–E가 생깁니다. 뱅크 A는 이전처럼 FS1–FS5와 <a href=\"#virtual-footswitches\">VFS1–VFS5</a>입니다. 뱅크 B에서는 FS1–FS5를 탭하면 대신 가상 풋스위치 FS6–FS10을 누르고, VFS1–VFS5로 설정한 길게 누르기는 VFS6–VFS10을 누릅니다. 뱅크 C는 FS11–FS15와 VFS11–VFS15이며, 뱅크 E까지 같은 식입니다. FS1–FS3의 라벨과 링은 지금 뱅크의 블록을 보여 주고, 프리셋 번호 오른쪽에 그 뱅크의 문자(A–E)가 뱅크 A에서도 표시됩니다.",
+    "stomp-banks.li1": "<strong>블록 할당:</strong> 블록의 Bypass Assign에서 MIDI In을 VFS5와 일반 CC 25–48보다 더 위로 돌리면 FS6–FS10, VFS6–VFS10, 그다음 뱅크들의 스위치가 Banks에서 설정한 뱅크 수만큼 나옵니다. 내부적으로는 MIDI CC 82–121이며, 뱅크마다 10개씩입니다. 뱅크 B의 FS6–FS10은 CC 82–86, VFS6–VFS10은 CC 87–91이고, 뱅크 C는 CC 92, D는 102, E는 112부터 시작합니다.",
+    "stomp-banks.li2": "<strong>뱅크 바꾸기:</strong> Hold가 <strong>Bank&gt;</strong>인 풋스위치를 길게 누르거나(마지막 뱅크 다음은 A), MIDI CC 71을 값 6–10(뱅크 A–E의 Stomp 모드) 또는 11(다음 뱅크의 Stomp 모드)로 보내세요. 풋스위치 모드를 바꾸거나 튜너를 열어도 뱅크는 유지되며, FS1–FS5를 누르는 MIDI CC 49–53도 지금 뱅크를 따릅니다.",
+    "stomp-banks.li3": "<strong>각 프리셋</strong>은 저장할 때의 뱅크로 열립니다. Banks를 그보다 작게 바꾸었으면 뱅크 A로 열립니다. 뱅크 A에서 저장한 프리셋은 이전과 같이 저장됩니다. HX Edit가 프리셋 전체를 HX Stomp에 쓰면(프리셋 가져오기나 백업 복원 등) 그 프리셋은 뱅크 A로 열립니다.",
+    "stomp-banks.li4": "<strong>뱅크 B 이후</strong>는 래치로만 동작합니다. 모멘터리 블록과 루퍼는 뱅크 A의 풋스위치에 두세요(루퍼의 Bypass Assign에는 MIDI In이 없습니다). 모멘터리 풋스위치나 루퍼가 있는 풋스위치는 <a href=\"#long-press\">풋스위치 길게 누르기</a>와 마찬가지로 어느 뱅크에서도 길게 누르기를 쓸 수 없습니다.",
+    "stomp-banks.li5": "<strong>뱅크 B 이후</strong>에서는 탭해도 FS1–FS5의 Command Center 명령이 보내지지 않습니다. TAP으로 설정한 풋스위치는 모든 뱅크에서 TAP으로 남습니다. HX Stomp XL에는 Stomp 뱅크가 없습니다.",
+    "stomp-banks.what1": "Stomp 모드의 뱅크 수. 기본값 1은 뱅크 A뿐이며, 이 설정이 없을 때와 같습니다.",
     "tap-command.name": "Tap 명령",
     "tap-command.alt1": "FS2의 Tap: 탭하면 템포가 정해지고 링이 박에 맞춰 깜박입니다. 다음 프리셋에서는 그 자리가 스톰프입니다",
     "tap-command.alt2": "MIDI 클럭: FS1의 Tap 링이 파랗게 바뀌어 75 BPM, 이어서 150을 따라가고, 클럭이 멈추면 다시 빨갛게 됩니다",
@@ -3514,8 +3648,8 @@ var LANGS = {
     "usb-monitoring.desc": "Path A 출력을 보낼 곳: USB 3/4로 컴퓨터에 보내 DAW와 플러그인을 거친 톤을 듣거나(Send/USB, USB Only), Main L/R와 함께 Send 잭과 USB 3/4에도 보냅니다(Main+Snd).",
     "usb-monitoring.floc": "Path A 출력: Main L/R, Send 잭, USB 3/4",
     "usb-monitoring.where": "Global Settings &gt; Ins/Outs, 3페이지",
-    "virtual-footswitches.name": "가상 풋스위치 (FS6&#8209;10)",
-    "virtual-footswitches.desc": "FS6–FS10은 실제 스위치가 없는 풋스위치입니다. Bypass Assign(MIDI In)에서 블록을 할당하고, FS1–FS5를 길게 누르거나 MIDI CC 20–24로 전환합니다. 대신 Bank, Snapshot, Global EQ 같은 풋스위치 기능을 실행하게 할 수도 있습니다.",
+    "virtual-footswitches.name": "가상 풋스위치 (VFS1&#8209;5)",
+    "virtual-footswitches.desc": "VFS1–VFS5는 실제 스위치가 없는 풋스위치입니다. Bypass Assign(MIDI In)에서 블록을 할당하고, FS1–FS5를 길게 누르거나 MIDI CC 20–24로 전환합니다. 대신 Bank, Snapshot, Global EQ 같은 풋스위치 기능을 실행하게 할 수도 있습니다.",
     "virtual-footswitches.floc": "블록의 Bypass Assign &gt; MIDI In 또는 Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, 4페이지와 5페이지",
     "overview.name": "데모",
@@ -3571,13 +3705,14 @@ var LANGS = {
     "tuner-settings.what1": "TAP/Tunr가 할당된 풋스위치는 보통 템포를 탭하고, 길게 누르면 튜너가 열립니다. <strong>Press</strong>로 하면 누르자마자 튜너가 열리고 템포는 더 이상 탭되지 않습니다. 할당을 따르므로 TAP/Tunr가 있는 풋스위치라면 어디서든 동작합니다.",
     "tuner-settings.what2": "On이면 튜너의 다른 설정(Output, Refrnc, Type, Trails, Offsets)이 바뀌지 않습니다. 노브를 돌리거나 눌러 기본값으로 되돌리는 동작이 무시됩니다. 페이지 이동은 여전히 되고 이 페이지의 노브도 돌아가므로, Lock을 켠 곳에서 다시 끌 수 있습니다.",
     "tuner-settings.what3": "두 글자 사이에 있는 다섯 음을 튜너가 어떻게 표시할지 정합니다. <strong>Flats</strong>는 기본과 같이 위 글자와 플랫으로(Db, Eb, Gb, Ab, Bb), <strong>Sharps</strong>는 아래 글자와 샤프로(C#, D#, F#, G#, A#) 표시합니다.",
-    "long-press.alt1": "FS1을 길게 누르면 FS6의 블록이 꺼지고, 다시 길게 누르면 다시 켜집니다",
+    "long-press.alt1": "FS1을 길게 누르면 VFS1의 블록이 꺼지고, 다시 길게 누르면 다시 켜집니다",
     "long-press.p1": "Stomp 풋스위치 모드에서 FS1–FS5에는 각각 Hold 동작을 지정할 수 있습니다(Global Settings &gt; Footswitches, 2페이지와 3페이지: FS1 Hold Function … FS5 Hold Function). 스위치를 1 s 동안 누르고 있으면 실행되고, 짧게 탭하면 여전히 그 스위치의 블록을 켜고 끕니다. 다만 누르는 순간에는 길게 누를지 아직 알 수 없으므로, 누를 때가 아니라 뗄 때 동작합니다. 루퍼(1 Switch Looper 또는 Shuffling Looper)가 있는 스위치는 Hold 동작을 무시하고 순정대로 작동하므로, 루퍼 자체의 누름·실행 취소·지우기가 그대로 유지됩니다.",
     "long-press.li1": "<strong>Tuner</strong>는 TAP을 길게 누를 때처럼 튜너를 엽니다.",
     "long-press.li2": "<strong>FS4, FS5</strong>는 외부 스위치처럼 그 풋스위치를 누릅니다.",
-    "long-press.li3": "<strong>FS6 … FS10</strong>은 가상 풋스위치를 전환합니다. <a href=\"#virtual-footswitches\">가상 풋스위치 (FS6-10)</a>를 참고하세요.",
+    "long-press.li3": "<strong>VFS1 … VFS5</strong>는 가상 풋스위치를 전환합니다. <a href=\"#virtual-footswitches\">가상 풋스위치 (VFS1-5)</a>를 참고하세요. Stomp 뱅크 B에서는 VFS6 … VFS10을 전환하며, 이후 뱅크도 같은 식입니다.",
     "long-press.li4": "Hold가 <strong>Off</strong>인 스위치, 모멘터리 스위치, 그리고 Preset과 Snapshot 풋스위치 모드는 순정처럼 동작합니다.",
-    "long-press.what1": "그 풋스위치를 1 s 동안 누르고 있을 때의 동작. FS4와 FS5는 외부 스위치입니다. 기본값은 FS1이 FS6을 누르고, 같은 식으로 FS5는 FS10을 누릅니다.",
+    "long-press.li5": "<strong>Bank&gt;</strong>는 다음 Stomp 뱅크로 넘어가고, 마지막 뱅크 다음에는 A로 돌아옵니다. <a href=\"#stomp-banks\">Stomp 뱅크</a>를 참고하세요.",
+    "long-press.what1": "그 풋스위치를 1 s 동안 누르고 있을 때의 동작. FS4와 FS5는 외부 스위치입니다. 기본값은 FS1이 VFS1을 누르고, 같은 식으로 FS5는 VFS5를 누릅니다. Bank&gt;는 다음 Stomp 뱅크로 넘어갑니다.",
     "fx-loop-gate.p1": "FX Loop와 Return 블록에 Input 블록처럼 노이즈 게이트를 내장해, 루프에 노이즈가 많은 페달이 있어도 Noise Gate 블록을 따로 쓸 필요가 없습니다(<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). 루프에서 돌아오는 신호를 블록의 Return 레벨과 Mix 앞에서 게이트하며, 드라이 신호와 Send는 게이트하지 않습니다.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> FX Loop와 Return 블록은 게이트를 켜든 끄든 각각 0.2%(스테레오는 0.4%) 더 씁니다. 이미 한도에 다다른 프리셋에 이 블록이 있으면 불러오지 못할 수 있습니다.",
     "fx-loop-gate.li2": "<strong>스테레오 블록</strong>은 양쪽을 연동하지 않고 각각 따로 게이트합니다.",
@@ -3688,22 +3823,22 @@ var LANGS = {
     "usb-monitoring.li7": "Send/USB나 USB Only를 켠 채 <strong>프리셋을 저장</strong>하면 Path A의 출력이 Send로 저장됩니다. 순정 HX Stomp는 프리셋을 불러올 때 이 값을 거부하고 Path A를 Main L/R에 둡니다.",
     "usb-monitoring.li8": "순정 펌웨어에서는 Path B로만 같은 출력을 낼 수 있습니다. Path B에 블록을 놓고, 머지를 끝으로 옮긴 뒤(그러면 출력이 Send L/R이 됨) Path A의 Output Level을 내리세요.",
     "usb-monitoring.what1": "Path A의 Output 블록이 가는 곳. Send/USB는 Main L/R 대신 USB 3/4로 컴퓨터에 보내 DAW에서 모니터링하게 하며, Main과 헤드폰에서는 USB 1/2로 돌아오는 소리만 나옵니다. Send 잭에도 같은 소리가 나옵니다. USB Only는 컴퓨터로만 보내고 Send 잭은 무음입니다. Main+Snd는 Main L/R에 그대로 두고 Main을 Send 잭과 USB 3/4에도 복사합니다.",
-    "virtual-footswitches.alt1": "블록의 Bypass Assign: MIDI In을 가상 풋스위치 FS6으로 설정한 뒤, FS2를 길게 누르면 켜지고 꺼집니다",
-    "virtual-footswitches.p1": "FS6–FS10은 실제 스위치가 없는 풋스위치 5개입니다. 실제 풋스위치를 길게 눌러 누르거나(<a href=\"#long-press\">풋스위치 길게 누르기</a>), MIDI CC 20–24를 보내세요. 각각 기능을 지정할 수 있습니다(Global Settings &gt; Footswitches, 4페이지와 5페이지: FS6 Function … FS10 Function).",
-    "virtual-footswitches.li1": "<strong>FS6 … FS10</strong>은 가상 풋스위치입니다. 각각 할당한 블록을 켜고 끕니다. 블록의 Bypass Assign에서 MIDI In을 FS6 … FS10으로 설정하세요(Off에서 위로 다섯 단계이며, 이 값일 때 노브 라벨이 FootswIn으로 표시됩니다). 할당은 프리셋에 저장되며, Controller Assign으로 같은 풋스위치에 할당한 파라미터도 함께 따라갑니다. 내부적으로는 MIDI CC 20–24이며, HX Edit와 다른 MIDI 장비에는 그렇게 보입니다.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong>은 FS3 … FS5 Function이 실제 풋스위치에 주는 것과 같은 선택지를 가상 풋스위치에 주며, 길게 누르기에는 탭이 쓸모없으므로 TAP/Tunr 대신 <strong>Tuner</strong>(튜너 열기)가 있습니다. 기본값인 <strong>Stomp</strong>는 위처럼 블록을 켜고 끕니다. 나머지는 실제 풋스위치를 눌렀다 뗄 때 그 기능이 하는 일을 합니다. <strong>Bank Up/Dn</strong>은 Preset 모드에서 뱅크를 열고, <strong>PresetUp/Dn</strong>과 <strong>SnpshtUp/Dn</strong>은 프리셋이나 스냅샷을 넘기고, <strong>FS Mode&gt; / &lt;FS Mode</strong>는 풋스위치 모드를 바꾸고, <strong>AllBypas</strong>는 모든 것을 바이패스하고, <strong>TogglEXP</strong>는 EXP 1/2를 전환하면서 가상 풋스위치의 블록을 켜고 끕니다. 실제 풋스위치에는 없는 <strong>GlobalEQ</strong>는 룸이나 무대 보정을 위한 Global EQ를 열며, 튜너가 열려 있는 동안에는 아무 일도 하지 않습니다. Global EQ가 열려 있는 동안에는 어떻게 열었든 아무 풋스위치나 누르면 튜너를 나갈 때처럼 홈 화면으로 돌아가며, 아무것도 켜고 끄지 않습니다. 길게 누르기는 Stomp 모드에서만 동작하므로, 그 모드를 벗어나는 기능(FS Mode, Bank) 뒤에는 실제 풋스위치나 메뉴로 돌아오세요. 외부에서 보낸 MIDI CC 20–24는 기능과 상관없이 여전히 블록을 켜고 끕니다.",
+    "virtual-footswitches.alt1": "블록의 Bypass Assign: MIDI In을 가상 풋스위치 VFS1로 설정한 뒤, FS2를 길게 누르면 켜지고 꺼집니다",
+    "virtual-footswitches.p1": "VFS1–VFS5는 실제 스위치가 없는 풋스위치 5개입니다. 실제 풋스위치를 길게 눌러 누르거나(<a href=\"#long-press\">풋스위치 길게 누르기</a>), MIDI CC 20–24를 보내세요. 각각 기능을 지정할 수 있습니다(Global Settings &gt; Footswitches, 4페이지와 5페이지: VFS1 Function … VFS5 Function).",
+    "virtual-footswitches.li1": "<strong>VFS1 … VFS5</strong>는 가상 풋스위치입니다. 각각 할당한 블록을 켜고 끕니다. 블록의 Bypass Assign에서 MIDI In을 VFS1 … VFS5로 설정하세요(Off에서 위로 다섯 단계이며, 이 값일 때 노브 라벨이 FootswIn으로 표시됩니다). 할당은 프리셋에 저장되며, Controller Assign으로 같은 풋스위치에 할당한 파라미터도 함께 따라갑니다. 내부적으로는 MIDI CC 20–24이며, HX Edit와 다른 MIDI 장비에는 그렇게 보입니다.",
+    "virtual-footswitches.li2": "<strong>VFS1 Function … VFS5 Function</strong>은 FS3 … FS5 Function이 실제 풋스위치에 주는 것과 같은 선택지를 가상 풋스위치에 주며, 길게 누르기에는 탭이 쓸모없으므로 TAP/Tunr 대신 <strong>Tuner</strong>(튜너 열기)가 있습니다. 기본값인 <strong>Stomp</strong>는 위처럼 블록을 켜고 끕니다. 나머지는 실제 풋스위치를 눌렀다 뗄 때 그 기능이 하는 일을 합니다. <strong>Bank Up/Dn</strong>은 Preset 모드에서 뱅크를 열고, <strong>PresetUp/Dn</strong>과 <strong>SnpshtUp/Dn</strong>은 프리셋이나 스냅샷을 넘기고, <strong>FS Mode&gt; / &lt;FS Mode</strong>는 풋스위치 모드를 바꾸고, <strong>AllBypas</strong>는 모든 것을 바이패스하고, <strong>TogglEXP</strong>는 EXP 1/2를 전환하면서 가상 풋스위치의 블록을 켜고 끕니다. 실제 풋스위치에는 없는 <strong>GlobalEQ</strong>는 룸이나 무대 보정을 위한 Global EQ를 열며, 튜너가 열려 있는 동안에는 아무 일도 하지 않습니다. Global EQ가 열려 있는 동안에는 어떻게 열었든 아무 풋스위치나 누르면 튜너를 나갈 때처럼 홈 화면으로 돌아가며, 아무것도 켜고 끄지 않습니다. 길게 누르기는 Stomp 모드에서만 동작하므로, 그 모드를 벗어나는 기능(FS Mode, Bank) 뒤에는 실제 풋스위치나 메뉴로 돌아오세요. 외부에서 보낸 MIDI CC 20–24는 기능과 상관없이 여전히 블록을 켜고 끕니다.",
     "virtual-footswitches.what1": "그 가상 풋스위치의 동작. FS3 … FS5 Function이 실제 풋스위치에 하는 것과 같으며, TAP/Tunr 대신 Tuner가 있고 GlobalEQ가 추가됩니다.",
     "footer.1": "설치 페이지에서 HXtra 빌드 및 설치",
     "footer.2": "GitHub의 HXtra",
     "doc.title": "HXtra 기능 둘러보기",
     "lang": "언어",
     "footswitch-view.name": "풋스위치 화면",
-    "footswitch-view.desc": "VIEW에 세 번째 화면을 추가해 HX Stomp XL처럼 풋스위치를 보여 줍니다. FS1–FS3과 가상 FS6–FS8을 각 블록의 이름과 색으로, 켜져 있으면 밝게 표시합니다.",
+    "footswitch-view.desc": "VIEW에 세 번째 화면을 추가해 HX Stomp XL처럼 풋스위치를 보여 줍니다. FS1–FS3과 가상 VFS1–VFS3을 각 블록의 이름과 색으로, 켜져 있으면 밝게 표시합니다.",
     "footswitch-view.floc": "VIEW 버튼",
     "footswitch-view.where": "설정 없음",
-    "footswitch-view.p1": "<strong>VIEW</strong>를 누르면 Play 화면에서 Edit 화면, 풋스위치 화면으로 넘어가고 다시 Play로 돌아옵니다. 화면에는 프리셋 번호와 이름 아래에 HX Stomp XL의 스위치처럼 배치된 두 줄의 타일이 나옵니다. 위쪽이 FS6, FS7, FS8, 아래쪽이 FS1, FS2, FS3입니다.",
+    "footswitch-view.p1": "<strong>VIEW</strong>를 누르면 Play 화면에서 Edit 화면, 풋스위치 화면으로 넘어가고 다시 Play로 돌아옵니다. 화면에는 프리셋 번호와 이름 아래에 HX Stomp XL의 스위치처럼 배치된 두 줄의 타일이 나옵니다. 위쪽이 VFS1, VFS2, VFS3, 아래쪽이 FS1, FS2, FS3입니다.",
     "footswitch-view.li1": "<strong>각 타일</strong>에는 블록 이름이 나오며, 블록이 켜져 있으면 카테고리 색으로 밝게, 꺼져 있으면 어둡게 표시됩니다. FS1–FS3에는 Play 화면의 라벨과 같은 내용이 나옵니다.",
-    "footswitch-view.li2": "<strong>FS6–FS8</strong>은 <a href=\"#virtual-footswitches\">가상 풋스위치</a>입니다. 각 타일에는 Bypass Assign의 MIDI In이 FS6, FS7, FS8(MIDI CC 20–22)로 설정된 블록이 나옵니다.",
+    "footswitch-view.li2": "<strong>VFS1–VFS3</strong>은 <a href=\"#virtual-footswitches\">가상 풋스위치</a>입니다. 각 타일에는 Bypass Assign의 MIDI In이 VFS1, VFS2, VFS3(MIDI CC 20–22)으로 설정된 블록이 나옵니다. <a href=\"#stomp-banks\">Stomp 뱅크</a>를 쓰면 위쪽 줄은 지금 뱅크의 것(뱅크 B에서는 VFS6–VFS8)이 되고, 프리셋 번호 옆에 뱅크 문자가 표시됩니다.",
     "footswitch-view.li3": "화면이 떠 있는 동안 <strong>풋스위치와 노브</strong>는 Play 화면에서처럼 동작합니다.",
     "midi-block.name": "MIDI 블록",
     "midi-block.desc": "켜지거나 꺼질 때, 또는 이 블록이 있는 프리셋을 불러올 때 MIDI Out과 USB로 MIDI CC나 PC를 보내는 블록입니다.",
@@ -3779,7 +3914,7 @@ var LANGS = {
     "tuner-settings.where": "Настройки тюнера, страница 3 (листайте вправо после Trails, Offsets и String 6)",
     "long-press.name": "Долгое нажатие футсвича",
     "long-press.alt2": "Удержание FS2 с Hold на Tuner открывает тюнер",
-    "long-press.desc": "В режиме Stomp удержание FS1–FS5 в течение секунды выполняет другое действие: открывает тюнер, нажимает FS4 или FS5 или переключает виртуальный футсвич (по умолчанию FS1 переключает FS6, и так до FS5 и FS10).",
+    "long-press.desc": "В режиме Stomp удержание FS1–FS5 в течение секунды выполняет другое действие: открывает тюнер, нажимает FS4 или FS5 или переключает виртуальный футсвич (по умолчанию FS1 переключает VFS1, и так до FS5 и VFS5). Удержание также может переключить на следующий банк Stomp.",
     "long-press.floc": "FS1–FS5 в режиме футсвичей Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, страницы 2 и 3",
     "fx-loop-gate.name": "Нойз-гейт FX Loop",
@@ -3793,7 +3928,7 @@ var LANGS = {
     "looper.name": "Лупер",
     "looper.desc": "Позволяет запускать остановленную петлю 1 Switch Looper, когда вы отпускаете его футсвич, а не когда нажимаете (Looper Stop&gt;Ply: Release), поэтому удержание футсвича стирает петлю, не проигрывая её сначала, а быстрое двойное нажатие всегда останавливает петлю, если второе нажатие приходит до начала овердаба (Looper DblPress: Release).",
     "looper.floc": "Футсвич 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, страницы 5 и 6 (страница 2 в сборке без функции «Долгое нажатие футсвича»)",
+    "looper.where": "Global Settings &gt; Footswitches, страница 6 (страница 2 в сборке без функции «Долгое нажатие футсвича»)",
     "metronome.name": "Метроном",
     "metronome.desc": "Клик-трек в темп, в виде блока: задайте долю, громкость и акцентированную сильную долю и слушайте его вместе со своим сигналом или отдельно.",
     "metronome.floc": "Браузер моделей: Volume/Pan &gt; Metronome",
@@ -3818,6 +3953,17 @@ var LANGS = {
     "real-block-names.name": "Настоящие названия блоков",
     "real-block-names.desc": "Переименовывает блоки по названиям приборов, на которых они основаны: например, Deez One Mod становится Boss DS-1 Mod.",
     "real-block-names.floc": "Браузер моделей и окно Edit",
+    "stomp-banks.name": "Банки Stomp",
+    "stomp-banks.desc": "До пяти банков для FS1–FS5 в режиме Stomp: в банке B их короткие нажатия и удержания переключают виртуальные футсвичи FS6–FS10 и VFS6–VFS10, и так далее до банка E. Банк меняется удержанием или через MIDI CC 71; каждый пресет открывается в том банке, в котором был сохранён.",
+    "stomp-banks.floc": "FS1–FS5 в режиме футсвичей Stomp",
+    "stomp-banks.where": "Global Settings &gt; Footswitches, страница 5",
+    "stomp-banks.p1": "Установите <strong>Banks</strong> на 2–5, и в режиме Stomp, помимо банка A, который, как и раньше, состоит из FS1–FS5 и <a href=\"#virtual-footswitches\">VFS1–VFS5</a>, появятся банки B–E. В банке B короткое нажатие FS1–FS5 вместо этого нажимает виртуальные футсвичи FS6–FS10, а удержание, установленное на VFS1–VFS5, нажимает VFS6–VFS10; в банке C — FS11–FS15 и VFS11–VFS15, и так далее до банка E. Подписи и кольца FS1–FS3 показывают блоки активного банка, а его буква (A–E) показывается справа от номера пресета, в банке A тоже.",
+    "stomp-banks.li1": "<strong>Назначение блока:</strong> в его Bypass Assign поверните MIDI In выше VFS5 и обычных CC 25–48 — дальше идут FS6–FS10, VFS6–VFS10 и кнопки следующих банков, столько банков, сколько задано в Banks. Внутри это MIDI CC 82–121, по десять на банк: FS6–FS10 банка B — это CC 82–86, его VFS6–VFS10 — CC 87–91; банк C начинается с CC 92, D — со 102, E — со 112.",
+    "stomp-banks.li2": "<strong>Смена банка:</strong> удерживайте футсвич, у которого Hold — <strong>Bank&gt;</strong> (после последнего банка идёт A), или отправьте MIDI CC 71 со значением 6–10 (режим Stomp в банке A–E) или 11 (режим Stomp в следующем банке). Смена режима футсвичей или открытие тюнера сохраняет банк, и MIDI CC 49–53, которые нажимают FS1–FS5, тоже следуют ему.",
+    "stomp-banks.li3": "<strong>Каждый пресет</strong> открывается в том банке, в котором был сохранён, или в банке A, если Banks теперь меньше. Пресет, сохранённый в банке A, сохраняется как раньше. Когда HX Edit записывает пресет целиком в HX Stomp, как при импорте пресета или восстановлении резервной копии, пресет открывается в банке A.",
+    "stomp-banks.li4": "<strong>Банки B и дальше</strong> только включают и выключают (latch): держите моментальные блоки и луперы на футсвичах банка A (в Bypass Assign лупера нет MIDI In). У моментального футсвича или футсвича с лупером нет удержания ни в одном банке, как и в <a href=\"#long-press\">Долгом нажатии футсвича</a>.",
+    "stomp-banks.li5": "<strong>В банке B и дальше</strong> короткое нажатие не отправляет команды Command Center с FS1–FS5. Футсвич, настроенный на TAP, остаётся TAP во всех банках. У HX Stomp XL нет банков Stomp.",
+    "stomp-banks.what1": "Сколько банков в режиме Stomp. 1, значение по умолчанию, — только банк A, как без этой настройки.",
     "tap-command.name": "Команда Tap",
     "tap-command.alt1": "Tap на FS2: нажатия задают темп, и его кольцо мигает в такт; в следующем пресете там эффект",
     "tap-command.alt2": "MIDI-клок: кольцо Tap на FS1 становится синим и следует за 75 BPM, затем 150, и снова красное, когда клок останавливается",
@@ -3832,8 +3978,8 @@ var LANGS = {
     "usb-monitoring.desc": "Куда идёт выход path A: на компьютер по USB 3/4, чтобы слышать свой звук через DAW и её плагины (Send/USB, USB Only), или на Main L/R, а заодно на выходы Send и USB 3/4 (Main+Snd).",
     "usb-monitoring.floc": "Выход path A: Main L/R, выходы Send и USB 3/4",
     "usb-monitoring.where": "Global Settings &gt; Ins/Outs, страница 3",
-    "virtual-footswitches.name": "Виртуальные футсвичи (FS6&#8209;10)",
-    "virtual-footswitches.desc": "FS6–FS10 — футсвичи без физической кнопки: назначайте им блоки в Bypass Assign (MIDI In) и переключайте их удержанием FS1–FS5 или через MIDI CC 20–24. Вместо этого каждый может выполнять функцию футсвича, например Bank, Snapshot или Global EQ.",
+    "virtual-footswitches.name": "Виртуальные футсвичи (VFS1&#8209;5)",
+    "virtual-footswitches.desc": "VFS1–VFS5 — футсвичи без физической кнопки: назначайте им блоки в Bypass Assign (MIDI In) и переключайте их удержанием FS1–FS5 или через MIDI CC 20–24. Вместо этого каждый может выполнять функцию футсвича, например Bank, Snapshot или Global EQ.",
     "virtual-footswitches.floc": "Bypass Assign &gt; MIDI In блока или Controller Assign",
     "virtual-footswitches.where": "Global Settings &gt; Footswitches, страницы 4 и 5",
     "overview.name": "Демо",
@@ -3889,13 +4035,14 @@ var LANGS = {
     "tuner-settings.what1": "Футсвич с назначением TAP/Tunr обычно задаёт темп нажатиями, а удержание открывает тюнер. При <strong>Press</strong> нажатие сразу открывает тюнер, и темп больше не задаётся. Настройка следует за назначением, так что работает на любом футсвиче с TAP/Tunr.",
     "tuner-settings.what2": "On не даёт менять остальные настройки тюнера (Output, Refrnc, Type, Trails, Offsets): повороты ручек и нажатия на ручки, сбрасывающие значение по умолчанию, игнорируются. Листать страницы по-прежнему можно, и ручки этой страницы по-прежнему крутятся, так что Lock можно выключить там же, где его включили.",
     "tuner-settings.what3": "Как тюнер называет пять нот между двумя буквами. <strong>Flats</strong> называет их как заводской тюнер — верхней буквой с бемолем (Db, Eb, Gb, Ab, Bb), <strong>Sharps</strong> — нижней буквой с диезом (C#, D#, F#, G#, A#).",
-    "long-press.alt1": "Удержание FS1 выключает блок на FS6, повторное удержание включает его снова",
+    "long-press.alt1": "Удержание FS1 выключает блок на VFS1, повторное удержание включает его снова",
     "long-press.p1": "В режиме футсвичей Stomp каждому из FS1–FS5 можно назначить действие на удержание (Global Settings &gt; Footswitches, страницы 2 и 3: FS1 Hold Function … FS5 Hold Function). Удержание кнопки 1 s запускает его; короткое нажатие по-прежнему переключает блоки этой кнопки, но при отпускании, а не при нажатии, потому что в момент нажатия ещё неизвестно, станет ли оно удержанием. Кнопка с лупером (1 Switch Looper или Shuffling Looper) игнорирует своё действие на удержание и работает как в заводской прошивке, так что лупер сохраняет своё нажатие, отмену и очистку.",
     "long-press.li1": "<strong>Tuner</strong> открывает тюнер, как удержание TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> нажимают этот футсвич, как это сделал бы внешний переключатель.",
-    "long-press.li3": "<strong>FS6 … FS10</strong> переключают виртуальный футсвич: см. <a href=\"#virtual-footswitches\">Виртуальные футсвичи (FS6-10)</a>.",
+    "long-press.li3": "<strong>VFS1 … VFS5</strong> переключают виртуальный футсвич: см. <a href=\"#virtual-footswitches\">Виртуальные футсвичи (VFS1-5)</a>. В банке Stomp B они переключают VFS6 … VFS10, и так далее.",
     "long-press.li4": "Кнопка с Hold на <strong>Off</strong>, моментальная кнопка, а также режимы футсвичей Preset и Snapshot работают как в стоке.",
-    "long-press.what1": "Что делает удержание этого футсвича 1 s. FS4 и FS5 — внешние переключатели. По умолчанию удержание FS1 даёт FS6, и так далее до FS5 и FS10.",
+    "long-press.li5": "<strong>Bank&gt;</strong> переключает на следующий банк Stomp, а после последнего — обратно на A: см. <a href=\"#stomp-banks\">Банки Stomp</a>.",
+    "long-press.what1": "Что делает удержание этого футсвича 1 s. FS4 и FS5 — внешние переключатели. По умолчанию удержание FS1 даёт VFS1, и так далее до FS5 и VFS5. Bank&gt; переключает на следующий банк Stomp.",
     "fx-loop-gate.p1": "Нойз-гейт, встроенный в блоки FX Loop и Return, как у блока Input, чтобы шумной педали в петле не требовался собственный блок Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Он гейтирует то, что возвращается из петли, до уровня Return и Mix блока; сухой сигнал и Send не гейтируются.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> каждый блок FX Loop и Return стоит на 0.2% больше (0.4% в стерео), включён его гейт или нет. Пресет, уже упёршийся в лимит, с одним из этих блоков может не загрузиться.",
     "fx-loop-gate.li2": "<strong>Стереоблоки</strong> гейтируют каждую сторону отдельно, без связки.",
@@ -4006,22 +4153,22 @@ var LANGS = {
     "usb-monitoring.li7": "<strong>При сохранении пресета</strong> с включённым Send/USB или USB Only для path A записывается Send. Стоковый HX Stomp при загрузке такого пресета отвергает это значение и оставляет path A на Main L/R.",
     "usb-monitoring.li8": "Стоковая прошивка может направить звук на тот же выход только с path B: поставьте блок на path B, перенесите точку слияния в конец (тогда её выход — Send L/R) и убавьте Output Level у path A.",
     "usb-monitoring.what1": "Куда идёт блок Output на path A. Send/USB отправляет его на компьютер по USB 3/4 вместо Main L/R, чтобы слушать его через DAW; Main и наушники воспроизводят только то, что возвращается по USB 1/2. На выходах Send тот же звук. USB Only отправляет его только на компьютер, выходы Send молчат. Main+Snd оставляет его на Main L/R и копирует Main ещё и на выходы Send и USB 3/4.",
-    "virtual-footswitches.alt1": "Bypass Assign блока: MIDI In установлен на виртуальный футсвич FS6, затем удержание FS2 переключает его",
-    "virtual-footswitches.p1": "FS6–FS10 — ещё пять футсвичей без собственной кнопки. Чтобы нажать один из них, удерживайте настоящий (<a href=\"#long-press\">Долгое нажатие футсвича</a>) или отправьте MIDI CC 20–24. У каждого есть функция (Global Settings &gt; Footswitches, страницы 4 и 5: FS6 Function … FS10 Function).",
-    "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> — виртуальные футсвичи. Каждый переключает назначенные на него блоки: в Bypass Assign блока установите MIDI In на FS6 … FS10 (первые пять шагов вверх от Off; пока выбран один из них, подпись ручки — FootswIn). Назначение сохраняется в пресете, и параметры, назначенные на тот же футсвич через Controller Assign, тоже следуют за ним. Внутри это MIDI CC 20–24, и именно так их видят HX Edit и другое MIDI-оборудование.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> дают виртуальному футсвичу тот же выбор, что FS3 … FS5 Function дают настоящему, но с <strong>Tuner</strong> (открывает тюнер) вместо TAP/Tunr, потому что удержанию нажатие TAP ни к чему. <strong>Stomp</strong>, значение по умолчанию, переключает свои блоки, как описано выше. Остальные делают то же, что эта функция делает при нажатии и отпускании настоящего футсвича: <strong>Bank Up/Dn</strong> открывает банк в режиме Preset, <strong>PresetUp/Dn</strong> и <strong>SnpshtUp/Dn</strong> переключают пресет или снапшот, <strong>FS Mode&gt; / &lt;FS Mode</strong> переключают режим футсвичей, <strong>AllBypas</strong> отключает всё, а <strong>TogglEXP</strong> переключает EXP 1/2 и блоки виртуального футсвича. <strong>GlobalEQ</strong>, которой нет ни у одного настоящего футсвича, открывает Global EQ для коррекции под помещение или сцену; пока открыт тюнер, она ничего не делает. Пока открыт Global EQ, как бы вы туда ни попали, нажатие любого футсвича возвращает на главный экран, как при выходе из тюнера, и ничего не переключает. Удержания работают только в режиме Stomp, поэтому после функции, которая из него выводит (FS Mode, Bank), возвращайтесь настоящим футсвичем или через меню. MIDI CC 20–24 извне по-прежнему переключает блоки, какой бы ни была функция.",
+    "virtual-footswitches.alt1": "Bypass Assign блока: MIDI In установлен на виртуальный футсвич VFS1, затем удержание FS2 переключает его",
+    "virtual-footswitches.p1": "VFS1–VFS5 — ещё пять футсвичей без собственной кнопки. Чтобы нажать один из них, удерживайте настоящий (<a href=\"#long-press\">Долгое нажатие футсвича</a>) или отправьте MIDI CC 20–24. У каждого есть функция (Global Settings &gt; Footswitches, страницы 4 и 5: VFS1 Function … VFS5 Function).",
+    "virtual-footswitches.li1": "<strong>VFS1 … VFS5</strong> — виртуальные футсвичи. Каждый переключает назначенные на него блоки: в Bypass Assign блока установите MIDI In на VFS1 … VFS5 (первые пять шагов вверх от Off; пока выбран один из них, подпись ручки — FootswIn). Назначение сохраняется в пресете, и параметры, назначенные на тот же футсвич через Controller Assign, тоже следуют за ним. Внутри это MIDI CC 20–24, и именно так их видят HX Edit и другое MIDI-оборудование.",
+    "virtual-footswitches.li2": "<strong>VFS1 Function … VFS5 Function</strong> дают виртуальному футсвичу тот же выбор, что FS3 … FS5 Function дают настоящему, но с <strong>Tuner</strong> (открывает тюнер) вместо TAP/Tunr, потому что удержанию нажатие TAP ни к чему. <strong>Stomp</strong>, значение по умолчанию, переключает свои блоки, как описано выше. Остальные делают то же, что эта функция делает при нажатии и отпускании настоящего футсвича: <strong>Bank Up/Dn</strong> открывает банк в режиме Preset, <strong>PresetUp/Dn</strong> и <strong>SnpshtUp/Dn</strong> переключают пресет или снапшот, <strong>FS Mode&gt; / &lt;FS Mode</strong> переключают режим футсвичей, <strong>AllBypas</strong> отключает всё, а <strong>TogglEXP</strong> переключает EXP 1/2 и блоки виртуального футсвича. <strong>GlobalEQ</strong>, которой нет ни у одного настоящего футсвича, открывает Global EQ для коррекции под помещение или сцену; пока открыт тюнер, она ничего не делает. Пока открыт Global EQ, как бы вы туда ни попали, нажатие любого футсвича возвращает на главный экран, как при выходе из тюнера, и ничего не переключает. Удержания работают только в режиме Stomp, поэтому после функции, которая из него выводит (FS Mode, Bank), возвращайтесь настоящим футсвичем или через меню. MIDI CC 20–24 извне по-прежнему переключает блоки, какой бы ни была функция.",
     "virtual-footswitches.what1": "Что делает этот виртуальный футсвич — как FS3 … FS5 Function для настоящих, но с Tuner вместо TAP/Tunr и с добавленной GlobalEQ.",
     "footer.1": "Соберите и установите HXtra на странице установки",
     "footer.2": "HXtra на GitHub",
     "doc.title": "Обзор функций HXtra",
     "lang": "Язык",
     "footswitch-view.name": "Экран футсвитчей",
-    "footswitch-view.desc": "Третий экран по кнопке VIEW, который показывает футсвитчи, как HX Stomp XL: FS1–FS3 и виртуальные FS6–FS8, каждый с названием и цветом своего блока, яркий, когда блок включён.",
+    "footswitch-view.desc": "Третий экран по кнопке VIEW, который показывает футсвитчи, как HX Stomp XL: FS1–FS3 и виртуальные VFS1–VFS3, каждый с названием и цветом своего блока, яркий, когда блок включён.",
     "footswitch-view.floc": "Кнопка VIEW",
     "footswitch-view.where": "Без настроек",
-    "footswitch-view.p1": "Нажмите <strong>VIEW</strong>, чтобы перейти из вида Play в вид Edit, затем на экран футсвитчей и обратно в Play. На экране номер и название пресета над двумя рядами плиток, расположенных как футсвитчи HX Stomp XL: сверху FS6, FS7 и FS8, снизу FS1, FS2 и FS3.",
+    "footswitch-view.p1": "Нажмите <strong>VIEW</strong>, чтобы перейти из вида Play в вид Edit, затем на экран футсвитчей и обратно в Play. На экране номер и название пресета над двумя рядами плиток, расположенных как футсвитчи HX Stomp XL: сверху VFS1, VFS2 и VFS3, снизу FS1, FS2 и FS3.",
     "footswitch-view.li1": "<strong>Каждая плитка</strong> показывает название своего блока: она горит цветом категории блока, пока он включён, и тускнеет, пока он выключен. FS1–FS3 показывают то же, что подписи вида Play.",
-    "footswitch-view.li2": "<strong>FS6–FS8</strong> — это <a href=\"#virtual-footswitches\">виртуальные футсвитчи</a>: каждая плитка показывает блок, у которого в Bypass Assign параметр MIDI In равен FS6, FS7 или FS8 (MIDI CC 20–22).",
+    "footswitch-view.li2": "<strong>VFS1–VFS3</strong> — это <a href=\"#virtual-footswitches\">виртуальные футсвитчи</a>: каждая плитка показывает блок, у которого в Bypass Assign параметр MIDI In равен VFS1, VFS2 или VFS3 (MIDI CC 20–22). С <a href=\"#stomp-banks\">банками Stomp</a> верхний ряд показывает кнопки активного банка (VFS6–VFS8 в банке B), а буква банка показывается рядом с номером пресета.",
     "footswitch-view.li3": "Пока экран открыт, <strong>футсвитчи и ручки</strong> работают так же, как в виде Play.",
     "midi-block.name": "Блок MIDI",
     "midi-block.desc": "Блок, который отправляет MIDI CC или PC через MIDI Out и USB, когда он включается или выключается, или когда загружается пресет с ним.",

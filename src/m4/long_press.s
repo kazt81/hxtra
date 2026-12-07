@@ -5,7 +5,7 @@
 @ and any other function runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as
 @ one leaves the tuner. Stomp Banks 2..5 add banks B..E, which only a stomp footswitch's tap and a hold on VFS1..VFS5 see: in bank b a tap
 @ of FS k toggles FS(5b+k) and the hold VFS(5b+j), virtual footswitches on ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp.
-@ Bank> moves on, MIDI CC 71's values 6..10 pick bank A..E in Stomp mode and 11 the next one, and a preset load goes back to bank A.
+@ Bank> moves on, MIDI CC 71's values 6..10 pick bank A..E in Stomp mode and 11 the next one, and a preset load opens the bank it was saved in.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
@@ -18,9 +18,9 @@
 .equ TOUCHES, 3                     @ codes 9..11 are touches on footswitches 1..3
 .equ TOUCHED, 0x7d                  @ the handler's object: footswitch k touched at +0x7d + k, which its touch hold needs
 .equ STOMP, 2                       @ the footswitch function that toggles blocks
-.equ TUNER, 0                       @ FS6..FS10 Function's value in TAP/Tunr's place; the others are function value + 1
+.equ TUNER, 0                       @ VFS1..VFS5 Function's value in TAP/Tunr's place; the others are function value + 1
 .equ TOGGLE_EXP, 12                 @ the function that switches EXP 1/2, then toggles its blocks
-.equ GLOBAL_EQ, 12                  @ FS6..FS10 Function's value after TogglEXP, HXtra's own
+.equ GLOBAL_EQ, 12                  @ VFS1..VFS5 Function's value after TogglEXP, HXtra's own
 .equ SWITCH, 0x28dd14e1             @ the dispatch 0x28dd14a0's tbh on the function - 1; tools/features/long_press.py's SWITCH
 .equ TOGGLE_EXP_BODY, 0x28dd17fd    @ its TogglEXP case past the press check; long_press.py's TOGGLE_EXP
 .equ PRESSED, 0x78                  @ the handler's object: footswitch k pressed at +0x78 + k

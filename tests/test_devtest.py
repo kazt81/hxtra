@@ -104,6 +104,31 @@ def test_home_is_the_large_preset_number_without_the_menu():
     assert not unit(EDIT).at_home() and not unit(MENU).at_home()
 
 
+@pytest.mark.parametrize('number', ['007', '007 B', '07B', '07BA', '100 • 07B', '120 • 007 E'])
+def test_home_takes_bank_numbers_the_bpm_before_and_the_stomp_bank_letter_after(number):
+    assert unit([('97', 0, 3, 20, 14), (number, 114, 3, 120, 34)] + HOME[2:]).at_home()
+
+
+@pytest.mark.parametrize('line', ['41A New Preset', '1007', 'BAS:Studio Jazz'])
+def test_home_is_not_a_large_line_that_only_holds_a_number(line):
+    assert not unit([(line, 6, 3, 300, 34)] + HOME[2:]).at_home()
+
+
+def badge_frame(letter_pixel):
+    img = np.zeros((hm.H, hm.W, 3), np.uint8)
+    img[5:35, 216:246] = 255
+    img[7:33, 218:244] = 0
+    img[10 + letter_pixel, 225] = 255
+    return img
+
+
+def test_the_bank_badge_is_its_inside_while_its_white_outline_shows():
+    u = unit(HOME)
+    a, b = u.pixels((219, 8, 24, 24), badge_frame(0)), dt.bank_badge(u, badge_frame(5))
+    assert dt.bank_badge(u, np.zeros((hm.H, hm.W, 3), np.uint8)) is None
+    assert (dt.bank_badge(u, badge_frame(0)) == a).all() and (b != a).any()
+
+
 def test_see_waits_and_fails_with_what_was_on_the_screen():
     u = unit(EDIT, EDIT, HOME)
     assert u.see('tuner').text == 'TUNER'
@@ -324,6 +349,13 @@ def test_a_run_puts_home_in_stomp_mode_for_each_case_and_back_after(tmp_path, mo
     assert [r['status'] for r in dt.run()] == ['PASS', 'FAIL', 'PASS']
     assert modes == [0, 0, 0], 'Stomp mode for each case, again after one failed in another mode'
     assert units[0].mode == 3, 'Snapshot mode, as the run found it'
+
+
+def test_stomp_banks_skips_when_the_run_found_no_stomp_mode():
+    u = unit(HOME)
+    u.in_stomp = False
+    with pytest.raises(dt.Skip, match='Stomp and Scroll'):
+        dt.t_stomp_banks(u)
 
 
 # Global Settings > Displays, page 1: LED Ring Brightness, then Tap LED Color in the stock Tap Tempo LED's slot (REPLACES = 26)

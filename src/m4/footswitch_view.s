@@ -1,6 +1,7 @@
 @ footswitch_view.s - Footswitch View: a Footswitches screen, as the HX Stomp XL shows its switches: the preset, then two rows of three tiles,
-@ FS6 FS7 FS8 (the virtual footswitches, MIDI CC 20..22) above FS1 FS2 FS3. Each tile is lit in its block's category colour,
-@ dimmed while the block is off, with the block's name (FS1..FS3: the Play view's own footswitch labels).
+@ VFS1 VFS2 VFS3 (the virtual footswitches, MIDI CC 20..22; with Long press's Stomp banks, the live bank's, VFS6..VFS8 in bank B)
+@ above FS1 FS2 FS3. Each tile is lit in its block's category colour, dimmed while the block is off, with the block's name (FS1..FS3:
+@ the Play view's own footswitch labels).
 @ VIEW cycles Play -> Edit -> Footswitches -> Play. The screen is drawn over the Play view, which stays the active view under it,
 @ so the footswitches and knobs work as they do in Play. Leaving it reactivates the Play view, which redraws it whole.
 @ A block's name and category come from the firmware's own model tables as they are at run time (Table 1: name index -> preset model
