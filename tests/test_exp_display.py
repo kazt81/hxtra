@@ -379,7 +379,8 @@ def test_a_build_with_every_m4_feature_shares_the_hooks(monkeypatch):
     fv = modules['src/m4/footswitch_view.s'][0]
     assert after[-1] == fv['footswitch_view_paint']     # its screen fills the display, so it paints over everything else
     assert chains[ed.TOP_PAINT_LIT][2:4] == [[m['exp_top_before']],
-                                             [modules['src/m4/more_snapshots.s'][0]['snaps_paint'], m['exp_top_after'],
+                                             [modules['src/m4/long_press.s'][0]['lp_top_paint'],
+                                              modules['src/m4/more_snapshots_stomp.s'][0]['snaps_paint'], m['exp_top_after'],
                                               fv['footswitch_view_paint']]]
     assert chains[ed.PEDAL_LIT] == ['ptr', ed.PEDAL_LISTENER, [m['exp_event']], [], ['exp_display']]
     for site in ed.REDRIVE_CALLS:
