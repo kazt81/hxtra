@@ -104,7 +104,7 @@ def test_make_pins_every_combination_that_fits(monkeypatch):
         return out
     monkeypatch.setattr(m4cache, "built_md5", built_md5)
     monkeypatch.setattr(m4cache, "modules", modules)
-    cache = m4cache.make("stock.hxf", "v1")
+    cache = m4cache.make("stock.hxf", "v1", 1)
     assert cache["features"] == ["HX_B", "HX_A"] and cache["options"] == ["HX_X"]
     assert cache["dsp"] == {"features": ["HX_D", "HX_E"], "slots": [2, 0], "room": {"2": 50, "0": 100},
                             "cost": {"HX_D": 30, "HX_E": 40}, "with": {},
@@ -135,7 +135,7 @@ def test_make_xl_uses_nam_slots_and_xl_profile(monkeypatch):
 
     monkeypatch.setattr(m4cache, "modules", modules)
     monkeypatch.setattr(m4cache, "built_md5", lambda stock, flags, cache, unit: unit)
-    result = m4cache.make("stock-xl.hxf", "v1", m4cache.XL_UNIT)
+    result = m4cache.make("stock-xl.hxf", "v1", 1, unit=m4cache.XL_UNIT)
     assert seen == [(True, m4cache.XL_UNIT, "2")] * 2
     assert result["unit"] == m4cache.XL_UNIT and result["dsp"]["slots"] == [2]
     assert result["features"] == ["HX_B", "HX_D"] and result["options"] == ["HX_REAL_NAMES"]
@@ -158,6 +158,48 @@ def test_xl_requires_the_real_names_option(monkeypatch):
     monkeypatch.setattr(m4cache, "web_options", lambda unit: [])
     with pytest.raises(SystemExit, match="XL releases require the Real Names option"):
         m4cache.combos(m4cache.XL_UNIT)
+
+
+def test_all_keeps_the_order_on_many_threads():
+    import concurrent.futures as cf
+    import time
+    with cf.ThreadPoolExecutor(4) as pool:
+        assert m4cache._all(pool, lambda i: time.sleep((7 - i) / 100) or i * i, [(i,) for i in range(8)], "x") == \
+            [i * i for i in range(8)]
+
+
+def test_all_stops_at_the_first_failure():
+    import concurrent.futures as cf
+    import time
+    done = []
+
+    def task(i):
+        if i == 1:
+            raise SystemExit("m4cache: the build with HX_GR failed")
+        time.sleep(0.2)
+        done.append(i)
+    with cf.ThreadPoolExecutor(2) as pool:
+        with pytest.raises(SystemExit, match="HX_GR failed"):
+            m4cache._all(pool, task, [(i,) for i in range(20)], "builds")
+    assert len(done) < 4                # the tasks still queued were cancelled
+
+
+def test_jobs_is_a_core_count():
+    assert 1 <= m4cache.jobs() <= os.cpu_count()
+
+
+def test_built_md5_has_a_work_directory_of_its_own(monkeypatch, tmp_path):
+    # builds at once would share build.py's build/ otherwise
+    seen = []
+
+    def run(argv, env, **kw):
+        seen.extend(argv)
+        (tmp_path / "out.hxf").write_bytes(b"x")
+        return type("R", (), {"returncode": 0, "stdout": "ALL OK", "stderr": ""})()
+    monkeypatch.setattr(m4cache.subprocess, "run", run)
+    monkeypatch.setattr(m4cache.tempfile, "TemporaryDirectory", lambda: _Dir(tmp_path))
+    m4cache.built_md5("stock.hxf", ["HX_GR"])
+    assert seen[seen.index("--work") + 1] == os.path.join(str(tmp_path), "work")
 
 
 def test_modules_assembles_a_module_once(monkeypatch):
