@@ -153,7 +153,6 @@
 .equ RECORD_NODE, 0x14              @ NODE_MAX when the cell is empty
 .equ NODE_MAX, 0x4b
 .equ REFUSED, 0xfffffed0            @ -304, stock's refusal
-.equ HX_MAX, 8                      @ the blocks HX Edit knows
 .equ REQ_SETLIST, 0x281ccaf8        @ the preset the UI task's 0x28d9ae88 selects while REQ_FLAG is set; it clears the flag after
 .equ REQ_PRESET, 0x281ccaf4
 .equ REQ_FLAG, 0x281ccb7f
@@ -1484,14 +1483,10 @@ move_empty:                         @ (-, from, to) with r6 the engine: HX Edit'
     pop {r4, r5, pc}
 
 .thumb_func
-mb_hx_load:                         @ the bl at 0x28e1c1c2, 0x15's load of a whole preset (blob, length): refused while the preset
-    push {r0, r1, r4, lr}           @ is serial or holds more than 8 blocks. HX Edit knows 8 blocks and no serial flag, and some
-    adr r2, bound                   @ of its drags write back its own 8-block copy, which drops row B and the flag
-    ldrb r2, [r2]
-    cbnz r2, 8f
-    bl count_blocks
-    cmp r0, #HX_MAX
-    bhi 8f
+mb_hx_load:                         @ the bl at 0x28e1c1c2, 0x15's load of a whole preset (blob, length): refused while it would
+    push {r0, r1, r4, lr}           @ drop row B. HX Edit shows one block a column and no serial flag, and some of its drags write
+    bl drops_row_b                  @ back its own copy, without the other block of a column and without the flag
+    cbnz r0, 8f
     pop {r0, r1, r4, lr}
     ldr r12, =LOAD_EDIT_BUFFER
     bx r12
@@ -1554,18 +1549,27 @@ mb_hx_select:                       @ the bl at 0x28e1b308, 0x14's select (setli
 8:  ldr r0, =REFUSED
     pop {r4-r6, pc}
 
-count_blocks:                       @ -> r0 the blocks the DSP model holds, under its lock
-    push {r4, r5, lr}
+drops_row_b:                        @ -> r0 1 when row B holds a block and either a column holds two or row B is bound to post
+    push {r4-r6, lr}                @ (a serial preset), from the DSP model's records under its lock (A k at k, B k at 8 + k)
     movs r4, #0
-    movs r5, #0
-1:  mov r0, r5
+    movs r5, #0                     @ a block on row B
+    movs r6, #0                     @ a column with two
+1:  adds r0, r4, #8
     bl record_taken
-    add r4, r0
-    adds r5, #1
-    cmp r5, #16
-    blo 1b
+    cbz r0, 2f
+    movs r5, #1
     mov r0, r4
-    pop {r4, r5, pc}
+    bl record_taken
+    orrs r6, r0
+2:  adds r4, #1
+    cmp r4, #8
+    blo 1b
+    movs r0, #0
+    cbz r5, 3f
+    adr r0, bound
+    ldrb r0, [r0]
+    orrs r0, r6
+3:  pop {r4-r6, pc}
 
 record_taken:                       @ (record index) -> r0 1 when the DSP model's record holds a block, under the model's lock
     push {r4, lr}

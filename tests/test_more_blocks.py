@@ -1197,9 +1197,12 @@ def hx_guard(patched, taken, bound=0, model=DSP_RECORDS):
 
 
 @pytest.mark.parametrize('taken, bound, refused', [
-    (range(8), 0, False), (range(16), 0, True), (list(range(8)) + [8], 0, True), ([0, 8, 1, 9], 0, False),
-    ([0], 1, True), ((), 1, True), ((), 0, False)])
-def test_hx_edits_whole_preset_write_is_refused_for_what_it_cannot_hold(patched, taken, bound, refused):
+    (range(8), 0, False), (range(16), 0, True), (list(range(8)) + [8], 0, True), ([0, 8, 1, 9], 0, True),
+    ([0, 1, 8], 0, True), ([0, 1, 2, 3, 12, 13, 14, 15], 0, False), ([0, 1, 2, 3, 12, 13, 14, 15], 1, True),
+    ([0], 1, False), ((), 1, False), ((), 0, False)])
+def test_hx_edits_whole_preset_write_is_refused_when_it_would_drop_row_b(patched, taken, bound, refused):
+    """Refused while row B holds a block and a column holds two (A1 + A2 + B1 would lose B1) or the preset is serial (bound):
+    HX Edit shows one block a column and no serial flag. A single-row or a parallel preset with one block a column loads."""
     emu, m, calls = hx_guard(patched, set(taken), bound)
     loaded = []
     emu.stub(0x28df03a8, lambda e: (loaded.append((e.reg('r0'), e.reg('r1'))), e.setreg('r0', 0)))

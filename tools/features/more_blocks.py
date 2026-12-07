@@ -6,9 +6,9 @@ Output block turns a preset serial or parallel, loading the edit buffer again wh
 titled Serial Main L/R. The Edit view and the Home view draw both rows, a serial preset as one chain. The Upper Knob steps every cell
 of both rows in a serial preset; in a parallel one with a split, both rows' cells in the columns row B's line is drawn through (from
 the Split's to the Merge's) and stock's one cell in the others. The move mode keeps the selected block in its row. HX Edit's
-whole-preset write is refused for a preset it cannot hold, and its move onto a taken cell; its preset select is run by the UI task,
-as a MIDI Program Change's. In every web page build: a preset with no split looks and steps as stock, and only the Lower Knob on its
-Output acts where stock does nothing."""
+whole-preset write is refused while it would drop row B (a block there and two in a column, or a serial preset), and so is its
+move onto a taken cell; its preset select is run by the UI task, as a MIDI Program Change's. In every web page build: a preset with
+no split looks and steps as stock, and only the Lower Knob on its Output acts where stock does nothing."""
 import patch_menu as pm
 
 FLAG = 'HX_MORE_BLOCKS'
@@ -80,7 +80,7 @@ def apply(p):
     move.to(m['mb_move'])
     path_knob.to(m['mb_path_knob'])
     p.chain_entry(SET_BLOCK_FN, SET_BLOCK_STOCK, after=m['mb_added'])
-    p.own_call(HX_LOAD_CALL, LOAD_FN, 'block objects: HX Edit\'s whole-preset write refused for a preset it cannot hold', m['mb_hx_load'])
+    p.own_call(HX_LOAD_CALL, LOAD_FN, 'block objects: HX Edit\'s whole-preset write refused while it would drop row B', m['mb_hx_load'])
     p.own_call(HX_MOVE_CALL, MOVE_BLOCK_FN, 'block objects: HX Edit\'s move refused onto a taken cell', m['mb_hx_move'])
     p.own_call(HX_SELECT_CALL, SELECT_FN, 'block objects: HX Edit\'s preset select run by the UI task', m['mb_hx_select'])
     for site in PATH_ROW_CALLS:
