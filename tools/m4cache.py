@@ -196,6 +196,14 @@ def jobs():
     return max(1, (os.cpu_count() or 1) - 2)
 
 
+def job_count(text):
+    """argparse type of --jobs: a whole number of processes, 1 or more."""
+    n = int(text)
+    if n < 1:
+        raise argparse.ArgumentTypeError(f'{n}: needs 1 or more')
+    return n
+
+
 _SEEN = {}                          # a worker process's modules so far: each assembles a module once
 
 
@@ -223,7 +231,9 @@ def _all(pool, fn, args, what):
 
 
 def make(stock, release=None, n=None, only=None):
-    """The m4cache.json of every combination (only: of these combinations alone), n processes at once (default jobs())."""
+    """The m4cache.json of every combination (only: of these combinations alone), n processes at once (default jobs()).
+    With n above 1 the workers are spawned (macOS), and each imports the caller's main module again: a script that calls
+    make() needs an if __name__ == '__main__' guard, or it fails with BrokenProcessPool."""
     if os.environ.get(m4asm.CACHE):
         raise SystemExit(f'm4cache: unset {m4asm.CACHE}: this assembles with clang')
     flags, options, dsp, every, n = web_flags(), web_options(), web_dsp(), only or combos(), n or jobs()
@@ -259,9 +269,9 @@ def main():
     ap.add_argument('stock', help='the stock HX Stomp 3.80.0 .hxf')
     ap.add_argument('-o', '--out', default=os.path.join(ROOT, 'build', 'm4cache.json'))
     ap.add_argument('--release', help='the release tag it is made for, shown on the page')
-    ap.add_argument('--jobs', type=int, help=f'processes at once (default {jobs()}: every core but two)')
+    ap.add_argument('--jobs', type=job_count, help=f'processes at once (default {jobs()}: every core but two)')
     a = ap.parse_args()
-    cache = make(a.stock, a.release, a.jobs)
+    cache = make(a.stock, a.release, n=a.jobs)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, 'w') as f:
         json.dump(cache, f, separators=(',', ':'), sort_keys=True)
