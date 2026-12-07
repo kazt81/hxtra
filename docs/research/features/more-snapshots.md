@@ -1,4 +1,4 @@
-# More snapshots (`HX_MORE_SNAPSHOTS`, `tools/features/more_snapshots.py`, `src/m4/more_snapshots.s`)
+# More snapshots (`HX_MORE_SNAPSHOTS`, `tools/features/more_snapshots.py`, `src/m4/more_snapshots.s`; HX Stomp XL `src/m4/more_snapshots_xl.s`)
 
 Six snapshots: a second bank, B (4..6), on the same three footswitches, kept in the preset file. Snapshot BankSel picks how the footswitches reach it: Hold (the default, below) or Tap, the lit footswitch pressed again (stage 1). Status tags as in [conventions.md](../conventions.md).
 
