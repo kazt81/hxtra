@@ -9,6 +9,7 @@
 .syntax unified
 .thumb
 .include "more_blocks.inc"          @ EXTRA (1..8)
+.include "hxtra.inc"                @ SETTING_MORE_BLOCKS_ENABLED, HXTRA_SETTING_GET
 
 .equ OBJ, 0x9f4                     @ a block object, as the path struct's nine
 .equ FX5, 0xfef                     @ Entry 3 string 'fx.5'; fx.5 + i up to 'fx.12' (0xff6)
@@ -451,7 +452,10 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     cmp r4, #OUTPUT_A
     beq 1f
     ldr pc, =KNOB_NEXT
-1:  movs r6, #0                     @ r4..r9 are free: the return pops them
+1:  bl mb_ui_on                     @ More Blocks Off and a preset with one block a column: nothing, as stock
+    cmp r0, #0
+    beq 9f
+    movs r6, #0                     @ r4..r9 are free: the return pops them
     cmp r7, #0
     beq 9f
     it gt
@@ -597,6 +601,12 @@ mb_step:                            @ the start of the Edit view's block step 0x
     cmp r1, #0                      @ a serial preset: Input, A1..A8, B1..B8, Output, empty cells too, wrapping at the ends; a
     bne 8f                          @ parallel one with a split: step_parallel; with no split: stock
     cmp r2, #0
+    beq 8f
+    push {r0-r3, lr}                @ More Blocks Off and a preset with one block a column: stock
+    bl mb_ui_on
+    mov r12, r0
+    pop {r0-r3, lr}
+    cmp r12, #0
     beq 8f
     adr r12, bound
     ldrb r12, [r12]
@@ -1275,6 +1285,12 @@ mb_move:                            @ the start of the move mode's step 0x28dd34
     bne 9f                          @ ends; stock moves the column's row-B block, whichever cell is selected
     cmp r2, #0
     beq 9f
+    push {r0-r3, lr}                @ More Blocks Off and a preset with one block a column: stock
+    bl mb_ui_on
+    mov r12, r0
+    pop {r0-r3, lr}
+    cmp r12, #0
+    beq 9f
     push {r0-r3, r4-r8, lr}
     movs r0, #0
     ldr r3, =SELECTED
@@ -1410,6 +1426,11 @@ mb_added:                           @ after a block is set on a cell (0x28e0fba0
     ldr r5, =PATH
     ldrb r0, [r5, #SPLIT_KIND]
     cbnz r0, 9f
+    push {r1-r3}                    @ More Blocks Off and a preset with one block a column: nothing, as stock
+    bl mb_ui_on
+    pop {r1-r3}
+    cmp r0, #0
+    beq 9f
     addw r6, r5, #LOWER_SLOTS + SLOT_BLOCK
     movs r0, #SLOT
     mla r0, r4, r0, r6
@@ -1570,6 +1591,38 @@ drops_row_b:                        @ -> r0 1 when row B holds a block and eithe
     ldrb r0, [r0]
     orrs r0, r6
 3:  pop {r4-r6, pc}
+
+mb_ui_on:                           @ -> r0 1 when More Blocks is On, or the preset needs both rows: a block on row B and either a
+    push {r4, lr}                   @ column with two or a serial preset (bound). Off, a preset with one block a column steps, moves
+    movs r0, #SETTING_MORE_BLOCKS_ENABLED   @ and turns as stock; r1..r3 and r12 not kept
+    movs r1, #SETTING_MORE_BLOCKS_ENABLED_MAX
+    movs r2, #SETTING_MORE_BLOCKS_ENABLED_DEFAULT
+    bl hxtra_setting_get
+    cbnz r0, 8f
+    ldr r3, =SLOT_MODEL
+    movs r4, #0
+    movs r2, #0                     @ a block on row B
+    movs r1, #0                     @ a column with two
+1:  add r12, r3, r4
+    ldrb r0, [r12, #SLOT_CAT_B]
+    cbz r0, 2f
+    movs r2, #1
+    ldrb r0, [r12, #SLOT_CAT_A]
+    cbz r0, 2f
+    movs r1, #1
+2:  adds r4, #1
+    cmp r4, #8
+    blo 1b
+    movs r0, #0
+    cbz r2, 9f
+    adr r0, bound
+    ldrb r0, [r0]
+    orrs r0, r1
+    b 9f
+8:  movs r0, #1
+9:  pop {r4, pc}
+
+HXTRA_SETTING_GET
 
 record_taken:                       @ (record index) -> r0 1 when the DSP model's record holds a block, under the model's lock
     push {r4, lr}

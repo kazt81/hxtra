@@ -26,8 +26,11 @@ ALLOC, RESOURCE_COUNT, RECOUNT, CLEAR = 0x28df4d24, 0x28df9b08, 0x28dfa978, 0x28
 EXTRA = more_blocks.EXTRA
 
 
+MORE_BLOCKS_ID, GET_VALUE = 0xf5, 0x28e1f844      # the setting's ID (tools/setting_ids.py) and the stock settings getter
+
+
 def build(e0):
-    p = pm.Patch(e0, [more_blocks], {})
+    p = pm.Patch(e0, [more_blocks], {'more_blocks.enabled': MORE_BLOCKS_ID})
     p.owner = 'more_blocks'
     more_blocks.apply(p)
     p.finish_chains()
@@ -97,8 +100,18 @@ class Emu:
         return self.reg('r0')
 
 
-def fresh(e0, m=None, e_live=EXTRA):
+def fresh(e0, m=None, e_live=EXTRA, on=1):
+    """on: the More Blocks setting the stubbed settings getter gives (On by default, the behaviour most tests check)."""
     emu = Emu(e0)
+    emu.setting = on
+
+    def get_value(e):
+        if e.reg('r0') == MORE_BLOCKS_ID:
+            e.w32(e.reg('r1') + 4, e.setting)
+            e.setreg('r0', 0)
+        else:
+            e.setreg('r0', 0xffffffff)
+    emu.stub(GET_VALUE, get_value)
     emu.uc.mem_write(PATH, b'\0' * 0x6600)
     emu.uc.mem_write(CTX, b'\0' * 0x100)
     emu.w32(CTX, PATH)                  # ctx[0]: the path set, as 0x28dffeb8 reads it
@@ -420,9 +433,13 @@ EXPORT_BUF, RECEIVE_BUF = 0x2821fcc8, 0x28225170
 ENGINE_ID = 0x5a5a
 
 
-def knob(patched, ident, steps, serial=0, row_b=(), split=0, wrote=0, loaded=0):
+def knob(patched, ident, steps, serial=0, row_b=(), split=0, wrote=0, loaded=0, on=1, cells=()):
+    """cells: the slot model's (row, column) pairs holding a block, as the More Blocks check reads them."""
     e0, m = patched
-    emu = fresh(e0, m)
+    emu = fresh(e0, m, on=on)
+    emu.uc.mem_write(SLOTS + 0x37, b'\0' * 16)
+    for r, k in cells:
+        emu.w8(SLOTS + (0x3f if r else 0x37) + k, 3)
     emu.uc.mem_write(SERIAL_PATH, b'\0' * 0x6484)
     for k in range(8):
         emu.w32(m['lower_set'] + 8 * k, LOWER[k][0])
@@ -484,6 +501,18 @@ def test_lower_knob_already_there_does_nothing(patched, serial, steps):
     emu, m, calls, rows = knob(patched, 9, steps, serial)
     assert emu.stopped == KNOB_RETURN and calls == []
     assert emu.r8(m['serial']) == serial and rows == (POST if serial else LOWER)
+
+
+def test_lower_knob_with_more_blocks_off_leaves_a_preset_with_one_block_a_column_alone(patched):
+    emu, m, calls, rows = knob(patched, 9, 1, on=0, cells=[(0, 0), (0, 1), (1, 4), (1, 5)])
+    assert emu.stopped == KNOB_RETURN and calls == [], 'nothing, as stock'
+    assert (emu.r8(m['serial']), emu.r8(m['bound'])) == (0, 0) and rows == LOWER
+
+
+def test_lower_knob_with_more_blocks_off_still_turns_a_preset_that_needs_both_rows(patched):
+    emu, m, calls, rows = knob(patched, 9, 1, on=0, cells=[(0, 0), (1, 0)])
+    assert emu.stopped == KNOB_RETURN and (emu.r8(m['serial']), emu.r8(m['bound'])) == (1, 1) and rows == POST
+    assert calls == [('lock', 0), ('unlock', 0), ('draw', VIEW, 0)]
 
 
 RELOAD = [('lock', ENGINE_ID), ('magic', 'l6-helix', 0), ('table', 10), None, ('table', 10), ('unlock', ENGINE_ID)]
@@ -558,9 +587,12 @@ SNAKE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 9]
 SLOTS = 0x2812c590
 
 
-def step(patched, bound, selected, steps, path=0, split=0):
+def step(patched, bound, selected, steps, path=0, split=0, on=1, cells=()):
     e0, m = patched
-    emu = fresh(e0, m)
+    emu = fresh(e0, m, on=on)
+    emu.uc.mem_write(SLOTS + 0x37, b'\0' * 16)
+    for r, k in cells:
+        emu.w8(SLOTS + (0x3f if r else 0x37) + k, 3)
     emu.w8(m['bound'], bound)
     emu.w8(SERIAL_PATH + 1, split)
     emu.w8(SLOTS + 0x20, 0)
@@ -582,13 +614,14 @@ def test_serial_step_goes_row_by_row(patched, split, steps):
         assert emu.r8(SLOTS + 0x20) == 0xf
 
 
-def parallel_cycle(patched, split_col, merge_col, row_a, row_b, start, steps):
+def parallel_cycle(patched, split_col, merge_col, row_a, row_b, start, steps, on=1):
     """A parallel preset with a split (the slot model's columns split_col and merge_col, the blocks in row_a / row_b, columns
-    1..8), stepped from start until it comes back, through the module and the stock step it calls. -> the IDs picked."""
+    1..8), stepped from start until it comes back, through the module and the stock step it calls, with the More Blocks setting
+    on. -> the IDs picked."""
     e0, m = patched
     out, now = [start], [start]
     for _ in range(40):
-        emu = fresh(e0, m)
+        emu = fresh(e0, m, on=on)
         emu.w8(m['bound'], 0)
         emu.w8(SERIAL_PATH + 1, 1)
         emu.w8(SLOTS + 0x20, 0)
@@ -635,6 +668,29 @@ def test_parallel_step_comes_round_from_any_stop(patched, split_col, merge_col, 
         assert on == order[i:] + order[:i + 1], start
         back = parallel_cycle(patched, split_col, merge_col, row_a, row_b, start, -1)
         assert back == on[::-1], start
+
+
+PARALLEL_OFF = [
+    # More Blocks Off, a preset with one block a column: stock's one cell a column, the empty A4 above B4 left out
+    (3, 3, {1, 2, 3, 5, 6, 7, 8}, {4}, [0, 1, 2, 3, 10, 14, 19, 5, 6, 7, 8, 9]),
+    # two blocks in a column: the preset needs both rows, so it steps as with More Blocks On
+    PARALLEL[1][:4] + (PARALLEL[1][4],),
+    (2, 6, {1, 2, 8}, {3, 5, 7}, [0, 1, 2, 10, 13, 4, 15, 6, 17, 19, 8, 9]),
+]
+
+
+@pytest.mark.parametrize('split_col, merge_col, row_a, row_b, order', PARALLEL_OFF)
+def test_parallel_step_with_more_blocks_off_is_stocks_unless_the_preset_needs_both_rows(patched, split_col, merge_col, row_a,
+                                                                                        row_b, order):
+    assert parallel_cycle(patched, split_col, merge_col, row_a, row_b, 0, 1, on=0) == order + [0]
+    assert parallel_cycle(patched, split_col, merge_col, row_a, row_b, 0, -1, on=0) == (order + [0])[::-1]
+
+
+def test_serial_step_with_more_blocks_off_goes_row_by_row_with_a_block_on_row_b(patched):
+    emu, r, picked = step(patched, 1, 8, 1, on=0, cells=[(1, 2)])
+    assert emu.stopped is None and picked == [(11, 0)], 'a serial preset with a block on row B needs both rows'
+    emu, r, picked = step(patched, 1, 8, 1, on=0)
+    assert emu.stopped == more_blocks.STEP_FN + 4 and picked == [], 'row B empty: stock'
 
 
 @pytest.mark.parametrize('bound, split, selected, steps, path', [
@@ -811,10 +867,10 @@ def test_home_rows_are_painted_with_the_top_views_slots(patched, which, ready, h
 
 
 
-def move(patched, selected, steps, cells, path=0, busy=0, check=0, result=0):
+def move(patched, selected, steps, cells, path=0, busy=0, check=0, result=0, on=1):
     """cells: {column: (row A category, row B category)}; returns the calls and the slot model's rows after."""
     e0, m = patched
-    emu = fresh(e0, m)
+    emu = fresh(e0, m, on=on)
     emu.uc.mem_write(MODEL, b'\0' * 0xa0)
     for k, (ca, cb) in cells.items():
         emu.w8(MODEL + 0x37 + k, ca)
@@ -878,6 +934,14 @@ def test_move_leaves_the_model_when_the_request_fails(patched):
     assert calls == LOCKED + [('swap', ENGINE_ID, 4)] + UNLOCKED and rows[0][2:4] == [5, 6]
 
 
+def test_move_with_more_blocks_off_is_stocks_unless_the_preset_needs_both_rows(patched):
+    emu, calls, _ = move(patched, 3, 1, {2: (5, 0), 4: (0, 6)}, on=0)
+    assert emu.stopped == more_blocks.MOVE_FN + 4 and calls == [], 'one block a column: stock'
+    emu, calls, _ = move(patched, 15, -1, {3: (0, 6), 4: (5, 5)}, on=0)
+    assert emu.stopped is None and calls == LOCKED + [('swap', ENGINE_ID, 15), ('pick', 14, 0)] + UNLOCKED, \
+        'two blocks in column 5: as with More Blocks On'
+
+
 @pytest.mark.parametrize('selected, steps, path', [(10, 1, 0), (19, -1, 0), (0, 1, 0), (9, 1, 0), (3, 0, 0), (3, 1, 1)])
 def test_move_leaves_the_rest_to_stock(patched, selected, steps, path):
     emu, calls, _ = move(patched, selected, steps, {2: (5, 0)}, path=path)
@@ -915,9 +979,9 @@ def test_path_knob_shows_the_selected_blocks_row(patched, selected, row):
 
 
 
-def added(patched, ident, row_b, split=0, check=0, row_a=tuple(range(8))):
+def added(patched, ident, row_b, split=0, check=0, row_a=tuple(range(8)), on=1):
     e0, m = patched
-    emu = fresh(e0, m)
+    emu = fresh(e0, m, on=on)
     emu.uc.mem_write(SERIAL_PATH, b'\0' * 0x6484)
     emu.uc.mem_write(MODEL, b'\0' * 0xa0)
     for k in row_a:
@@ -950,6 +1014,10 @@ def test_a_block_added_on_row_b_with_no_split_goes_away_and_back(patched, ident,
                                                  (11, tuple(range(8)), 0), (10, (0,), 0), (19, (0,), 0)])
 def test_a_block_added_elsewhere_is_left_alone(patched, ident, row_b, split):
     assert added(patched, ident, row_b, split=split) == []
+
+
+def test_a_block_added_on_row_b_with_more_blocks_off_is_left_to_stock(patched):
+    assert added(patched, 12, (1,), row_a=(), on=0) == [], 'one block a column: stock'
 
 
 def test_a_failed_check_stops_the_round_trip(patched):
@@ -1105,7 +1173,7 @@ DSP_BASE = 0x28f50000                   # a stand-in dsp_meter: number() at +0, 
 
 @pytest.fixture(scope='module')
 def with_dsp(stock):
-    p = pm.Patch(stock, [more_blocks], {})
+    p = pm.Patch(stock, [more_blocks], {'more_blocks.enabled': MORE_BLOCKS_ID})
     p.owner = 'more_blocks'
     p.modules[more_blocks.DSP_METER] = pm.Module(DSP_BASE, {'number': 0, 'cost_of': 0x10, 'read_settings': 0x20})
     more_blocks.apply(p)

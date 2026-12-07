@@ -7,12 +7,19 @@ titled Serial Main L/R. The Edit view and the Home view draw both rows, a serial
 of both rows in a serial preset; in a parallel one with a split, both rows' cells in the columns row B's line is drawn through (from
 the Split's to the Merge's) and stock's one cell in the others. The move mode keeps the selected block in its row. HX Edit's
 whole-preset write is refused while it would drop row B (a block there and two in a column, or a serial preset), and so is its
-move onto a taken cell; its preset select is run by the UI task, as a MIDI Program Change's. In every web page build: a preset with
-no split looks and steps as stock, and only the Lower Knob on its Output acts where stock does nothing."""
+move onto a taken cell; its preset select is run by the UI task, as a MIDI Program Change's. Global Settings > More Blocks (0xf5),
+Off by default: Off, a preset with one block a column and no serial flag steps, moves and turns as stock, while a preset that needs
+both rows still shows and steps them and every preset opens and plays as saved. In every web page build."""
+
 import patch_menu as pm
+from features import Setting
 
 FLAG = 'HX_MORE_BLOCKS'
 MODULE = 'src/m4/more_blocks.s'
+TITLE = 'More Blocks'
+SETTINGS = (     # a label's last line shows on top
+    Setting('enabled', b'Blocks\nMore', (b'Off', b'On')),
+)
 EXTRA = 8           # 1..8: the SHARC has 13 standard FX slots (fx.0..fx.12) and stock binds 5
 
 INIT_SITE, INIT_STOCK = 0x28df66f6, bytes.fromhex('cc4b 0393')          # ldr r3,[pc,#0x330]; str r3,[sp,#0xc]
