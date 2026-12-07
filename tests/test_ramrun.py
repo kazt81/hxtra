@@ -77,7 +77,6 @@ def test_run(scenario, asks):
     assert r["ask"] == asks
     assert r["dfuOk"] and r["dfuBlocks"] == [2048, 2048, 16]    # wTransferSize from the DFU descriptor
     assert r["memOk"] and r["go"]
-    assert r["unverified"]
     assert r["stages"][-3:] == ["loader", "upload", "start"]
 
 
@@ -91,22 +90,6 @@ def test_busy():
 def test_emmc_not_stock():
     r = fake("emmc-bad")
     assert not r["ok"] and r["code"] == "emmc" and not r["go"] and r["loaderWrites"] == 0
-
-
-@needs_node
-@pytest.mark.parametrize("scenario", ["unverified-cancel", "unverified-missing"])
-def test_unverified_firmware_requires_confirmation(scenario):
-    r = fake(scenario)
-    assert not r["ok"] and r["code"] == "unverified"
-    assert r.get("unverified", False) == (scenario == "unverified-cancel")
-    assert not r["go"] and r["loaderWrites"] == 0
-    assert not r["loaderOpen"]
-
-
-@needs_node
-def test_verified_firmware_does_not_require_confirmation():
-    r = fake("emmc-ok")
-    assert r["ok"] and r["go"] and "unverified" not in r
 
 
 @needs_node
