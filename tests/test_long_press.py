@@ -532,11 +532,20 @@ def test_each_footswitch_has_its_own_hold_action(h):
     assert h.run(*held(12)) == ([(15, PRESS), (15, RELEASE), (12, RELEASE)], 0)
 
 
+@pytest.mark.parametrize('n, code', [(1, 12), (2, 13), (3, 14)])
 @pytest.mark.parametrize('mode', [2, 3])
-def test_preset_and_snapshot_modes_stay_stock(h, mode):
-    h.hold_action(1, TUNER)
+def test_fs1_to_fs3_stay_stock_in_preset_and_snapshot_mode(h, mode, n, code):
+    h.hold_action(n, TUNER)
     h.settings[FS_MODE] = mode
-    assert h.run(*held(12), *tap(12)) == (held(12) + tap(12), 0)
+    assert h.run(*held(code), *tap(code)) == (held(code) + tap(code), 0)
+
+
+@pytest.mark.parametrize('function', [1, 7, 14])
+def test_fs4_that_is_not_a_stomp_stays_stock_in_snapshot_mode(h, function):
+    h.hold_action(4, TUNER)
+    h.settings[FS_MODE] = 3
+    h.function(3, function)
+    assert h.run(*held(15)) == (held(15), 0)
 
 
 @pytest.mark.parametrize('function', [1, 5, 14])
@@ -602,8 +611,11 @@ def test_a_footswitch_with_no_hold_action_skips_the_walk(h):
 
 
 @pytest.mark.parametrize('n, code', [(4, 15), (5, 16)])
-def test_external_footswitches_4_and_5_have_hold_actions(h, n, code):
+@pytest.mark.parametrize('mode', [0, 1, 2, 3])
+def test_external_footswitches_4_and_5_have_hold_actions_in_every_mode(h, mode, n, code):
+    """Stock sends codes 15/16 to the dispatch in every footswitch mode, as FS4/FS5 keep their function in each."""
     h.hold_action(n, TUNER)
+    h.settings[FS_MODE] = mode
     assert h.run(*held(code)) == ([(code, RELEASE)], 1)
     assert h.run(*tap(code)) == ([(code, RELEASE), (code, PRESS), (code, RELEASE)], 0)
 

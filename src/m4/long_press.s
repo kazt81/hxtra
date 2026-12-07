@@ -1,4 +1,4 @@
-@ long_press.s - long-press footswitch actions: in Stomp mode, a latching stomp footswitch 1..5 with a Hold action set and no looper acts on release
+@ long_press.s - long-press footswitch actions: a latching stomp footswitch 1..5 with a Hold action set and no looper acts on release
 @ when tapped (its press is held back and replayed on the click) and runs the action when held for 1 s: the tuner, a press of FS4/FS5,
 @ or a press of a virtual footswitch FS6..FS10, which runs its FS6..FS10 Function: as Stomp it toggles the blocks assigned to MIDI CC 20..24
 @ (Bypass Assign > MIDI In, where they read FS6..FS10 under the label FootswIn), GlobalEQ opens Global EQ, and any other function
@@ -367,6 +367,8 @@ action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (
     bl hxtra_setting_get
     movs r5, r0
     beq none
+    cmp r4, #3                      @ FS4/FS5: stock sends codes 15/16 to the dispatch in every footswitch mode (0x28dd1a1e)
+    bhs mode_ok
     movs r0, #21                    @ Footswitch Mode: 2 and 3 are the preset and snapshot modes
     mov r1, sp
     ldr r3, =0x28e1f845

@@ -3416,8 +3416,8 @@ def test_the_built_handler_steps_within_a_bank_from_fs4_and_fs5_on_hold(m4emu, c
 
 @pytest.mark.firmware
 def test_long_press_passes_snapshot_mode_events_to_the_hook(m4emu):
-    """Built with long press, which owns the handler's entry: in Snapshot mode its lp_event passes every event to the stock handler,
-    whose call at 0x28dd1986 is the hook's."""
+    """Built with long press, which owns the handler's entry: in Snapshot mode its lp_event passes every event of FS1..FS3 to the
+    stock handler, whose call at 0x28dd1986 is the hook's (FS4/FS5 with a Hold action are held back, as in Stomp mode)."""
     b = BuiltHandler(m4emu, {'HX_LONG_PRESS': '1'})
     bank_b = bank_b_ready(b)
     assert b.m.read(HANDLER, 4) != long_press.HANDLER_STOCK, "the b.w to long press's lp_event"
