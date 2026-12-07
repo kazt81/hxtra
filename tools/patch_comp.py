@@ -7,7 +7,7 @@ Each model in COMP_MODELS gets three more parameters after its own, in the three
            handing it to the compressor core as pid 100, 101, 102, which the DSP wrapper's control function keeps;
            and for each core an init record, pid 103, saying whether its output overwrites its first input or its second.
   Entry 0: the model's row in the UI Model Info Table counts the new parameters.
-  Entry 2: the DSP wrapper src/sharc/frame_probe.asm in Block 3 where tools/block3.py places it, and each core of WRAPS
+  Entry 2: the DSP wrapper src/sharc/gr.asm in Block 3 where tools/block3.py places it, and each core of WRAPS
            entering it.
 Run it after every step that adds models (add-model, add-fx-model, patch_click.py): those rebuild Entry 3's and Entry 4's tails
 from the models they added and would drop what this writes there.
@@ -21,9 +21,9 @@ import block3
 import patch_amp as pa
 import nam_multi
 
-ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc', 'frame_probe.asm')
+ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc', 'gr.asm')
 
-WRAPS = ((0x271a, 0x8d9c9), (0x2719, 0x8d342), (0x2710, 0x8d342))    # (primitive, its stock process code): frame_probe.asm's ORIG..
+WRAPS = ((0x271a, 0x8d9c9), (0x2719, 0x8d342), (0x2710, 0x8d342))    # (primitive, its stock process code): gr.asm's ORIG..
 COMP_MODELS = (   # (model, its compressor core's primitive: one of WRAPS)
     ('HD2_CompressorDeluxeCompMono', 0x271a), ('HD2_CompressorDeluxeCompStereo', 0x271a),
     ('HD2_CompressorLAStudioCompMono', 0x2719), ('HD2_CompressorLAStudioCompStereo', 0x2719),
@@ -35,10 +35,10 @@ COMP_MODELS = (   # (model, its compressor core's primitive: one of WRAPS)
 GR_KNOBS = (   # (name, displayName, displayNameShort, value labels, default): integer lists, as Ratio
     ('GRPosition', 'Mtr Position', 'Mtr Pos', ('Middle', 'Top', 'Left', 'Bottom', 'Right'), 0),
     ('GRDirection', 'Mtr Direction', 'Mtr Dir', ('Normal', 'Reverse'), 0),
-    ('GRThickness', 'Mtr Size', 'Mtr Size', ('Off', 'S', 'M', 'L', 'XL'), 0),    # gr_meter.s draws 5 px a step; Off: the meter is opt-in
+    ('GRThickness', 'Mtr Size', 'Mtr Size', ('Off', 'S', 'M', 'L', 'XL'), 0),    # gr.s draws 5 px a step; Off: the meter is opt-in
 )
 INT_INPUT_OP = 0x0b
-GR_PID = 100                    # src/sharc/frame_probe.asm's GR_PID: past every core's own pids (the LA Studio Comp's go to 14)
+GR_PID = 100                    # src/sharc/gr.asm's GR_PID: past every core's own pids (the LA Studio Comp's go to 14)
 STOCK_E3_END = 0xcadb4
 STR_HOME = 0x200                # where the stock string section is
 
@@ -334,7 +334,7 @@ def e0_set_param_counts(e0, name_idx, old, new):
 
 
 def dsp_asm(dm, pm):
-    """frame_probe.asm with its data at dm and its code at pm."""
+    """gr.asm with its data at dm and its code at pm."""
     return open(ASM).read().replace('GR_DM_BASE', f'{dm:#x}').replace('GR_PM_BASE', f'{pm:#x}')
 
 
@@ -344,20 +344,20 @@ def nw(pm):
 
 
 def dsp_size():
-    """(data words, instructions) of frame_probe.asm."""
-    secs, _ = pa.sasm.assemble(dsp_asm(nam_multi.B3, nam_multi.NW3), 'frame_probe.asm')
+    """(data words, instructions) of gr.asm."""
+    secs, _ = pa.sasm.assemble(dsp_asm(nam_multi.B3, nam_multi.NW3), 'gr.asm')
     return tuple(sum(len(s.words) for s in secs if s.kind == k) for k in ('dm', 'pm'))
 
 
 def dsp_place():
-    """(DM base, PM base) of frame_probe.asm (tools/block3.py)."""
+    """(DM base, PM base) of gr.asm (tools/block3.py)."""
     return block3.place('HX_GR')
 
 
 def patch_dsp(l6ia_bytes, log=print):
-    """Entry 2: frame_probe.asm at dsp_place(), and each core of WRAPS entering it, its control function too."""
+    """Entry 2: gr.asm at dsp_place(), and each core of WRAPS entering it, its control function too."""
     dm, pm = dsp_place()
-    secs, syms = pa.sasm.assemble(dsp_asm(dm, pm), 'frame_probe.asm')
+    secs, syms = pa.sasm.assemble(dsp_asm(dm, pm), 'gr.asm')
     entries = pa.l6ia.parse(l6ia_bytes)
     e2 = l6ia_bytes[entries[2]['payload_off']: entries[2]['payload_off'] + entries[2]['payload_len']]
     ldr = []

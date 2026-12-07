@@ -1,4 +1,4 @@
-# Noise Gate Input Sidechain (`HX_GATE_SC=1`, `src/sharc/gate_sc.asm`, `tools/patch_sidechain.py`, `tools/features/gate_sidechain.py`)
+# Noise Gate Input Sidechain (`HX_GATE_SC=1`, `src/sharc/gate_sidechain.asm`, `tools/patch_sidechain.py`, `tools/features/gate_sidechain.py`)
 
 Issue #131: the Noise Gate block keyed by the input instead of by its own signal. Status tags as in [conventions.md](../conventions.md); the facts about the cores are in [sharc/cores/gates.md](../sharc/cores/gates.md).
 

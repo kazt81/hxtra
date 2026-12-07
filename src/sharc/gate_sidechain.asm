@@ -1,4 +1,4 @@
-// gate_sc.asm - Input Sidechain on the Noise Gate block: its gate keyed by the input, as the Input block's gate hears it (#131).
+// gate_sidechain.asm - Input Sidechain on the Noise Gate block: its gate keyed by the input, as the Input block's gate hears it (#131).
 // The Noise Gate runs the gate core, primitive 0x2720, which gates the 16 samples at I1 by the key at I1 + 16 into I2.
 // The Input block's jack reader, primitive 0x2a94 (only in the Input block, ahead of its meters), arms SC_ARM: the next two
 // meters, primitive 0x2390, are the Input block's on L and R, and leave (L + R) / 2 in SC_CAP, whether the Input gate runs or

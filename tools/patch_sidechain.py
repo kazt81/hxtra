@@ -5,11 +5,11 @@ usage: patch_sidechain.py <in .hxf | L6IA> <out .hxf | L6IA> [--donor stock.hxf]
 
 The Noise Gate (mono and stereo) gets one knob after its own, Input Sidechain (Off by default). On, its gate opens and closes on
 what the Input block's gate hears (the input, L and R summed) while it still gates the signal reaching it, so a gate after drive
-follows the clean guitar. src/sharc/gate_sc.asm wraps the Noise Gate's gate core, primitive 0x2720, the Input block's jack
+follows the clean guitar. src/sharc/gate_sidechain.asm wraps the Noise Gate's gate core, primitive 0x2720, the Input block's jack
 reader, primitive 0x2a94, and the meter, primitive 0x2390: the jack reader arms the next two meters, the Input block's on L and
 R ahead of its gate, which capture the key whether Input Gate is on or off. Blobs write no deeper than one level (17,132 stock
 writers), so nothing inside the Input block can be marked by a writer:
-  Entry 2: gate_sc.asm in Block 3 where tools/block3.py places it (dsp_place), 0x2720's process and control functions and
+  Entry 2: gate_sidechain.asm in Block 3 where tools/block3.py places it (dsp_place), 0x2720's process and control functions and
            the process functions of 0x2a94 and 0x2390 entering it.
   Entry 4: each Noise Gate blob gets the knob's input node, a root default and a writer to each of its cores as pid SC_PID.
   Entry 3: the knob's parameter and state records, copied from the Input block's noiseGate (a bool) with names of its own.
@@ -26,11 +26,11 @@ import patch_comp as pc
 import patch_gate as pg
 import nam_multi
 
-ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc', 'gate_sc.asm')
+ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc', 'gate_sidechain.asm')
 CORE, ORIG, ORIG_CTRL = 0x2720, 0x8e8f2, 0x614b8b      # the gate core, its stock process code and control function
 JACK, JACK_ORIG = 0x2a94, 0x8cdbb   # the jack reader, only in the Input block, and its stock process code
 METER, METER_ORIG = 0x2390, 0x8da6a     # the meter, the Input block's on L and R after its jack readers, and its process code
-SC_PID = 100                        # gate_sc.asm's: Input Sidechain
+SC_PID = 100                        # gate_sidechain.asm's: Input Sidechain
 MODELS = ('HD2_GateNoiseGateMono', 'HD2_GateNoiseGateStereo')
 INPUT_MODEL = pg.INPUT_MODEL
 KNOB = 'InputSidechain'
@@ -39,25 +39,25 @@ SC_COST = 10                        # a core: ~100 cycles a 16-sample block [hyp
 
 
 def dsp_asm(dm, pm):
-    """gate_sc.asm with its data at dm and its code at pm."""
+    """gate_sidechain.asm with its data at dm and its code at pm."""
     return open(ASM).read().replace('SC_DM_BASE', f'{dm:#x}').replace('SC_PM_BASE', f'{pm:#x}')
 
 
 def dsp_size():
-    """(data words, instructions) of gate_sc.asm."""
-    secs, _ = pa.sasm.assemble(dsp_asm(nam_multi.B3, nam_multi.NW3), 'gate_sc.asm')
+    """(data words, instructions) of gate_sidechain.asm."""
+    secs, _ = pa.sasm.assemble(dsp_asm(nam_multi.B3, nam_multi.NW3), 'gate_sidechain.asm')
     return tuple(sum(len(s.words) for s in secs if s.kind == k) for k in ('dm', 'pm'))
 
 
 def dsp_place():
-    """(DM base, PM base) of gate_sc.asm (tools/block3.py)."""
+    """(DM base, PM base) of gate_sidechain.asm (tools/block3.py)."""
     return block3.place('HX_GATE_SC')
 
 
 def patch_dsp(l6ia_bytes, log=print):
-    """Entry 2: gate_sc.asm at dsp_place(), and the core's process and control functions and the jack reader's process entering it."""
+    """Entry 2: gate_sidechain.asm at dsp_place(), and the core's process and control functions and the jack reader's process entering it."""
     dm, pm = dsp_place()
-    secs, syms = pa.sasm.assemble(dsp_asm(dm, pm), 'gate_sc.asm')
+    secs, syms = pa.sasm.assemble(dsp_asm(dm, pm), 'gate_sidechain.asm')
     entries = pa.l6ia.parse(l6ia_bytes)
     e2 = l6ia_bytes[entries[2]['payload_off']: entries[2]['payload_off'] + entries[2]['payload_len']]
     ldr = []

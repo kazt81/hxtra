@@ -1,7 +1,7 @@
-// phones_send.asm - the Phones block's kernel: its input, at Level, added to both channels of the Phones bus (phones.asm), and its
+// phones_send.asm - the Phones block's kernel: its input, at Level, added to both channels of the Phones bus (phones_block.asm), and its
 // input at Dry Thru to its output. A primitive called once per 16-sample block with I0 the instance's DM block, I1 the input and
 // I2 the output (the mono FX host). Knobs (the generic store puts pid p in DM(p, I0)): DM(5) Level dB, DM(6) Dry Thru dB; at
-// their bottom (-60 dB) each is off. @PH_BUS@ is phones.asm's bus, filled in by tools/patch_phones.py.
+// their bottom (-60 dB) each is off. @PH_BUS@ is phones_block.asm's bus, filled in by tools/patch_phones.py.
 .equ PEYEN,    0x200000
 .equ BDCST9,   0x400000
 .equ BUS,      @PH_BUS@
@@ -84,7 +84,7 @@ p_o:  DM(I5, 1) = F0;
     NOP;
     RTS (LR);
 
-// F8 dB -> F6 its gain, 0 at -59.9 dB and under: 2^(dB / 20 log2 10), 2^f by a cubic (click.asm's)
+// F8 dB -> F6 its gain, 0 at -59.9 dB and under: 2^(dB / 20 log2 10), 2^f by a cubic (metronome.asm's)
 p_gain:
     F9 = -59.9;
     COMP(F8, F9);

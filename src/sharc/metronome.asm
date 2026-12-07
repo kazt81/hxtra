@@ -1,4 +1,4 @@
-// click.asm - the Metronome block's kernel: a short tone burst on every beat, added to
+// metronome.asm - the Metronome block's kernel: a short tone burst on every beat, added to
 // the block's input. A primitive of the stock HX Stomp 3.80 firmware, called once per
 // 16-sample block with I0 the instance's DM block, I1 the input and I2 the output.
 //
