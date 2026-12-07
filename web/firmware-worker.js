@@ -107,6 +107,7 @@ var SOURCES = [
   "tools/sharc/recips_table.json",
   "tools/sharc/sasm.py",
   "tools/sharc/ssim.py",
+  "tools/sharc/visa_dis.py",
   "tools/ramboot/ramboot-hook.bin",
   "src/m4/bpm.s",
   "src/m4/breathing_line.s",
@@ -236,11 +237,16 @@ async function build(stock, flags, slots) {
     }
   });
   if (dsp.slots.indexOf(slots) < 0) throw new Error("This release has no build with " + slots + " NAM slots.");
-  var need = flags.reduce(function (n, f) { return n + (dsp.cost[f] || 0); }, 0);
+  // what boxes ticked together take less than their costs add up to (tools/m4cache.py "less")
+  function less(k) {
+    return (dsp.less || []).filter(function (l) { return l.boxes.every(function (b) { return flags.indexOf(b) >= 0; }); })
+      .reduce(function (n, l) { return n + l[k]; }, 0);
+  }
+  var need = flags.reduce(function (n, f) { return n + (dsp.cost[f] || 0); }, 0) - less("cost");
   if (cache && need > dsp.room[slots]) {
     throw new Error("The DSP features take " + need + " words; " + slots + " NAM slots leave " + dsp.room[slots] + ".");
   }
-  var needE2 = flags.reduce(function (n, f) { return n + ((dsp.e2_cost || {})[f] || 0); }, 0);
+  var needE2 = flags.reduce(function (n, f) { return n + ((dsp.e2_cost || {})[f] || 0); }, 0) - less("e2_cost");
   if (cache && dsp.e2_room && needE2 > dsp.e2_room[slots]) {
     throw new Error("The DSP features take " + needE2 + " bytes of Entry 2; " + slots + " NAM slots leave " + dsp.e2_room[slots] + ".");
   }
