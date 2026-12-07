@@ -302,7 +302,7 @@ var features = ['HX_CLICK', 'HX_GR'];
 var dspBoxes = [];
 var namOn = {checked: true, disabled: false};
 var slotRadios = [{checked: true, value: '2', disabled: false, parentNode: {hidden: false, classList: {toggle() {}}}}];
-var dsp = {slots: config.slots, room: {0: 4000, 1: 3000, 2: 2528, 3: 1000}, cost: {HX_CLICK: 500, HX_GR: 600}};
+var dsp = {features: [], slots: config.slots, room: {0: 4000, 1: 3000, 2: 2528, 3: 1000}, cost: {HX_CLICK: 500, HX_GR: 600}};
 """ + functions + r"""
 dspDraw();
 process.stdout.write(JSON.stringify({disabled: namOn.disabled, used: JSON.parse($('roomText').textContent)}));
@@ -426,7 +426,7 @@ def test_release_dry_run_writes_both_unit_caches(tmp_path, monkeypatch):
     monkeypatch.setattr(release, "ROOT", str(tmp_path))
     monkeypatch.setattr(release, "check_version", lambda *_: None)
     monkeypatch.setattr(release, "git", lambda *args: "" if args[0] == "status" or args[0] == "rev-parse" and "-q" in args else "ready")
-    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, jobs=None, unit=m4cache.UNIT: {
+    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, n=None, unit=m4cache.UNIT: {
         "unit": unit, "stock": stock, "release": tag, "modules": {}, "features": []})
     monkeypatch.setattr(sys, "argv", ["release.py", "stomp.hxf", "v1.0.0", "--xl-stock", "xl.hxf", "--dry-run"])
 
@@ -446,7 +446,7 @@ def test_release_attaches_both_unit_caches(tmp_path, monkeypatch):
     monkeypatch.setattr(release, "git", lambda *args: (
         "" if args[0] == "status" or args[0] == "rev-parse" and "-q" in args else
         "https://github.com/example/hxtra.git" if args[0] == "remote" else "ready"))
-    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, jobs=None, unit=m4cache.UNIT: {
+    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, n=None, unit=m4cache.UNIT: {
         "unit": unit, "modules": {}, "features": []})
     calls = []
     monkeypatch.setattr(release.subprocess, "run", lambda command, **kwargs: calls.append((command, kwargs)))
