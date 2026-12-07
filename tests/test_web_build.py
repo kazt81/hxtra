@@ -423,7 +423,7 @@ def test_release_dry_run_writes_both_unit_caches(tmp_path, monkeypatch):
     monkeypatch.setattr(release, "ROOT", str(tmp_path))
     monkeypatch.setattr(release, "check_version", lambda *_: None)
     monkeypatch.setattr(release, "git", lambda *args: "" if args[0] == "status" or args[0] == "rev-parse" and "-q" in args else "ready")
-    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, unit=m4cache.UNIT: {
+    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, jobs=None, unit=m4cache.UNIT: {
         "unit": unit, "stock": stock, "release": tag, "modules": {}, "features": []})
     monkeypatch.setattr(sys, "argv", ["release.py", "stomp.hxf", "v1.0.0", "--xl-stock", "xl.hxf", "--dry-run"])
 
@@ -443,7 +443,7 @@ def test_release_attaches_both_unit_caches(tmp_path, monkeypatch):
     monkeypatch.setattr(release, "git", lambda *args: (
         "" if args[0] == "status" or args[0] == "rev-parse" and "-q" in args else
         "https://github.com/example/hxtra.git" if args[0] == "remote" else "ready"))
-    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, unit=m4cache.UNIT: {
+    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, jobs=None, unit=m4cache.UNIT: {
         "unit": unit, "modules": {}, "features": []})
     calls = []
     monkeypatch.setattr(release.subprocess, "run", lambda command, **kwargs: calls.append((command, kwargs)))
