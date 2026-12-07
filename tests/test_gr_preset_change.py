@@ -1,4 +1,4 @@
-"""The GR meter across a preset change (issue #176): the DSP wrapper (frame_probe.asm, in ssim) feeds the M4 meter (gr_meter.s,
+"""The GR meter across a preset change (issue #176): the DSP wrapper (frame_probe.asm, in ssim) feeds the M4 meter (gr.s,
 in unicorn) through a frame buffer that the stock DSP keeps sending.
 
 The stock DSP sends the M4 frames from two fixed buffers (the link's DMA handler calls the send callback 0x173d12 with

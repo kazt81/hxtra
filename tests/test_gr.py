@@ -1,5 +1,5 @@
 """The gain-reduction meter: the DSP wrapper (src/sharc/frame_probe.asm) in ssim, the compressor knobs (tools/patch_comp.py),
-its place beside the NAM and Metronome kernels, --wrap-prim (tools/patch_amp.py), the M4 meter (src/m4/gr_meter.s) in unicorn and its feature (tools/features/gr.py)."""
+its place beside the NAM and Metronome kernels, --wrap-prim (tools/patch_amp.py), the M4 meter (src/m4/gr.s) in unicorn and its feature (tools/features/gr.py)."""
 import math
 import os
 import re
@@ -252,7 +252,7 @@ def test_probe_deluxe_ignores_state_word_10():
 
 
 def test_probe_writes_only_the_words_the_m4_reads():
-    """Frame words 200, 216..218, 250 and 251 (src/m4/gr_meter.s's); the rest of the tail is left as it was."""
+    """Frame words 200, 216..218, 250 and 251 (src/m4/gr.s's); the rest of the tail is left as it was."""
     s, sym = probe()
     for k in range(1, 255):
         s.wr(FRAME + k, 0x5A5A0000 + k)
@@ -752,11 +752,11 @@ def swapped(x):
 
 
 class Meter:
-    """gr_meter.s in tests/m4emu.py: the stock widget setters write the widget as the firmware's do."""
+    """gr.s in tests/m4emu.py: the stock widget setters write the widget as the firmware's do."""
 
     def __init__(self, m4emu):
         import features.gr as gr
-        code, self.sym = m4emu.assemble('src/m4/gr_meter.s', [gr], setting_ids.by_name(),
+        code, self.sym = m4emu.assemble('src/m4/gr.s', [gr], setting_ids.by_name(),
                         inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.STOMP)})
         m = self.m = m4emu.M4(code, MODULE)
         self.values = {}                                # setting ID -> the value GET_VALUE gives, 0 for any other
@@ -832,7 +832,7 @@ def test_m4_grdb_gate_at_minus_72_db(m4emu):
 
 def test_xl_gr_frame_uses_xl_window_order_and_redraw_profile(m4emu):
     import features.gr as gr
-    code, symbols = m4emu.assemble('src/m4/gr_meter.s', [], {},
+    code, symbols = m4emu.assemble('src/m4/gr.s', [], {},
                                    inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.XL)},
                                    layout=pm.XL_MENU)
     m = m4emu.M4(code, MODULE)
@@ -853,7 +853,7 @@ def test_xl_gr_frame_uses_xl_window_order_and_redraw_profile(m4emu):
 
 def test_xl_gr_play_overlay_draws_lights_into_the_framebuffer(m4emu):
     import features.gr as gr
-    code, symbols = m4emu.assemble('src/m4/gr_meter.s', [], {},
+    code, symbols = m4emu.assemble('src/m4/gr.s', [], {},
                                    inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.XL)},
                                    layout=pm.XL_MENU)
     m = m4emu.M4(code, MODULE)

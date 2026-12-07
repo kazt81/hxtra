@@ -1,4 +1,4 @@
-"""The gain-reduction meter on the Home screen and a compressor's Edit view (src/m4/gr_meter.s), set by each compressor block's own
+"""The gain-reduction meter on the Home screen and a compressor's Edit view (src/m4/gr.s), set by each compressor block's own
 Mtr knobs (tools/patch_comp.py).
 
 Global Settings > GR Meter (HX Stomp only): Segment Size draws it, on Home and in the Edit view, as the ten lights (Large) or as 24
@@ -19,7 +19,7 @@ SETTINGS = (     # a label's last line shows on top
 )
 XL_SETTINGS = ()                    # the XL meter keeps its lights alone
 ORDER = 90                          # before the breathing line and EXP display, which read this module's state
-MODULE = 'src/m4/gr_meter.s'
+MODULE = 'src/m4/gr.s'
 SHOWN = 20                          # data + 20 in the module: nonzero while the meter shows
 LAYOUT = 40                         # data + 40, while SHOWN: Position (POSITIONS) in bits 8..15, Mtr Size in px in bits 24..30
 POSITIONS = ('Middle', 'Top', 'Left', 'Bottom', 'Right')
@@ -41,7 +41,7 @@ XL = types.SimpleNamespace(rx_cb_lit=0x28da90b4, rx_cb=RX_CB, redraw=0x28dbb631,
 
 
 def middle_rows(t):
-    """The lowest and highest row the lights cover at Middle and Mtr Size t px: gr_meter.s's layout puts each at y (t + 1) // 2 + 118,
+    """The lowest and highest row the lights cover at Middle and Mtr Size t px: gr.s's layout puts each at y (t + 1) // 2 + 118,
     t px high, and a rectangle widget's layer 6 fills rows [y - t, y)."""
     top = (t + 1) // 2 + 117
     return top - t + 1, top

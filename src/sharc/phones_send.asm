@@ -84,7 +84,7 @@ p_o:  DM(I5, 1) = F0;
     NOP;
     RTS (LR);
 
-// F8 dB -> F6 its gain, 0 at -59.9 dB and under: 2^(dB / 20 log2 10), 2^f by a cubic (click.asm's)
+// F8 dB -> F6 its gain, 0 at -59.9 dB and under: 2^(dB / 20 log2 10), 2^f by a cubic (metronome.asm's)
 p_gain:
     F9 = -59.9;
     COMP(F8, F9);

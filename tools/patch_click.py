@@ -8,7 +8,7 @@ Run after tools/patch_amp.py patch (build.py does it for HX_CLICK=1 builds). It 
     of the mono effect host whose one member is the primitive 0x0128, with the knobs Time,
     Level, Accent and Thru, and Time's tempo sync (Time's note list SyncSelect1 and its
     switch TempoSync1, hidden as on every stock delay);
-  - the kernel src/sharc/click.asm (Entry 2), in Block 3 where tools/block3.py places it,
+  - the kernel src/sharc/metronome.asm (Entry 2), in Block 3 where tools/block3.py places it,
     as the primitive's process function.
 
 Time reaches the kernel as stock Simple Delay's Time reaches its delay line: its parameter
@@ -30,7 +30,7 @@ import block3
 import kit_patch_amp as kit
 import l6ia
 
-ASM = os.path.join(SCRIPT_DIR, '..', 'src', 'sharc', 'click.asm')
+ASM = os.path.join(SCRIPT_DIR, '..', 'src', 'sharc', 'metronome.asm')
 NAME, DISPLAY, FOLDER = 'HD2_ClickMetronomeMono', 'Metronome', 'Metronome'
 PRESET_ID = 181                     # fixed for ever: presets store it
 DSP_COST = 50
@@ -168,7 +168,7 @@ def replace_last_blob(e4, blob_index, words):
 
 def kernel_size():
     """The kernel's instructions."""
-    secs, _ = kit.sasm.assemble(open(ASM).read().replace('KIT_PM_BASE', '0xe0000'), 'click.asm')
+    secs, _ = kit.sasm.assemble(open(ASM).read().replace('KIT_PM_BASE', '0xe0000'), 'metronome.asm')
     return sum(len(s.words) for s in secs if s.kind == 'pm')
 
 
@@ -235,7 +235,7 @@ def add_click(l6ia_bytes, log=print):
     out, _, _ = l6ia.rebuild_archive(l6ia_bytes, {0: bytes(new_e0), 2: l6ia.swap32(e2_raw), 3: new_e3, 4: new_e4})
 
     base = pm_base()
-    out, kinfo = kit.patch_kernel(out, open(ASM).read(), 'click.asm', prim=PRIM, pm_base=base, relocate=False, log=log)
+    out, kinfo = kit.patch_kernel(out, open(ASM).read(), 'metronome.asm', prim=PRIM, pm_base=base, relocate=False, log=log)
     return out, {'model_id': model_id, 'blob': blob, 'composite': comp, 'preset_id': pid, 'pm_base': base,
                  'entry': kinfo['entry'], 'params': params}
 
