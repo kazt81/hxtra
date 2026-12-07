@@ -5,8 +5,8 @@ usage: patch_usbmon.py <in .hxf | L6IA> <out .hxf | L6IA> [--donor stock.hxf]
 
 The M4 (tools/features/usb_monitor.py) sends the mode inside USB Input Trim, the app parameter usbInGain0_1, after each send of
 path A's destination: trim + 1000 * (mode + 1). The app's parameter map hands that float unchanged to its members [99] and [105]
-(blob 0's root members 98 and 104), Level gains 0x80, as pid 1. Blob 1 cannot change at all: any edit hangs the unit at boot
-(docs/research/sharc/usb-routing.md).
+(blob 0's root members 98 and 104), Level gains 0x80, as pid 1. Blob 1 cannot grow: the SHARC refuses a blob longer than its
+stock size (docs/research/sharc/usb-routing.md).
   Entry 2: src/sharc/usb_monitor.asm in Block 3 where tools/block3.py places it; 0x80's control function keeps the mode in USB_MODE
            and hands the trim on; src/sharc/main_send.asm after it: USB out's writer 0x2aac, the first output writer in a block,
            keeps its USB 1/2 input (Main before Global EQ and the Volume knob) and adds it into USB 3/4 while it is Main+Snd, and
