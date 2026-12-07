@@ -1205,6 +1205,111 @@ def test_next_runs_through_all_six_and_previous_back(mgr, source):
     assert seen == [2, 3, 4, 5, 6, 1, 6, 5, 4, 3, 2, 1]
 
 
+def with_unedited_bank_b(m):
+    """A flip to bank B and back on Tap, nothing edited there: stock select fills each record it reaches without marking it valid."""
+    sel = m.settings.get(BANK_SWITCH)
+    m.settings[BANK_SWITCH] = TAP_SEL
+    m.press(0)
+    m.press(1)
+    m.press(0)
+    m.press(0)
+    if sel is None:
+        del m.settings[BANK_SWITCH]
+    else:
+        m.settings[BANK_SWITCH] = sel
+    m.selects.clear()
+    m.inits.clear()
+
+
+def with_edited_bank_b(m):
+    """Bank B made as with_unedited_bank_b, then an edit on each of 4..6 as it waits, which marks it valid."""
+    with_unedited_bank_b(m)
+    for i in range(3):
+        m.m.u8(CODE + m.sym['snaps_shadow'] + REC * i + VALID, 1)
+
+
+def bank_next(m):
+    """Bank> in Snapshot mode, as Long Press calls it: (its result, the footswitches' bank after it)."""
+    for b in (LEDS, RELAYOUT):
+        m.data(b, 0)
+    return m.call('snaps_bank_next'), m.data(VIEW)
+
+
+def test_bank_next_points_the_footswitches_at_an_edited_bank_b_and_back_with_no_select(hm):
+    with_edited_bank_b(hm)
+    assert bank_next(hm) == (1, 1)
+    assert hm.selects == [] and not hm.bank_b_live(), 'the sound stays: a tap selects in bank B next'
+    assert (hm.data(LEDS), hm.data(RELAYOUT)) == (1, 1), 'the rings and labels on the next tick, from any task'
+    assert hm.layouts == []
+    assert bank_next(hm) == (1, 0)
+    hm.tap(1)
+    assert not hm.bank_b_live() and hm.cur() == 1
+
+
+def test_bank_next_then_a_tap_selects_in_bank_b(hm):
+    with_edited_bank_b(hm)
+    bank_next(hm)
+    hm.tap(2)
+    assert hm.bank_b_live() and hm.cur() == 2
+
+
+@pytest.mark.parametrize('k', [0, 1, 2])
+def test_bank_next_takes_bank_b_with_one_edited_snapshot(hm, k):
+    with_unedited_bank_b(hm)
+    hm.m.u8(CODE + hm.sym['snaps_shadow'] + REC * k + VALID, 1)
+    assert bank_next(hm) == (1, 1)
+
+
+@pytest.mark.parametrize('mark', [None, (RENAMED, 1), (COLOUR, 3)], ids=['plain', 'renamed', 'coloured'])
+def test_bank_next_passes_a_bank_b_none_of_whose_snapshots_was_edited(hm, mark):
+    """An unedited 4..6 takes the sound left on every visit; a name or a colour alone is no edit. FS2's hold still reaches it."""
+    with_unedited_bank_b(hm)
+    if mark:
+        for i in range(3):
+            hm.m.u8(CODE + hm.sym['snaps_shadow'] + REC * i + mark[0], mark[1])
+    assert bank_next(hm) == (0, 0) and (hm.data(LEDS), hm.data(RELAYOUT)) == (0, 0)
+    hm.hold_fs(1)
+    assert hm.data(VIEW) == 1
+
+
+def test_bank_next_without_a_bank_b_does_nothing(hm):
+    assert bank_next(hm) == (0, 0) and hm.inits == [] and hm.data(1) == 0
+
+
+def test_bank_next_reads_a_live_bank_bs_own_records(hm):
+    """With bank B heard its records are the manager's: an edit there counts, and Bank> from bank A's view goes to it."""
+    with_unedited_bank_b(hm)
+    hm.settings[BANK_SWITCH] = TAP_SEL
+    hm.press(0)
+    hm.settings[BANK_SWITCH] = HOLD_SEL
+    assert hm.bank_b_live()
+    hm.hold_fs(0)
+    assert hm.data(VIEW) == 0 and bank_next(hm) == (0, 0), 'bank B heard but never edited'
+    r = bytearray(hm.rec(2))
+    r[VALID] = 1
+    hm.m.write(record(2), r)
+    assert bank_next(hm) == (1, 1) and hm.bank_b_live()
+
+
+@pytest.mark.parametrize('how', ['tap', 'stomp mode', 'preset mode'])
+def test_bank_next_does_nothing_on_tap_or_outside_snapshot_mode(hm, how):
+    with_edited_bank_b(hm)
+    if how == 'tap':
+        hm.settings[BANK_SWITCH] = TAP_SEL
+    else:
+        hm.settings[FS_MODE] = 0 if how == 'stomp mode' else 2
+    assert bank_next(hm) == (0, 0) and (hm.data(LEDS), hm.data(RELAYOUT)) == (0, 0)
+
+
+def test_bank_next_from_the_request_task_takes_and_lets_go_of_d(hm):
+    with_edited_bank_b(hm)
+    hm.task = 'request'
+    hm.d_log.clear()
+    assert bank_next(hm) == (1, 1)
+    assert [e[0] for e in hm.d_log if e[0] in ('lock', 'unlock')] == ['lock', 'unlock'], 'D around the reads of the records'
+    assert all(e[1] == 'request' for e in hm.d_log if e[0] == 'lock')
+
+
 @pytest.mark.parametrize('source', ['fs', 'cc'])
 @pytest.mark.parametrize('way, start', [(1, 0), (1, 1), (-1, 1), (-1, 2)])
 def test_next_and_previous_inside_a_bank_go_straight_to_select(mgr, source, way, start):
@@ -2855,6 +2960,37 @@ def test_the_built_cc_handler_selects_all_six_snapshots_by_cc_69(m4emu, sel):
     assert [cc(v) for v in (6, 7)] == [3, 3] and mgr.selects == [], '6 and 7 are ignored, as stock'
     assert [cc(8) for _ in range(6)] == [4, 5, 6, 1, 2, 3]
     assert [cc(9) for _ in range(6)] == [2, 1, 6, 5, 4, 3]
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('sel', [HOLD_SEL, TAP_SEL], ids=['hold', 'tap'])
+def test_the_built_cc_handler_points_the_footswitches_at_the_next_edited_bank_by_cc_69_14(m4emu, sel):
+    """CC 69's 14 is Bank> in Snapshot mode, as Long Press sends it: on Hold it points the footswitches at bank B once one of 4..6
+    was edited, and back at bank A, selecting nothing; on Tap it does nothing. 9 is still previous, and 10..13 and 15 up still do
+    nothing, as stock."""
+    code, sym = m4emu.assemble('src/m4/more_snapshots_stomp.s', MODS, IDS)
+    read, on = built({'HX_MORE_SNAPSHOTS': '1'})
+    module = module_of(read, sym)
+    assert read(ms.CC_MORE, 6) == pm.bl(ms.CC_MORE, module + sym['snaps_cc_more']) + bytes.fromhex('00bf')
+    mgr = Manager(m4emu, module, bank_switch=sel)
+    mgr.m.load(CC_HANDLER, read(CC_HANDLER, CC_HANDLER_END - CC_HANDLER))
+    mgr.m.stub(ms.MANAGER_GET, lambda m: m.reg('r0', MGR))
+
+    def cc(value):
+        mgr.m.call(CC_HANDLER, 69, value)
+        return mgr.cur() + 3 * mgr.bank_b_live() + 1
+
+    cc(4)
+    assert cc(1) == 2 and mgr.data(1) == 1, 'bank B made by CC 69, nothing edited there'
+    mgr.selects.clear()
+    view = mgr.data(VIEW)
+    assert cc(14) == 2 and mgr.data(VIEW) == view and mgr.selects == [], 'an unedited bank B is passed'
+    mgr.m.u8(module + sym['snaps_shadow'] + VALID, 1)
+    assert cc(14) == 2 and mgr.selects == []
+    assert mgr.data(VIEW) == (1 if sel == HOLD_SEL else view)
+    assert cc(14) == 2 and mgr.data(VIEW) == view
+    assert [cc(v) for v in (10, 11, 12, 13, 15, 99)] == [2] * 6 and mgr.selects == [] and mgr.data(VIEW) == view
+    assert cc(9) == 1, 'previous, as before'
 
 
 @pytest.mark.firmware

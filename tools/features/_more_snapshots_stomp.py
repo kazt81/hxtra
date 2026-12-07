@@ -6,6 +6,7 @@ again flips between 1-3 and 4-6. In 4-6 the snapshot icon at the top right and t
 has a bank B, the next and previous snapshot footswitches and MIDI CC 69 run through all six: next on 3 goes to 4, next on 6 to 1,
 previous on 1 to 6, previous on 4 to 3. MIDI CC 69's values 0..2 select snapshots 1..3 and 3..5 snapshots 4..6, from either bank. In
 4-6 the preset list's Knob 2 shows 4, 5 or 6 and CC69:003..005, so they are renamed there as 1-3 are, and a cleared name is SNAPSHOT 4..6."""
+import patch_menu as pm
 from features import Setting
 
 FLAG = 'HX_MORE_SNAPSHOTS'
@@ -26,6 +27,9 @@ CC_WRAP_CALLS, MANAGER_GET, CC_SELECT = (0x28d9b676, 0x28d9b6d8), 0x28d960a4, 0x
 # CC 69's cmp r1, #2 before its select of the value: #5 sends 3..5 there too, which stock ignores; that path alone calls the manager
 # getter at CC_VALUE_CALL, as next and previous within a bank select 0..2 through the same tail call
 CC_RANGE, CC_RANGE_STOCK, CC_RANGE_SIX, CC_VALUE_CALL = 0x28d9b5a2, bytes.fromhex('0229'), bytes.fromhex('0529'), 0x28d9b63a
+# CC 69's test for previous and its way out for any other value (cmp r1, #9; bne.w 0x28d9b224): a bl to snaps_cc_more and a nop,
+# which keeps 9 and takes 14 as Bank> in Snapshot mode
+CC_MORE, CC_MORE_STOCK = 0x28d9b5aa, bytes.fromhex('0929 7ff4 3aae')
 PARSE, PARSE_STOCK = 0x28de42c4, bytes.fromhex('2de9 f04f')     # the preset's snapshots into the manager; push.w {r4-r11,lr}
 # The preset serializers: each copies the blocks, with their live values, then calls the snapshot writer 0x28de3c9c; a load takes the
 # live values as its current snapshot's. 0x28dea8c4 (push.w {r4-r8,lr}) is the one a save on the unit took [verified on unit],
@@ -70,6 +74,8 @@ def apply(p):
     p.own_call(CC_VALUE_CALL, MANAGER_GET, "MIDI CC 69's call of the manager getter before its select of the value", m['snaps_cc_value'])
     p.expect(CC_RANGE, CC_RANGE_STOCK, "MIDI CC 69's range of snapshot values")
     p.put(CC_RANGE, CC_RANGE_SIX, "MIDI CC 69's values 3..5, snapshots 4..6")
+    p.expect(CC_MORE, CC_MORE_STOCK, "MIDI CC 69's test for previous and its way out")
+    p.put(CC_MORE, pm.bl(CC_MORE, m['snaps_cc_more']) + bytes.fromhex('00bf'), "MIDI CC 69's value 14, Bank>")
     p.chain_entry(SELECT, SELECT_STOCK, before=m['snaps_selecting'])
     p.chain_entry(PARSE, PARSE_STOCK, before=m['snaps_loaded'])
     p.preset_key(FILE_KEY, m['snaps_key_write'], m['snaps_key_found'])

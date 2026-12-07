@@ -18,6 +18,7 @@
 .equ MEMSET, 0x28e24b79
 .equ REC, 0x260                     @ a snapshot record
 .equ RECS, 0xc                      @ record 0, in the manager
+.equ VALID, 0x24b                   @ in a record: set by stock's edits (block, controller, tempo) and kept in the file; not by a fill
 .equ COLOUR, 0x254                  @ in a record: its colour, 0 the default
 .equ NAME, 0x255                    @ its name
 .equ RENAMED, 0x24c                 @ set once it has a name of its own: the label shows the name, not a camera
@@ -68,6 +69,7 @@
 .equ FS_LEARNING, 0x28dd87a1        @ (lists) -> set while Bypass Assign's learn waits for a footswitch
 .equ CONTROLLERS_GET, 0x28d9608d    @ () -> the controllers
 .equ CC_LEARNING, 0x28dde9ed        @ (controllers) -> set while Bypass Assign's or Controller Assign's learn waits
+.equ CC_OUT, 0x28d9b225              @ CC 69's exit for a value it ignores
 .equ FS_MODE, 0x15                  @ setting 21, Footswitch Mode
 .equ SNAPSHOT_MODE, 3
 .equ HOLD_SEL, 0                    @ Snapshot BankSel's Hold; 1 is Tap
@@ -285,6 +287,17 @@ snaps_prev_cur:                     @ in place of footswitch previous's read: ma
 snaps_mark_step:
     movs r2, #STEP
     b snaps_mark_as
+
+snaps_cc_more:                      @ in place of CC 69's cmp r1, #9 and its branch out for any other value (r1 the value): 9 back to
+    cmp r1, #9                      @ its previous; 14 Bank> (snaps_bank_next), as Long Press sends in Snapshot mode; others out, as
+    it eq                           @ stock
+    bxeq lr
+    cmp r1, #14
+    bne snaps_cc_more_out
+    bl snaps_bank_next
+snaps_cc_more_out:
+    ldr r3, =CC_OUT
+    bx r3
 
 snaps_cc_value:                     @ in place of CC 69's manager getter before its select of the value: marks it
     ldr r0, =MANAGER
@@ -1001,6 +1014,51 @@ snaps_hold:                         @ (k) a 1 s hold of footswitch k in Hold mod
     movs r2, #1
     strb r2, [r1, #LEDS]
     b snaps_relayout
+
+snaps_bank_next:                    @ () -> r0 1 when it pointed the snapshot footswitches at the next bank (Long Press's Bank> in
+    push {r4-r6, lr}                @ Snapshot mode), else 0: on Hold only, and into bank B only when one of its snapshots was edited,
+    movs r0, #FS_MODE               @ since an unedited one takes the sound left; no select; the rings and the labels from the next
+    movs r1, #SNAPSHOT_MODE         @ tick, so any task may call it; keeps r4-r11
+    movs r2, #0
+    bl hxtra_setting_get
+    cmp r0, #SNAPSHOT_MODE
+    bne snaps_bank_next_no
+    bl snaps_hold_sel
+    cbz r0, snaps_bank_next_no
+    bl snaps_dsp_lock
+    mov r6, r0
+    adr.w r4, snaps_data
+    ldrb r5, [r4, #VIEW]
+    cbnz r5, snaps_bank_next_go     @ from bank B: bank A, always
+    ldrb r0, [r4, #1]
+    cbz r0, snaps_bank_next_none
+    ldrb r0, [r4]
+    ldr r3, =MANAGER + RECS         @ bank B heard: its records are the manager's
+    cbnz r0, snaps_bank_next_edited
+    adr.w r3, snaps_shadow
+snaps_bank_next_edited:
+    ldrb.w r0, [r3, #VALID]
+    ldrb.w r1, [r3, #REC + VALID]
+    orrs r0, r1
+    ldrb.w r1, [r3, #2 * REC + VALID]
+    orrs r0, r1
+    beq snaps_bank_next_none
+snaps_bank_next_go:
+    eor r5, r5, #1
+    strb r5, [r4, #VIEW]
+    movs r0, #1
+    strb r0, [r4, #LEDS]
+    strb r0, [r4, #RELAYOUT]
+    mov r0, r6
+    bl snaps_dsp_unlock
+    movs r0, #1
+    pop {r4-r6, pc}
+snaps_bank_next_none:
+    mov r0, r6
+    bl snaps_dsp_unlock
+snaps_bank_next_no:
+    movs r0, #0
+    pop {r4-r6, pc}
 
 snaps_viewed:                       @ -> r3 0 while the footswitches select in the live bank (on Tap, which ignores VIEW, or VIEW the
     push {r0, r1, r12, lr}          @ live bank), else 1 with the other bank's records in snaps_shadow, 2 with no bank B yet (its
