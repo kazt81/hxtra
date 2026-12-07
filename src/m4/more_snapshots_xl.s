@@ -14,22 +14,11 @@
 .equ CUR, SNAP_CUR                  @ the current snapshot
 .equ PREV, SNAP_PREV                @ the one before it
 .equ BUSY, SNAP_BUSY                @ set while select must not run; select returns 0 then
-.equ ICON, 0x2812ade8               @ the top view's snapshot icon (image widget): a camera, its number in a circle
-.equ LABELS, 0x2812a4bc             @ the Home view's footswitch labels in Snapshot mode: the same cameras, 0x24 bytes apart
-.equ FS_FUNCTIONS, 0x28128a74       @ each footswitch's function, two bytes apart
-.equ FN_SNAPSHOT, 14                @ snapshot k for footswitch k: Snapshot mode; other modes keep stale cameras in LABELS
-.equ WIDGET_LOCK, 0x28e24971
-.equ WIDGET_UNLOCK, 0x28e24ae9
 .equ REDRAW, SNAP_REDRAW            @ (full, partial): the UI repaints; the layout code ends with (0, 1)
-.equ FILL, 0x100017e9               @ (fb, x, y, w, h, colour, anchor)
-.equ TEXT, 0x28db7aa5               @ (fb, text, length, x, y, font, colour, anchor, mode): mode 1 draws only the glyphs' pixels
-.equ CONTROLLERS, 0x741             @ snapshot controllers: 7-byte entries at a record's +0x28, keyed by their first byte
-.equ SWITCHES, 0x742                @ footswitch entries: 9 bytes at +0x1e8, keyed by their first byte
 .equ FILE_KEY, 0x64                 @ bank B's key in the preset file (src/m4/preset_keys.s); stock uses 0..12
 .equ FILE_LEN, 8 + EXTRA * REC      @ its bin16: extension header plus extra records
-.equ DARK, 0x101010                 @ the digit on a lit camera's white circle; black would be the renderer's transparent
 .equ WRAP, 5                        @ in snaps_data: the select on its way is a next or previous past the bank's end
-.equ VALUE, 2                       @ in WRAP instead: the select on its way is CC 69's value, 0..5
+.equ VALUE, 2                       @ in WRAP instead: the select on its way is CC 69's value, 0..7
 
 snaps_select:                       @ a footswitch press's call of select (manager, index)
     adr.w r2, snaps_data
@@ -94,7 +83,7 @@ snaps_xl_mode_return:
     ldr r12, =0x28dd952f
     bx r12
 
-snaps_cc_select:                    @ MIDI CC 69's call of select (manager, index): stock, bar a value 0..5 or a next or previous past the bank's end
+snaps_cc_select:                    @ MIDI CC 69's call of select (manager, index): stock, bar a value 0..7 or a next or previous past the bank's end
     adr.w r2, snaps_data
     ldrb r3, [r2, #WRAP]
     cmp r3, #VALUE
@@ -117,7 +106,7 @@ snaps_cc_cross:
     ldrb.w r2, [r0, #CUR]
     b snaps_cross
 
-snaps_value:                        @ (manager, value, snaps_data): 0..2 snapshots 1..3 and 3..5 snapshots 4..6, from either bank
+snaps_value:                        @ (manager, value, snaps_data): 0..3 snapshots 1..4 and 4..7 snapshots 5..8, from either bank
     movs r3, #0
     strb r3, [r2, #WRAP]
     ldrb r3, [r2]
@@ -129,29 +118,17 @@ snaps_value:                        @ (manager, value, snaps_data): 0..2 snapsho
     beq snaps_stock
     b snaps_cc_cross
 
-snaps_next_cur:                    @ in place of footswitch next's read of the current snapshot (manager): marks a wrap past 3 or 6
+snaps_next_cur:                    @ in place of footswitch next's read of the current snapshot (manager): marks a wrap past 4 or 8
     ldrb.w r0, [r0, #CUR]
     cmp r0, #NATIVE - 1
     beq snaps_mark
     bx lr
 
-snaps_prev_cur:                     @ in place of footswitch previous's read: marks a wrap past 1 or 4
+snaps_prev_cur:                     @ in place of footswitch previous's read: marks a wrap past 1 or 5
     ldrb.w r0, [r0, #CUR]
     cbz r0, snaps_mark
     bx lr
 
-snaps_cc_value:                     @ in place of CC 69's manager getter before its select of the value: marks it
-    movs r2, #VALUE
-    b snaps_manager_mark
-
-snaps_cc_wrap:                      @ in place of CC 69's manager getter where next leaves 3 or previous leaves 1: marks the wrap
-    movs r2, #1
-    b snaps_manager_mark
-snaps_manager_mark:
-    adr.w r1, snaps_data
-    strb r2, [r1, #WRAP]
-    ldr r3, =SNAP_MANAGER_GET
-    bx r3
 snaps_mark:
     movs r2, #1
     adr.w r1, snaps_data
@@ -168,7 +145,7 @@ snaps_cross:                        @ (manager, index, the index being left)
     adr.w r6, snaps_data
     ldrb r0, [r6, #1]
     cbnz r0, snaps_ready
-    adr.w r0, snaps_shadow          @ bank B since the preset loaded: three default records, which select fills from the sound
+    adr.w r0, snaps_shadow          @ bank B since the preset loaded: four default records, which select fills from the sound
     movs r1, #0
     movw r2, #EXTRA * REC
     bl snaps_zero_n
@@ -218,11 +195,6 @@ snaps_ready:
     adr.w r1, snaps_temp
     bl snaps_copy
     strb.w r8, [r4, #PREV]
-    ldrb r0, [r6]
-    cbnz r0, snaps_flipped
-    movs r1, #3
-    strb r1, [r6, #3]               @ back in bank A: the top icon (bit 0) and the labels (bit 1) drawn again over bank B's numbers
-snaps_flipped:
     movs r0, #0
     movs r1, #1
     ldr r3, =REDRAW
@@ -247,60 +219,6 @@ snaps_loaded_b:                     @ the file's bank B, read with its section 1
     add.w r1, r0, #EXTRA * REC
     movw r2, #EXTRA * REC
     b snaps_copy_n
-
-snaps_match:                        @ (r4 the manager) after a swap: the incoming bank's controller and footswitch entries as the
-    push {r4-r8, lr}                @ outgoing bank's, which were live, wherever their keys differ (an assignment made meanwhile)
-    add.w r4, r4, #RECS
-    ldrb.w r7, [r4, #CONTROLLERS - RECS]
-    cmp r7, #64
-    it hi
-    movhi r7, #64
-    ldrb.w r8, [r4, #SWITCHES - RECS]
-    cmp.w r8, #11
-    it hi
-    movhi.w r8, #11
-    adr.w r5, snaps_shadow
-    movs r6, #EXTRA
-snaps_match_record:
-    add.w r0, r4, #0x28
-    add.w r1, r5, #0x28
-    mov r2, r7
-    movs r3, #7
-    bl snaps_match_entries
-    add.w r0, r4, #0x1e8
-    add.w r1, r5, #0x1e8
-    mov r2, r8
-    movs r3, #9
-    bl snaps_match_entries
-    add.w r4, r4, #REC
-    add.w r5, r5, #REC
-    subs r6, #1
-    bne snaps_match_record
-    pop {r4-r8, pc}
-
-snaps_match_entries:                @ (to, from, count, size): entry i from from where its first byte differs
-    cbz r2, snaps_matched
-    push {r4, r5}
-snaps_match_entry:
-    ldrb r4, [r0]
-    ldrb r5, [r1]
-    cmp r4, r5
-    beq snaps_match_next
-    movs r4, #0
-snaps_match_byte:
-    ldrb r5, [r1, r4]
-    strb r5, [r0, r4]
-    adds r4, #1
-    cmp r4, r3
-    bne snaps_match_byte
-snaps_match_next:
-    add r0, r3
-    add r1, r3
-    subs r2, #1
-    bne snaps_match_entry
-    pop {r4, r5}
-snaps_matched:
-    bx lr
 
 .thumb_func
 .global snaps_key_write
@@ -369,144 +287,6 @@ snaps_key_head_byte:
     strb r1, [r6, #6]
 snaps_key_none:
     pop {r4, r5, r6, pc}
-
-snaps_paint:                        @ after the top view's paint (framebuffer, view): bank B's number over its snapshot icon's
-    movs r1, #1
-    adr.w r2, snaps_top
-    b snaps_cameras_paint
-
-snaps_home_paint:                   @ after the Home view's paint (framebuffer, view): over its footswitch labels'
-    ldr r3, =FS_FUNCTIONS
-    ldrb r3, [r3]
-    cmp r3, #FN_SNAPSHOT
-    it ne
-    bxne lr
-    movs r1, #2
-    adr.w r2, snaps_labels
-
-snaps_cameras_paint:                @ r0 the framebuffer, r1 this paint's bit in byte 3, r2 its cameras, a list ending in 0
-    push {r4-r8, lr}
-    mov r4, r0
-    mov r5, r1
-    mov r6, r2
-    adr.w r7, snaps_data
-    ldrb r0, [r7]
-    ldrb r1, [r7, #3]
-    tst r1, r5
-    it eq
-    cmpeq r0, #0
-    beq snaps_cameras_done
-    ldr r3, =WIDGET_LOCK
-    blx r3
-    movs r8, #0
-    ldrb r0, [r7, #3]
-    tst r0, r5
-    beq snaps_cameras_draw
-    bic r0, r0, r5
-    strb r0, [r7, #3]
-    movs r8, #1
-    mov r0, r6
-snaps_cameras_dirty:
-    ldr r1, [r0], #4
-    cbz r1, snaps_cameras_draw
-    ldrb r2, [r1, #0x1d]            @ a hidden one is a renamed snapshot's: its erase would black out the name over it
-    cmp r2, #0
-    beq snaps_cameras_dirty
-    ldr r1, [r1, #0x20]             @ its node: the paint draws it only while the node's byte 0x24 is set
-    movs r2, #1
-    strb.w r2, [r1, #0x24]
-    b snaps_cameras_dirty
-snaps_cameras_draw:
-    ldrb r0, [r7]
-    cbz r0, snaps_cameras_unlock
-snaps_cameras_each:
-    ldr r0, [r6], #4
-    cbz r0, snaps_cameras_unlock
-    bl snaps_camera
-    b snaps_cameras_each
-snaps_cameras_unlock:
-    ldr r3, =WIDGET_UNLOCK
-    blx r3
-    cmp.w r8, #0
-    beq snaps_cameras_done
-    movs r0, #0                     @ the stock cameras are drawn on the next paint
-    movs r1, #1
-    ldr r3, =REDRAW
-    blx r3
-snaps_cameras_done:
-    pop {r4-r8, pc}
-
-snaps_camera:                       @ (camera, r4 the framebuffer): 4..6 over a visible stock camera's 1..3, where its image puts it
-    push {r4-r7, lr}
-    sub sp, #28                     @ 0..16 the stack arguments, 20 the digit
-    mov r5, r0
-    ldrb r0, [r5, #0x1d]            @ visible
-    cmp r0, #0
-    beq snaps_camera_done
-    ldr r0, [r5]                    @ its image
-    adr.w r1, snaps_images
-    movs r6, #0
-snaps_camera_find:
-    ldrh.w r2, [r1, r6, lsl #1]
-    cmp r2, r0
-    beq snaps_camera_found
-    adds r6, #1
-    cmp r6, #9
-    bne snaps_camera_find
-    b snaps_camera_done
-snaps_camera_found:
-    movs r1, #3
-    udiv r7, r6, r1                 @ its style: 0 white, 1 red, 2 lit
-    mls r6, r7, r1, r6
-    adds r6, #'4'
-    strh r6, [sp, #20]              @ with its NUL: the renderer draws to the NUL, using the length only to spot 0 or 1
-    ldrb r0, [r5, #0x1c]            @ the anchor: column (x at the left, centre, right) and row (y at the bottom, middle, top)
-    udiv r2, r0, r1
-    mls r1, r2, r1, r0
-    ldr r3, [r5, #0x14]
-    mul r1, r1, r3
-    ldr r0, [r5, #0xc]
-    sub.w r6, r0, r1, lsr #1        @ the camera's left
-    ldr r3, [r5, #0x18]
-    mul r2, r2, r3
-    ldr r0, [r5, #0x10]
-    sub.w r5, r0, r2, lsr #1        @ and bottom; its digit's rows are 6..26, inside the circle at 16..42 across [verified offline]
-    movs r0, #22
-    str r0, [sp]
-    movs r0, #0
-    cmp r7, #2
-    it eq
-    mvneq r0, #0xff000000           @ a lit camera's circle is white
-    str r0, [sp, #4]
-    movs r0, #0
-    str r0, [sp, #8]                @ anchor 0: x, y the bottom left corner
-    mov r0, r4
-    add.w r1, r6, #22
-    add.w r2, r5, #6
-    movs r3, #16
-    ldr r12, =FILL
-    blx r12
-    adds r0, r5, #1                 @ hx28_boldFont's digits ink rows 5..25 of the cell
-    str r0, [sp]
-    movs r0, #2
-    str r0, [sp, #4]
-    ldr r0, =DARK
-    cmp r7, #2
-    it ne
-    mvnne r0, #0xff000000
-    str r0, [sp, #8]
-    movs r0, #1                     @ anchor 1: x the centre, y the bottom; mode 1: the glyphs' pixels only
-    str r0, [sp, #12]
-    str r0, [sp, #16]
-    mov r0, r4
-    add r1, sp, #20
-    movs r2, #1
-    add.w r3, r6, #29
-    ldr r12, =TEXT
-    blx r12
-snaps_camera_done:
-    add sp, #28
-    pop {r4-r7, pc}
 
 snaps_saving:                       @ before a preset serializer: bank A live, as a load takes the blocks' live values for its snapshot
     push {r3, lr}
@@ -682,7 +462,7 @@ snaps_xl_play_originals:
 snaps_xl_play_variants:
     XL_PLAY_VARIANTS
 
-snaps_swap:                         @ the manager's three records and snaps_shadow trade places (r4 the manager)
+snaps_swap:                         @ the manager's four records and snaps_shadow trade places (r4 the manager)
     push {r4-r6, lr}
     add.w r4, r4, #RECS
     adr.w r5, snaps_shadow
@@ -733,12 +513,6 @@ snaps_zero_word:
 
 .ltorg
 .balign 4
-snaps_top:
-    .word ICON, 0
-snaps_labels:
-    .word LABELS, LABELS + 0x24, LABELS + 0x48, 0
-snaps_images:                       @ the stock cameras by style, then number: Icon_Snapshot1..3, 1Red..3Red, 1Sel..3Sel
-    .hword 0x1a0, 0x71, 0x10f, 0x156, 0x105, 0x4f, 0x13, 0x202, 0x12a
 .balign 4
 snaps_names:                        @ bank B's default names, 16 bytes apart
     .ascii "SNAPSHOT 5"
@@ -751,11 +525,11 @@ snaps_names:                        @ bank B's default names, 16 bytes apart
     .space 6
 snaps_file_head:                    @ key 0x64, bin16 of FILE_LEN (big-endian), "HX6B", version 1, 3 spare
     .byte FILE_KEY, 0xc5, FILE_LEN >> 8, FILE_LEN & 0xff, 'H', 'X', '8', 'B', 1, 0, 0, 0
-snaps_data:                         @ 0 bank B live, 1 snaps_shadow holds bank B, 2 flipped to bank A for a save, 3 cameras to redraw,
+snaps_data:                         @ 0 bank B live, 1 snaps_shadow holds bank B, 2 flipped to bank A for a save, 3 spare,
     .word 0, 0                      @ 4 XL mode guard, 5 WRAP, 6 bank B read from a file, 7 spare
 snaps_temp:
     .space REC
-snaps_shadow:                       @ the bank not live: three records as the manager's
+snaps_shadow:                       @ the bank not live: four records as the manager's
     .space EXTRA * REC
 snaps_staged:                       @ bank B as read from a preset file, until the preset's snapshots are parsed
     .space EXTRA * REC
