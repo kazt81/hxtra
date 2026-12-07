@@ -119,11 +119,22 @@ def apply_xl(p):
         p.own_call(site, stock, what, module[symbol])
 
 
+# The stock MIDI CC handler (r0 the CC, r1 the value): in Snapshot mode, FS4/FS5 Hold = Bank> and CC 71's 11 call it with CC 69's
+# SNAP_NEXT, which More snapshots takes as "the footswitches to the next bank in use"; the stock CC 69 ignores the value.
+CC_HANDLER, SNAP_CC, SNAP_NEXT = 0x28d9b120, 69, 14
+
+
+def long_press_inc(snap_banks):
+    """long_press.inc: SNAP_BANKS 1 when More snapshots is in the build, so Bank> also steps its snapshot banks."""
+    return f'.equ SNAP_BANKS, {int(bool(snap_banks))}\n.equ CC_HANDLER, {CC_HANDLER | 1:#x}\n.equ SNAP_CC, {SNAP_CC}\n' \
+           f'.equ SNAP_NEXT, {SNAP_NEXT}\n'
+
+
 def apply(p):
     if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base:
         return apply_xl(p)
     hook = p.own_entry(HANDLER, HANDLER_STOCK, 'the footswitch event handler')
-    m = p.module(MODULE)
+    m = p.module(MODULE, {'long_press.inc': long_press_inc('more_snapshots' in p.values)})
     p.expect(SWITCH, SWITCH_STOCK, 'the footswitch dispatch\'s switch on the function')
     p.expect(TOGGLE_EXP, TOGGLE_EXP_STOCK, 'the footswitch dispatch\'s TogglEXP')
     p.expect(MIDI_IN_FIRST, MIDI_IN_FIRST_STOCK, 'the MIDI In knob\'s first CC')

@@ -48,12 +48,19 @@ STOCK_NODE, COLOURS = 0x28640000, 0x28650000
 FILL, TEXT, REDRAW, FB = 0x100017e8, 0x28db7aa4, 0x28db8508, 0x28660000
 
 
+def lp_inc(snap_banks=True):
+    """long_press.inc as tools/features/long_press.py writes it, with More snapshots in the build or not."""
+    return {'long_press.inc': long_press.long_press_inc(snap_banks)}
+
+
 class Handler:
     """lp_event in unicorn: what reaches the stock handler, and the tuner requests."""
 
-    def __init__(self, m4emu):
-        code, self.sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS)
+    def __init__(self, m4emu, snap_banks=True):
+        code, self.sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc=lp_inc(snap_banks))
         self.m = m4emu.M4(code, CODE)
+        self.snap_calls = []
+        self.m.stub(long_press.CC_HANDLER, lambda m: self.snap_calls.append((m.reg('r0'), m.reg('r1'))))
         self.settings = {FS_MODE: 0, **{pid: 0 for pid in HOLD_IDS}}     # Off unless a test sets an action
         self.momentary, self.view, self.seen = set(), HOME_VIEW, []
         self.m.stub(pm.GET_VALUE, self._get_value)
@@ -931,7 +938,7 @@ def test_off_and_other_ccs_keep_the_midi_in_label(h, cc):
 
 def test_each_label_entry_reads_its_callers_node(h, m4emu):
     """At the redraw's label call the MIDI In node is in r5; at the knob refresh's, in r4 (0 when MIDI In is Off)."""
-    code, _ = m4emu.assemble('src/m4/long_press.s', MODS, IDS)
+    code, _ = m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc=lp_inc())
     at = lambda name: h.sym[name] & ~1
     assert code[at('lp_label_redraw'):at('lp_label_redraw') + 2] == MOV_R2_R5
     assert code[at('lp_label_refresh'):at('lp_label_refresh') + 2] == MOV_R2_R4
@@ -1465,7 +1472,7 @@ def chain_handlers(read, stub, before, after):
 
 @pytest.mark.firmware
 def test_build_places_the_stomp_bank_hooks(m4emu):
-    _, sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS)
+    _, sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc=lp_inc(False))
     read, _ = built({'HX_LONG_PRESS': '1'})
     module = branch_target(long_press.STOMP_TAIL, read(long_press.STOMP_TAIL, 4)) - sym['lp_stomp']
     sites = [(long_press.STOMP_TAIL, 'lp_stomp'), (long_press.CC71_VIEW_CALL, 'lp_cc71'),
@@ -1522,3 +1529,97 @@ def test_without_the_flag_the_handler_stays_stock():
 def test_builds_alongside_the_tuner_bpm_and_dsp_meter():
     _, on = built({'HX_LONG_PRESS': '1', 'HX_BPM': '1', 'HX_DSP_METER': '1', 'HX_TUNER': '1'})
     assert on == ['tuner', 'bpm', 'dsp_meter', 'long_press', 'splash']
+
+
+SNAPSHOT_MODE = 3
+
+
+def test_in_snapshot_mode_fs4s_and_fs5s_bank_next_step_more_snapshots_banks(h):
+    """CC 69's SNAP_NEXT through the stock MIDI CC handler, which More snapshots takes as its next bank; the Stomp bank stays."""
+    banks(h, 3)
+    use_banks(h, 1)
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    for n, code in ((4, 15), (5, 16)):
+        h.hold_action(n, BANK_NEXT)
+        h.snap_calls.clear()
+        assert h.run(*held(code)) == ([(code, RELEASE)], 0)
+        assert h.snap_calls == [(long_press.SNAP_CC, long_press.SNAP_NEXT)] and live_bank(h) == 0
+    assert (long_press.SNAP_CC, long_press.SNAP_NEXT) == (69, 14), "More snapshots' value"
+
+
+def test_in_snapshot_mode_fs4s_tap_still_acts_on_its_release(h):
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    h.hold_action(4, BANK_NEXT)
+    assert h.run(*tap(15)) == ([(15, RELEASE), (15, PRESS), (15, RELEASE)], 0) and h.snap_calls == []
+
+
+@pytest.mark.parametrize('function', [2, 7, 8, 14])
+def test_in_snapshot_mode_fs4s_bank_next_takes_any_function(h, function):
+    """Stomp, SnpshtUp, SnpshtDn, snapshot k: whatever FS4 does, its press waits for the release (the user's choice)."""
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    h.hold_action(4, BANK_NEXT)
+    h.function(3, function)
+    h.run(*held(15))
+    assert h.snap_calls == [(69, 14)]
+
+
+@pytest.mark.parametrize('n, code, action', [(1, 12, BANK_NEXT), (2, 13, BANK_NEXT), (3, 14, BANK_NEXT), (4, 15, TUNER),
+                                             (5, 16, FS6)])
+def test_in_snapshot_mode_only_fs4s_and_fs5s_bank_next_leave_stock(h, n, code, action):
+    """FS1..FS3's holds are More snapshots' own bank picks; other Hold actions stay as Snapshot mode has them."""
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    h.hold_action(n, action)
+    assert h.run(*held(code)) == (held(code), 0) and h.snap_calls == []
+
+
+def test_in_preset_mode_fs4s_bank_next_stays_stock(h):
+    h.settings[FS_MODE] = 2
+    h.hold_action(4, BANK_NEXT)
+    assert h.run(*held(15)) == (held(15), 0) and h.snap_calls == []
+
+
+def test_in_snapshot_mode_a_momentary_fs4_stays_stock(h):
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    h.hold_action(4, BANK_NEXT)
+    h.momentary.add(3)
+    assert h.run(*held(15)) == (held(15), 0) and h.snap_calls == []
+
+
+def test_without_more_snapshots_snapshot_mode_stays_stock(m4emu):
+    h = Handler(m4emu, snap_banks=False)
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    h.hold_action(4, BANK_NEXT)
+    assert h.run(*held(15)) == (held(15), 0) and h.snap_calls == []
+
+
+def test_cc71_11_in_snapshot_mode_steps_more_snapshots_banks_and_keeps_the_mode(h, m4emu):
+    """The caller's 11 comes back, which it ignores as it does 6 and up: Snapshot mode stays, and so does the Stomp bank."""
+    banks(h, 3)
+    use_banks(h, 1)
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    assert cc71(h, m4emu, 11) == (0, 11)
+    assert h.snap_calls == [(69, 14)] and live_bank(h) == 0
+
+
+def test_cc71_6_to_10_in_snapshot_mode_still_pick_a_stomp_bank_and_stomp_mode(h, m4emu):
+    banks(h, 3)
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    assert cc71(h, m4emu, 7) == (0, 0) and live_bank(h) == 1 and h.snap_calls == []
+
+
+def test_cc71_11_without_more_snapshots_moves_the_stomp_bank_from_any_mode(m4emu):
+    h = Handler(m4emu, snap_banks=False)
+    banks(h, 2)
+    use_banks(h, 1)
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    assert cc71(h, m4emu, 11) == (0, 0) and live_bank(h) == 1 and h.snap_calls == []
+
+
+@pytest.mark.firmware
+def test_only_a_build_with_more_snapshots_calls_the_midi_cc_handler_from_long_press():
+    """SNAP_BANKS follows the build: long press holds the CC handler's address only beside More snapshots."""
+    handler = struct.pack('<I', long_press.CC_HANDLER | 1)
+    with_snaps = bytes(built_e0({'HX_LONG_PRESS': '1', 'HX_MORE_SNAPSHOTS': '1'})).count(handler)
+    alone = bytes(built_e0({'HX_LONG_PRESS': '1'})).count(handler)
+    stock = bytes(built_e0({})).count(handler)
+    assert with_snaps > alone == stock

@@ -6,11 +6,13 @@
 @ one leaves the tuner. Stomp Banks 2..5 add banks B..E, which only a stomp footswitch's tap and a hold on VFS1..VFS5 see: in bank b a tap
 @ of FS k toggles FS(5b+k) and the hold VFS(5b+j), virtual footswitches on ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp.
 @ Bank> and MIDI CC 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..10 pick bank A..E
-@ in Stomp mode, and a preset load opens the bank it was saved in.
+@ in Stomp mode, and a preset load opens the bank it was saved in. With More snapshots built (SNAP_BANKS), in Snapshot mode FS4/FS5's
+@ Hold = Bank> and CC 71's 11 hand the stock MIDI CC handler CC 69's SNAP_NEXT, which More snapshots takes as its next bank.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
 .include "hxtra.inc"
+.include "long_press.inc"
 .equ PRESS, 1
 .equ RELEASE, 2
 .equ CLICK, 3                       @ a release before a hold, posted after the release
@@ -119,6 +121,13 @@ virtual_switch:
     bl vfs_press
     b out
 bank_switch:                        @ in the handler, as the stock toggle lays its labels out: at once, not on the next tick
+.if SNAP_BANKS
+    bl snapshot_mode
+    cbz r0, stomp_bank_switch
+    bl snap_bank_next
+    b out
+stomp_bank_switch:
+.endif
     bl bank_next
     mov r0, r5
     bl redo_now
@@ -436,12 +445,23 @@ action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (
     ldr r0, [sp, #4]
     subs r0, #2
     cmp r0, #1
-    bls none
+    bhi mode_ok
+.if SNAP_BANKS
+    bne none                        @ Preset mode; in Snapshot mode only FS4/FS5's Bank>, whatever their function (they act on release)
+    cmp r4, #3
+    blo none
+    cmp r5, #BANK_NEXT
+    bne none
+    b function_ok
+.else
+    b none
+.endif
 mode_ok:
     ldr r3, =FS_FUNCTIONS
     ldrb.w r0, [r3, r4, lsl #1]
     cmp r0, #STOMP
     bne none
+function_ok:
     ldr r3, =0x28d96085             @ the bypass assignment lists
     blx r3
     mov r1, r4
@@ -606,6 +626,36 @@ next_set:
     bl bank_set
     pop {r4-r6, pc}
 
+.if SNAP_BANKS
+snapshot_mode:                      @ -> r0 1 while Footswitch Mode (21) is Snapshot (3)
+    push {r4, lr}
+    sub sp, #16                     @ GET_VALUE's out, the value at +4
+    movs r0, #21
+    mov r1, sp
+    ldr r3, =0x28e1f845
+    blx r3
+    cmp r0, #0
+    blt snapshot_no
+    ldr r0, [sp, #4]
+    subs r0, #3
+    clz r0, r0
+    lsrs r0, r0, #5
+    b snapshot_out
+snapshot_no:
+    movs r0, #0
+snapshot_out:
+    add sp, #16
+    pop {r4, pc}
+
+snap_bank_next:                     @ More snapshots' next bank, as MIDI CC 69 = SNAP_NEXT gives it from any task
+    push {r4, lr}
+    movs r0, #SNAP_CC
+    movs r1, #SNAP_NEXT
+    ldr r3, =CC_HANDLER
+    blx r3
+    pop {r4, pc}
+.endif
+
 used_banks:                         @ -> r0 bits 1..4 for banks B..E with a MIDI CC assignment on one of their ten CCs: a block's bypass
     push {r4-r6, lr}                @ or a parameter (Controller Assign), read under the controllers' lock as cc_block reads them
     ldr r3, =CONTROLLERS
@@ -708,6 +758,13 @@ lp_cc71:                            @ in place of MIDI CC 71's VIEW_IS(5) (r0 5)
     bl bank_set
     b cc71_stomp
 cc71_next:
+.if SNAP_BANKS
+    bl snapshot_mode
+    cbz r0, cc71_stomp_next
+    bl snap_bank_next
+    b cc71_view                     @ the caller's 11 stays: it ignores 6 and up, so the mode stays Snapshot
+cc71_stomp_next:
+.endif
     bl bank_next
 cc71_stomp:
     movs r0, #0
