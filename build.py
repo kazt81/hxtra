@@ -7,8 +7,7 @@ usage: python3 build.py HX_Stomp_v3.80.0_0x103966115.hxf [-o out.hxf] [--no-chec
 The input is Line 6's own HX Stomp or HX Stomp XL firmware file, version 3.80.0
 (Line 6 Updater keeps a copy; see README.md). Nothing of it is in this
 repository: the build reads it, adds HXtra features and writes a new .hxf
-(default build/<unit>_v3.80.0_HXtra.hxf) for Line 6 Updater. Stomp also gets NAM A2 Lite;
-the XL build currently omits NAM A2 Lite.
+(default build/<unit>_v3.80.0_HXtra.hxf) for Line 6 Updater, with NAM A2 Lite on either unit.
 
 NAM A2 Lite runs as up to three blocks at once, each playing its own capture from a User IR slot.
 HX_NAM_SLOTS=3, 2, 1 or 0 sets how many (0: no NAM A2 Lite); unset, the most that
