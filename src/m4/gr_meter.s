@@ -647,6 +647,8 @@ edit:                               @ list B paints after list A into the same b
     mov r11, r0
     adr.w r10, data
 .if !GR_XL
+    movs r0, #0                     @ an Edit paint: Footswitch View's screen is not up, so its hold goes too
+    str r0, [r10, #64]
     bl settings
     movs r0, #1
     bl claim

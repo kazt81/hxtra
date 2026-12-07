@@ -15,7 +15,7 @@ The tiles' names and categories come from the firmware's own model tables as the
 model ID, Table 2: name and category; their pointer literals and the movw instructions holding their counts, which every add-model
 step keeps up to date), so a block added by a later build step (the Metronome, the MIDI and Phones blocks) has its tile too."""
 import patch_amp as pa
-from features import gr
+from features import bpm, breathing_line, exp_display, gr
 
 FLAG = 'HX_FOOTSWITCH_VIEW'
 ORDER = 200                         # after every other Play-view painter (more_snapshots' bank numbers)
@@ -31,9 +31,9 @@ INC = (f'.equ TAB1_BASE_PTR, {TAB1_BASE_PTR:#x}\n.equ TAB1_CNT_INSN, {TAB1_CNT_I
 # The Play view's animators, held while the screen shows (src/m4/footswitch_view.s hold_animators): the breathing line's ms since
 # the last Home paint (past HOME_GONE_MS), the BPM display's shown byte, the EXP display's SIDES (each one's own "not visible"),
 # and the GR meter's hold word. Each is set again by its own handler on the next Home paint, after the screen is left.
-HOLDS = (('FSV_LINE_HOME_GONE', 'src/m4/breathing_line.s', 'bl_data', 4),
-         ('FSV_BPM_SHOWN', 'src/m4/bpm.s', 'bpm_data', 7),
-         ('FSV_EXP_SIDES', 'src/m4/exp_display.s', 'exp_data', 20),
+HOLDS = (('FSV_LINE_HOME_GONE', breathing_line.MODULE, 'bl_data', 4),
+         ('FSV_BPM_SHOWN', bpm.MODULE, 'bpm_data', 7),
+         ('FSV_EXP_SIDES', exp_display.MODULE, 'exp_data', 20),
          ('FSV_GR_HELD', gr.MODULE, 'data', gr.HELD))
 
 

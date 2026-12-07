@@ -611,8 +611,8 @@ def test_comp_patch_refuses_a_second_run(comp_patched):
 # ---- the whole GR build, pinned as tests/test_firmware.py pins the default one
 
 GR_BUILT_MD5 = {
-    'HX_GR': '07b554577ad36c8de8f4c551a56a7915',
-    'HX_GR HX_CLICK': 'e7967ffdc938e454da79f3ebf2ac639a',    # patch_click.py adds a model, which would drop knobs written before it
+    'HX_GR': 'fc725004b8e640be9f693cef388fcdc9',
+    'HX_GR HX_CLICK': 'e82ffb8651823412e226e57298b2d296',    # patch_click.py adds a model, which would drop knobs written before it
 }
 
 
@@ -1007,6 +1007,21 @@ def test_m4_repaints_wait_while_footswitch_view_holds_the_meter(m4emu):
     m.call('layout')
     assert m.word('data', gr.HELD // 4) == 0
     assert frames(64) > 0
+
+
+def test_an_edit_paint_lets_footswitch_views_hold_go(m4emu):
+    """Footswitch View holds the meter only while its screen shows, and an Edit view's paint means it doesn't: edit clears data +
+    gr.HELD, so leaving the screen straight into Edit leaves no frozen meter there. Another list A view's paint leaves it."""
+    import features.gr as gr
+    e = Edit(m4emu)
+    held = MODULE + e.sym['data'] + gr.HELD
+    for half in (EDIT_B, EDIT_A):
+        e.m.u32(held, 1)
+        e.paint(half)
+        assert e.m.u32(held) == 0
+    e.m.u32(held, 1)
+    e.call('edit_params', FB, BROWSER)
+    assert e.m.u32(held) == 1
 
 
 def test_m4_shown_word_says_whether_the_meter_shows(m4emu):
