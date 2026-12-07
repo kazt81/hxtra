@@ -11,7 +11,9 @@ combination with build.py through those modules, as the page does, to pin its MD
 the page. The page reads the room and the costs from "dsp", in Block 3 (words: "room", "cost") and in Entry 2 (bytes: "e2_room",
 "e2_cost"; a page that finds no "e2_room" counts Block 3 alone). tools/release.py attaches the file to the GitHub release, and
 the Pages workflow publishes it next to the page; m4asm reads it when HX_M4_CACHE names it. A feature with WEB_WITH rides on
-another's box: "dsp" "with" lists it for the page's worker, and the box's cost counts it.
+another's box: "dsp" "with" lists it for the page's worker, and the box's cost counts it. "less" lists the boxes that take less
+together than their costs add up to (tools/block3.py BESIDE), and by how much: the page and its worker take it off when all are
+ticked.
 """
 import argparse
 import contextlib
@@ -74,6 +76,20 @@ def box_cost(flag):
 def box_e2(flag):
     """The Entry 2 bytes a DSP box takes: its feature's and those of the features built with it."""
     return block3.entry2(0, with_riders([flag])) - block3.ENTRY2_BASE[0]
+
+
+def box_less():
+    """[{"boxes": DSP boxes, "cost": words, "e2_cost": bytes}]: what each set of boxes, all ticked, takes less than their costs add up
+    to (tools/block3.py BESIDE)."""
+    box = {g: f for f in web_dsp() for g in with_riders([f])}
+    out = []
+    for f, g in block3.BESIDE.items():
+        if f in box and g in box and box[f] != box[g]:
+            both = with_riders([box[f], box[g]])
+            out.append({'boxes': sorted({box[f], box[g]}),
+                        'cost': box_cost(box[f]) + box_cost(box[g]) - sum(block3.cost(x, both) for x in both),
+                        'e2_cost': box_e2(box[f]) + box_e2(box[g]) - (block3.entry2(0, both) - block3.ENTRY2_BASE[0])})
+    return out
 
 
 def _web(kind):
@@ -199,7 +215,7 @@ def make(stock, release=None):
             'dsp': {'features': dsp, 'slots': list(block3.SLOTS), 'room': {str(s): block3.words(s) for s in block3.SLOTS},
                     'cost': {f: box_cost(f) for f in dsp}, 'with': {f: w for f, w in web_with().items() if f in dsp},
                     'e2_room': {str(s): block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in block3.SLOTS},
-                    'e2_cost': {f: box_e2(f) for f in dsp}},
+                    'e2_cost': {f: box_e2(f) for f in dsp}, 'less': box_less()},
             'md5': {UNIT: md5}, 'modules': mods}
 
 

@@ -9,8 +9,9 @@ follows the clean guitar. src/sharc/gate_sc.asm wraps the Noise Gate's gate core
 reader, primitive 0x2a94, and the meter, primitive 0x2390: the jack reader arms the next two meters, the Input block's on L and
 R ahead of its gate, which capture the key whether Input Gate is on or off. Blobs write no deeper than one level (17,132 stock
 writers), so nothing inside the Input block can be marked by a writer:
-  Entry 2: gate_sc.asm in Block 3 where tools/block3.py places it (dsp_place), 0x2720's process and control functions and
-           the process functions of 0x2a94 and 0x2390 entering it.
+  Entry 2: gate_sc.asm in Block 3 where tools/block3.py places it (dsp_place), but for its control function CTRL_2720, which goes
+           in stock code no stock graph runs (block3.STOCK_PM); 0x2720's process and control functions and the process
+           functions of 0x2a94 and 0x2390 entering it.
   Entry 4: each Noise Gate blob gets the knob's input node, a root default and a writer to each of its cores as pid SC_PID.
   Entry 3: the knob's parameter and state records, copied from the Input block's noiseGate (a bool) with names of its own.
   Entry 0: each Noise Gate's UI Model Info Table row counts the knob, and its Static Model Table cost rises by SC_COST a core.
@@ -26,6 +27,7 @@ import patch_comp as pc
 import patch_gate as pg
 import nam_multi
 
+FLAG = 'HX_GATE_SC'
 ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc', 'gate_sc.asm')
 CORE, ORIG, ORIG_CTRL = 0x2720, 0x8e8f2, 0x614b8b      # the gate core, its stock process code and control function
 JACK, JACK_ORIG = 0x2a94, 0x8cdbb   # the jack reader, only in the Input block, and its stock process code
@@ -39,19 +41,20 @@ SC_COST = 10                        # a core: ~100 cycles a 16-sample block [hyp
 
 
 def dsp_asm(dm, pm):
-    """gate_sc.asm with its data at dm and its code at pm."""
-    return open(ASM).read().replace('SC_DM_BASE', f'{dm:#x}').replace('SC_PM_BASE', f'{pm:#x}')
+    """gate_sc.asm with its data at dm and its code at pm, CTRL_2720 at block3.STOCK_PM's."""
+    return (open(ASM).read().replace('SC_DM_BASE', f'{dm:#x}').replace('SC_PM_BASE', f'{pm:#x}')
+            .replace('SC_CTRL_PM', f'{block3.stock_pm(FLAG):#x}'))
 
 
 def dsp_size():
-    """(data words, instructions) of gate_sc.asm."""
+    """(data words, instructions) of gate_sc.asm in Block 3."""
     secs, _ = pa.sasm.assemble(dsp_asm(nam_multi.B3, nam_multi.NW3), 'gate_sc.asm')
-    return tuple(sum(len(s.words) for s in secs if s.kind == k) for k in ('dm', 'pm'))
+    return block3.in_room(FLAG, secs)
 
 
 def dsp_place():
     """(DM base, PM base) of gate_sc.asm (tools/block3.py)."""
-    return block3.place('HX_GATE_SC')
+    return block3.place(FLAG)
 
 
 def patch_dsp(l6ia_bytes, log=print):
@@ -60,6 +63,7 @@ def patch_dsp(l6ia_bytes, log=print):
     secs, syms = pa.sasm.assemble(dsp_asm(dm, pm), 'gate_sc.asm')
     entries = pa.l6ia.parse(l6ia_bytes)
     e2 = l6ia_bytes[entries[2]['payload_off']: entries[2]['payload_off'] + entries[2]['payload_len']]
+    block3.check_stock_pm(FLAG, e2, secs)
     ldr = []
     for sec in secs:
         ldr += (pa.pack_init_l48 if sec.kind == 'pm' else pa.pack_init_l32)(sec.addr, sec.words)
