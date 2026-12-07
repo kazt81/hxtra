@@ -74,6 +74,8 @@ VALUES = json.loads(subprocess.run(
     input=TRANSLATIONS, text=True, capture_output=True, check=True).stdout)
 EN, LANGS, LANG_NAMES = VALUES
 NAMES = list(LANG_NAMES)
+EN_TEXT = PAGE.split("// EN-BEGIN\nvar EN = ")[1].split(";\n// EN-END")[0]
+LANGS_TEXT = PAGE.split("// LANGS-BEGIN\nvar LANGS = ")[1].split(";\n// LANGS-END")[0]
 
 
 def tags(s):
@@ -82,6 +84,14 @@ def tags(s):
 
 def placeholders(s):
     return sorted(re.findall(r"\{\w+\}", s))
+
+
+def test_translations_have_one_string_a_line():
+    """So PRs editing different strings don't conflict: EN and LANGS as json.dumps(..., ensure_ascii=False, indent=2) writes them."""
+    assert EN_TEXT == json.dumps(EN, ensure_ascii=False, indent=2), \
+        "EN is not one string a line: rewrite it with json.dumps(EN, ensure_ascii=False, indent=2)"
+    assert LANGS_TEXT == json.dumps(LANGS, ensure_ascii=False, indent=2), \
+        "LANGS is not one string a line: rewrite it with json.dumps(LANGS, ensure_ascii=False, indent=2)"
 
 
 def test_page_text_comes_from_en():
