@@ -611,8 +611,8 @@ def test_comp_patch_refuses_a_second_run(comp_patched):
 # ---- the whole GR build, pinned as tests/test_firmware.py pins the default one
 
 GR_BUILT_MD5 = {
-    'HX_GR': '0195683ad78faf4d15e54de1d93c9db4',
-    'HX_GR HX_CLICK': 'b3da1f77a9e618dd756287d7e6d965d4',    # patch_click.py adds a model, which would drop knobs written before it
+    'HX_GR': '07b554577ad36c8de8f4c551a56a7915',
+    'HX_GR HX_CLICK': 'e7967ffdc938e454da79f3ebf2ac639a',    # patch_click.py adds a model, which would drop knobs written before it
 }
 
 
@@ -980,6 +980,33 @@ def test_m4_widgets_change_only_in_the_paint_under_the_widget_lock(m4emu, pos):
     m.call('frame', 0, FRAME_VA)
     assert not [at for at, _ in m.m.log if at in widget_calls], 'the frame calls no setter and takes no lock'
     assert m.word('data', 4) == 1 or m.m.calls(REDRAW), 'a changed layout asks for a repaint'
+
+
+def test_m4_repaints_wait_while_footswitch_view_holds_the_meter(m4emu):
+    """Footswitch View sets data + gr.HELD after each paint under its screen (footswitch_view.py HOLDS): the frames go on, but no
+    repaint is asked for; the next Home paint's layout lets it go, and the waiting repaint is asked for."""
+    import features.gr as gr
+    m = Meter(m4emu)
+
+    def frames(n):
+        asked = 0
+        for k in range(n):
+            w = [0] * 256
+            w[200], w[218] = 0xf00d600d, rot16(0x6B000000 | 1 << 16 | 4)
+            w[216], w[217], w[250], w[251] = swapped(1.0), swapped(10 ** (-(k % 20) / 20)), k + 2, swapped(0.5)
+            m.m.write(FRAME_VA, struct.pack('<256I', *w))
+            m.m.log.clear()
+            m.call('frame', 0, FRAME_VA)
+            asked += len(m.m.calls(REDRAW))
+        return asked
+
+    m.frame(1.0, 0.5, window=1, pos=1)
+    assert frames(64) > 0
+    m.m.u32(MODULE + m.sym['data'] + gr.HELD, 1)
+    assert frames(64) == 0
+    m.call('layout')
+    assert m.word('data', gr.HELD // 4) == 0
+    assert frames(64) > 0
 
 
 def test_m4_shown_word_says_whether_the_meter_shows(m4emu):

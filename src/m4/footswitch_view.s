@@ -147,6 +147,7 @@ fs_armed_done:
     ldrb r1, [r4, #1]
     cmp r1, #0
     beq fs_out
+    bl hold_animators
 
     @ the virtual footswitches' tiles first: their blocks are read under the DSP model's lock, never with the widget lock held
     movs r5, #0
@@ -241,6 +242,32 @@ fs_tile_next:
 fs_out:
     add sp, #0xa0
     pop {r4-r11, pc}
+
+@ While the screen shows, the Play view's animators ask for no paints (footswitch_view.py HOLDS): each paint under the screen is a
+@ full black fill and redraw, and paints close together let the panel catch one half drawn. Each sets its own again on the next
+@ Home paint after the screen is left.
+hold_animators:
+.if FSV_LINE_HOME_GONE
+    ldr r0, =FSV_LINE_HOME_GONE
+    mvn r1, #0
+    str r1, [r0]
+.endif
+.if FSV_BPM_SHOWN
+    ldr r0, =FSV_BPM_SHOWN
+    movs r1, #0
+    strb r1, [r0]
+.endif
+.if FSV_EXP_SIDES
+    ldr r0, =FSV_EXP_SIDES
+    movs r1, #0
+    str r1, [r0]
+.endif
+.if FSV_GR_HELD
+    ldr r0, =FSV_GR_HELD
+    movs r1, #1
+    str r1, [r0]
+.endif
+    bx lr
 
 @ r0 a text widget, r1 its font, r2 the top edge: its text centred there in white
 header_line:

@@ -10,7 +10,7 @@ import features
 import m4cache
 import patch_menu as pm
 import setting_ids
-from features import exp_display as ed, gr, preset_color
+from features import exp_display as ed, footswitch_view, gr, preset_color
 from firmware import assert_virtual, built, menu_entry0, reader, stock_e0, stock_entry
 from test_hxtra import page_table
 
@@ -28,6 +28,7 @@ BIG = Font(2, [15, 8, 13, 13, 14, 13, 14, 13, 14, 14, 13], 3, (5, 25))     # hx2
 SMALL = Font(1, [10, 5] + [10] * 9, 3, (4, 19))                            # hx21_regularFont
 BOX_W, SMALL_FROM = 44, 15
 MS, DIRTY, LASTREQ, SIDES, VAL, STAMP, SEED, DRAWN, SHOWING, CONTENT, TOGGLED, CHANGED = 0, 4, 8, 20, 24, 32, 40, 64, 80, 84, 92, 96
+FSV_HOLD = {sym: off for _, _, sym, off in footswitch_view.HOLDS}['exp_data']   # Footswitch View's hold: SIDES
 GLYPHS = {'E': ('111', '100', '110', '100', '111'), 'X': ('101', '101', '010', '101', '101'), 'P': ('110', '101', '110', '100', '100'),
           '1': ('010', '110', '010', '010', '111'), '2': ('111', '001', '111', '100', '111'), '-': ('000', '000', '111', '000', '000')}
 POSITIONS = {name: k for k, name in enumerate(gr.POSITIONS)}
@@ -548,6 +549,17 @@ def test_tick_asks_nothing_before_a_paint_or_with_both_sides_off(d):
     d.paint(left=0, right=0)
     assert d.ticks(60) == []
     d.paint(left=0, right=1)
+    assert d.ticks(60) == [1]
+
+
+def test_tick_holds_while_the_footswitches_screen_shows(d):
+    """Footswitch View clears SIDES after each paint under its screen (footswitch_view.py HOLDS): a pedal move waits, and the next
+    Home paint after the screen is left asks for it."""
+    settled(d)
+    d.word(FSV_HOLD, 0)
+    d.event(0, 0.4)
+    assert d.ticks(60) == []
+    d.paint()
     assert d.ticks(60) == [1]
 
 
