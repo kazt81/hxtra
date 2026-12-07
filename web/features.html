@@ -556,7 +556,7 @@
   <li data-i18n="long-press.li1"><strong>Tuner</strong> opens the tuner, as holding TAP does.</li>
   <li data-i18n="long-press.li2"><strong>FS4, FS5</strong> press that footswitch, as an external switch would.</li>
   <li data-i18n="long-press.li3"><strong>FS6 … FS10</strong> switch a virtual footswitch: see <a href="#virtual-footswitches">Virtual Footswitches (FS6-10)</a>.</li>
-  <li data-i18n="long-press.li4">A switch with Hold <strong>Off</strong>, a momentary switch, and the Preset and Snapshot footswitch modes work as stock.</li>
+  <li data-i18n="long-press.li4">A switch with Hold <strong>Off</strong>, a momentary switch, a switch whose Command Center command is Tap, or Snpsht or Looper on Prs/Hld, and the Preset and Snapshot footswitch modes work as stock. Other Command Center commands on a Latching switch with a Hold action run on release, as its blocks do.</li>
   </ul>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
@@ -1350,7 +1350,7 @@ var LANGS = {
     "long-press.li1": "<strong>Tuner</strong> abre el afinador, como al mantener TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> pulsan ese footswitch, como lo haría un interruptor externo.",
     "long-press.li3": "<strong>FS6 … FS10</strong> conmutan un footswitch virtual: consulta <a href=\"#virtual-footswitches\">Footswitches virtuales (FS6-10)</a>.",
-    "long-press.li4": "Un footswitch con Hold en <strong>Off</strong>, un footswitch momentáneo y los modos de footswitch Preset y Snapshot funcionan como en el original.",
+    "long-press.li4": "Un footswitch con Hold en <strong>Off</strong>, un footswitch momentáneo, un footswitch cuyo comando del Command Center es Tap, o Snpsht o Looper en Prs/Hld, y los modos de footswitch Preset y Snapshot funcionan como en el original. Los demás comandos del Command Center en un footswitch Latching con acción Hold se ejecutan al soltarlo, igual que sus bloques.",
     "long-press.what1": "Qué hace mantener ese footswitch 1 s. FS4 y FS5 son interruptores externos. Por defecto, mantener FS1 activa FS6, y así hasta FS5 y FS10.",
     "fx-loop-gate.p1": "Una puerta de ruido integrada en los bloques FX Loop y Return, como la que tiene el bloque Input, para que un pedal ruidoso en el loop no necesite su propio bloque Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Actúa sobre lo que vuelve del loop, antes del nivel Return y del Mix del bloque; la señal seca y el Send no pasan por la puerta.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> cada bloque FX Loop y Return cuesta un 0.2% más (0.4% en estéreo), tenga la puerta activada o no. Puede que un preset que ya está en el límite con uno de estos bloques no cargue.",
@@ -1668,7 +1668,7 @@ var LANGS = {
     "long-press.li1": "<strong>Tuner</strong> abre o afinador, como segurar o TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> pressionam esse footswitch, como faria um footswitch externo.",
     "long-press.li3": "<strong>FS6 … FS10</strong> acionam um footswitch virtual: veja <a href=\"#virtual-footswitches\">Footswitches virtuais (FS6-10)</a>.",
-    "long-press.li4": "Um footswitch com Hold em <strong>Off</strong>, um footswitch momentâneo e os modos de footswitch Preset e Snapshot funcionam como no original.",
+    "long-press.li4": "Um footswitch com Hold em <strong>Off</strong>, um footswitch momentâneo, um footswitch cujo comando no Command Center é Tap, ou Snpsht ou Looper em Prs/Hld, e os modos de footswitch Preset e Snapshot funcionam como no original. Os outros comandos do Command Center num footswitch Latching com ação de Hold disparam ao soltar, como os blocos dele.",
     "long-press.what1": "O que segurar esse footswitch por 1 s faz. FS4 e FS5 são footswitches externos. Por padrão, segurar FS1 aciona FS6, e assim por diante até FS5 e FS10.",
     "fx-loop-gate.p1": "Um noise gate embutido nos blocos FX Loop e Return, como o do bloco Input, para que um pedal ruidoso no loop não precise de um bloco Noise Gate só para ele (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Ele age sobre o que volta do loop, antes do Return level e do Mix do bloco; o sinal seco e o Send não passam pelo gate.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> cada bloco FX Loop e Return custa 0,2% a mais (0,4% em estéreo), com o gate ligado ou desligado. Um preset já no limite com um desses blocos pode não carregar.",
@@ -1986,7 +1986,7 @@ var LANGS = {
     "long-press.li1": "<strong>Tuner</strong> ouvre l'accordeur, comme le maintien de TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> appuient sur ce footswitch, comme le ferait un footswitch externe.",
     "long-press.li3": "<strong>FS6 … FS10</strong> actionnent un footswitch virtuel : voir <a href=\"#virtual-footswitches\">Footswitchs virtuels (FS6-10)</a>.",
-    "long-press.li4": "Un footswitch avec Hold sur <strong>Off</strong>, un footswitch momentané, ainsi que les modes de footswitch Preset et Snapshot fonctionnent comme d'origine.",
+    "long-press.li4": "Un footswitch avec Hold sur <strong>Off</strong>, un footswitch momentané, un footswitch dont la commande du Command Center est Tap, ou Snpsht ou Looper en Prs/Hld, ainsi que les modes de footswitch Preset et Snapshot fonctionnent comme d'origine. Les autres commandes du Command Center sur un footswitch Latching avec une action Hold se déclenchent au relâchement, comme ses blocs.",
     "long-press.what1": "Ce que fait le maintien de ce footswitch pendant 1 s. FS4 et FS5 sont des footswitchs externes. Par défaut, maintenir FS1 actionne FS6, et ainsi de suite jusqu'à FS5 et FS10.",
     "fx-loop-gate.p1": "Un noise gate intégré aux blocs FX Loop et Return, comme celui du bloc Input : une pédale bruyante dans la boucle n'a plus besoin de son propre bloc Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Il agit sur ce qui revient de la boucle, avant le niveau Return et le Mix du bloc ; le signal sec et le Send ne passent pas par le gate.",
     "fx-loop-gate.li1": "<strong>DSP :</strong> chaque bloc FX Loop et Return coûte 0,2 % de plus (0,4 % en stéréo), que son gate soit activé ou non. Un preset déjà à la limite avec l'un de ces blocs peut ne pas se charger.",
@@ -2304,7 +2304,7 @@ var LANGS = {
     "long-press.li1": "<strong>Tuner</strong> öffnet den Tuner, wie das Halten von TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> drücken diesen Fußschalter, wie es ein externer Schalter täte.",
     "long-press.li3": "<strong>FS6 … FS10</strong> schalten einen virtuellen Fußschalter: siehe <a href=\"#virtual-footswitches\">Virtuelle Fußschalter (FS6-10)</a>.",
-    "long-press.li4": "Ein Schalter mit Hold auf <strong>Off</strong>, ein Schalter im Momentary-Betrieb sowie die Fußschaltermodi Preset und Snapshot funktionieren wie im Original.",
+    "long-press.li4": "Ein Schalter mit Hold auf <strong>Off</strong>, ein Schalter im Momentary-Betrieb, ein Schalter, dessen Command-Center-Befehl Tap oder Snpsht bzw. Looper auf Prs/Hld ist, sowie die Fußschaltermodi Preset und Snapshot funktionieren wie im Original. Andere Command-Center-Befehle auf einem Latching-Schalter mit Hold-Aktion lösen beim Loslassen aus, wie seine Blöcke.",
     "long-press.what1": "Was das Halten dieses Fußschalters für 1 s bewirkt. FS4 und FS5 sind externe Schalter. Standardmäßig hält FS1 FS6 und so weiter bis FS5 und FS10.",
     "fx-loop-gate.p1": "Ein Noise Gate, eingebaut in die Blöcke FX Loop und Return, wie es auch der Input-Block hat, damit ein rauschendes Pedal im Loop keinen eigenen Noise-Gate-Block braucht (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Es wirkt auf das, was aus dem Loop zurückkommt, vor Return-Pegel und Mix des Blocks; das trockene Signal und der Send werden nicht gegated.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> Jeder FX-Loop- und Return-Block kostet 0,2 % mehr (0,4 % in Stereo), ob sein Gate an oder aus ist. Ein Preset, das mit einem dieser Blöcke schon am Limit ist, lädt eventuell nicht.",
@@ -2622,7 +2622,7 @@ var LANGS = {
     "long-press.li1": "<strong>Tuner</strong> apre l'accordatore, come tenere premuto TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> premono quel footswitch, come farebbe un interruttore esterno.",
     "long-press.li3": "<strong>FS6 … FS10</strong> azionano un footswitch virtuale: vedi <a href=\"#virtual-footswitches\">Footswitch virtuali (FS6-10)</a>.",
-    "long-press.li4": "Un footswitch con Hold su <strong>Off</strong>, un footswitch momentaneo e le modalità footswitch Preset e Snapshot funzionano come in origine.",
+    "long-press.li4": "Un footswitch con Hold su <strong>Off</strong>, un footswitch momentaneo, un footswitch il cui comando del Command Center è Tap, oppure Snpsht o Looper su Prs/Hld, e le modalità footswitch Preset e Snapshot funzionano come in origine. Gli altri comandi del Command Center su un footswitch Latching con un'azione Hold scattano al rilascio, come i suoi blocchi.",
     "long-press.what1": "Cosa fa tenere premuto quel footswitch per 1 s. FS4 e FS5 sono interruttori esterni. Di default FS1 aziona FS6, e così via fino a FS5 e FS10.",
     "fx-loop-gate.p1": "Un noise gate integrato nei blocchi FX Loop e Return, come quello del blocco Input, così un pedale rumoroso nel loop non richiede un blocco Noise Gate a parte (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Agisce su ciò che torna dal loop, prima del livello Return e del Mix del blocco; il segnale dry e il Send non passano dal gate.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> ogni blocco FX Loop e Return costa lo 0.2% in più (0.4% in stereo), che il gate sia acceso o spento. Un preset già al limite con uno di questi blocchi potrebbe non caricarsi.",
@@ -2940,7 +2940,7 @@ var LANGS = {
     "long-press.li1": "<strong>Tuner</strong> は TAP の長押しと同じく、チューナーを開きます。",
     "long-press.li2": "<strong>FS4, FS5</strong> は外部スイッチと同じように、そのフットスイッチを押します。",
     "long-press.li3": "<strong>FS6 … FS10</strong> は仮想フットスイッチを切り替えます。<a href=\"#virtual-footswitches\">仮想フットスイッチ (FS6-10)</a> をご覧ください。",
-    "long-press.li4": "Hold が <strong>Off</strong> のスイッチ、モーメンタリーのスイッチ、Preset と Snapshot のフットスイッチ・モードは純正どおりに動作します。",
+    "long-press.li4": "Hold が <strong>Off</strong> のスイッチ、モーメンタリーのスイッチ、Command Center のコマンドが Tap か Prs/Hld の Snpsht・Looper のスイッチ、Preset と Snapshot のフットスイッチ・モードは純正どおりに動作します。Hold を設定した Latching のスイッチでは、ほかの Command Center のコマンドもブロックと同じく離したときに動きます。",
     "long-press.what1": "そのフットスイッチを 1 s 押し続けたときの動作。FS4 と FS5 は外部スイッチです。初期設定では FS1 の長押しで FS6、以下同様に FS5 で FS10 になります。",
     "fx-loop-gate.p1": "Input ブロックと同じように、FX Loop と Return ブロックにノイズゲートを内蔵します。ループ内のノイズの多いペダルのために専用の Noise Gate ブロックを使わずに済みます（<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>）。ゲートはループから戻る信号に、ブロックの Return レベルと Mix の前でかかります。ドライ信号と Send にはかかりません。",
     "fx-loop-gate.li1": "<strong>DSP：</strong>FX Loop と Return ブロックは、ゲートのオン・オフにかかわらず、それぞれ0.2%（ステレオは 0.4%）多く DSP を使います。これらのブロックを含み、すでに上限に近いプリセットは読み込めないことがあります。",
@@ -3258,7 +3258,7 @@ var LANGS = {
     "long-press.li1": "<strong>Tuner</strong> 打开调音器，与长按 TAP 相同。",
     "long-press.li2": "<strong>FS4、FS5</strong> 按下对应的脚踏开关，就像外接开关一样。",
     "long-press.li3": "<strong>FS6 … FS10</strong> 切换一个虚拟脚踏开关：参见<a href=\"#virtual-footswitches\">虚拟脚踏开关 (FS6-10)</a>。",
-    "long-press.li4": "Hold 设为 <strong>Off</strong> 的开关、瞬时开关，以及 Preset 和 Snapshot 脚踏开关模式，均与原厂相同。",
+    "long-press.li4": "Hold 设为 <strong>Off</strong> 的开关、瞬时开关、Command Center 命令为 Tap 或设为 Prs/Hld 的 Snpsht、Looper 的开关，以及 Preset 和 Snapshot 脚踏开关模式，均与原厂相同。在设有 Hold 动作的 Latching 开关上，其他 Command Center 命令和它的模块一样在松开时执行。",
     "long-press.what1": "按住该脚踏开关 1 s 时执行的操作。FS4 和 FS5 是外接开关。默认 FS1 按住时触发 FS6，依此类推，直到 FS5 触发 FS10。",
     "fx-loop-gate.p1": "FX Loop 和 Return 模块内置噪声门，就像 Input 模块那样，因此回路中噪声较大的单块不必再单独占用一个 Noise Gate 模块（<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>）。它处理从回路返回的信号，位于模块的 Return 电平和 Mix 之前；干信号和 Send 不经过噪声门。",
     "fx-loop-gate.li1": "<strong>DSP：</strong>无论噪声门开或关，每个 FX Loop 和 Return 模块都会多占用 0.2%（立体声 0.4%）。已到上限且含有这类模块的预设可能无法载入。",
@@ -3576,7 +3576,7 @@ var LANGS = {
     "long-press.li1": "<strong>Tuner</strong>는 TAP을 길게 누를 때처럼 튜너를 엽니다.",
     "long-press.li2": "<strong>FS4, FS5</strong>는 외부 스위치처럼 그 풋스위치를 누릅니다.",
     "long-press.li3": "<strong>FS6 … FS10</strong>은 가상 풋스위치를 전환합니다. <a href=\"#virtual-footswitches\">가상 풋스위치 (FS6-10)</a>를 참고하세요.",
-    "long-press.li4": "Hold가 <strong>Off</strong>인 스위치, 모멘터리 스위치, 그리고 Preset과 Snapshot 풋스위치 모드는 순정처럼 동작합니다.",
+    "long-press.li4": "Hold가 <strong>Off</strong>인 스위치, 모멘터리 스위치, Command Center 명령이 Tap이거나 Prs/Hld로 설정된 Snpsht·Looper인 스위치, 그리고 Preset과 Snapshot 풋스위치 모드는 순정처럼 동작합니다. Hold 동작이 설정된 Latching 스위치에서는 다른 Command Center 명령도 블록처럼 뗄 때 실행됩니다.",
     "long-press.what1": "그 풋스위치를 1 s 동안 누르고 있을 때의 동작. FS4와 FS5는 외부 스위치입니다. 기본값은 FS1이 FS6을 누르고, 같은 식으로 FS5는 FS10을 누릅니다.",
     "fx-loop-gate.p1": "FX Loop와 Return 블록에 Input 블록처럼 노이즈 게이트를 내장해, 루프에 노이즈가 많은 페달이 있어도 Noise Gate 블록을 따로 쓸 필요가 없습니다(<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). 루프에서 돌아오는 신호를 블록의 Return 레벨과 Mix 앞에서 게이트하며, 드라이 신호와 Send는 게이트하지 않습니다.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> FX Loop와 Return 블록은 게이트를 켜든 끄든 각각 0.2%(스테레오는 0.4%) 더 씁니다. 이미 한도에 다다른 프리셋에 이 블록이 있으면 불러오지 못할 수 있습니다.",
@@ -3894,7 +3894,7 @@ var LANGS = {
     "long-press.li1": "<strong>Tuner</strong> открывает тюнер, как удержание TAP.",
     "long-press.li2": "<strong>FS4, FS5</strong> нажимают этот футсвич, как это сделал бы внешний переключатель.",
     "long-press.li3": "<strong>FS6 … FS10</strong> переключают виртуальный футсвич: см. <a href=\"#virtual-footswitches\">Виртуальные футсвичи (FS6-10)</a>.",
-    "long-press.li4": "Кнопка с Hold на <strong>Off</strong>, моментальная кнопка, а также режимы футсвичей Preset и Snapshot работают как в стоке.",
+    "long-press.li4": "Кнопка с Hold на <strong>Off</strong>, моментальная кнопка, кнопка, у которой команда Command Center — Tap либо Snpsht или Looper в режиме Prs/Hld, а также режимы футсвичей Preset и Snapshot работают как в стоке. Остальные команды Command Center на кнопке Latching с действием Hold срабатывают при отпускании, как и её блоки.",
     "long-press.what1": "Что делает удержание этого футсвича 1 s. FS4 и FS5 — внешние переключатели. По умолчанию удержание FS1 даёт FS6, и так далее до FS5 и FS10.",
     "fx-loop-gate.p1": "Нойз-гейт, встроенный в блоки FX Loop и Return, как у блока Input, чтобы шумной педали в петле не требовался собственный блок Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Он гейтирует то, что возвращается из петли, до уровня Return и Mix блока; сухой сигнал и Send не гейтируются.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> каждый блок FX Loop и Return стоит на 0.2% больше (0.4% в стерео), включён его гейт или нет. Пресет, уже упёршийся в лимит, с одним из этих блоков может не загрузиться.",

@@ -412,8 +412,8 @@ def test_after_the_fx_gate_and_before_the_gr_knobs():
 
 
 SC_BUILT_MD5 = {
-    'HX_GATE_SC': 'd77b54023ee0732a8cd56052c962523a',
-    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': '182e49f5e266cbfa5f05de486c123daa',  # every DSP step
+    'HX_GATE_SC': '75889ab64d58017cd2322a570b6d20a0',
+    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': '214d1bd4d5bfb13df34ad5799ef0e337',  # every DSP step
 }
 
 

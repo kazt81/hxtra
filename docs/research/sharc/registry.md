@@ -6,7 +6,8 @@ The SHARC toolchain, the primitive registry, wrapping a primitive with a kernel 
 
 - `tools/sharc/sasm.py`: assembler. `tools/sharc/ssim.py`: simulator (the `MANT` ALU op `0xAD` is not modelled). `tools/sharc/visa_dis.py`: disassembler for Entry 2's ISA and VISA code ([visa.md](visa.md)). Labels are case-insensitive (`fp_cur` clashes with `FP_CUR`). `IF EQ DM(I5,1) = I4` is illegal: copy to a data register first.
 - `tools/sharc/nam_multi.py` generates the NAM A2 Lite kernel (checked in the simulator against `src/sharc/nam_a2.asm`).
-- **Primitive registry**: in Entry 2's data at DM `0x200000`, 2256 words, 282 8-word entries `[id, init_fn, fn2, fn3, ctrl_fn, process_addr, dm_words, pm_words]`. A primitive's process code address is word 5. Words 2 and 3 are 0 or code addresses in the same VISA range as `init_fn` and `ctrl_fn`: word 2 is set in 91 entries, word 3 in 89, both in 51 (`0x102`: word 3 `0x60ad36`, `0x11c`: `0x60ad4a`, [cores/filters.md](cores/filters.md); `0x80`, `0x84`, `0x89`: both 0) [verified offline 2026-11-25]. What calls them and when is not decoded.
+- **Primitive registry**: in Entry 2's data at DM `0x200000..0x20060f`, 194 8-word entries `[id, init_fn, fn2, fn3, ctrl_fn, process_addr, dm_words, pm_words]`. A primitive's process code address is word 5. Words 2 and 3 are 0 or code addresses in the same VISA range as `init_fn` and `ctrl_fn`: word 2 is set in 6 entries, word 3 in 38, never both (`0x102`: word 3 `0x60ad36`, `0x11c`: `0x60ad4a`, [cores/filters.md](cores/filters.md); `0x80`, `0x84`, `0x89`: both 0). What calls them and when is not decoded. The same tag-4 LDR block (2,256 words) goes on to `0x2008cf` with 88 more 8-word rows that are another table: their words 5 and 6 are VISA addresses, and no stock graph names their first words as a type [verified offline 2026-12-07: `tests/test_sharc_prims.py`; earlier counts here took all 282 rows as primitives].
+- **Where the primitives' code runs** [verified offline 2026-12-07]: 190 of the 194 process functions are 48-bit ISA in internal PM (`0x8c100..0x8ee95`); `0x271e`, `0x271f`, `0x271c` and `0x2729` run VISA in internal memory (`0x182d07..0x183039`). Control functions: 168 are VISA in DDR2 (149 distinct), 2 VISA in internal memory, 24 primitives have none. 175 primitives are members of a stock graph; the other 19 are `kit_patch_amp.UNUSED_SHARC_PRIMS`.
 - **Registry-wrap technique [verified on unit for the transport]**: `tools/patch_amp.py patch --wrap-prim ID:ADDR` repoints a registry entry's process address at a custom kernel, which `CALL`s the stock address first (`ORIG`) and then does its own work. The patch asserts that the stock address equals `ADDR`, and adds a new tag-4 LDR block. No graph surgery is needed.
 - Custom kernels: save and restore what they use (MODE1, R0..R7, I4..I6, L4..L6); clear `PEYEN|BDCST9` while running.
 - A kernel is installed as the entry of an otherwise unused primitive; `patch_amp.py patch --asm file.asm` places code at the addresses the `.section` lines give.
@@ -19,3 +20,19 @@ The SHARC toolchain, the primitive registry, wrapping a primitive with a kernel 
 - In the Deluxe Comp, no member primitive uses the generic store: `0x239d` has none, and `0x102`, `0x271a`, `0x89`, `0x80` each have their own.
 
 How the ABI was found, image by image: [features/gr-meter-log.md](../features/gr-meter-log.md) (Knobs-to-meter to Value-at-R8).
+
+## Unused primitives' code, reused [verified offline 2026-12-07; not run on the unit yet]
+
+No stock graph runs the 19 primitives of `UNUSED_SHARC_PRIMS` (Blob 0's root graph and composites, all 863 model node trees, Entry 6's two blobs), so their process code is dead, and our code can take its place in internal PM instead of Block 3's room (`tools/block3.py` `STOCK_PM`). Two ranges are in use:
+
+| range | stock code | instructions | ours now | ceiling |
+|---|---|---|---|---|
+| `0x8cfdc..0x8d001` | `0x100`'s process (row `0x2000a0`) | 38 | the GR meter's `fc_slot` (34; `src/sharc/gr.asm`) | 38 |
+| `0x8e938..0x8e970` | `0x105`'s (row `0x200550`, to `0x8e958`), then `0x104`'s (row `0x200558`) | 57 | Input Sidechain's `CTRL_2720` (49; `src/sharc/gate_sidechain.asm`) | 56: an odd count's LDR block loads a NOP after it (`patch_amp.pack_init_l48`), over the next function |
+
+- Nothing else reaches them: no ISA or VISA branch, call, loop end or immediate names an address in either range, no DM word but those three rows' word 5, and the code before each ends in a return (`0x8cfdb` `RTS (LR)`; `0x8e935` `RTS (DB, LR)` with its two delay slots) (`tests/test_stock_pm.py`). The rows' control functions are VISA in DDR2, so they don't run there either.
+- A build checks the SHA-256 of a range's 38 or 57 stock instructions before writing it (`block3.check_stock_pm`), so a second writer, or a file that isn't stock 3.80.0, stops the build. Entries 2, 4 and 6 are the same on the HX Stomp XL's 3.80.0, so the same addresses hold there.
+- Each moved routine is the last of its file, in its own `.section pm` at the range's address, and ends in a return or a jump: it never runs on into what follows. It can't grow past the ceiling: a larger routine goes back into Block 3 or to another range.
+- The rows of `0x105` and `0x104` still point at `0x8e938` and `0x8e959`. Nothing instantiates them, so nothing calls them; `tools/fx_block.py` may still take either row for a block of ours, which repoints it. `0x100`'s row is taken that way by the Phones block (or the MIDI block) when it is built.
+- What is left: the other 16 primitives' code, roughly 380 instructions to the next function start each (the larger pieces `0x838` ~46, `0x2392` ~51, `0xe`/`0x205` ~61, `0x45e` ~81), not yet checked the way these two were. [hypothesis]
+- Before merge this needs a unit run: it is the first build that overwrites stock DSP code.
