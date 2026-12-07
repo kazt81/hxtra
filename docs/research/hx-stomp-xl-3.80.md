@@ -31,3 +31,7 @@ The physical XL eMMC sector count was not queried: the XL was in normal applicat
 ## Preset DSP limit
 
 The HX Stomp stock app's limit function at `0x28e01e88` and an identical XL function at `0x28e07fa8` were located by instruction signature [verified offline]. Unicorn calls return `[1, 1, 0]` for totals `[8999, 9000, 9001]` on both functions. The XL function's connection to preset admission and the XL's fixed overhead have not yet been verified; the shared 9,000-unit (90%) preset limit remains a hypothesis.
+
+## HX Stomp-only parts of ported features
+
+- **Metronome created off, loaded off, left alone by snapshots** [verified offline: XL builds, 2026-12-07]: `tools/features/blocks_off.py` (`STOMP_ONLY`) and the Metronome's created-off hooks (`tools/features/metronome.py` `CREATED_OFF`) hook HX Stomp addresses only, so an XL build with `HX_CLICK` leaves them out. On the XL the Metronome starts on when placed, loads as saved and follows each snapshot's Snapshot Bypass ([features/metronome.md](features/metronome.md)).

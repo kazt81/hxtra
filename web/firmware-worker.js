@@ -348,7 +348,7 @@ async function build(stock, flags, slots, requestedUnit) {
     }
     if (flags.indexOf("HX_CLICK") >= 0) {
       step(5, "Adding the kernel to the DSP program…",
-           ["tools/patch_click.py", "build/nam_lite.l6ia", "build/nam_lite_click.l6ia"]);
+           ["tools/patch_click.py", "build/nam_lite.l6ia", "build/nam_lite_click.l6ia", "--device", unit]);
       p.FS.rename("/repo/build/nam_lite_click.l6ia", "/repo/build/nam_lite.l6ia");
     }
     if (flags.indexOf("HX_HOLD_SUSTAIN") >= 0) {

@@ -77,7 +77,7 @@ def apply(p):
     a.movw_movt(12, hook.stock | 1)
     a.bw(m['metronome_led_colour'])
     hook.to(p.add(a.bytes()))
-    for last, site, stock, off, off_stock in CREATED_OFF:
+    for last, site, stock, off, off_stock in CREATED_OFF if profile is STOMP else ():    # HX Stomp only, as blocks_off
         what = f'the created-off test after the list at {last:#x}'
         p.expect(last, LIST_END, f'the last name test of the list before {site:#x}')
         p.expect(off, off_stock, f'where a listed name goes from {last:#x}')

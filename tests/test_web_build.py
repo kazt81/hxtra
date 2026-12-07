@@ -101,6 +101,7 @@ def test_build_xl_uses_the_xl_menu_and_selected_nam_slots(tmp_path, monkeypatch,
     xl_md5 = "329e3a26d60d3de1988b6785fa833ee1"
     monkeypatch.setattr(build.hashlib, "md5", lambda _data: types.SimpleNamespace(hexdigest=lambda: xl_md5))
     monkeypatch.setenv("HX_NAM_SLOTS", str(slots))
+    monkeypatch.setenv("HX_CLICK", "1")
     monkeypatch.setattr(build.os, "replace", lambda *_args: None)
     monkeypatch.setattr(build.os, "remove", lambda *_args: None)
     ran = []
@@ -114,6 +115,8 @@ def test_build_xl_uses_the_xl_menu_and_selected_nam_slots(tmp_path, monkeypatch,
     build.main()
     menu = next(args for args in ran if args[0] == "tools/patch_menu.py")
     assert menu[-2:] == ("--device", "HX_Stomp_XL")
+    click = next(args for args in ran if args[0] == "tools/patch_click.py")
+    assert click[-2:] == ("--device", "HX_Stomp_XL")       # no created-off tests to write on the XL
     assert any("nam_multi.py" in arg for args in ran for arg in args) == (slots > 0)
     assert any(args[:2] == ("tools/patch_amp.py", "patch") for args in ran) == (slots > 0)
     assert ran[-1][:2] == ("tools/hxf.py", "pack")
