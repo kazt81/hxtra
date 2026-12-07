@@ -269,7 +269,7 @@ PHONES_ID = setting_ids.by_name()['phones_block.monitor']
 @pytest.mark.parametrize('value, phones', [(0, 0), (SEND_USB, 0), (USB_ONLY, 2), (MAIN_SEND, 1), (0, 2), (SEND_USB, 3), (MAIN_SEND, 4),
                                            (USB_ONLY, 3), (0, 4)])
 def test_with_the_phones_block_one_word_carries_both_modes(m4emu, value, phones):
-    """K = U + 5 * H (src/sharc/phones.asm): U = Path A Out + 1, H = 1 for Phones Monitor's Main L/R and Send, else its value
+    """K = U + 5 * H (src/sharc/phones_block.asm): U = Path A Out + 1, H = 1 for Phones Monitor's Main L/R and Send, else its value
     (2 HP Block, 3 Dry, 4 Input)."""
     mon = WithPhones(m4emu)
     mon.value, mon.phones = value, phones

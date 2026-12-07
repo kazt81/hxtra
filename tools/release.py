@@ -2,7 +2,7 @@
 """release.py - publish an HXtra release: a GitHub release of the commit you're on, with the web page's M4 code
 (tools/m4cache.py) attached, which the Pages workflow (.github/workflows/pages.yml) then publishes with the page.
 
-usage: release.py <HX_Stomp_v3.80.0_0x103966115.hxf> <tag> [--notes "text"] [--dry-run]
+usage: release.py <HX_Stomp_v3.80.0_0x103966115.hxf> <tag> [--notes "text"] [--dry-run] [--jobs N]
 
 Run it on a Mac (the code is assembled with clang) from a clean checkout of a pushed commit, usually main. It refuses a tag
 the boot text doesn't show when that text is a version (tools/features/splash.py TEXT). --dry-run makes build/m4cache.json
@@ -45,6 +45,7 @@ def main():
     ap.add_argument('tag', help='the release, e.g. v1.0.0')
     ap.add_argument('--notes', help='the release notes (default: generated from the pull requests since the last one)')
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--jobs', type=int, help=f'builds at once (default {m4cache.jobs()}: every core but two)')
     a = ap.parse_args()
     check_version(a.tag, splash.TEXT)
     if git('status', '--porcelain', '--untracked-files=no'):
@@ -55,7 +56,7 @@ def main():
     if git('rev-parse', '-q', '--verify', f'refs/tags/{a.tag}'):
         raise SystemExit(f'release: {a.tag} exists already')
     out = os.path.join(ROOT, 'build', 'm4cache.json')
-    cache = m4cache.make(a.stock, a.tag)
+    cache = m4cache.make(a.stock, a.tag, a.jobs)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'w') as f:
         json.dump(cache, f, separators=(',', ':'), sort_keys=True)

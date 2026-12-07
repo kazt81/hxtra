@@ -10,7 +10,7 @@ Design as built:
 
 1. **DSP**: the wrapper around primitive `0x271a` measures the peak of three candidate buffers before and after the stock call, and writes these into every validated frame tail: words 207..209 = pre-call peaks of buffers A (`I1`), B (`I2`), C (`I3`); 210..212 = post-call peaks; 203..206 the register values; 213..215 samples.
    Words 216, 217: the max of A before and B after over 128 blocks.
-2. **M4** (`src/m4/gr_meter.s`): receive hook. Reads the settings **GR Input** and **GR Output** (each picks buffer A, B or C), computes GR = 1 - post/pre in Q16 with integer maths, smooths (up instantly, down slowly), maps to 0..320 px in 8 px steps over the four segments, and calls `setColor`/`setSize` only when a segment changes.
+2. **M4** (`src/m4/gr.s`): receive hook. Reads the settings **GR Input** and **GR Output** (each picks buffer A, B or C), computes GR = 1 - post/pre in Q16 with integer maths, smooths (up instantly, down slowly), maps to 0..320 px in 8 px steps over the four segments, and calls `setColor`/`setSize` only when a segment changes.
 
 ## Images
 

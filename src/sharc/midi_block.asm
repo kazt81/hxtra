@@ -1,4 +1,4 @@
-// midi_thru.asm - the MIDI block's kernel: the input to the output, unchanged. The block's knobs (pids 5..9:
+// midi_block.asm - the MIDI block's kernel: the input to the output, unchanged. The block's knobs (pids 5..9:
 // Channel, Type, Number, On Value, Off Value) reach DM(5..9, I0) and are not used here: the M4 reads them
 // from the preset and sends the MIDI message (src/m4/midi_block.s). Called once per 16-sample block with
 // I0 the instance's DM block, I1 the input and I2 the output.

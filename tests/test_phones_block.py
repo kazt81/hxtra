@@ -2,7 +2,7 @@
 the stock one in unicorn (a turn sets the stock setting, HP Block, Dry and Input as Main L/R; the stock setting changed elsewhere sets
 this one; the mode sent inside USB In 1/2 Trim with the last destination send's context and app, or by USB monitoring's sender in a
 build with it),
-the DSP code's room and the firmware it builds; phones.asm's control wrapper splitting the code word both features share."""
+the DSP code's room and the firmware it builds; phones_block.asm's control wrapper splitting the code word both features share."""
 import hashlib
 import os
 import struct
