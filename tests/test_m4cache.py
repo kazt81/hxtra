@@ -154,6 +154,14 @@ def test_jobs_is_a_core_count():
     assert 1 <= m4cache.jobs() <= os.cpu_count()
 
 
+def test_jobs_below_one_are_refused():
+    import argparse
+    assert m4cache.job_count('3') == 3
+    for text in ('0', '-1'):
+        with pytest.raises(argparse.ArgumentTypeError):
+            m4cache.job_count(text)
+
+
 def test_built_md5_has_a_work_directory_of_its_own(monkeypatch, tmp_path):
     # builds at once would share build.py's build/ otherwise
     seen = []
