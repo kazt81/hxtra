@@ -77,7 +77,8 @@ def tap_inc(p):
     return f'.equ TAP_LED, {led:#x}\n.equ TAP_LED_AGAIN, {again:#x}\n'
 
 
-def command_inc(profile):
+def command_inc(profile, lp_bank=0):
+    """tap_command.inc; lp_bank: long press's lp_bank_live (Thumb), whose Stomp banks B and on take FS1..FS5 off their Tap rings."""
     callable_names = {'FS_STATE', 'FS_OBJ', 'FS_NODE', 'FIRE', 'NODE_NAME', 'STRCPY', 'CHOICE', 'STEP', 'TAP_CORE',
                       'GET_VALUE', 'EXT_CLOCK', 'LED_COLOUR', 'LED_MODE', 'REFRESH_NEXT'}
     values = {
@@ -89,7 +90,7 @@ def command_inc(profile):
         'TAP_CORE': profile.tap_core, 'GET_VALUE': profile.get, 'EXT_CLOCK': profile.external,
         'LED_COLOUR': profile.led_colour, 'LED_MODE': profile.led_mode, 'RED': profile.red, 'BLUE': profile.blue,
         'BEAT_PERIOD': profile.beat_period, 'BEAT_ON': profile.beat_on, 'REFRESH_NEXT': profile.refresh_next,
-        'SETTING_FIRST': int(profile.tap_setting_first),
+        'SETTING_FIRST': int(profile.tap_setting_first), 'LP_BANK': lp_bank,
     }
     return ''.join(f'.equ {name}, {(address | 1) if name in callable_names else address:#x}\n'
                    for name, address in values.items())
@@ -99,7 +100,8 @@ def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
     if p.u32(profile.cc_get + 4) != profile.cc:          # ldr r0, [pc, #0]; bx lr; then the word
         raise SystemExit('patch-menu: the Command Center is not where tap_command.s looks for it')
-    m = p.module(MODULE, inc={'tap.inc': tap_inc(p), 'tap_command.inc': command_inc(profile)})
+    lp = p.modules.get('src/m4/long_press.s')
+    m = p.module(MODULE, inc={'tap.inc': tap_inc(p), 'tap_command.inc': command_inc(profile, lp['lp_bank_live'] | 1 if lp else 0)})
     for slot in profile.slots:
         p.expect(profile.choices + 4 * slot, profile.choice_count.to_bytes(4, 'little'), "an FS slot's Command knob places")
         p.put(profile.choices + 4 * slot, (profile.choice_count + 1).to_bytes(4, 'little'), "an FS slot's Command knob places")

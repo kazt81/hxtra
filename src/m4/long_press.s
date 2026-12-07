@@ -415,7 +415,7 @@ stated:
     pop {r4-r8, pc}
 
 action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (1 Tuner, 2 FS4, 3 FS5, 4..8 VFS1..VFS5, 9 Bank>), or 0 where the stock
-                                    @ behaviour stays
+                                    @ behaviour stays: a momentary footswitch, or one with a looper, keeps its stock press in bank A only
     push {r4, r5, lr}
     sub sp, #12                     @ GET_VALUE's out, the value at +4
     mov r4, r0
@@ -442,6 +442,8 @@ mode_ok:
     ldrb.w r0, [r3, r4, lsl #1]
     cmp r0, #STOMP
     bne none
+    bl current_bank                 @ in bank B and on FS k presses that bank's switches: bank A's momentary and looper don't count
+    cbnz r0, action_ok
     ldr r3, =0x28d96085             @ the bypass assignment lists
     blx r3
     mov r1, r4
@@ -453,6 +455,7 @@ mode_ok:
     bl hosts_looper
     cmp r0, #0
     bne none
+action_ok:
     mov r0, r5
     b action_out
 none:
@@ -568,6 +571,10 @@ current_bank:                       @ -> r0 the live bank, 0 A .. 4 E; A while S
 current_bank_out:
     mov r0, r4
     pop {r4, pc}
+
+.thumb_func
+lp_bank_live:                       @ -> r0 the live Stomp bank, 0 A .. 4 E: Tap command's rings blink in bank A only
+    b current_bank
 
 bank_set:                           @ r0 a bank: the live one; a change has redo_now refresh the rings, lay the Home labels out again and
     adr.w r1, bank                  @ repaint the whole screen, the bank badge with it
@@ -771,6 +778,14 @@ lp_label_node:                      @ in place of the Home label builder's 0x28d
     adr.w r2, label_nodes
     adr.w r3, label_synth
     b synth_node
+.thumb_func
+lp_touch_node:                      @ in place of the touch select's 0x28dd71e4(lists, k) (a lone touch's release): a stomp switch's touch
+    ldr r2, =FS_FUNCTIONS           @ selects the block its label shows, the live bank's; other switches, and bank A, as stock
+    ldrb.w r2, [r2, r1, lsl #1]
+    cmp r2, #STOMP
+    beq lp_label_node
+    ldr r3, =0x28dd71e5
+    bx r3
 .thumb_func
 lp_led_node:                        @ the same in the ring refresh's Stomp case
     adr.w r2, led_nodes

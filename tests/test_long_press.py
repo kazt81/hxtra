@@ -1468,7 +1468,7 @@ def test_build_places_the_stomp_bank_hooks(m4emu):
     _, sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS)
     read, _ = built({'HX_LONG_PRESS': '1'})
     module = branch_target(long_press.STOMP_TAIL, read(long_press.STOMP_TAIL, 4)) - sym['lp_stomp']
-    sites = [(long_press.STOMP_TAIL, 'lp_stomp'), (long_press.CC71_VIEW_CALL, 'lp_cc71'),
+    sites = [(long_press.STOMP_TAIL, 'lp_stomp'), (long_press.CC71_VIEW_CALL, 'lp_cc71'), (long_press.TOUCH_SELECT, 'lp_touch_node'),
              *((site, handler) for site, _, handler, _ in long_press.DISPLAY_CALLS)]
     assert [branch_target(s, read(s, 4)) for s, _ in sites] == [module + sym[h] for _, h in sites]
     assert read(long_press.STOMP_TAIL, 4) == pa.thumb_bw(long_press.STOMP_TAIL, module + sym['lp_stomp']), 'still a tail call'
@@ -1486,7 +1486,8 @@ def test_build_places_the_stomp_bank_hooks(m4emu):
 def test_without_the_flag_the_stomp_bank_sites_stay_stock():
     read, _ = built({})
     assert read(long_press.STOMP_TAIL, 4) == pa.thumb_bw(long_press.STOMP_TAIL, long_press.STOMP_TOGGLE)
-    for site, stock in ((long_press.CC71_VIEW_CALL, long_press.VIEW_IS), *((s, f) for s, f, _, _ in long_press.DISPLAY_CALLS)):
+    for site, stock in ((long_press.CC71_VIEW_CALL, long_press.VIEW_IS), (long_press.TOUCH_SELECT, long_press.FIRST_NODE),
+                        *((s, f) for s, f, _, _ in long_press.DISPLAY_CALLS)):
         assert read(site, 4) == pm.bl(site, stock)
 
 
@@ -1522,3 +1523,67 @@ def test_without_the_flag_the_handler_stays_stock():
 def test_builds_alongside_the_tuner_bpm_and_dsp_meter():
     _, on = built({'HX_LONG_PRESS': '1', 'HX_BPM': '1', 'HX_DSP_METER': '1', 'HX_TUNER': '1'})
     assert on == ['tuner', 'bpm', 'dsp_meter', 'long_press', 'splash']
+
+
+@pytest.mark.parametrize('model', LOOPERS)
+def test_in_a_later_bank_a_looper_footswitch_holds_that_banks_vfs(h, model):
+    """Bank A's looper on FS1 keeps FS1 stock in bank A only: in bank B, FS1 is FS6 and VFS6, the looper unreached."""
+    banks(h, 2)
+    h.hold_action(1, FS6)
+    h.blocks(0, (1, 7))
+    h.models[7] = model
+    set_bank(h, 1)
+    assert [o[3:] for o in h.hold(12) if o[0] == 'control'] == [(87, ON)]
+    assert h.run(*tap(12))[0] == [(12, RELEASE), (12, PRESS), (12, RELEASE)], 'its tap waits for the release, as any hold'
+    set_bank(h, 0)
+    assert h.run(*held(12), *tap(12)) == (held(12) + tap(12), 0), 'bank A: stock, as before'
+
+
+def test_in_a_later_bank_a_momentary_footswitch_holds_that_banks_vfs(h):
+    banks(h, 2)
+    h.hold_action(2, FS6 + 1)
+    h.momentary.add(1)
+    set_bank(h, 1)
+    assert [o[3:] for o in h.hold(13) if o[0] == 'control'] == [(88, ON)]
+    set_bank(h, 0)
+    assert h.run(*held(13)) == (held(13), 0), 'bank A: stock, as before'
+
+
+def test_in_a_later_bank_a_looper_footswitch_can_hold_bank_next(h):
+    banks(h, 2)
+    use_banks(h, 1)
+    h.hold_action(1, BANK_NEXT)
+    h.blocks(0, (1, 7))
+    h.models[7] = 504
+    set_bank(h, 1)
+    h.run(*held(12))
+    assert live_bank(h) == 0, "back to A, whose looper then keeps FS1's hold"
+    h.run(*held(12))
+    assert live_bank(h) == 0
+
+
+
+def test_in_a_later_bank_a_touch_selects_the_block_its_label_shows(h):
+    """Stomp Select's touch: in bank C, FS2's touch selects FS12's first block, not bank A's."""
+    banks(h, 3)
+    set_bank(h, 2)
+    h.node(5, kind=2, cc=93, block=6)
+    h.models[6] = 321
+    node = node_of(h, 'lp_touch_node', 1)
+    assert node not in (0, STOCK_NODE + 1)
+    raw = h.m.read(node, 0x10)
+    assert raw[9] == 1 and struct.unpack_from('<I', raw, 0xc)[0] == 6
+    assert node_of(h, 'lp_touch_node', 0) == 0, 'a bank switch with no block: nothing to select'
+
+
+def test_in_bank_a_a_touch_selects_as_stock(h):
+    banks(h, 3)
+    assert [node_of(h, 'lp_touch_node', k) for k in range(3)] == [STOCK_NODE + k for k in range(3)]
+
+
+@pytest.mark.parametrize('function', [1, 5, 14])
+def test_a_touch_on_a_switch_that_is_not_a_stomp_selects_as_stock(h, function):
+    banks(h, 3)
+    set_bank(h, 1)
+    h.function(0, function)
+    assert node_of(h, 'lp_touch_node', 0) == STOCK_NODE

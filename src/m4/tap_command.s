@@ -117,6 +117,16 @@ tc_step:                            @ the Command knob's turn (cc, slot, type, t
     bx lr
 
 tc_active:                          @ -> r0 a bit for each ring whose footswitch is a Stomp switch with a Tap command
+.if LP_BANK
+    push {r4, lr}                   @ none in long press's Stomp bank B and on, where FS1..FS5 press that bank's switches
+    ldr r3, =LP_BANK
+    blx r3
+    pop {r4, lr}
+    cbz r0, active_bank_a
+    movs r0, #0
+    bx lr
+active_bank_a:
+.endif
     ldr r1, =FS_FUNCTIONS
     ldr r2, =CC + CC_TYPE + FS_SLOT
     movs r0, #0
@@ -299,6 +309,11 @@ tc_refresh:                         @ the footswitch LED refresh's () -> state: 
     push {r4, lr}
 .endif
     movs r4, #0
+.if LP_BANK
+    ldr r3, =LP_BANK                @ Stomp bank B and on: no Tap command shown on
+    blx r3
+    cbnz r0, refresh_tempo
+.endif
 1:  ldr r1, =FS_FUNCTIONS
     ldrb.w r1, [r1, r4, lsl #1]
     cmp r1, #STOMP
@@ -312,6 +327,7 @@ tc_refresh:                         @ the footswitch LED refresh's () -> state: 
 2:  adds r4, #1
     cmp r4, #FOOTSWITCHES
     blo 1b
+refresh_tempo:
     bl tc_tempo
 .if XL_TAP_COMMAND
     pop {r0, r1, r4, lr}
