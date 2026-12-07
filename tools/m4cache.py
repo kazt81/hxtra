@@ -9,13 +9,10 @@ file with NAM A2 Lite added, and without it for HX_NAM_SLOTS=0: the features' co
 module assembled to (keyed by m4asm.key: a module's .inc differs with the other features built). Then it builds each
 combination with build.py through those modules, as the page does, to pin its MD5, so a module missing fails here, not on
 the page. The page reads the room and the costs from "dsp", in Block 3 (words: "room", "cost") and in Entry 2 (bytes: "e2_room",
-"e2_cost"; a page that finds no "e2_room" counts Block 3 alone). tools/release.py attaches the file to the GitHub release, and
-the Pages workflow publishes it next to the page; m4asm reads it when HX_M4_CACHE names it. A feature with WEB_WITH rides on
-another's box: "dsp" "with" lists it for the page's worker, and the box's cost counts it.
-the page. The page reads the room and costs from "dsp", in Block 3 (words: "room", "cost") and Entry 2 (bytes: "e2_room", "e2_cost").
-XL releases have two combinations: every supported feature with two NAM slots, and Real Names off or on. tools/release.py attaches each
-unit's cache to the GitHub release, and the Pages workflow publishes it next to the page; m4asm reads it when HX_M4_CACHE names it.
-A feature with WEB_WITH rides on another's box: "dsp" "with" lists it for the page's worker, and the box's cost counts it.
+"e2_cost"; a page that finds no "e2_room" counts Block 3 alone). XL releases have two combinations: every supported feature
+with two NAM slots, and Real Names off or on. tools/release.py attaches each unit's cache to the GitHub release, and the Pages
+workflow publishes it next to the page; m4asm reads it when HX_M4_CACHE names it. A feature with WEB_WITH rides on another's
+box: "dsp" "with" lists it for the page's worker, and the box's cost counts it.
 """
 import argparse
 import contextlib

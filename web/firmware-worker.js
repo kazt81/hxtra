@@ -1,9 +1,14 @@
 // firmware-worker.js - build.py in the browser: the stock .hxf in, the HXtra
-// .hxf out, with the selected device's supported HXtra features. Pyodide runs the repository's own Python tools, the same
+// .hxf out, with NAM A2 Lite and the HXtra features the selected device
+// supports. Pyodide runs the repository's own Python tools, the same
 // commands build.py runs (without --check, the simulator run, which takes
 // minutes here). The features' M4 code comes from the release's m4cache.json
-// (tools/m4cache.py), next to the page, since there is no clang here. The
-// Messages in:  { stock: ArrayBuffer, device: "HX_Stomp" | "HX_Stomp_XL", features: ["HX_BPM", ...], slots: 3 | 2 | 1 | 0 }
+// (m4cache-xl.json for the XL; tools/m4cache.py), next to the page, since there
+// is no clang here. The result's MD5 is then compared with the pinned build:
+// tests/test_firmware.py's with no features, the release's with them. A match
+// means the bytes are the very file that build makes on a desktop.
+//
+// Messages in:  { stock: ArrayBuffer, device: "HX_Stomp" | "HX_Stomp_XL", features: ["HX_BPM", ...], slots: 3 | 2 | 1 | 0 (NAM A2 Lite's blocks; 0: none) }
 // It also lays out the RAM run of the result (tools/hxf_ram.py plan), for
 // ramrun.js: the regions to send and the eMMC checks.
 //
