@@ -11,9 +11,10 @@ combination with build.py through those modules, as the page does, to pin its MD
 the page. The page reads the room and the costs from "dsp", in Block 3 (words: "room", "cost") and in Entry 2 (bytes: "e2_room",
 "e2_cost"; a page that finds no "e2_room" counts Block 3 alone). tools/release.py attaches the file to the GitHub release, and
 the Pages workflow publishes it next to the page; m4asm reads it when HX_M4_CACHE names it. A feature with WEB_WITH rides on
-another's box: "dsp" "with" lists it for the page's worker, and the box's cost counts it. "less" lists the boxes that take less
-together than their costs add up to (tools/block3.py BESIDE), and by how much: the page and its worker take it off when all are
-ticked.
+another's box: "dsp" "with" lists it for the page's worker, and the box's cost counts it. A feature on several switches (a tuple
+FLAG) has no place on the page of its own: the combinations with any of its switches build it, so their modules hold its code.
+"less" lists the boxes that take less together than their costs add up to (tools/block3.py BESIDE), and by how much: the page
+and its worker take it off when all are ticked.
 Both passes run on --jobs processes at once (default: every core but two, jobs()), each build with its own work
 directory (build.py --work); the result is the same as with one.
 """
@@ -61,8 +62,8 @@ def web_with():
     """{a DSP box's switch: the switches of the features the page builds with it (their WEB_WITH)}, in feature order."""
     out = {}
     for m in features.load():
-        if features.flags(m) and getattr(m, 'WEB', True) == 'dsp' and getattr(m, 'WEB_WITH', None):
-            out.setdefault(m.WEB_WITH, []).append(features.flags(m)[0])
+        if switch(m) and getattr(m, 'WEB', True) == 'dsp' and getattr(m, 'WEB_WITH', None):
+            out.setdefault(m.WEB_WITH, []).append(switch(m))
     return out
 
 
@@ -82,6 +83,16 @@ def box_e2(flag):
     return block3.entry2(0, with_riders([flag])) - block3.ENTRY2_BASE[0]
 
 
+def switch(feature):
+    """The one switch the page offers a feature by, else None: for a feature always on (no FLAG), and for one on any of several
+    (a tuple FLAG), which every page build with one of them has, as build.py does; such a feature has no WEB or WEB_WITH."""
+    f = features.flags(feature)
+    if len(f) > 1 and any(hasattr(feature, k) for k in ('WEB', 'WEB_WITH')):
+        raise SystemExit(f'm4cache: {features.name(feature)} is on with any of {", ".join(f)}: the page builds it with them, so it '
+                         'takes no WEB or WEB_WITH')
+    return f[0] if len(f) == 1 else None
+
+
 def box_less():
     """[{"boxes": DSP boxes, "cost": words, "e2_cost": bytes}]: what each set of boxes, all ticked, takes less than their costs add up
     to (tools/block3.py BESIDE)."""
@@ -97,7 +108,7 @@ def box_less():
 
 
 def _web(kind):
-    return [features.flags(m)[0] for m in features.load() if features.flags(m) and getattr(m, 'WEB', True) == kind]
+    return [switch(m) for m in features.load() if switch(m) and getattr(m, 'WEB', True) == kind]
 
 
 def combo_key(flags):
