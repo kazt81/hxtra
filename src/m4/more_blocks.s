@@ -154,7 +154,6 @@
 .equ NODE_MAX, 0x4b
 .equ REFUSED, 0xfffffed0            @ -304, stock's refusal
 .equ HX_MAX, 8                      @ the blocks HX Edit knows
-.equ UI_BUSY, 0x2812b401            @ a MIDI Program Change asks for no preset while it is set (0x28d9b0e4)
 .equ REQ_SETLIST, 0x281ccaf8        @ the preset the UI task's 0x28d9ae88 selects while REQ_FLAG is set; it clears the flag after
 .equ REQ_PRESET, 0x281ccaf4
 .equ REQ_FLAG, 0x281ccb7f
@@ -1527,9 +1526,6 @@ mb_hx_select:                       @ the bl at 0x28e1b308, 0x14's select (setli
     mov r6, r1                      @ hangs the unit for good; selected on the UI task it does not
     cmp r6, #LAST_PRESET            @ as MIDI's handler checks before it asks (0x28d9b0aa): the UI task hangs on preset 126
     bhi 8f
-    ldr r3, =UI_BUSY
-    ldrb r3, [r3]
-    cbnz r3, 8f
     ldr r3, =CRIT_ENTER
     blx r3
     ldr r2, =REQ_SETLIST
@@ -1552,13 +1548,10 @@ mb_hx_select:                       @ the bl at 0x28e1b308, 0x14's select (setli
     ldrb r3, [r3]
     cbz r3, 2f
     subs r4, #1
-    bne 1b
-    ldr r3, =REQ_FLAG               @ not done in time: taken back, so the UI task does not select it later
-    movs r2, #0
-    strb r2, [r3]
-8:  ldr r0, =REFUSED
-    pop {r4-r6, pc}
+    bne 1b                          @ not done in time: left asked, as the UI task selects it when it can, and not refused
 2:  movs r0, #0
+    pop {r4-r6, pc}
+8:  ldr r0, =REFUSED
     pop {r4-r6, pc}
 
 count_blocks:                       @ -> r0 the blocks the DSP model holds, under its lock

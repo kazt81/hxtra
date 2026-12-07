@@ -1269,10 +1269,9 @@ def test_hx_edits_select_is_asked_of_the_ui_task_and_waited_for(patched):
     assert r0 == 0 and emu.r8(REQ_FLAG) == 0
 
 
-def test_hx_edits_select_is_refused_while_the_ui_is_busy(patched):
-    calls, emu, r0 = hx_select(patched, busy=1)
-    assert calls == [] and r0 == 0xfffffed0
-    assert (emu.r32(REQ_SETLIST), emu.r32(REQ_PRESET), emu.r8(REQ_FLAG)) == (0x77, 0x66, 0), 'nothing asked'
+def test_hx_edits_select_is_asked_while_the_ui_is_busy(patched):
+    calls, emu, r0 = hx_select(patched, busy=1, done_after=1)
+    assert ('exit', 0x5a, 0, 117) in calls and ('post', REQ_EVENT, 1) in calls and r0 == 0
 
 
 @pytest.mark.parametrize('preset', [126, 127, 0xffffffff])
@@ -1287,10 +1286,10 @@ def test_the_last_preset_is_asked_for(patched):
     assert ('exit', 0x5a, 0, 125) in calls and r0 == 0
 
 
-def test_hx_edits_select_is_taken_back_when_not_done_in_3_s(patched):
+def test_hx_edits_select_not_done_in_3_s_is_left_asked_and_not_refused(patched):
     calls, emu, r0 = hx_select(patched)
     assert [c for c in calls if c[0] == 'sleep'] == [('sleep', 10000)] * 300
-    assert r0 == 0xfffffed0 and emu.r8(REQ_FLAG) == 0, 'the UI task does not select it later'
+    assert r0 == 0 and emu.r8(REQ_FLAG) == 1, 'the UI task selects it when it can'
 
 
 def test_no_dsp_model_no_refusal(patched):
