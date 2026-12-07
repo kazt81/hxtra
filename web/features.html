@@ -202,7 +202,7 @@
     <td><a href="#more-blocks" data-i18n="more-blocks.name">More Blocks</a></td>
     <td data-i18n="more-blocks.desc">Up to 16 blocks a preset on the Edit view's two rows of eight, side by side (parallel, as stock) or one after the other (serial: the bottom row after the top row, drawn as a Z).</td>
     <td data-i18n="more-blocks.floc">The Edit view; the Lower Knob on the Output block</td>
-    <td data-i18n="more-blocks.where">No settings</td>
+    <td data-i18n="more-blocks.where">Global Settings &gt; More Blocks</td>
     </tr>
     <tr>
     <td><a href="#nam-a2-lite" data-i18n="nam-a2-lite.name">NAM A2 Lite</a></td>
@@ -825,18 +825,34 @@
 
     <section class="card feat" id="more-blocks">
       <h2><img class="ico" src="../docs/assets/icons/more-blocks.svg" width="28" height="28" alt=""><span data-i18n="more-blocks.name">More Blocks</span></h2>
-      <p data-i18n="more-blocks.p1">A stock HX Stomp holds 8 blocks a preset. With More Blocks it holds up to 16, on the two rows of eight the Edit view already has: the top row, and the bottom row between the Split and the Merge.</p>
+      <p data-i18n="more-blocks.p1">A stock HX Stomp holds 8 blocks a preset. Set <strong>More Blocks</strong> (Global Settings &gt; More Blocks) to <strong>On</strong> and it holds up to 16, on the two rows of eight the Edit view already has: the top row, and the bottom row between the Split and the Merge.</p>
   <ul>
   <li data-i18n="more-blocks.li1"><strong>Parallel</strong>, as stock: the two rows play side by side. Between the Split and the Merge, the Upper Knob stops on both rows' cells, empty ones too, so you can put a block on either row there from the model list; elsewhere it stops as on stock. To make the bottom row longer, move a block down with the Path knob in move mode, as on stock.</li>
   <li data-i18n="more-blocks.li2"><strong>Serial</strong>: the bottom row plays after the top row, one chain of up to 16 blocks, drawn as a Z. Select the Output block and turn the Lower Knob right; turn it left for parallel again. The Output reads Serial Main L/R, and the Upper Knob steps through every cell of both rows, empty ones too, so you can fill both rows from the model list.</li>
   <li data-i18n="more-blocks.li3"><strong>Move mode</strong> moves the selected block within its own row. The Path knob moves it to the other row when that row's cell is empty.</li>
   <li data-i18n="more-blocks.li4"><strong>A preset with no Split</strong> looks and works as stock.</li>
-  <li data-i18n="more-blocks.li5"><strong>HX Edit</strong> shows the top row's 8 blocks only. While a preset is serial or holds more than 8 blocks, the HX Stomp refuses HX Edit's drags that would rewrite the whole preset, and HX Edit says "Failed to move item(s)": edit those presets on the HX Stomp. Its exports and backups of them were not checked.</li>
-  <li data-i18n="more-blocks.li6"><strong>On stock firmware</strong>, a preset with more than 8 blocks opens with no blocks, and a serial one plays as parallel.</li>
+  <li data-i18n="more-blocks.li5"><strong>HX Edit</strong> shows the top row's 8 blocks only. While a preset has two blocks in a column, or is serial with a block on the bottom row, the HX Stomp refuses HX Edit's drags that would rewrite the whole preset, and HX Edit says "Failed to move item(s)": edit those presets on the HX Stomp. Its exports and backups of them were not checked.</li>
+  <li data-i18n="more-blocks.li6"><strong>On stock firmware and older HXtra releases</strong>, a preset with more than 8 blocks opens with no blocks, and a serial one plays as parallel.</li>
   </ul>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
-        <p class="where" data-i18n="nosettings">No settings</p>
+        <p class="where" data-i18n="more-blocks.where">Global Settings &gt; More Blocks</p>
+        <div class="tbl"><table>
+        <thead>
+        <tr>
+        <th data-i18n="th.setting">Setting</th>
+        <th data-i18n="th.values">Values</th>
+        <th data-i18n="th.what">What it does</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+        <td><strong>More Blocks</strong></td>
+        <td><strong>Off</strong>, On</td>
+        <td data-i18n="more-blocks.what1">On: blocks on both rows of a column, and serial presets, as above. Off: a preset with one block in each column works as stock, and presets made with it On still open, play and can be edited.</td>
+        </tr>
+        </tbody>
+        </table></div>
       </div>
     </section>
 
@@ -1436,14 +1452,15 @@ var LANGS = {
     "more-blocks.name": "Más bloques",
     "more-blocks.desc": "Hasta 16 bloques por preset en las dos filas de ocho de la vista Edit, una junto a la otra (en paralelo, como en el original) o una tras otra (en serie: la fila de abajo después de la de arriba, dibujadas en forma de Z).",
     "more-blocks.floc": "La vista Edit; el Lower Knob en el bloque Output",
-    "more-blocks.where": "Sin ajustes",
-    "more-blocks.p1": "Con el firmware original, el HX Stomp admite 8 bloques por preset. Con Más bloques admite hasta 16, en las dos filas de ocho que la vista Edit ya tiene: la fila de arriba y la fila de abajo entre el Split y el Merge.",
+    "more-blocks.where": "Global Settings &gt; More Blocks",
+    "more-blocks.p1": "Con el firmware original, el HX Stomp admite 8 bloques por preset. Pon <strong>More Blocks</strong> (Global Settings &gt; More Blocks) en <strong>On</strong> y admite hasta 16, en las dos filas de ocho que la vista Edit ya tiene: la fila de arriba y la fila de abajo entre el Split y el Merge.",
     "more-blocks.li1": "<strong>En paralelo</strong>, como en el original: las dos filas suenan una junto a la otra. Entre el Split y el Merge, el Upper Knob se detiene en las casillas de ambas filas, también en las vacías, para que puedas poner allí un bloque en cualquiera de las dos filas desde la lista de modelos; en el resto se detiene como en el original. Para alargar la fila de abajo, baja un bloque con la perilla Path en el modo de movimiento, como en el original.",
     "more-blocks.li2": "<strong>En serie</strong>: la fila de abajo suena después de la de arriba, en una sola cadena de hasta 16 bloques, dibujada en forma de Z. Selecciona el bloque Output y gira el Lower Knob a la derecha; gíralo a la izquierda para volver a paralelo. El Output muestra Serial Main L/R, y el Upper Knob recorre todas las casillas de ambas filas, también las vacías, para que puedas llenar las dos filas desde la lista de modelos.",
     "more-blocks.li3": "<strong>El modo de movimiento</strong> mueve el bloque seleccionado dentro de su propia fila. La perilla Path lo pasa a la otra fila cuando la casilla de esa fila está vacía.",
     "more-blocks.li4": "<strong>Un preset sin Split</strong> se ve y funciona como en el original.",
-    "more-blocks.li5": "<strong>HX Edit</strong> solo muestra los 8 bloques de la fila de arriba. Mientras un preset está en serie o tiene más de 8 bloques, el HX Stomp rechaza los arrastres de HX Edit que reescribirían todo el preset, y HX Edit dice «Failed to move item(s)»: edita esos presets en el HX Stomp. No se han comprobado las exportaciones ni las copias de seguridad de esos presets en HX Edit.",
-    "more-blocks.li6": "<strong>Con el firmware original</strong>, un preset con más de 8 bloques se abre sin bloques, y uno en serie suena en paralelo.",
+    "more-blocks.li5": "<strong>HX Edit</strong> solo muestra los 8 bloques de la fila de arriba. Mientras un preset tiene dos bloques en una columna, o está en serie con un bloque en la fila de abajo, el HX Stomp rechaza los arrastres de HX Edit que reescribirían todo el preset, y HX Edit dice «Failed to move item(s)»: edita esos presets en el HX Stomp. No se han comprobado las exportaciones ni las copias de seguridad de esos presets en HX Edit.",
+    "more-blocks.li6": "<strong>Con el firmware original y con versiones anteriores de HXtra</strong>, un preset con más de 8 bloques se abre sin bloques, y uno en serie suena en paralelo.",
+    "more-blocks.what1": "On: bloques en ambas filas de una columna y presets en serie, como arriba. Off: un preset con un bloque por columna funciona como en el original, y los presets hechos con On se siguen abriendo, sonando y editando.",
     "nosettings": "Sin ajustes",
     "nam-a2-lite.p1": "Del proyecto original <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, sin cambios en este fork salvo en cómo se lee la perilla Model: capturas A2 Lite de <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> ejecutándose en el propio DSP del HX Stomp. La página de instalación convierte tus archivos <code>.nam</code> en User IR que lee el bloque.",
     "nam-a2-lite.li1": "<strong>Dónde:</strong> Amp &gt; NAM, un bloque con diez perillas y una sección de tono. Ocupa el ID de preset 555 de Xenomorph Fuzz Mono (ese modelo original se elimina), así que HX Edit conserva los bloques NAM, y los presets hechos con cualquiera de las dos versiones se abren con la otra.",
@@ -1765,14 +1782,15 @@ var LANGS = {
     "more-blocks.name": "Mais blocos",
     "more-blocks.desc": "Até 16 blocos por preset nas duas fileiras de oito da tela Edit, lado a lado (em paralelo, como no original) ou uma depois da outra (em série: a fileira de baixo depois da de cima, desenhadas em forma de Z).",
     "more-blocks.floc": "A tela Edit; o Lower Knob no bloco Output",
-    "more-blocks.where": "Sem ajustes",
-    "more-blocks.p1": "No firmware original, o HX Stomp comporta 8 blocos por preset. Com Mais blocos, ele comporta até 16, nas duas fileiras de oito que a tela Edit já tem: a fileira de cima e a fileira de baixo entre o Split e o Merge.",
+    "more-blocks.where": "Global Settings &gt; More Blocks",
+    "more-blocks.p1": "No firmware original, o HX Stomp comporta 8 blocos por preset. Coloque o <strong>More Blocks</strong> (Global Settings &gt; More Blocks) em <strong>On</strong> e ele comporta até 16, nas duas fileiras de oito que a tela Edit já tem: a fileira de cima e a fileira de baixo entre o Split e o Merge.",
     "more-blocks.li1": "<strong>Em paralelo</strong>, como no original: as duas fileiras tocam lado a lado. Entre o Split e o Merge, o Upper Knob para nas posições das duas fileiras, inclusive nas vazias, para você colocar ali um bloco em qualquer uma das fileiras pela lista de modelos; no resto, ele para como no original. Para alongar a fileira de baixo, desça um bloco com o knob Path no modo de mover, como no original.",
     "more-blocks.li2": "<strong>Em série</strong>: a fileira de baixo toca depois da de cima, numa só cadeia de até 16 blocos, desenhada em forma de Z. Selecione o bloco Output e gire o Lower Knob para a direita; gire-o para a esquerda para voltar ao paralelo. O Output mostra Serial Main L/R, e o Upper Knob passa por todas as posições das duas fileiras, inclusive as vazias, para você preencher as duas fileiras pela lista de modelos.",
     "more-blocks.li3": "<strong>O modo de mover</strong> move o bloco selecionado dentro da própria fileira. O knob Path o leva para a outra fileira quando a posição dessa fileira está vazia.",
     "more-blocks.li4": "<strong>Um preset sem Split</strong> aparece e funciona como no original.",
-    "more-blocks.li5": "<strong>O HX Edit</strong> mostra só os 8 blocos da fileira de cima. Enquanto um preset está em série ou tem mais de 8 blocos, o HX Stomp recusa os arrastes do HX Edit que reescreveriam o preset inteiro, e o HX Edit diz “Failed to move item(s)”: edite esses presets no HX Stomp. As exportações e os backups desses presets no HX Edit não foram verificados.",
-    "more-blocks.li6": "<strong>No firmware original</strong>, um preset com mais de 8 blocos abre sem blocos, e um em série toca em paralelo.",
+    "more-blocks.li5": "<strong>O HX Edit</strong> mostra só os 8 blocos da fileira de cima. Enquanto um preset tem dois blocos numa coluna, ou está em série com um bloco na fileira de baixo, o HX Stomp recusa os arrastes do HX Edit que reescreveriam o preset inteiro, e o HX Edit diz “Failed to move item(s)”: edite esses presets no HX Stomp. As exportações e os backups desses presets no HX Edit não foram verificados.",
+    "more-blocks.li6": "<strong>No firmware original e em versões anteriores do HXtra</strong>, um preset com mais de 8 blocos abre sem blocos, e um em série toca em paralelo.",
+    "more-blocks.what1": "On: blocos nas duas fileiras de uma coluna e presets em série, como acima. Off: um preset com um bloco por coluna funciona como no original, e os presets feitos com On continuam abrindo, tocando e podendo ser editados.",
     "nosettings": "Sem ajustes",
     "nam-a2-lite.p1": "Do projeto original <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, sem mudanças neste fork, exceto pela forma como o knob Model é exibido: capturas A2 Lite do <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> rodando no próprio DSP do HX Stomp. A página de instalação converte seus arquivos <code>.nam</code> em User IRs que o bloco lê.",
     "nam-a2-lite.li1": "<strong>Onde:</strong> Amp &gt; NAM, um bloco com dez knobs e um tone stack. Ele ocupa o ID de preset 555 do Xenomorph Fuzz Mono (esse modelo original foi removido), então o HX Edit mantém os blocos NAM, e presets feitos com qualquer uma das duas versões abrem na outra.",
@@ -2094,14 +2112,15 @@ var LANGS = {
     "more-blocks.name": "Blocs supplémentaires",
     "more-blocks.desc": "Jusqu'à 16 blocs par preset sur les deux rangées de huit de la vue Edit, côte à côte (en parallèle, comme d'origine) ou l'une après l'autre (en série : la rangée du bas après celle du haut, tracées en Z).",
     "more-blocks.floc": "La vue Edit ; le Lower Knob sur le bloc Output",
-    "more-blocks.where": "Aucun réglage",
-    "more-blocks.p1": "Avec le firmware d'origine, le HX Stomp contient 8 blocs par preset. Avec Blocs supplémentaires, il en contient jusqu'à 16, sur les deux rangées de huit que la vue Edit a déjà : la rangée du haut, et la rangée du bas entre le Split et le Merge.",
+    "more-blocks.where": "Global Settings &gt; More Blocks",
+    "more-blocks.p1": "Avec le firmware d'origine, le HX Stomp contient 8 blocs par preset. Réglez <strong>More Blocks</strong> (Global Settings &gt; More Blocks) sur <strong>On</strong> et il en contient jusqu'à 16, sur les deux rangées de huit que la vue Edit a déjà : la rangée du haut, et la rangée du bas entre le Split et le Merge.",
     "more-blocks.li1": "<strong>En parallèle</strong>, comme d'origine : les deux rangées jouent côte à côte. Entre le Split et le Merge, l'Upper Knob s'arrête sur les cases des deux rangées, y compris les vides, pour que vous puissiez y placer un bloc sur l'une ou l'autre rangée depuis la liste des modèles ; ailleurs, il s'arrête comme d'origine. Pour allonger la rangée du bas, descendez un bloc avec le potentiomètre Path en mode déplacement, comme d'origine.",
     "more-blocks.li2": "<strong>En série</strong> : la rangée du bas joue après celle du haut, en une seule chaîne de 16 blocs au plus, tracée en Z. Sélectionnez le bloc Output et tournez le Lower Knob vers la droite ; tournez-le vers la gauche pour revenir en parallèle. L'Output affiche Serial Main L/R, et l'Upper Knob parcourt toutes les cases des deux rangées, y compris les vides, pour que vous puissiez remplir les deux rangées depuis la liste des modèles.",
     "more-blocks.li3": "<strong>Le mode déplacement</strong> déplace le bloc sélectionné dans sa propre rangée. Le potentiomètre Path le fait passer sur l'autre rangée quand la case de cette rangée est vide.",
     "more-blocks.li4": "<strong>Un preset sans Split</strong> s'affiche et fonctionne comme d'origine.",
-    "more-blocks.li5": "<strong>HX Edit</strong> n'affiche que les 8 blocs de la rangée du haut. Tant qu'un preset est en série ou contient plus de 8 blocs, le HX Stomp refuse les glisser-déposer de HX Edit qui réécriraient tout le preset, et HX Edit affiche « Failed to move item(s) » : modifiez ces presets sur le HX Stomp. Les exports et les sauvegardes de ces presets dans HX Edit n'ont pas été vérifiés.",
-    "more-blocks.li6": "<strong>Sur le firmware d'origine</strong>, un preset de plus de 8 blocs s'ouvre sans aucun bloc, et un preset en série joue en parallèle.",
+    "more-blocks.li5": "<strong>HX Edit</strong> n'affiche que les 8 blocs de la rangée du haut. Tant qu'un preset a deux blocs dans une colonne, ou est en série avec un bloc sur la rangée du bas, le HX Stomp refuse les glisser-déposer de HX Edit qui réécriraient tout le preset, et HX Edit affiche « Failed to move item(s) » : modifiez ces presets sur le HX Stomp. Les exports et les sauvegardes de ces presets dans HX Edit n'ont pas été vérifiés.",
+    "more-blocks.li6": "<strong>Sur le firmware d'origine et les versions antérieures de HXtra</strong>, un preset de plus de 8 blocs s'ouvre sans aucun bloc, et un preset en série joue en parallèle.",
+    "more-blocks.what1": "On : des blocs sur les deux rangées d'une colonne, et des presets en série, comme ci-dessus. Off : un preset avec un bloc par colonne fonctionne comme d'origine, et les presets faits avec On s'ouvrent, jouent et se modifient toujours.",
     "nosettings": "Aucun réglage",
     "nam-a2-lite.p1": "Repris du projet amont <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, inchangé dans ce fork sauf pour l'affichage du potentiomètre Model : des captures <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite qui tournent sur le DSP du HX Stomp lui-même. La page d'installation convertit vos fichiers <code>.nam</code> en User IR que le bloc lit.",
     "nam-a2-lite.li1": "<strong>Où :</strong> Amp &gt; NAM, un bloc à dix potentiomètres avec un tone stack. Il occupe l'ID de preset 555 de Xenomorph Fuzz Mono (ce modèle d'origine est retiré) : HX Edit conserve donc les blocs NAM, et les presets créés avec l'une ou l'autre version s'ouvrent avec l'autre.",
@@ -2423,14 +2442,15 @@ var LANGS = {
     "more-blocks.name": "Mehr Blöcke",
     "more-blocks.desc": "Bis zu 16 Blöcke pro Preset auf den zwei Reihen zu je acht der Edit-Ansicht, nebeneinander (parallel, wie im Original) oder nacheinander (seriell: die untere Reihe nach der oberen, als Z gezeichnet).",
     "more-blocks.floc": "Die Edit-Ansicht; der Lower Knob auf dem Output-Block",
-    "more-blocks.where": "Keine Einstellungen",
-    "more-blocks.p1": "Mit der Original-Firmware fasst der HX Stomp 8 Blöcke pro Preset. Mit „Mehr Blöcke“ fasst er bis zu 16, auf den zwei Reihen zu je acht, die die Edit-Ansicht schon hat: der oberen Reihe und der unteren Reihe zwischen Split und Merge.",
+    "more-blocks.where": "Global Settings &gt; More Blocks",
+    "more-blocks.p1": "Mit der Original-Firmware fasst der HX Stomp 8 Blöcke pro Preset. Stelle <strong>More Blocks</strong> (Global Settings &gt; More Blocks) auf <strong>On</strong>, und er fasst bis zu 16, auf den zwei Reihen zu je acht, die die Edit-Ansicht schon hat: der oberen Reihe und der unteren Reihe zwischen Split und Merge.",
     "more-blocks.li1": "<strong>Parallel</strong>, wie im Original: Die beiden Reihen spielen nebeneinander. Zwischen Split und Merge hält der Upper Knob auf den Feldern beider Reihen an, auch auf leeren, sodass du dort aus der Modellliste einen Block in jede der beiden Reihen setzen kannst; anderswo hält er wie im Original an. Um die untere Reihe zu verlängern, schieb einen Block im Verschiebemodus mit dem Path-Regler nach unten, wie im Original.",
     "more-blocks.li2": "<strong>Seriell</strong>: Die untere Reihe spielt nach der oberen, eine Kette aus bis zu 16 Blöcken, als Z gezeichnet. Wähl den Output-Block und dreh den Lower Knob nach rechts; dreh ihn nach links, um wieder auf parallel zu schalten. Der Output zeigt Serial Main L/R, und der Upper Knob läuft durch jedes Feld beider Reihen, auch durch die leeren, sodass du beide Reihen aus der Modellliste füllen kannst.",
     "more-blocks.li3": "<strong>Der Verschiebemodus</strong> verschiebt den ausgewählten Block innerhalb seiner eigenen Reihe. Der Path-Regler setzt ihn in die andere Reihe, wenn deren Feld leer ist.",
     "more-blocks.li4": "<strong>Ein Preset ohne Split</strong> sieht aus und funktioniert wie im Original.",
-    "more-blocks.li5": "<strong>HX Edit</strong> zeigt nur die 8 Blöcke der oberen Reihe. Solange ein Preset seriell ist oder mehr als 8 Blöcke hat, lehnt der HX Stomp Ziehvorgänge in HX Edit ab, die das ganze Preset neu schreiben würden, und HX Edit meldet „Failed to move item(s)“: Bearbeite diese Presets am HX Stomp. Exporte und Backups dieser Presets in HX Edit wurden nicht geprüft.",
-    "more-blocks.li6": "<strong>Mit der Original-Firmware</strong> öffnet sich ein Preset mit mehr als 8 Blöcken ohne Blöcke, und ein serielles spielt parallel.",
+    "more-blocks.li5": "<strong>HX Edit</strong> zeigt nur die 8 Blöcke der oberen Reihe. Solange ein Preset zwei Blöcke in einer Spalte hat oder seriell mit einem Block in der unteren Reihe ist, lehnt der HX Stomp Ziehvorgänge in HX Edit ab, die das ganze Preset neu schreiben würden, und HX Edit meldet „Failed to move item(s)“: Bearbeite diese Presets am HX Stomp. Exporte und Backups dieser Presets in HX Edit wurden nicht geprüft.",
+    "more-blocks.li6": "<strong>Mit der Original-Firmware und älteren HXtra-Versionen</strong> öffnet sich ein Preset mit mehr als 8 Blöcken ohne Blöcke, und ein serielles spielt parallel.",
+    "more-blocks.what1": "On: Blöcke in beiden Reihen einer Spalte und serielle Presets, wie oben. Off: Ein Preset mit einem Block pro Spalte verhält sich wie im Original, und mit On erstellte Presets lassen sich weiterhin öffnen, spielen und bearbeiten.",
     "nosettings": "Keine Einstellungen",
     "nam-a2-lite.p1": "Aus dem Upstream-Projekt <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, in diesem Fork unverändert bis auf die Anzeige des Model-Reglers: Captures von <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite, die auf dem eigenen DSP des HX Stomp laufen. Die Einrichtungsseite wandelt deine <code>.nam</code>-Dateien in User IRs um, die der Block liest.",
     "nam-a2-lite.li1": "<strong>Wo:</strong> Amp &gt; NAM, ein Block mit zehn Reglern und einer Klangregelung. Er belegt die Preset-ID 555 von Xenomorph Fuzz Mono (dieses Originalmodell entfällt), daher behält HX Edit NAM-Blöcke, und Presets, die mit einem der beiden Builds erstellt wurden, öffnen sich auch mit dem anderen.",
@@ -2752,14 +2772,15 @@ var LANGS = {
     "more-blocks.name": "Più blocchi",
     "more-blocks.desc": "Fino a 16 blocchi per preset sulle due file da otto della vista Edit, affiancate (in parallelo, come in origine) o una dopo l'altra (in serie: la fila in basso dopo quella in alto, disegnate a Z).",
     "more-blocks.floc": "La vista Edit; il Lower Knob sul blocco Output",
-    "more-blocks.where": "Nessuna impostazione",
-    "more-blocks.p1": "Con il firmware originale, l'HX Stomp contiene 8 blocchi per preset. Con Più blocchi ne contiene fino a 16, sulle due file da otto che la vista Edit ha già: la fila in alto e la fila in basso tra lo Split e il Merge.",
+    "more-blocks.where": "Global Settings &gt; More Blocks",
+    "more-blocks.p1": "Con il firmware originale, l'HX Stomp contiene 8 blocchi per preset. Imposta <strong>More Blocks</strong> (Global Settings &gt; More Blocks) su <strong>On</strong> e ne contiene fino a 16, sulle due file da otto che la vista Edit ha già: la fila in alto e la fila in basso tra lo Split e il Merge.",
     "more-blocks.li1": "<strong>In parallelo</strong>, come in origine: le due file suonano affiancate. Tra lo Split e il Merge, l'Upper Knob si ferma sulle caselle di entrambe le file, anche su quelle vuote, così puoi mettere lì un blocco su una qualsiasi delle due file dall'elenco dei modelli; altrove si ferma come in origine. Per allungare la fila in basso, sposta giù un blocco con la manopola Path nella modalità di spostamento, come in origine.",
     "more-blocks.li2": "<strong>In serie</strong>: la fila in basso suona dopo quella in alto, in un'unica catena di massimo 16 blocchi, disegnata a Z. Seleziona il blocco Output e gira il Lower Knob a destra; giralo a sinistra per tornare in parallelo. L'Output mostra Serial Main L/R, e l'Upper Knob passa per ogni casella di entrambe le file, anche quelle vuote, così puoi riempire entrambe le file dall'elenco dei modelli.",
     "more-blocks.li3": "<strong>La modalità di spostamento</strong> sposta il blocco selezionato all'interno della sua fila. La manopola Path lo porta sull'altra fila quando la casella di quella fila è vuota.",
     "more-blocks.li4": "<strong>Un preset senza Split</strong> appare e funziona come in origine.",
-    "more-blocks.li5": "<strong>HX Edit</strong> mostra solo gli 8 blocchi della fila in alto. Finché un preset è in serie o contiene più di 8 blocchi, l'HX Stomp rifiuta i trascinamenti di HX Edit che riscriverebbero l'intero preset, e HX Edit dice «Failed to move item(s)»: modifica quei preset sull'HX Stomp. Le esportazioni e i backup di questi preset in HX Edit non sono stati verificati.",
-    "more-blocks.li6": "<strong>Con il firmware originale</strong>, un preset con più di 8 blocchi si apre senza blocchi, e uno in serie suona in parallelo.",
+    "more-blocks.li5": "<strong>HX Edit</strong> mostra solo gli 8 blocchi della fila in alto. Finché un preset ha due blocchi in una colonna, o è in serie con un blocco nella fila in basso, l'HX Stomp rifiuta i trascinamenti di HX Edit che riscriverebbero l'intero preset, e HX Edit dice «Failed to move item(s)»: modifica quei preset sull'HX Stomp. Le esportazioni e i backup di questi preset in HX Edit non sono stati verificati.",
+    "more-blocks.li6": "<strong>Con il firmware originale e con le versioni precedenti di HXtra</strong>, un preset con più di 8 blocchi si apre senza blocchi, e uno in serie suona in parallelo.",
+    "more-blocks.what1": "On: blocchi su entrambe le file di una colonna e preset in serie, come sopra. Off: un preset con un blocco per colonna funziona come l'originale, e i preset creati con On si aprono, suonano e si modificano ancora.",
     "nosettings": "Nessuna impostazione",
     "nam-a2-lite.p1": "Dal progetto originale <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, invariato in questo fork salvo per come si legge la manopola Model: catture <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite che girano sul DSP dell'HX Stomp stesso. La pagina di installazione converte i tuoi file <code>.nam</code> in User IR che il blocco legge.",
     "nam-a2-lite.li1": "<strong>Dove:</strong> Amp &gt; NAM, un blocco con dieci manopole e un tone stack. Occupa l'ID preset 555 di Xenomorph Fuzz Mono (quel modello originale è rimosso), quindi HX Edit conserva i blocchi NAM, e i preset creati con l'una o l'altra build si aprono con l'altra.",
@@ -3081,14 +3102,15 @@ var LANGS = {
     "more-blocks.name": "ブロック追加",
     "more-blocks.desc": "Edit 画面にもともとある 8 マスずつ 2 段の列に、プリセットごとに最大 16 個のブロックを置けます。2 段を並べて鳴らす並列（純正どおり）か、上段の後に下段をつなぐ直列（Z 字に描画）かを選べます。",
     "more-blocks.floc": "Edit 画面、Output ブロック選択時の Lower Knob",
-    "more-blocks.where": "設定なし",
-    "more-blocks.p1": "純正の HX Stomp では、1 つのプリセットに置けるブロックは 8 個です。ブロック追加では、Edit 画面にもともとある 8 マスずつ 2 段の列、つまり上段と、スプリットからマージまでの間の下段に、最大 16 個まで置けます。",
+    "more-blocks.where": "Global Settings &gt; More Blocks",
+    "more-blocks.p1": "純正の HX Stomp では、1 つのプリセットに置けるブロックは 8 個です。<strong>More Blocks</strong>（Global Settings &gt; More Blocks）を <strong>On</strong> にすると、Edit 画面にもともとある 8 マスずつ 2 段の列、つまり上段と、スプリットからマージまでの間の下段に、最大 16 個まで置けます。",
     "more-blocks.li1": "<strong>並列</strong>（純正どおり）：2 段が並んで鳴ります。スプリットとマージの間では、Upper Knob が両方の段のマス（空いているマスも含む）に止まるので、モデルリストからどちらの段にもブロックを置けます。それ以外の所では純正どおりに止まります。下段を長くするには、純正どおり移動モードで Path ノブを使ってブロックを下段に移します。",
     "more-blocks.li2": "<strong>直列</strong>：上段の後に下段が鳴り、最大 16 個のブロックが 1 本のチェーンになって、Z 字に描画されます。Output ブロックを選んで Lower Knob を右に回すと直列に、左に回すと並列に戻ります。Output には Serial Main L/R と表示され、Upper Knob は両方の段のすべてのマス（空いているマスも含む）を順に移動するので、モデルリストから両方の段を埋められます。",
     "more-blocks.li3": "<strong>移動モード</strong>では、選択したブロックを同じ段の中で移動します。もう一方の段の同じ列のマスが空いているときは、Path ノブでそちらの段に移せます。",
     "more-blocks.li4": "<strong>スプリットのないプリセット</strong>は、見た目も動作も純正どおりです。",
-    "more-blocks.li5": "<strong>HX Edit</strong> には上段の 8 個のブロックしか表示されません。プリセットが直列のとき、またはブロックが 8 個を超えるときは、プリセット全体を書き換えることになる HX Edit でのドラッグを HX Stomp が受け付けず、HX Edit に「Failed to move item(s)」と表示されます。これらのプリセットは HX Stomp 本体で編集してください。HX Edit でこれらのプリセットをエクスポート・バックアップした場合の内容は確認していません。",
-    "more-blocks.li6": "<strong>純正ファームウェア</strong>では、ブロックが 8 個を超えるプリセットはブロックのない状態で開き、直列のプリセットは並列で鳴ります。",
+    "more-blocks.li5": "<strong>HX Edit</strong> には上段の 8 個のブロックしか表示されません。プリセットの同じ列に 2 個のブロックがあるとき、または直列で下段にブロックがあるときは、プリセット全体を書き換えることになる HX Edit でのドラッグを HX Stomp が受け付けず、HX Edit に「Failed to move item(s)」と表示されます。これらのプリセットは HX Stomp 本体で編集してください。HX Edit でこれらのプリセットをエクスポート・バックアップした場合の内容は確認していません。",
+    "more-blocks.li6": "<strong>純正ファームウェアと以前の HXtra のリリース</strong>では、ブロックが 8 個を超えるプリセットはブロックのない状態で開き、直列のプリセットは並列で鳴ります。",
+    "more-blocks.what1": "On：同じ列の上下両方の段にブロックを置けて、プリセットを直列にできます（上記のとおり）。Off：各列のブロックが 1 個のプリセットは純正どおりに動きます。On で作ったプリセットも、そのまま開き、鳴らし、編集できます。",
     "nosettings": "設定なし",
     "nam-a2-lite.p1": "アップストリームの <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a> から取り込んだもので、このフォークでは Model ノブの表示以外は変更していません。<a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> の A2 Lite キャプチャーを HX Stomp 本体の DSP で動かします。セットアップページで <code>.nam</code> ファイルを、ブロックが読み込む User IR に変換します。",
     "nam-a2-lite.li1": "<strong>場所：</strong>Amp &gt; NAM。10 個のノブとトーンスタックを持つブロックです。Xenomorph Fuzz Mono のプリセット ID 555 を使っている（この純正モデルは削除されます）ため、HX Edit でも NAM ブロックは残り、どちらのビルドで作ったプリセットももう一方で開けます。",
@@ -3410,14 +3432,15 @@ var LANGS = {
     "more-blocks.name": "更多模块",
     "more-blocks.desc": "每个预设最多可在 Edit 界面每排八格、共两排的位置上放 16 个模块：两排并排（并联，与原厂相同），或前后相接（串联：下排接在上排之后，画成 Z 形）。",
     "more-blocks.floc": "Edit 界面；选中 Output 模块时的 Lower Knob",
-    "more-blocks.where": "无设置",
-    "more-blocks.p1": "原厂 HX Stomp 每个预设最多放 8 个模块。有了“更多模块”，最多可放 16 个，放在 Edit 界面原有的每排八格、共两排上：上排，以及分路点与合并点之间的下排。",
+    "more-blocks.where": "Global Settings &gt; More Blocks",
+    "more-blocks.p1": "原厂 HX Stomp 每个预设最多放 8 个模块。把 <strong>More Blocks</strong>（Global Settings &gt; More Blocks）设为 <strong>On</strong>，最多可放 16 个，放在 Edit 界面原有的每排八格、共两排上：上排，以及分路点与合并点之间的下排。",
     "more-blocks.li1": "<strong>并联</strong>，与原厂相同：两排并排发声。在分路点与合并点之间，Upper Knob 会停在两排的格子上，空格也会停，所以你可以从模型列表把模块放到那里的任意一排；在其他位置则像原厂一样停留。要让下排更长，请像原厂一样在移动模式中用 Path 旋钮把模块移到下排。",
     "more-blocks.li2": "<strong>串联</strong>：下排接在上排之后发声，组成一条最多 16 个模块的链，画成 Z 形。选中 Output 模块，向右转 Lower Knob；向左转则回到并联。Output 显示 Serial Main L/R，Upper Knob 会依次经过两排的每个格子，空格也包括在内，所以你可以从模型列表填满两排。",
     "more-blocks.li3": "<strong>移动模式</strong>会在所选模块所在的那一排内移动它。另一排同一列的格子为空时，Path 旋钮会把它移到另一排。",
     "more-blocks.li4": "<strong>没有分路点的预设</strong>，外观和工作方式都与原厂相同。",
-    "more-blocks.li5": "<strong>HX Edit</strong> 只显示上排的 8 个模块。当预设为串联或有超过 8 个模块时，HX Stomp 会拒绝 HX Edit 中会改写整个预设的拖动，HX Edit 会显示“Failed to move item(s)”：请在 HX Stomp 上编辑这些预设。在 HX Edit 中导出和备份这些预设的结果尚未检查。",
-    "more-blocks.li6": "<strong>在原厂固件上</strong>，超过 8 个模块的预设打开时没有任何模块，串联的预设则以并联发声。",
+    "more-blocks.li5": "<strong>HX Edit</strong> 只显示上排的 8 个模块。当预设的同一列有两个模块，或为串联且下排有模块时，HX Stomp 会拒绝 HX Edit 中会改写整个预设的拖动，HX Edit 会显示“Failed to move item(s)”：请在 HX Stomp 上编辑这些预设。在 HX Edit 中导出和备份这些预设的结果尚未检查。",
+    "more-blocks.li6": "<strong>在原厂固件和旧版 HXtra 上</strong>，超过 8 个模块的预设打开时没有任何模块，串联的预设则以并联发声。",
+    "more-blocks.what1": "On：同一列的上下两排都可放模块，预设也可设为串联，如上所述。Off：每列只有一个模块的预设与原厂相同；用 On 制作的预设仍可打开、发声和编辑。",
     "nosettings": "无设置",
     "nam-a2-lite.p1": "来自上游项目 <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>，本分支除 Model 旋钮的显示方式外未作改动：在 HX Stomp 自身 DSP 上运行的 <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite 采样。安装页面会把你的 <code>.nam</code> 文件转换为模块读取的 User IR。",
     "nam-a2-lite.li1": "<strong>位置：</strong>Amp &gt; NAM，一个带十个旋钮和音色堆栈的模块。它占用 Xenomorph Fuzz Mono 的预设 ID 555（该原厂模型已被移除），因此 HX Edit 会保留 NAM 模块，用任一版本制作的预设都能在另一版本中打开。",
@@ -3739,14 +3762,15 @@ var LANGS = {
     "more-blocks.name": "블록 추가",
     "more-blocks.desc": "Edit 화면에 원래 있는 8칸짜리 두 줄에 프리셋마다 최대 16개의 블록을 놓을 수 있습니다. 두 줄을 나란히(병렬, 순정처럼) 또는 차례로(직렬: 위쪽 줄 다음에 아래쪽 줄, Z 모양으로 표시) 연결합니다.",
     "more-blocks.floc": "Edit 화면, Output 블록을 선택했을 때의 Lower Knob",
-    "more-blocks.where": "설정 없음",
-    "more-blocks.p1": "순정 HX Stomp는 프리셋마다 블록을 8개까지 담습니다. 블록 추가에서는 Edit 화면에 원래 있는 8칸짜리 두 줄, 즉 위쪽 줄과 스플릿에서 머지 사이의 아래쪽 줄에 최대 16개까지 담을 수 있습니다.",
+    "more-blocks.where": "Global Settings &gt; More Blocks",
+    "more-blocks.p1": "순정 HX Stomp는 프리셋마다 블록을 8개까지 담습니다. <strong>More Blocks</strong>(Global Settings &gt; More Blocks)를 <strong>On</strong>으로 두면 Edit 화면에 원래 있는 8칸짜리 두 줄, 즉 위쪽 줄과 스플릿에서 머지 사이의 아래쪽 줄에 최대 16개까지 담을 수 있습니다.",
     "more-blocks.li1": "<strong>병렬</strong>, 순정처럼: 두 줄이 나란히 소리 납니다. 스플릿과 머지 사이에서는 Upper Knob이 두 줄의 칸에 모두, 빈 칸에도 멈추므로, 모델 목록에서 그곳의 어느 줄에든 블록을 놓을 수 있습니다. 그 밖의 곳에서는 순정처럼 멈춥니다. 아래쪽 줄을 늘리려면 순정처럼 이동 모드에서 Path 노브로 블록을 아래로 옮기세요.",
     "more-blocks.li2": "<strong>직렬</strong>: 위쪽 줄 다음에 아래쪽 줄이 소리 나며, 최대 16개 블록이 하나의 체인이 되어 Z 모양으로 표시됩니다. Output 블록을 선택하고 Lower Knob을 오른쪽으로 돌리세요. 왼쪽으로 돌리면 다시 병렬이 됩니다. Output에는 Serial Main L/R이 표시되고, Upper Knob은 두 줄의 모든 칸을 빈 칸까지 차례로 지나가므로, 모델 목록에서 두 줄을 모두 채울 수 있습니다.",
     "more-blocks.li3": "<strong>이동 모드</strong>는 선택한 블록을 그 블록이 있는 줄 안에서 옮깁니다. Path 노브는 다른 줄의 같은 칸이 비어 있을 때 블록을 그 줄로 옮깁니다.",
     "more-blocks.li4": "<strong>스플릿이 없는 프리셋</strong>은 보이는 것도 동작도 순정과 같습니다.",
-    "more-blocks.li5": "<strong>HX Edit</strong>에는 위쪽 줄의 블록 8개만 표시됩니다. 프리셋이 직렬이거나 블록이 8개를 넘는 동안에는, 프리셋 전체를 다시 쓰게 되는 HX Edit의 드래그를 HX Stomp가 거부하고, HX Edit에 \"Failed to move item(s)\"가 표시됩니다. 이런 프리셋은 HX Stomp에서 편집하세요. HX Edit에서 이런 프리셋을 내보내거나 백업한 결과는 확인하지 않았습니다.",
-    "more-blocks.li6": "<strong>순정 펌웨어에서는</strong> 블록이 8개를 넘는 프리셋이 블록 없이 열리고, 직렬 프리셋은 병렬로 소리 납니다.",
+    "more-blocks.li5": "<strong>HX Edit</strong>에는 위쪽 줄의 블록 8개만 표시됩니다. 프리셋의 한 열에 블록이 두 개 있거나, 직렬이면서 아래쪽 줄에 블록이 있는 동안에는, 프리셋 전체를 다시 쓰게 되는 HX Edit의 드래그를 HX Stomp가 거부하고, HX Edit에 \"Failed to move item(s)\"가 표시됩니다. 이런 프리셋은 HX Stomp에서 편집하세요. HX Edit에서 이런 프리셋을 내보내거나 백업한 결과는 확인하지 않았습니다.",
+    "more-blocks.li6": "<strong>순정 펌웨어와 이전 HXtra 릴리스에서는</strong> 블록이 8개를 넘는 프리셋이 블록 없이 열리고, 직렬 프리셋은 병렬로 소리 납니다.",
+    "more-blocks.what1": "On: 한 열의 위아래 두 줄에 블록을 두고 프리셋을 직렬로 만들 수 있습니다(위 설명 참고). Off: 열마다 블록이 하나인 프리셋은 순정처럼 동작하고, On으로 만든 프리셋도 그대로 열고, 소리 내고, 편집할 수 있습니다.",
     "nosettings": "설정 없음",
     "nam-a2-lite.p1": "업스트림 <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>에서 가져왔으며, 이 포크에서는 Model 노브 표시 방식 말고는 바꾸지 않았습니다. <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite 캡처를 HX Stomp 자체 DSP에서 실행합니다. 설치 페이지가 <code>.nam</code> 파일을 블록이 읽는 User IR로 변환합니다.",
     "nam-a2-lite.li1": "<strong>위치:</strong> Amp &gt; NAM. 노브 10개와 톤 스택이 있는 블록입니다. Xenomorph Fuzz Mono의 프리셋 ID 555를 사용하므로(이 순정 모델은 제거됨) HX Edit에서도 NAM 블록이 유지되고, 어느 한쪽 빌드로 만든 프리셋을 다른 쪽에서도 열 수 있습니다.",
@@ -4068,14 +4092,15 @@ var LANGS = {
     "more-blocks.name": "Больше блоков",
     "more-blocks.desc": "До 16 блоков на пресет в двух рядах по восемь в окне Edit, рядом друг с другом (параллельно, как в стоке) или один за другим (последовательно: нижний ряд после верхнего, нарисовано буквой Z).",
     "more-blocks.floc": "Окно Edit; Lower Knob на блоке Output",
-    "more-blocks.where": "Нет настроек",
-    "more-blocks.p1": "На стоковой прошивке HX Stomp вмещает 8 блоков на пресет. С функцией «Больше блоков» он вмещает до 16, в двух рядах по восемь, которые уже есть в окне Edit: в верхнем ряду и в нижнем ряду между сплитом и точкой слияния.",
+    "more-blocks.where": "Global Settings &gt; More Blocks",
+    "more-blocks.p1": "На стоковой прошивке HX Stomp вмещает 8 блоков на пресет. Поставьте <strong>More Blocks</strong> (Global Settings &gt; More Blocks) на <strong>On</strong>, и он вмещает до 16 блоков, в двух рядах по восемь, которые уже есть в окне Edit: в верхнем ряду и в нижнем ряду между сплитом и точкой слияния.",
     "more-blocks.li1": "<strong>Параллельно</strong>, как в стоке: два ряда звучат рядом друг с другом. Между сплитом и точкой слияния Upper Knob останавливается на ячейках обоих рядов, в том числе на пустых, так что там можно поставить блок в любой из рядов из списка моделей; в остальных местах он останавливается как в стоке. Чтобы удлинить нижний ряд, перенесите блок вниз ручкой Path в режиме перемещения, как в стоке.",
     "more-blocks.li2": "<strong>Последовательно</strong>: нижний ряд звучит после верхнего, одной цепочкой до 16 блоков, нарисованной буквой Z. Выберите блок Output и поверните Lower Knob вправо; поверните его влево, чтобы снова включить параллельный режим. Output показывает Serial Main L/R, а Upper Knob проходит по всем ячейкам обоих рядов, в том числе по пустым, так что оба ряда можно заполнить из списка моделей.",
     "more-blocks.li3": "<strong>Режим перемещения</strong> двигает выбранный блок внутри его собственного ряда. Ручка Path переносит его в другой ряд, если ячейка там пуста.",
     "more-blocks.li4": "<strong>Пресет без сплита</strong> выглядит и работает как в стоке.",
-    "more-blocks.li5": "<strong>HX Edit</strong> показывает только 8 блоков верхнего ряда. Пока пресет последовательный или содержит больше 8 блоков, HX Stomp отклоняет перетаскивания в HX Edit, которые перезаписали бы весь пресет, и HX Edit сообщает «Failed to move item(s)»: редактируйте такие пресеты на HX Stomp. Экспорт и резервные копии таких пресетов в HX Edit не проверялись.",
-    "more-blocks.li6": "<strong>На стоковой прошивке</strong> пресет с более чем 8 блоками открывается без блоков, а последовательный звучит как параллельный.",
+    "more-blocks.li5": "<strong>HX Edit</strong> показывает только 8 блоков верхнего ряда. Пока в одном столбце пресета два блока или пресет последовательный и в нижнем ряду есть блок, HX Stomp отклоняет перетаскивания в HX Edit, которые перезаписали бы весь пресет, и HX Edit сообщает «Failed to move item(s)»: редактируйте такие пресеты на HX Stomp. Экспорт и резервные копии таких пресетов в HX Edit не проверялись.",
+    "more-blocks.li6": "<strong>На стоковой прошивке и в прежних выпусках HXtra</strong> пресет с более чем 8 блоками открывается без блоков, а последовательный звучит как параллельный.",
+    "more-blocks.what1": "On: блоки в обоих рядах одного столбца и последовательные пресеты, как описано выше. Off: пресет с одним блоком в каждом столбце работает как на стоке, а пресеты, сделанные с On, по-прежнему открываются, звучат и редактируются.",
     "nosettings": "Нет настроек",
     "nam-a2-lite.p1": "Из исходного проекта <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, в этом форке без изменений, кроме того, как отображается ручка Model: захваты <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite, работающие на собственном DSP HX Stomp. Страница установки конвертирует ваши файлы <code>.nam</code> в User IR, которые читает блок.",
     "nam-a2-lite.li1": "<strong>Где:</strong> Amp &gt; NAM, блок с десятью ручками и темброблоком. Он занимает ID пресета 555 модели Xenomorph Fuzz Mono (эта стоковая модель удалена), поэтому HX Edit сохраняет блоки NAM, а пресеты, сделанные в одной из двух сборок, открываются и в другой.",

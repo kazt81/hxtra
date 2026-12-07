@@ -38,7 +38,7 @@ Up to 16 blocks a preset, on the two rows of eight the grid already has: row A, 
 
 ## Limits
 
-- **Other builds**: stock, or a build without this feature, removes every block of a preset with more than 8 [verified on unit]. A serial preset of 8 blocks or fewer plays there as the parallel one [hypothesis: stock never reads the flag back].
+- **Other builds**: stock, an older HXtra release, or any build without this feature removes every block of a preset with more than 8 [verified on unit]. A serial preset of 8 blocks or fewer plays there as the parallel one [hypothesis: stock never reads the flag back].
 - **HX Edit**: it cannot show or edit row B. Its exports, backups and restores of such presets were not checked. While the unit's preset has a block on row B and either two blocks in a column or the serial flag, a whole-preset write from HX Edit or `hx_ctl.py` is refused: select another preset first.
 - **Fast turns in move mode** [verified on unit]: 8 clicks move 2 cells. `mb_move` moves one cell a call and does nothing while the slot model's +0x9c is set, as stock's `0x28dd3468` does; a build without this feature also moved 2 cells for 8 clicks. Left as stock.
 - **An amp when effects hold the typed objects** [hypothesis]: effects reach the typed objects 5..7 only after 0..4 and the 8 added ones, so with more than 13 effects. An amp that then finds no typed object free evicts an effect only into 0..4, as stock does; with those full, the amp is refused.
