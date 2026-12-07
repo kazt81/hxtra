@@ -68,16 +68,27 @@ def test_the_phones_block_rides_on_the_midi_box():
 
 
 def test_the_pages_sums_are_block3_fits():
-    """The page adds up each ticked box's "cost" and "e2_cost" against "room" and "e2_room": that fits exactly when block3.fits
-    the features the boxes build."""
+    """The page adds up each ticked box's "cost" and "e2_cost" against "room" and "e2_room", less each "less" whose boxes are all
+    ticked: that fits exactly when block3.fits the features the boxes build."""
     import block3
-    dsp = m4cache.web_dsp()
+    dsp, less = m4cache.web_dsp(), m4cache.box_less()
     e2_room = {s: block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in block3.SLOTS}
     for s in block3.SLOTS:
         for d in m4cache.subsets(dsp):
-            page = (sum(m4cache.box_cost(f) for f in d) <= block3.words(s)
-                    and sum(m4cache.box_e2(f) for f in d) <= e2_room[s])
+            off = [x for x in less if set(x["boxes"]) <= set(d)]
+            page = (sum(m4cache.box_cost(f) for f in d) - sum(x["cost"] for x in off) <= block3.words(s)
+                    and sum(m4cache.box_e2(f) for f in d) - sum(x["e2_cost"] for x in off) <= e2_room[s])
             assert page == block3.fits(s, m4cache.with_riders(d)), (s, d)
+
+
+def test_usb_monitoring_and_the_midi_box_take_less_together():
+    """The MIDI box builds the Phones block, beside which USB monitoring leaves out its CTRL_80 (tools/block3.py BESIDE)."""
+    import block3
+    assert m4cache.box_less() == [{"boxes": ["HX_MIDI_BLOCK", "HX_USB_MONITOR"], "cost": 42,
+                                   "e2_cost": block3.ENTRY2_SHARED}]
+    both = m4cache.with_riders(["HX_MIDI_BLOCK", "HX_USB_MONITOR"])
+    assert (m4cache.box_cost("HX_MIDI_BLOCK") + m4cache.box_cost("HX_USB_MONITOR") - 42
+            == sum(block3.cost(f, both) for f in both))
 
 
 def test_make_pins_every_combination_that_fits(monkeypatch):
@@ -108,7 +119,7 @@ def test_make_pins_every_combination_that_fits(monkeypatch):
     assert cache["features"] == ["HX_B", "HX_A"] and cache["options"] == ["HX_X"]
     assert cache["dsp"] == {"features": ["HX_D", "HX_E"], "slots": [2, 0], "room": {"2": 50, "0": 100},
                             "cost": {"HX_D": 30, "HX_E": 40}, "with": {},
-                            "e2_room": {"2": 100, "0": 15}, "e2_cost": {"HX_D": 10, "HX_E": 10}}
+                            "e2_room": {"2": 100, "0": 15}, "e2_cost": {"HX_D": 10, "HX_E": 10}, "less": []}
     want = sorted(m4cache.combo_key(["HX_A", "HX_B", f"HX_NAM_SLOTS={s}"] + d + o) for s in (2, 0)
                   for d in ([], ["HX_D"], ["HX_E"]) for o in ([], ["HX_X"]))
     assert sorted(cache["md5"]["HX_Stomp"]) == want
@@ -186,6 +197,14 @@ def test_all_stops_at_the_first_failure():
 
 def test_jobs_is_a_core_count():
     assert 1 <= m4cache.jobs() <= os.cpu_count()
+
+
+def test_jobs_below_one_are_refused():
+    import argparse
+    assert m4cache.job_count('3') == 3
+    for text in ('0', '-1'):
+        with pytest.raises(argparse.ArgumentTypeError):
+            m4cache.job_count(text)
 
 
 def test_built_md5_has_a_work_directory_of_its_own(monkeypatch, tmp_path):

@@ -1,10 +1,17 @@
 """Metronome: how the Metronome block (tools/patch_click.py, HX_CLICK=1) looks and assigns. Listed under Volume/Pan, it takes that
 category's teal pictures in the signal flow, lit when on, dim when off, and its block category is Metronome, with Icon_Tempo. Added from
-the browser, it stays off FS5, where a Volume/Pan block goes for an expression pedal's toe switch."""
+the browser, it stays off FS5, where a Volume/Pan block goes for an expression pedal's toe switch.
+
+It is created off, as the stock 3 Note Generator is: the block constructor and the add-block command each test the model's name
+index against a list of names; a listed model is created off (the 3 Note Generator's group with bypassMode 3, the other with 0),
+and the command then leaves its on/off alone. After each list a test of this module's sends the Metronome's name to the 3 Note
+Generator's group, and tools/patch_click.py writes the name over NO_NAME once the model is in Entry 3; with NO_NAME, which no
+model has, every block goes on as stock. It loads off, and snapshots leave it alone, through tools/features/blocks_off.py."""
 import struct
 import types
 
 import image_store
+import patch_amp as pa
 import patch_menu as pm
 
 FLAG = 'HX_CLICK'
@@ -36,6 +43,28 @@ XL = types.SimpleNamespace(
 def metronome_inc(profile=STOMP):
     return f'.equ BLOCK_CATEGORY, {profile.block_category | 1:#x}\n'
 
+# The two created-off lists end with `movw r2, #0x8a8; cmp r3, r2; beq` (r3 the name index); the code after each makes the block on.
+NO_NAME = 0xffff
+LIST_END = bytes.fromhex('40f6a802 9342')
+# (the list's last test, the on code a hook takes and its stock bytes, where a listed name goes and its stock bytes)
+CREATED_OFF = (
+    (0x28dfc6a4, 0x28dfc6ae, bytes.fromhex('336a 0022'),            # the constructor: ldr r3, [r6, #0x20]; movs r2, #0
+     0x28dfc6b8, bytes.fromhex('336a 0322 23f0 0103')),              # the same, bypassMode 3 and bit 0 cleared: off
+    (0x28dfd23a, 0x28dfd242, bytes.fromhex('227d 2846'),            # the add command: ldrb r2, [r4, #0x14]; mov r0, r5
+     0x28dfd180, bytes.fromhex('0bb0 f0bd')))                        # its return, the command's on/off not applied
+
+
+def created_off(at, stock, off, name=NO_NAME):
+    """The code of a created-off hook at at: a block whose model's name index (r3) is name goes to off, any other to stock. Each
+    site's code sets r2 after it, as after the list's own tests."""
+    a = pm.Asm(at)
+    a.raw(pa._encode_thumb_movw(2, name) + bytes.fromhex('9342'))       # movw r2, #name; cmp r3, r2
+    a.b16('ne', 'on')
+    a.bw(off)
+    a.label('on')
+    a.bw(stock)
+    return a.bytes()
+
 
 def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
@@ -48,6 +77,12 @@ def apply(p):
     a.movw_movt(12, hook.stock | 1)
     a.bw(m['metronome_led_colour'])
     hook.to(p.add(a.bytes()))
+    for last, site, stock, off, off_stock in CREATED_OFF:
+        what = f'the created-off test after the list at {last:#x}'
+        p.expect(last, LIST_END, f'the last name test of the list before {site:#x}')
+        p.expect(off, off_stock, f'where a listed name goes from {last:#x}')
+        hook = p.own_entry(site, stock, what)
+        hook.to(p.add(created_off(p.next(), hook.stock, off)))
 
     e7, e8 = p.entry(7), p.entry(8)
     icon = pm.ICONS['Icon_Tempo']

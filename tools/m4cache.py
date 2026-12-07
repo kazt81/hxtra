@@ -13,7 +13,10 @@ the page. The page reads the room and the costs from "dsp", in Block 3 (words: "
 "e2_cost"; a page that finds no "e2_room" counts Block 3 alone). XL releases have two combinations: every supported feature
 with two NAM slots, and Real Names off or on. tools/release.py attaches each unit's cache to the GitHub release, and the Pages
 workflow publishes it next to the page; m4asm reads it when HX_M4_CACHE names it. A feature with WEB_WITH rides on another's
-box: "dsp" "with" lists it for the page's worker, and the box's cost counts it.
+box: "dsp" "with" lists it for the page's worker, and the box's cost counts it. A feature on several switches (a tuple FLAG) has
+no place on the page of its own: the combinations with any of its switches build it, so their modules hold its code. "less"
+lists the boxes that take less together than their costs add up to (tools/block3.py BESIDE), and by how much: the page and its
+worker take it off when all are ticked.
 Both passes run on --jobs processes at once (default: every core but two, jobs()), each build with its own work
 directory (build.py --work); the result is the same as with one.
 """
@@ -62,9 +65,9 @@ def web_with(unit=UNIT):
     """{a DSP box's switch: the switches of the features the page builds with it (their WEB_WITH)}, in feature order."""
     out = {}
     for m in features.load():
-        if (features.flags(m) and getattr(m, 'WEB', True) == 'dsp' and getattr(m, 'WEB_WITH', None)
+        if (switch(m) and getattr(m, 'WEB', True) == 'dsp' and getattr(m, 'WEB_WITH', None)
                 and (unit != XL_UNIT or getattr(m, 'XL_PORTED', False))):
-            out.setdefault(m.WEB_WITH, []).append(features.flags(m)[0])
+            out.setdefault(m.WEB_WITH, []).append(switch(m))
     return out
 
 
@@ -84,9 +87,32 @@ def box_e2(flag, unit=UNIT):
     return block3.entry2(0, with_riders([flag], unit)) - block3.ENTRY2_BASE[0]
 
 
+def switch(feature):
+    """The one switch the page offers a feature by, else None: for a feature always on (no FLAG), and for one on any of several
+    (a tuple FLAG), which every page build with one of them has, as build.py does; such a feature has no WEB or WEB_WITH."""
+    f = features.flags(feature)
+    if len(f) > 1 and any(hasattr(feature, k) for k in ('WEB', 'WEB_WITH')):
+        raise SystemExit(f'm4cache: {features.name(feature)} is on with any of {", ".join(f)}: the page builds it with them, so it '
+                         'takes no WEB or WEB_WITH')
+    return f[0] if len(f) == 1 else None
+
+
+def box_less(unit=UNIT):
+    """[{"boxes": DSP boxes, "cost": words, "e2_cost": bytes}]: what each set of boxes, all ticked, takes less than their costs add up
+    to (tools/block3.py BESIDE)."""
+    box = {g: f for f in web_dsp(unit) for g in with_riders([f], unit)}
+    out = []
+    for f, g in block3.BESIDE.items():
+        if f in box and g in box and box[f] != box[g]:
+            both = with_riders([box[f], box[g]], unit)
+            out.append({'boxes': sorted({box[f], box[g]}),
+                        'cost': box_cost(box[f], unit) + box_cost(box[g], unit) - sum(block3.cost(x, both) for x in both),
+                        'e2_cost': box_e2(box[f], unit) + box_e2(box[g], unit) - (block3.entry2(0, both) - block3.ENTRY2_BASE[0])})
+    return out
+
+
 def _web(kind, unit=UNIT):
-    return [features.flags(m)[0] for m in features.load()
-            if features.flags(m) and getattr(m, 'WEB', True) == kind
+    return [switch(m) for m in features.load() if switch(m) and getattr(m, 'WEB', True) == kind
             and (unit != XL_UNIT or getattr(m, 'XL_PORTED', False))]
 
 
@@ -212,6 +238,14 @@ def jobs():
     return max(1, (os.cpu_count() or 1) - 2)
 
 
+def job_count(text):
+    """argparse type of --jobs: a whole number of processes, 1 or more."""
+    n = int(text)
+    if n < 1:
+        raise argparse.ArgumentTypeError(f'{n}: needs 1 or more')
+    return n
+
+
 _SEEN = {}                          # a worker process's modules so far: each assembles a module once
 
 
@@ -239,7 +273,9 @@ def _all(pool, fn, args, what):
 
 
 def make(stock, release=None, n=None, only=None, unit=UNIT):
-    """unit's m4cache.json of every combination (only: of these combinations alone), n processes at once (default jobs())."""
+    """unit's m4cache.json of every combination (only: of these combinations alone), n processes at once (default jobs()).
+    With n above 1 the workers are spawned (macOS), and each imports the caller's main module again: a script that calls
+    make() needs an if __name__ == '__main__' guard, or it fails with BrokenProcessPool."""
     if os.environ.get(m4asm.CACHE):
         raise SystemExit(f'm4cache: unset {m4asm.CACHE}: this assembles with clang')
     if unit not in (UNIT, XL_UNIT):
@@ -247,6 +283,7 @@ def make(stock, release=None, n=None, only=None, unit=UNIT):
     flags, options, dsp = web_flags(unit), web_options(unit), web_dsp(unit)
     costs = {f: box_cost(f, unit) for f in dsp}
     e2_costs = {f: box_e2(f, unit) for f in dsp}
+    less = box_less(unit)
     if unit == XL_UNIT:
         options = [option for option in options if option == 'HX_REAL_NAMES']
         flags, dsp = flags + with_riders(dsp, unit), []
@@ -275,7 +312,7 @@ def make(stock, release=None, n=None, only=None, unit=UNIT):
             'dsp': {'features': dsp, 'slots': list(slots), 'room': {str(s): block3.words(s) for s in slots},
                     'cost': costs, 'with': {f: w for f, w in web_with(unit).items() if f in costs},
                     'e2_room': {str(s): block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in slots},
-                    'e2_cost': e2_costs},
+                    'e2_cost': e2_costs, 'less': less},
             'md5': {unit: md5}, 'modules': mods}
 
 
@@ -285,10 +322,10 @@ def main():
     ap.add_argument('--unit', choices=(UNIT, XL_UNIT), default=UNIT)
     ap.add_argument('-o', '--out')
     ap.add_argument('--release', help='the release tag it is made for, shown on the page')
-    ap.add_argument('--jobs', type=int, help=f'processes at once (default {jobs()}: every core but two)')
+    ap.add_argument('--jobs', type=job_count, help=f'processes at once (default {jobs()}: every core but two)')
     a = ap.parse_args()
     out = a.out or os.path.join(ROOT, 'build', 'm4cache-xl.json' if a.unit == XL_UNIT else 'm4cache.json')
-    cache = make(a.stock, a.release, a.jobs, unit=a.unit)
+    cache = make(a.stock, a.release, n=a.jobs, unit=a.unit)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, 'w') as f:
         json.dump(cache, f, separators=(',', ':'), sort_keys=True)

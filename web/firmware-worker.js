@@ -81,6 +81,7 @@ var SOURCES = [
   "tools/setting_ids.py",
   "tools/usb_commands.py",
   "tools/features/__init__.py",
+  "tools/features/blocks_off.py",
   "tools/features/bpm.py",
   "tools/features/breathing_line.py",
   "tools/features/dsp_meter.py",
@@ -116,14 +117,15 @@ var SOURCES = [
   "tools/sharc/recips_table.json",
   "tools/sharc/sasm.py",
   "tools/sharc/ssim.py",
+  "tools/sharc/visa_dis.py",
   "tools/ramboot/ramboot-hook.bin",
+  "src/m4/blocks_off.s",
   "src/m4/bpm.s",
   "src/m4/breathing_line.s",
   "src/m4/dsp_meter.s",
   "src/m4/exp_display.s",
   "src/m4/footswitch_view.s",
   "src/m4/gr.s",
-  "src/m4/hold_sustain.s",
   "src/m4/label_color.s",
   "src/m4/long_press.s",
   "src/m4/looper.s",
@@ -288,11 +290,16 @@ async function build(stock, flags, slots, requestedUnit) {
   if (unit === "HX_Stomp_XL" && cache.features.some(function (f) { return flags.indexOf(f) < 0; }))
     throw new Error("This release requires every default XL feature.");
   if (dsp.slots.indexOf(slots) < 0) throw new Error("This release has no build with " + slots + " NAM slots.");
-  var need = flags.reduce(function (n, f) { return n + (dsp.cost[f] || 0); }, 0);
+  // what boxes ticked together take less than their costs add up to (tools/m4cache.py "less")
+  function less(k) {
+    return (dsp.less || []).filter(function (l) { return l.boxes.every(function (b) { return flags.indexOf(b) >= 0; }); })
+      .reduce(function (n, l) { return n + l[k]; }, 0);
+  }
+  var need = flags.reduce(function (n, f) { return n + (dsp.cost[f] || 0); }, 0) - less("cost");
   if (cache && need > dsp.room[slots]) {
     throw new Error("The DSP features take " + need + " words; " + slots + " NAM slots leave " + dsp.room[slots] + ".");
   }
-  var needE2 = flags.reduce(function (n, f) { return n + ((dsp.e2_cost || {})[f] || 0); }, 0);
+  var needE2 = flags.reduce(function (n, f) { return n + ((dsp.e2_cost || {})[f] || 0); }, 0) - less("e2_cost");
   if (cache && dsp.e2_room && needE2 > dsp.e2_room[slots]) {
     throw new Error("The DSP features take " + needE2 + " bytes of Entry 2; " + slots + " NAM slots leave " + dsp.e2_room[slots] + ".");
   }

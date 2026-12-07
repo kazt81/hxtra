@@ -297,10 +297,10 @@ def test_probe_output_in_i1_for_a_core_that_says_so():
 
 
 def test_dsp_stays_small():
-    """The GR meter's room in Block 3 (normal words): other DSP features need what is left."""
-    secs, _ = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'gr.asm')
-    n_dm, n_pm = (sum(len(x.words) for x in secs if x.kind == k) for k in ('dm', 'pm'))
-    assert n_dm + (n_pm + (n_pm & 1)) * 3 // 2 <= 800
+    """The GR meter's room in Block 3 (normal words), fc_slot in stock code (tools/block3.py STOCK_PM): other DSP features need
+    what is left."""
+    n_dm, n_pm = pc.dsp_size()
+    assert n_dm + (n_pm + (n_pm & 1)) * 3 // 2 <= 740
 
 
 # ---- --wrap-prim
@@ -333,7 +333,7 @@ def dsp_ranges():
     """[start, end) normal-word ranges of the wrapper's data and code, beside two NAM slots."""
     dm, pm = block3.place('HX_GR', {})
     secs, _ = sasm.assemble(pc.dsp_asm(dm, pm), 'gr.asm')
-    (n_dm,), (n_pm,) = ([len(s.words) for s in secs if s.kind == k] for k in ('dm', 'pm'))
+    (n_dm,), (n_pm,) = ([len(s.words) for s in secs if s.kind == k and s.addr in (dm, pm)] for k in ('dm', 'pm'))
     return (dm, dm + n_dm), (pc.nw(pm), pc.nw(pm + n_pm + (n_pm & 1)))
 
 
@@ -611,8 +611,8 @@ def test_comp_patch_refuses_a_second_run(comp_patched):
 # ---- the whole GR build, pinned as tests/test_firmware.py pins the default one
 
 GR_BUILT_MD5 = {
-    'HX_GR': '0195683ad78faf4d15e54de1d93c9db4',
-    'HX_GR HX_CLICK': 'b3da1f77a9e618dd756287d7e6d965d4',    # patch_click.py adds a model, which would drop knobs written before it
+    'HX_GR': '70d85020052ed987416e1cc4906d66e7',
+    'HX_GR HX_CLICK': '25657b34639a2ec84ed76c6ebe97a021',    # patch_click.py adds a model, which would drop knobs written before it
 }
 
 
@@ -630,7 +630,7 @@ def test_gr_build(tmp_path, flags):
     r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
-    shown = 'gr, metronome, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, splash; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
+    shown = 'gr, blocks_off, metronome, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, splash; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
     assert 'ALL OK' in r.stdout and f'Entry 0: features {shown}\n' in r.stdout
     assert r.stdout.count(': Mtr Position, Mtr Direction, Mtr Size on slots') == len(pc.COMP_MODELS)
     assert hashlib.md5(out.read_bytes()).hexdigest() == GR_BUILT_MD5[flags]

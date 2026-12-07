@@ -53,7 +53,7 @@ def usb_syms(env=os.environ):
     if not env.get(patch_usbmon.FLAG):
         return None
     dm, pm = block3.place(patch_usbmon.FLAG, env)
-    return pa.sasm.assemble(patch_usbmon.dsp_asm(dm, pm), 'usb_monitor.asm')[1]
+    return pa.sasm.assemble(patch_usbmon.dsp_asm(dm, pm, bool(env.get(FLAG))), 'usb_monitor.asm')[1]
 
 
 def usb_monitoring(env=os.environ):

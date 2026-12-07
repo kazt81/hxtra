@@ -1,5 +1,6 @@
 """tools/features/metronome.py and src/m4/metronome.s: the Metronome block's stand-ins in unicorn, and its block category and hooks
-in the firmware they build."""
+in the firmware they build; its created-off hooks in unicorn, the stock lists they follow, and the name tools/patch_click.py writes
+into them."""
 import os
 import re
 import struct
@@ -12,7 +13,7 @@ import patch_click
 import patch_menu as pm
 import setting_ids
 from features import metronome as mt, splash
-from firmware import branch_target, built, reader
+from firmware import branch_target, built, reader, stock_e0
 
 MODS = features.load()
 IDS = setting_ids.by_name()
@@ -175,3 +176,103 @@ def test_without_the_flag_both_stay_stock():
     assert read(mt.CATEGORIES + 0x2c * mt.METRONOME, 0x2c) == mt.UNKNOWN_STOCK
     assert branch_target(mt.ASSIGN_CATEGORY, read(mt.ASSIGN_CATEGORY, 4)) == mt.BLOCK_CATEGORY
     assert read(mt.LED_COLOUR, 4) == mt.LED_COLOUR_STOCK
+    assert all(read(site, len(stock)) == stock for _, site, stock, _, _ in mt.CREATED_OFF)
+
+
+# ---- created off
+
+ON, OFF = 0x28e71000, 0x28e72000    # where a created-off hook's stock trampoline and its off target sit here
+NAME_INDEX = {0: 0x1086, 3: 0x108c}  # the Metronome's name index by NAM slots: patch_click.py adds it after NAM A2 Lite's strings
+
+
+def created_off(m4emu, code, name):
+    """A created-off hook's code at CODE in unicorn, the model's name index in r3: (where it went, the r0, r1 and r3 it took there)."""
+    m = m4emu.M4(code, CODE)
+    m.stub(ON)
+    m.stub(OFF)
+    m.call(CODE, 0x11, 0x22, 0x33, name)
+    (went, regs), = m.log
+    return went, (regs[0], regs[1], regs[3])
+
+
+@pytest.mark.parametrize('name', [0x108c, 0x1086, 0x8a8, 0x661, 0, 0x10000 + 0x108c, 0xffffffff])
+def test_a_created_off_hook_sends_its_name_off_and_any_other_on(m4emu, name):
+    code = mt.created_off(CODE, ON, OFF, name=0x108c)
+    assert created_off(m4emu, code, name) == (OFF if name == 0x108c else ON, (0x11, 0x22, name))
+
+
+def test_before_patch_click_writes_the_name_every_block_goes_on(m4emu):
+    code = mt.created_off(CODE, ON, OFF)
+    assert all(created_off(m4emu, code, name)[0] == ON for name in (*range(0, 0x2000, 0x3b), *NAME_INDEX.values()))
+    assert mt.NO_NAME > max(NAME_INDEX.values()) + 0x1000
+
+
+@pytest.mark.firmware
+def test_the_hooks_follow_the_stock_lists():
+    """Each list tests the model's name index in r3 with `movw r2, #name; cmp r3, r2; beq`, sending the 3 Note and 4 OSC Generators
+    (with the loopers by kind) to the off code the hook takes too; the code after the list, which the hook's stock trampoline
+    runs, makes the block on. Neither path reads r2 before it sets it."""
+    read = reader(stock_e0())
+    assert read(0x28dfc646, 4) == bytes.fromhex('0a9b 5b68'), 'ldr r3, [sp, #0x28]; ldr r3, [r3, #4]: the name'
+    assert read(0x28dfd1ea, 2) == bytes.fromhex('e369'), 'ldr r3, [r4, #0x1c]: the name'
+    for va, name in ((0x28dfc658, 0xaee), (0x28dfc660, 0xad5), (0x28dfd1fa, 0xaee), (0x28dfd202, 0xad5)):
+        assert read(va, 6) == pa._encode_thumb_movw(2, name) + bytes.fromhex('9342')
+    assert read(0x28dfc666, 2) == bytes.fromhex('27d0'), 'beq 0x28dfc6b8'
+    assert read(0x28dfd208, 2) == bytes.fromhex('bad0'), 'beq 0x28dfd180'
+    for last, site, stock, off, off_stock in mt.CREATED_OFF:
+        assert read(last, 6) == mt.LIST_END and read(site, len(stock)) == stock and read(off, len(off_stock)) == off_stock
+    assert read(0x28dfc6b2, 6) == bytes.fromhex('43f00103 03e0'), 'orr r3, r3, #1; b 0x28dfc6c0: on'
+    assert read(0x28dfd246, 4) == pm.bl(0x28dfd246, 0x28dfc0b4), 'the on/off setter, with the command\'s on'
+
+
+@pytest.mark.firmware
+def test_build_puts_a_created_off_hook_after_each_list():
+    read, _ = built({'HX_CLICK': '1'})
+    for _, site, stock, off, _ in mt.CREATED_OFF:
+        hook = branch_target(site, read(site, 4))
+        code = read(hook, 16)
+        tramp = branch_target(hook + 12, code[12:])
+        assert code == mt.created_off(hook, tramp, off)
+        assert read(tramp, len(stock)) == stock and branch_target(tramp + 4, read(tramp + 4, 4)) == site + 4
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('slots', NAME_INDEX)
+def test_patch_click_writes_the_metronomes_name_into_both_hooks(m4emu, monkeypatch, slots):
+    """With NAM A2 Lite's strings in Entry 3 or without them (HX_NAM_SLOTS=0, patch_menu.py on the stock file), as build.py
+    runs the steps: the hooks then send the Metronome off, and any other block on."""
+    import kit_patch_amp as kit
+    import l6ia
+    import m4cache
+    monkeypatch.setenv('HX_NAM_SLOTS', str(slots))
+    base = m4cache.image(os.environ['HX_STOMP_HXF'], bool(slots))
+    entries, _ = pm.menu_entries(lambda n: pa.get_entry_swapped(base, n), env={'HX_CLICK': '1', 'HX_NAM_SLOTS': str(slots)})
+    data, _, _ = l6ia.rebuild_archive(base, entries)
+    with pytest.raises(SystemExit, match='found 0 created-off tests'):
+        patch_click.created_off(base, NAME_INDEX[slots], log=lambda *a: None)
+    added, info = patch_click.add_click(data, log=lambda *a: None)
+    out, sites = patch_click.created_off(added, info['name'], log=lambda *a: None)
+    assert info['name'] == NAME_INDEX[slots]
+    assert kit.find_model(kit.parse_entry3_full(kit.get_entry_swapped(out, 3)), patch_click.NAME)['words'][2] == info['name']
+    read = reader(kit.get_entry_swapped(out, 0))
+    hooks = [branch_target(site, read(site, 4)) for _, site, _, _, _ in mt.CREATED_OFF]
+    assert sites == hooks
+    for hook, (_, site, _, off, _) in zip(hooks, mt.CREATED_OFF):
+        code = read(hook, 16)
+        assert code == mt.created_off(hook, branch_target(hook + 12, code[12:]), off, name=info['name'])
+        relocated = mt.created_off(CODE, ON, OFF, name=pa._decode_thumb_movw(code[:4])[1])
+        assert created_off(m4emu, relocated, info['name'])[0] == OFF and created_off(m4emu, relocated, 0x8a8)[0] == ON
+    with pytest.raises(SystemExit, match='found 0 created-off tests'):
+        patch_click.created_off(out, info['name'], log=lambda *a: None)
+
+
+def assert_hooks_name_the_metronome(data):
+    """For a build.py image with HX_CLICK (its pinned builds call this): both created-off hooks test the Metronome's name index
+    in its Entry 3, as the steps after tools/patch_click.py leave it."""
+    import kit_patch_amp as kit
+    name = kit.find_model(kit.parse_entry3_full(kit.get_entry_swapped(data, 3)), patch_click.NAME)['words'][2]
+    read = reader(kit.get_entry_swapped(data, 0))
+    for _, site, _, off, _ in mt.CREATED_OFF:
+        hook = branch_target(site, read(site, 4))
+        code = read(hook, 16)
+        assert code == mt.created_off(hook, branch_target(hook + 12, code[12:]), off, name=name), f'the hook at {site:#x}'

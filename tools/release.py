@@ -47,7 +47,7 @@ def main():
     ap.add_argument('--xl-stock', required=True, help='the stock HX Stomp XL 3.80.0 .hxf')
     ap.add_argument('--notes', help='the release notes (default: generated from the pull requests since the last one)')
     ap.add_argument('--dry-run', action='store_true')
-    ap.add_argument('--jobs', type=int, help=f'builds at once (default {m4cache.jobs()}: every core but two)')
+    ap.add_argument('--jobs', type=m4cache.job_count, help=f'builds at once (default {m4cache.jobs()}: every core but two)')
     a = ap.parse_args()
     check_version(a.tag, splash.TEXT)
     if git('status', '--porcelain', '--untracked-files=no'):
@@ -58,7 +58,7 @@ def main():
     if git('rev-parse', '-q', '--verify', f'refs/tags/{a.tag}'):
         raise SystemExit(f'release: {a.tag} exists already')
     out = os.path.join(ROOT, 'build', 'm4cache.json')
-    cache = m4cache.make(a.stock, a.tag, a.jobs)
+    cache = m4cache.make(a.stock, a.tag, n=a.jobs)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'w') as f:
         json.dump(cache, f, separators=(',', ':'), sort_keys=True)
