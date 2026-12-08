@@ -611,33 +611,118 @@ def test_thickness_applies_in_play_view(request, fixture, view):
         assert {fill[2] for fill in fills if fill[1] >= selected_start} == {155}
 
 
-@pytest.mark.parametrize('fixture', ['line', 'line_xl'])
-@pytest.mark.parametrize('next_motion,next_thickness', [(0, 4), (1, 0), (1, 1)])
-def test_extra_thickness_is_removed_after_a_change(request, fixture, next_motion, next_thickness):
+FBS = [0x28a00000 + 0x25800 * k for k in range(3)]   # the UI loop's 3 framebuffers, 320 columns of 240 pixels, bottom-up
+FB_BYTES = 0x25800
+ROM_CODE = 0x100000f0                               # where Entry 0's copy of the boot ROM's functions goes
+
+
+def pixel(c):
+    """0xRRGGBB as the framebuffer's 5-6-5 halfword, blue high."""
+    return (c >> 3 & 31) << 11 | (c >> 10 & 63) << 5 | (c >> 19 & 31)
+
+
+def model_fill(m):
+    """The ROM fill 0x100017e8 at anchor 6: rows [y - h, y) of columns [x, x + w) (test_stock_fill_is_the_model checks it)."""
+    fb, x, y, w = (m.reg(r) for r in ('r0', 'r1', 'r2', 'r3'))
+    h, c, anchor = m.stack_args(3)
+    assert anchor == 6
+    for col in range(x, x + w):
+        m.write(fb + 2 * (240 * col + y - h), struct.pack('<H', pixel(c)) * h)
+
+
+def stock_fill(line):
+    """The real fill: stock Entry 0's copy of the boot ROM's functions over the FILL stub (its log hook still records the calls)."""
+    e0 = stock_e0()
+    (off, n), = [(off, n) for _, off, n, dst, _ in pa._parse_e0_segments(e0) if dst == ROM_CODE]
+    line.m.load(ROM_CODE, e0[off:off + n])
+
+
+def background():
+    """A screen whose every pixel differs from its neighbours and from the line's white."""
+    return struct.pack('<76800H', *((y * 0x0101 + x) & 0x7fff for x in range(320) for y in range(240)))
+
+
+def drawn(screen, fills):
+    """screen with fills drawn on it as the anchor-6 fill draws them."""
+    px = list(struct.unpack('<76800H', screen))
+    for _, x, y, w, h, c, _ in fills:
+        for col in range(x, x + w):
+            px[240 * col + y - h:240 * col + y] = [pixel(c)] * h
+    return struct.pack('<76800H', *px)
+
+
+class Screens:
+    """Each paint into framebuffer 0."""
+
+    def __init__(self, line, screen):
+        self.line, self.k = line, 0
+        line.m.write(FBS[0], screen)
+
+    def paint(self, **settings):
+        """The framebuffer's pixels after a paint."""
+        self.fills = self.line.paint(fb=FBS[0], **settings)
+        return self.line.m.read(FBS[0], FB_BYTES)
+
+
+def test_model_fill_draws_above_y():
+    """Anchor 6 puts y at the top edge of a bottom-up framebuffer: the rows below it."""
+    screen = drawn(bytes(FB_BYTES), [(FBS[0], 8, 0x77, 4, 5, 0xffffff, 6)])
+    rows = {(i // 240, i % 240) for i, v in enumerate(struct.unpack('<76800H', screen)) if v}
+    assert rows == {(x, y) for x in range(8, 12) for y in range(0x77 - 5, 0x77)}
+
+
+@pytest.mark.firmware
+def test_stock_fill_is_the_model(m4emu):
+    m = m4emu.M4(b'', 0x28f80000)
+    e0 = stock_e0()
+    (off, n), = [(off, n) for _, off, n, dst, _ in pa._parse_e0_segments(e0) if dst == ROM_CODE]
+    m.load(ROM_CODE, e0[off:off + n])
+    for x, y, w, h, c in ((0, 0x77, 4, 1, 0xffffff), (80, 0x77, 4, 6, 0xff8040), (316, 120, 4, 2, 0x123456), (40, 156, 4, 5, 0x00ff00)):
+        m.write(FBS[0], bytes(FB_BYTES))
+        m.write(m4emu.STACK_TOP, struct.pack('<3I', h, c, 6))      # the stack arguments, at SP as call() enters
+        m.call(FILL, FBS[0], x, y, w)
+        assert m.read(FBS[0], FB_BYTES) == drawn(bytes(FB_BYTES), [(FBS[0], x, y, w, h, c, 6)]), (x, y, h)
+
+
+FILLS = ['model', pytest.param('stock', marks=pytest.mark.firmware)]
+
+
+def screens(request, fixture, fill):
     line = request.getfixturevalue(fixture)
-    framebuffer = 0x28a00000
-    background = 0x1234
-    line.m.write(framebuffer, struct.pack('<H', background) * (320 * 240))
+    if fill == 'stock':
+        if fixture != 'line':
+            pytest.skip('the stock fill is checked on the HX Stomp file')
+        stock_fill(line)
+    else:
+        line.m.stub(FILL, model_fill)
+    return line, Screens(line, background())
 
-    def fill(machine):
-        x, top, width = machine.reg('r1'), machine.reg('r2'), machine.reg('r3')
-        height, color, _ = machine.stack_args(3)
-        pixel = ((color >> 3) & 31) << 11 | ((color >> 10) & 63) << 5 | ((color >> 19) & 31)
-        for column in range(x, x + width):
-            for row in range(top - height + 1, top + 1):
-                machine.write(framebuffer + 2 * (240 * column + row), struct.pack('<H', pixel))
 
-    line.m.stub(FILL, fill)
-    line.paint(fb=framebuffer, motion=1, color=0, speed=0, thickness=4)
-    top = 120 if fixture == 'line_xl' else 0x77
-    updated = framebuffer + 2 * (240 * 100 + top - 3)
-    line.m.write(updated, struct.pack('<H', 0x5678))
-    line.paint(fb=framebuffer, motion=next_motion, color=0, speed=0, thickness=next_thickness)
-    for row in range(top - 5, top - 1):
-        if next_motion and row >= top - ((2 if fixture == 'line_xl' else 1) + next_thickness) + 1:
-            continue
-        expected = 0x5678 if row == top - 3 else background
-        assert struct.unpack('<H', line.m.read(framebuffer + 2 * (240 * 100 + row), 2))[0] == expected
+@pytest.mark.parametrize('fill', FILLS)
+@pytest.mark.parametrize('fixture', ['line', 'line_xl'])
+@pytest.mark.parametrize('next_motion,next_thickness', [(0, 4), (1, 0), (1, 1), (1, 4)])
+def test_extra_thickness_is_removed_after_a_change(request, fixture, fill, next_motion, next_thickness):
+    line, s = screens(request, fixture, fill)
+    screen = background()
+    for _ in range(4):
+        assert s.paint(motion=1, color=0, speed=0, thickness=4) == drawn(screen, s.fills)
+    other = 2 * (240 * 100 + (120 if fixture == 'line_xl' else 0x77) - 3)   # another widget's pixel in the old band
+    line.m.write(FBS[0] + other, struct.pack('<H', 0x5678))
+    screen = screen[:other] + struct.pack('<H', 0x5678) + screen[other + 2:]
+    for _ in range(4):
+        shown = s.paint(motion=next_motion, color=0, speed=0, thickness=next_thickness)
+        assert shown == drawn(screen, s.fills if next_motion else []), 'the old band is gone, the other pixel kept'
+
+
+@pytest.mark.parametrize('fill', FILLS)
+def test_moving_the_selection_leaves_no_row_behind(request, fill):
+    line, s = screens(request, 'line', fill)
+    line.segment(1, h=2)
+    assert s.paint(motion=1, color=0, speed=0, thickness=4) == drawn(background(), s.fills)
+    assert {f[4] for f in s.fills if 80 <= f[1] < 160} == {6}
+    line.segment(1)
+    line.segment(2, h=2)
+    assert s.paint(motion=1, color=0, speed=0, thickness=4) == drawn(background(), s.fills)
 
 
 def ticks(line, n):

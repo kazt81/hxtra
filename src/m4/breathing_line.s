@@ -407,7 +407,7 @@ bl_save_thick:
     sub sp, #4
     mov r4, r0
     mov r5, r1
-    mov r6, r2
+    subs r6, r2, #1                 @ the fill's anchor 6 draws rows y - 1 down to y - h
     mov r7, r3
     adr.w r0, bl_thick_frame
     str r4, [r0]
