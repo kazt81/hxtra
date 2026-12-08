@@ -28,7 +28,9 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: every test in exactly one shard
         run: |
-          ids() { pytest --collect-only -q "$@" | grep '::' | sort; }
+          set -o pipefail
+          # Empty addopts: a -n there (xdist) would change the output, and -p no:xdist would make it an unknown option.
+          ids() { pytest -o addopts= --collect-only -q "$@" | grep '::' | sort; }
           for f in $SHARD_SHARC $SHARD_BUILDS $SHARD_NAM; do
             [ -f "$f" ] || { echo "::error::$f is listed in a shard but does not exist"; exit 1; }
           done
