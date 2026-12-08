@@ -627,7 +627,7 @@ def test_gr_build(tmp_path, flags):
         pytest.skip('HX_STOMP_HXF is not set')
     out = tmp_path / 'gr.hxf'
     env = {k: v for k, v in os.environ.items() if k not in ('HX_GR', 'HX_CLICK')} | {f: '1' for f in flags.split()}
-    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
+    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check', '--work', str(tmp_path / 'work')],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
     shown = 'gr, blocks_off, metronome, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, splash; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
