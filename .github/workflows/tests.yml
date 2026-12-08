@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [sharc, builds, nam, rest]
+        shard: [sharc, builds, nam, rest, nam-upstream]
     env:
       STOCK_HXF: HX_Stomp_v3.80.0_0x103966115.hxf
       STOCK_MD5: a2cd8f4ae56f49415380270ebc484bf1
@@ -99,6 +99,7 @@ jobs:
       - name: clang
         run: clang --version
       - name: tests
+        if: matrix.shard != 'nam-upstream'
         env:
           SHARD: ${{ matrix.shard }}
         run: |
@@ -110,7 +111,7 @@ jobs:
           esac
           if [ "${{ steps.decide.outputs.firmware }}" = true ]; then pytest $args; else pytest -m "not firmware" $args; fi
       - name: upstream NAM A2 Lite tests
-        if: matrix.shard == 'nam'
+        if: matrix.shard == 'nam-upstream'
         run: |
           if [ "${{ steps.decide.outputs.firmware }}" = true ]; then pytest -m nam; else pytest -m "nam and not firmware"; fi
 
