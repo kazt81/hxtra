@@ -89,7 +89,7 @@ def spec(pos=None, t=0):
 
 
 def gr_area(pos, t):
-    """Every pixel the GR meter's lights can cover at pos and Mtr Size t (src/m4/gr_meter.s's layout)."""
+    """Every pixel the GR meter's lights can cover at pos and Mtr Size t (src/m4/gr.s's layout)."""
     xs, ys = range(318), range(240)
     if pos == 'Top':
         ys = range(240 - t, 240)

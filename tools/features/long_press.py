@@ -3,7 +3,7 @@ footswitch FS6..FS10; a tap still toggles its blocks, on release (src/m4/long_pr
 footswitch a stock footswitch function; as Stomp it toggles the blocks assigned to MIDI CC 20..24, and GlobalEQ opens Global EQ."""
 from dataclasses import replace
 
-from features import Setting
+from features import Setting, more_snapshots
 import patch_menu as pm
 
 FLAG = 'HX_LONG_PRESS'
@@ -81,7 +81,7 @@ def xl_long_press_inc(snapshot_cc69=0):
 
 
 def apply_xl(p):
-    snapshot = p.modules.get('src/m4/more_snapshots.s')
+    snapshot = p.modules.get(more_snapshots.XL_MODULE)
     snapshot_cc69 = snapshot['snaps_xl_action'] if snapshot else 0
     module = p.module(XL_MODULE, inc={
         'long_press_xl.inc': xl_long_press_inc(snapshot_cc69)})

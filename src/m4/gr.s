@@ -1,4 +1,4 @@
-@ gr_meter.s - a ten-light gain-reduction meter on the Home divider or along an edge of the screen, for the Deluxe Comp.
+@ gr.s - a ten-light gain-reduction meter on the Home divider or along an edge of the screen, for the Deluxe Comp.
 @ Set by the compressor block's GR knobs, sent by the DSP in frame word 218 (tagged 0x6B): Mtr Size (Off, S, M, L, XL; Off, no knobs yet,
 @ or no new window from the compressor lately turns it off), GR Position (Middle, Top, Left, Bottom, Right) and GR Direction (Normal is
 @ left to right or top to bottom, Reverse the other way). Middle, Top and Bottom are
