@@ -165,8 +165,8 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 - **Each preset** opens in the bank it was saved in, or in bank A if Banks is now lower. A preset saved in bank A is saved as before.
 - **Limits**:
   - Bank B and up only latch: keep momentary blocks and loopers on bank A's footswitches (a looper's Bypass Assign has no MIDI In).
-  - A momentary footswitch, or one with a looper on it, has no hold in any bank, as with Long Press.
-  - In bank B and up, a tap doesn't send FS1 … FS5's Command Center commands.
+  - In bank A, a momentary footswitch, or one with a looper on it, has no hold, as with Long Press. In bank B and up the same footswitch presses that bank's switches, so it holds as the others do.
+  - In bank B and up, a tap doesn't send FS1 … FS5's Command Center commands, and a Tap command doesn't blink the ring.
   - A footswitch set to TAP stays TAP in every bank.
   - When HX Edit writes a whole preset to the HX Stomp, as importing one or restoring a backup does, the preset opens in bank A.
   - HX Stomp only: the XL has no Stomp banks.
@@ -423,7 +423,9 @@ One person chose every feature and decided how each should look, feel and behave
 ### <img src="docs/assets/icons/faq-presets.svg" width="28" height="28" align="top" alt=""> Will this break my presets?
 - **No.** Presets made on stock firmware open in HXtra.
 - A preset saved with snapshots 4–6 still loads on stock firmware, as snapshots 1–3.
+- A preset that uses a block your build leaves out, such as the Metronome or a Noise Gate with Input Sidechain On, opens with no blocks on that build and on stock firmware. Don't save it there: it is still stored as it was, and opens again on a build with that feature.
 - HX Edit opens, exports and imports HXtra presets, but its exports (`.hlx`) and backups (`.hxb`) hold snapshots 1–3 only.
+- HX Edit drops the Metronome block: its exports hold the block with no values, and importing one leaves that slot empty. Add the Metronome again after an import.
 - Presets made with an older release of [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite) won't load their NAM blocks in HXtra, so add NAM to those presets again. Presets from its current release open as they are.
 
 &nbsp;

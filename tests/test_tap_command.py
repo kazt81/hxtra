@@ -28,6 +28,7 @@ FS_OBJ, FS_NODE, FS_LISTS, NODES = 0x28d96084, 0x28dd7218, 0x28128a80, 0x2870010
 RED, BLUE, RED_WORD, BLUE_WORD = 0x28e280b0, 0x28e280ac, 0x0300ff, 0xff3200
 BEAT_PERIOD, BEAT_ON = 0x281ccc44, 0x281ccc48
 TAP_FN, STOMP = 1, 2
+LP_BANK = 0x28f70000                # long press's lp_bank_live, a stub here: the live Stomp bank, 0 A
 FS_LIST = (0, 1, 2, 4, 5, 6, 12, 9, 14, 15, 16)          # None .. Hotkey, Tap, Preset, Snapshot, Looper
 STOCK_FS_LIST = (0, 1, 2, 4, 5, 6, 12, 14, 15, 16)
 _code = {}
@@ -42,15 +43,18 @@ class Tap:
     """tap_command.s in tests/m4emu.py's M4, built with Tap LED Color or without. self.values answers GET_VALUE by ID (missing:
     unset); self.ext is the external clock flag; self.stock what the stock place and turn return. The stubs log their calls."""
 
-    def __init__(self, m4emu, colour=False, profile=cmd.STOMP):
+    def __init__(self, m4emu, colour=False, profile=cmd.STOMP, lp_bank=False):
         self.profile = profile
-        key = (colour, profile is cmd.XL)
+        key = (colour, profile is cmd.XL, lp_bank)
         if key not in _code:
-            _code[key] = m4emu.assemble(cmd.MODULE, MODS, IDS,
-                                        inc={'tap.inc': tap_inc(colour), 'tap_command.inc': cmd.command_inc(profile)},
+            inc = cmd.command_inc(profile, LP_BANK | 1 if lp_bank else 0)
+            _code[key] = m4emu.assemble(cmd.MODULE, MODS, IDS, inc={'tap.inc': tap_inc(colour), 'tap_command.inc': inc},
                                         layout=profile.layout)
         code, self.sym = _code[key]
         self.m = m4emu.M4(code, MOD)
+        self.bank = 0
+        if lp_bank:
+            self.m.stub(LP_BANK, lambda m: m.reg('r0', self.bank))
         self.values, self.ext, self.stock = {26: 1, 14: 0, 16: 120.0}, 0, 0
         for fn in (profile.fire, profile.tap_core, profile.led_colour, profile.led_mode, TAP_LED, TAP_LED_AGAIN):
             self.m.stub(fn)
@@ -373,7 +377,7 @@ def test_the_refresh_and_a_tempo_change_leave_the_period_alone(tap, case, handle
 
 def test_module_list_is_the_stock_fs_list_with_tap_after_hotkey(tap):
     sym = tap.sym
-    code = _code[(False, False)][0]
+    code = _code[(False, False, False)][0]
     assert tuple(code[sym['tc_list']:sym['tc_list'] + len(FS_LIST)]) == FS_LIST
     assert tuple(t for t in FS_LIST if t != 9) == STOCK_FS_LIST
 
@@ -518,3 +522,34 @@ STOMP_E0_MD5 = {
 def test_the_xl_port_leaves_the_hx_stomp_entry_0_unchanged(flags):
     new, _ = menu_entry0(stock_e0(), MODS, {f: '1' for f in flags}, IDS)
     assert hashlib.md5(new).hexdigest() == STOMP_E0_MD5[flags]
+
+
+@pytest.mark.parametrize('bank, rings', [(0, 0b111), (1, 0b000), (4, 0b000)])
+def test_with_long_press_only_bank_a_blinks_its_tap_rings(m4emu, bank, rings):
+    """In Stomp bank B and on, FS1..FS3 press that bank's switches: their rings show its blocks, not the tempo."""
+    tap = Tap(m4emu, lp_bank=True)
+    tap.footswitches((STOMP,) * 5, (9,) * 5)
+    tap.bank = bank
+    assert tap.call('tc_active') == rings
+
+
+@pytest.mark.parametrize('bank, shown', [(0, [1, 1, 1, 1, 1]), (2, [0, 0, 0, 0, 0])])
+def test_with_long_press_a_refresh_shows_tap_commands_on_in_bank_a_only(m4emu, bank, shown):
+    tap = Tap(m4emu, lp_bank=True)
+    tap.footswitches((STOMP,) * 5, (9,) * 5)
+    tap.bank = bank
+    tap.call('tc_refresh')
+    assert [tap.m.read(NODES + 0x40 * k + 0x20, 1)[0] for k in range(5)] == shown
+
+
+@pytest.mark.firmware
+def test_with_long_press_the_tap_command_reads_the_live_bank_through_long_press(m4emu):
+    """Built with Long press, tap_command holds lp_bank_live's address (as LP_BANK, with its Thumb bit)."""
+    from features import long_press
+    from firmware import branch_target, built, built_e0
+    env = {'HX_CC_TAP': '1', 'HX_LONG_PRESS': '1'}
+    e0 = bytes(built_e0(env))
+    _, sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc={'long_press.inc': long_press.long_press_inc(False)})
+    read, _ = built(env)
+    module = branch_target(long_press.STOMP_TAIL, read(long_press.STOMP_TAIL, 4)) - sym['lp_stomp']
+    assert struct.pack('<I', (module + sym['lp_bank_live']) | 1) in e0

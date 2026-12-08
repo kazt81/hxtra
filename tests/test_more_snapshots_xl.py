@@ -22,16 +22,16 @@ def test_xl_snapshot_bank_setting_is_not_exposed():
 
 
 def test_xl_snapshot_module_allocates_four_extra_records(m4emu):
-    code, symbols = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS,
-                                   inc={'snapshots.inc': ms.snapshots_inc(ms.XL)}, layout=pm.XL_MENU)
+    code, symbols = m4emu.assemble(ms.XL_MODULE, MODS, IDS,
+                                   inc={'snapshots.inc': ms.snapshots_inc()}, layout=pm.XL_MENU)
     assert symbols['snaps_staged'] - symbols['snaps_shadow'] == 4 * ms.XL.record
     assert len(code) >= symbols['snaps_staged'] + 4 * ms.XL.record
 
 
 @pytest.mark.parametrize('value', range(10))
 def test_xl_cc_handler_keeps_stock_epilogue(m4emu, value):
-    code, symbols = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS,
-                                   inc={'snapshots.inc': ms.snapshots_inc(ms.XL)}, layout=pm.XL_MENU)
+    code, symbols = m4emu.assemble(ms.XL_MODULE, MODS, IDS,
+                                   inc={'snapshots.inc': ms.snapshots_inc()}, layout=pm.XL_MENU)
     address, manager = 0x28e60000, 0x28470000
     machine = m4emu.M4(code, address)
     selected, done = [], []
@@ -48,8 +48,8 @@ def test_xl_cc_handler_keeps_stock_epilogue(m4emu, value):
 
 @pytest.mark.parametrize('value', [10, 127])
 def test_xl_cc_handler_passes_other_values_to_stock(m4emu, value):
-    code, symbols = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS,
-                                   inc={'snapshots.inc': ms.snapshots_inc(ms.XL)}, layout=pm.XL_MENU)
+    code, symbols = m4emu.assemble(ms.XL_MODULE, MODS, IDS,
+                                   inc={'snapshots.inc': ms.snapshots_inc()}, layout=pm.XL_MENU)
     address = 0x28e60000
     machine = m4emu.M4(code, address)
     calls = []
@@ -68,7 +68,7 @@ def test_xl_more_snapshots_registers_native_hooks_and_builds_through_gate():
     patch = pm.Patch(load(0), MODS, IDS, load=load, layout=pm.XL_MENU)
     patch.owner = 'more_snapshots'
     ms.apply(patch)
-    snapshot_action = patch.modules['src/m4/more_snapshots.s']['snaps_xl_action']
+    snapshot_action = patch.modules[ms.XL_MODULE]['snaps_xl_action']
     patch.owner = 'long_press'
     long_press.apply_xl(patch)
     long_press_module = patch.modules[long_press.XL_MODULE]
@@ -81,7 +81,7 @@ def test_xl_more_snapshots_registers_native_hooks_and_builds_through_gate():
         engine[handler] for _, _, handler in pm.XL_MENU.preset_calls]
     for site, stock in ms.XL.select_sites:
         assert branch_target(site, read(site, 4)) != stock
-    module = patch.modules['src/m4/more_snapshots.s']
+    module = patch.modules[ms.XL_MODULE]
     assert struct.pack('<I', snapshot_action | 1) in read(long_press_module.va, long_press_size)
     assert branch_target(ms.XL.next_cur[0], read(ms.XL.next_cur[0], 4)) == module['snaps_next_cur']
     assert branch_target(ms.XL.prev_cur[0], read(ms.XL.prev_cur[0], 4)) == module['snaps_prev_cur']

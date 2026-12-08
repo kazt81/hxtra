@@ -5,7 +5,7 @@ GlobalEQ opens Global EQ. Stomp Banks 2..5 add banks B..E: in bank B a tap of FS
 hold set to VFS1..VFS5 toggles VFS6..VFS10 (CC 87..91), and so on up to bank E (CC 112..121)."""
 from dataclasses import replace
 
-from features import Setting
+from features import Setting, more_snapshots
 import patch_menu as pm
 
 FLAG = 'HX_LONG_PRESS'
@@ -63,6 +63,9 @@ BANK_KEY = 0x67                     # the bank a preset was saved in, in its fil
 # refresh 0x28dd0b3c's read footswitch k's first node, then its custom colour flag, and the label's custom label flag and the ring's
 # looper test, each (lists, k); a synthetic node in a later bank, and 0 for those three after it
 FIRST_NODE, CUSTOM_COLOUR, CUSTOM_LABEL, LOOPER_FIRST = 0x28dd71e4, 0x28dd8340, 0x28dd7fc0, 0x28dd7270
+# A lone touch's release in the footswitch handler reads footswitch k's first node and selects its block (Stomp Select): in bank B
+# and on, the block its label shows
+TOUCH_SELECT = 0x28dd210c
 # The top view's paint (preset number, name, snapshot icon), as registered: after it, the bank badge beside the preset number
 TOP_PAINT_LIT, TOP_PAINT = 0x28d96d90, 0x28dca359
 DISPLAY_CALLS = ((0x28dc802e, FIRST_NODE, 'lp_label_node', "the Home label builder's read of a footswitch's first node"),
@@ -102,7 +105,7 @@ def xl_long_press_inc(snapshot_cc69=0):
 
 
 def apply_xl(p):
-    snapshot = p.modules.get('src/m4/more_snapshots.s')
+    snapshot = p.modules.get(more_snapshots.XL_MODULE)
     snapshot_cc69 = snapshot['snaps_xl_action'] if snapshot else 0
     module = p.module(XL_MODULE, inc={
         'long_press_xl.inc': xl_long_press_inc(snapshot_cc69)})
@@ -150,6 +153,7 @@ def apply(p):
     p.chain_ptr(TICK_LIT, TICK, after=m['lp_tick'])
     for site, stock, handler, what in DISPLAY_CALLS:
         p.own_call(site, stock, what, m[handler])
+    p.own_call(TOUCH_SELECT, FIRST_NODE, "a touch's select of footswitch k's first block", m['lp_touch_node'])
     p.chain_ptr(TOP_PAINT_LIT, TOP_PAINT, after=m['lp_top_paint'])
     a = pm.Asm(p.next())
     a.movw_movt(2, hook.stock | 1)

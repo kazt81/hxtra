@@ -46,6 +46,10 @@ FIRST_NODE, CUSTOM_COLOUR, CUSTOM_LABEL, LOOPER_FIRST = 0x28dd71e4, 0x28dd8340, 
 CATEGORY, RING_COLOUR, NAME_COPY = 0x28e0f0ec, 0x28db7e1c, 0x28e0ee1c
 STOCK_NODE, COLOURS = 0x28640000, 0x28650000
 FILL, TEXT, REDRAW, FB = 0x100017e8, 0x28db7aa4, 0x28db8508, 0x28660000
+COMMAND_CENTER, COMMAND_TYPE, COMMAND_PARAM, CC = 0x28d96094, 0x28de6634, 0x28de671c, 0x281252b8
+TAP_COMMAND, SNAPSHOT, LOOPER = 9, 15, 16
+COMMAND_HOLD = 0x28dd1e18           # the stock hold's Command Center check, footswitch function 2's row
+SNAPSHOT_ACTION, LOOPER_ACTION = 0x28de59a8, 0x28de5a24
 
 
 def lp_inc(snap_banks=True):
@@ -111,6 +115,9 @@ class Handler:
         self.m.stub(TEXT, lambda m: self.drawn.append(('text', m.read(m.reg('r1'), m.reg('r2')).decode(), m.reg('r3'),
                                                        *m.stack_args(5))))
         self.m.stub(REDRAW)
+        self.m.stub(COMMAND_CENTER, lambda m: m.reg('r0', CC))
+        self.m.stub(COMMAND_TYPE, lambda m: m.reg('r0', m.read(m.reg('r0') + m.reg('r1') + 0x74, 1)[0]))
+        self.m.stub(COMMAND_PARAM, lambda m: m.reg('r0', m.read(m.reg('r0') + 7 * m.reg('r1') + m.reg('r2') + 0x81, 1)[0]))
 
     def _category(self, m):
         assert (m.reg('r0'), m.reg('r2')) == (TONE, 1)
@@ -122,6 +129,12 @@ class Handler:
         assert size == 0x11
         model = struct.unpack('<H', m.read(entry - 0xc + 1, 2))[0]
         m.write(out, f'MODEL {model}'.encode() + b'\0')
+
+    def command(self, k, kind, *params):
+        """Footswitch k's Command Center slot (k + 6): its type, and its parameters from p 1 (Behavior for Snpsht and Looper)."""
+        self.m.u8(CC + 0x74 + k + 6, kind)
+        for p, value in enumerate(params, 1):
+            self.m.u8(CC + 0x81 + 7 * (k + 6) + p, value)
 
     def _block_info(self, m):
         assert m.reg('r0') == TONE
@@ -425,8 +438,8 @@ def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu):
 def test_xl_hold_snapshot_steps_return_through_real_snapshot_module(m4emu, physical, function, bank, current, expected_bank, expected):
     snapshot_address = 0x28e80000
     snapshot_code, snapshot_symbols = m4emu.assemble(
-        'src/m4/more_snapshots.s', MODS, IDS,
-        inc={'snapshots.inc': more_snapshots.snapshots_inc(more_snapshots.XL)}, layout=pm.XL_MENU)
+        more_snapshots.XL_MODULE, MODS, IDS,
+        inc={'snapshots.inc': more_snapshots.snapshots_inc()}, layout=pm.XL_MENU)
     code, symbols = m4emu.assemble(
         'src/m4/long_press_xl.s', MODS, IDS,
         inc={'long_press_xl.inc': long_press.xl_long_press_inc(snapshot_address + snapshot_symbols['snaps_xl_action'])},
@@ -609,6 +622,69 @@ def test_a_looper_anywhere_in_the_list_counts(h):
     h.blocks(2, (1, 4), (2, 0), (1, 9))
     h.models.update({4: 100, 9: 505})
     assert h.run(*held(14)) == (held(14), 0)
+
+
+@pytest.mark.parametrize('kind', [SNAPSHOT, LOOPER])
+def test_a_snapshot_or_looper_command_on_prs_hld_stays_stock(h, kind):
+    """Behavior Prs/Hld gives the slot a hold of stock's own (0x28dd1e18), so its switch keeps every event, with a block on it too."""
+    h.hold_action(1, FS6)
+    h.blocks(0, (1, 7))
+    h.command(0, kind, 1)
+    assert h.run(*held(12), *tap(12)) == (held(12) + tap(12), 0)
+    assert not h.m.calls(CONTROL)
+
+
+@pytest.mark.parametrize('kind', [SNAPSHOT, LOOPER])
+def test_a_snapshot_or_looper_command_on_prs_rel_keeps_the_hold_action(h, kind):
+    h.hold_action(1, TUNER)
+    h.blocks(0, (1, 7))
+    h.command(0, kind, 0)
+    assert h.run(*held(12)) == ([(12, RELEASE)], 1)
+
+
+def test_a_tap_command_stays_stock(h):
+    """Tap taps on the press, as the TAP switch does, rather than on the release."""
+    h.hold_action(2, TUNER)
+    h.command(1, TAP_COMMAND)
+    assert h.run(*held(13), *tap(13)) == (held(13) + tap(13), 0)
+
+
+@pytest.mark.parametrize('kind', [1, 2, 4, 5, 6, 12])
+def test_other_commands_keep_the_hold_action(h, kind):
+    """They are held back with the switch's blocks; only Snpsht and Looper read the Behavior byte."""
+    h.hold_action(1, TUNER)
+    h.command(0, kind, 1)
+    assert h.run(*held(12)) == ([(12, RELEASE)], 1)
+
+
+def test_each_footswitch_reads_its_own_command_slot(h):
+    h.hold_action(4, TUNER)
+    h.hold_action(5, TUNER)
+    h.command(3, TAP_COMMAND)
+    assert h.run(*held(15)) == (held(15), 0)
+    assert h.m.calls(COMMAND_TYPE)[-1][:2] == (CC, 9)
+    assert h.run(*held(16)) == ([(16, RELEASE)], 1)
+    assert h.m.calls(COMMAND_TYPE)[-1][:2] == (CC, 10)
+
+
+def test_the_command_check_follows_the_stock_hold():
+    """The getters read the slot's type at cc + 0x74 + slot and parameter p at cc + 0x81 + 7 * slot + p, and the stock hold runs
+    Snpsht's or Looper's Release side when Behavior (p 1) is 1."""
+    read = reader(stock_e0())
+    assert read(COMMAND_CENTER, 8) == bytes.fromhex('0048 7047') + struct.pack('<I', CC), 'ldr r0, =0x281252b8; bx lr'
+    assert read(COMMAND_TYPE, 8) == bytes.fromhex('0144 91f87400 7047'), 'add r1, r0; ldrb.w r0, [r1, #0x74]; bx lr'
+    assert read(COMMAND_PARAM, 14) == bytes.fromhex('c1ebc101 0844 1044 90f88100 7047'), \
+        'rsb r1, r1, r1, lsl #3; add r0, r1; add r0, r2; ldrb.w r0, [r0, #0x81]; bx lr'
+    assert read(COMMAND_HOLD, 2) == bytes.fromhex('a71d'), 'adds r7, r4, #6: slot k + 6'
+    assert branch_target(0x28dd1e22, read(0x28dd1e22, 4)) == COMMAND_TYPE
+    assert read(0x28dd1e26, 2) == bytes.fromhex('0f28'), 'cmp r0, #15'
+    assert read(0x28dd1e34, 2) == bytes.fromhex('1028'), 'cmp r0, #16'
+    for at, action in ((0x28dd1e3e, LOOPER_ACTION), (0x28dd1f16, SNAPSHOT_ACTION)):
+        assert read(at, 2) == bytes.fromhex('0122'), 'movs r2, #1: Behavior'
+        assert branch_target(at + 4, read(at + 4, 4)) == COMMAND_PARAM
+        assert read(at + 8, 2) == bytes.fromhex('0128'), 'cmp r0, #1: Prs/Hld'
+    assert branch_target(0x28dd1e54, read(0x28dd1e54, 4)) == LOOPER_ACTION
+    assert branch_target(0x28dd1f2c, read(0x28dd1f2c, 4)) == SNAPSHOT_ACTION
 
 
 @pytest.mark.parametrize('model', [0, 100, 503, 506, 569, 572, 615, 618])
@@ -1475,7 +1551,7 @@ def test_build_places_the_stomp_bank_hooks(m4emu):
     _, sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc=lp_inc(False))
     read, _ = built({'HX_LONG_PRESS': '1'})
     module = branch_target(long_press.STOMP_TAIL, read(long_press.STOMP_TAIL, 4)) - sym['lp_stomp']
-    sites = [(long_press.STOMP_TAIL, 'lp_stomp'), (long_press.CC71_VIEW_CALL, 'lp_cc71'),
+    sites = [(long_press.STOMP_TAIL, 'lp_stomp'), (long_press.CC71_VIEW_CALL, 'lp_cc71'), (long_press.TOUCH_SELECT, 'lp_touch_node'),
              *((site, handler) for site, _, handler, _ in long_press.DISPLAY_CALLS)]
     assert [branch_target(s, read(s, 4)) for s, _ in sites] == [module + sym[h] for _, h in sites]
     assert read(long_press.STOMP_TAIL, 4) == pa.thumb_bw(long_press.STOMP_TAIL, module + sym['lp_stomp']), 'still a tail call'
@@ -1493,7 +1569,8 @@ def test_build_places_the_stomp_bank_hooks(m4emu):
 def test_without_the_flag_the_stomp_bank_sites_stay_stock():
     read, _ = built({})
     assert read(long_press.STOMP_TAIL, 4) == pa.thumb_bw(long_press.STOMP_TAIL, long_press.STOMP_TOGGLE)
-    for site, stock in ((long_press.CC71_VIEW_CALL, long_press.VIEW_IS), *((s, f) for s, f, _, _ in long_press.DISPLAY_CALLS)):
+    for site, stock in ((long_press.CC71_VIEW_CALL, long_press.VIEW_IS), (long_press.TOUCH_SELECT, long_press.FIRST_NODE),
+                        *((s, f) for s, f, _, _ in long_press.DISPLAY_CALLS)):
         assert read(site, 4) == pm.bl(site, stock)
 
 
@@ -1529,6 +1606,82 @@ def test_without_the_flag_the_handler_stays_stock():
 def test_builds_alongside_the_tuner_bpm_and_dsp_meter():
     _, on = built({'HX_LONG_PRESS': '1', 'HX_BPM': '1', 'HX_DSP_METER': '1', 'HX_TUNER': '1'})
     assert on == ['tuner', 'bpm', 'dsp_meter', 'long_press', 'splash']
+
+
+@pytest.mark.parametrize('model', LOOPERS)
+def test_in_a_later_bank_a_looper_footswitch_holds_that_banks_vfs(h, model):
+    """Bank A's looper on FS1 keeps FS1 stock in bank A only: in bank B, FS1 is FS6 and VFS6, the looper unreached."""
+    banks(h, 2)
+    h.hold_action(1, FS6)
+    h.blocks(0, (1, 7))
+    h.models[7] = model
+    set_bank(h, 1)
+    assert [o[3:] for o in h.hold(12) if o[0] == 'control'] == [(87, ON)]
+    assert h.run(*tap(12))[0] == [(12, RELEASE), (12, PRESS), (12, RELEASE)], 'its tap waits for the release, as any hold'
+    set_bank(h, 0)
+    assert h.run(*held(12), *tap(12)) == (held(12) + tap(12), 0), 'bank A: stock, as before'
+
+
+def test_in_a_later_bank_a_momentary_footswitch_holds_that_banks_vfs(h):
+    banks(h, 2)
+    h.hold_action(2, FS6 + 1)
+    h.momentary.add(1)
+    set_bank(h, 1)
+    assert [o[3:] for o in h.hold(13) if o[0] == 'control'] == [(88, ON)]
+    set_bank(h, 0)
+    assert h.run(*held(13)) == (held(13), 0), 'bank A: stock, as before'
+
+
+@pytest.mark.parametrize('kind, behavior', [(TAP_COMMAND, 0), (SNAPSHOT, 1), (LOOPER, 1)])
+def test_in_a_later_bank_a_command_center_footswitch_holds_that_banks_vfs(h, kind, behavior):
+    """Bank A's Command Center command keeps FS1 stock in bank A only: in bank B a tap doesn't fire it, so FS1 holds VFS6."""
+    banks(h, 2)
+    h.hold_action(1, FS6)
+    h.command(0, kind, behavior)
+    set_bank(h, 1)
+    assert [o[3:] for o in h.hold(12) if o[0] == 'control'] == [(87, ON)]
+    set_bank(h, 0)
+    assert h.run(*held(12)) == (held(12), 0), 'bank A: stock, as before'
+
+
+def test_in_a_later_bank_a_looper_footswitch_can_hold_bank_next(h):
+    banks(h, 2)
+    use_banks(h, 1)
+    h.hold_action(1, BANK_NEXT)
+    h.blocks(0, (1, 7))
+    h.models[7] = 504
+    set_bank(h, 1)
+    h.run(*held(12))
+    assert live_bank(h) == 0, "back to A, whose looper then keeps FS1's hold"
+    h.run(*held(12))
+    assert live_bank(h) == 0
+
+
+
+def test_in_a_later_bank_a_touch_selects_the_block_its_label_shows(h):
+    """Stomp Select's touch: in bank C, FS2's touch selects FS12's first block, not bank A's."""
+    banks(h, 3)
+    set_bank(h, 2)
+    h.node(5, kind=2, cc=93, block=6)
+    h.models[6] = 321
+    node = node_of(h, 'lp_touch_node', 1)
+    assert node not in (0, STOCK_NODE + 1)
+    raw = h.m.read(node, 0x10)
+    assert raw[9] == 1 and struct.unpack_from('<I', raw, 0xc)[0] == 6
+    assert node_of(h, 'lp_touch_node', 0) == 0, 'a bank switch with no block: nothing to select'
+
+
+def test_in_bank_a_a_touch_selects_as_stock(h):
+    banks(h, 3)
+    assert [node_of(h, 'lp_touch_node', k) for k in range(3)] == [STOCK_NODE + k for k in range(3)]
+
+
+@pytest.mark.parametrize('function', [1, 5, 14])
+def test_a_touch_on_a_switch_that_is_not_a_stomp_selects_as_stock(h, function):
+    banks(h, 3)
+    set_bank(h, 1)
+    h.function(0, function)
+    assert node_of(h, 'lp_touch_node', 0) == STOCK_NODE
 
 
 SNAPSHOT_MODE = 3
@@ -1623,3 +1776,13 @@ def test_only_a_build_with_more_snapshots_calls_the_midi_cc_handler_from_long_pr
     alone = bytes(built_e0({'HX_LONG_PRESS': '1'})).count(handler)
     stock = bytes(built_e0({})).count(handler)
     assert with_snaps > alone == stock
+
+
+def test_in_snapshot_mode_fs4s_bank_next_checks_its_own_momentary_in_any_stomp_bank(h):
+    """Snapshot mode's FS4/FS5 are no bank's switches: the momentary check stays with a later Stomp bank live too."""
+    banks(h, 2)
+    set_bank(h, 1)
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    h.hold_action(4, BANK_NEXT)
+    h.momentary.add(3)
+    assert h.run(*held(15)) == (held(15), 0) and h.snap_calls == []

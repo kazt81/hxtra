@@ -114,6 +114,17 @@ def test_home_is_not_a_large_line_that_only_holds_a_number(line):
     assert not unit([(line, 6, 3, 300, 34)] + HOME[2:]).at_home()
 
 
+def test_home_takes_the_number_word_when_vision_reads_the_badge_as_a_mark():
+    """'•01A [': the badge's letter read as a bracket; the number is a word of its own."""
+    line = ('•01A [', 69, 2, 120, 37, ('•01A', 69, 2, 70, 37), ('[', 170, 2, 10, 37))
+    assert unit([('99', 0, 3, 20, 23), line] + HOME[2:]).at_home()
+
+
+def test_the_edit_views_title_is_not_home_even_word_by_word():
+    title = ('01A FX:Stereo Swirl', 0, 6, 300, 26, ('01A', 0, 6, 40, 26), ('FX:Stereo', 50, 6, 120, 26), ('Swirl', 180, 6, 80, 26))
+    assert not unit([title] + HOME[2:]).at_home()
+
+
 def badge_frame(letter_pixel):
     img = np.zeros((hm.H, hm.W, 3), np.uint8)
     img[5:35, 216:246] = 255
