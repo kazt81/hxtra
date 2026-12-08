@@ -7,7 +7,7 @@ Run after tools/patch_amp.py patch, tools/patch_click.py and tools/patch_midi.py
 tools/patch_usbmon.py (build.py does it for HX_PHONES_BLOCK=1 builds). It adds:
   - the model Send/Return > Phones > Phones (Entries 0, 3, 4; preset ID PRESET_ID) on the mono effect host, with the knobs Level
     (what it sends to the phones) and Dry Thru (what goes on down the chain; at -60 dB each is off), and its kernel
-    src/sharc/phones_send.asm, which adds its input at Level into the Phones bus;
+    src/sharc/phones_send.asm, which adds its input at Level into the Phones bus in HP Block (Dry and Input fill it themselves);
   - src/sharc/phones_block.asm: the Level gain 0x80 (process and control functions) and the phones' writer 0x2aab wrapped, so that
     while Global Settings > Ins/Outs > Phones Monitor is HP Block, Dry or Input the phones carry the Phones bus, through the Volume
     knob, and nothing else; USB out's writer 0x2aac (its USB 5/6, the guitar jacks) and the ramped gain 0x2338 (the two calls
@@ -76,7 +76,8 @@ def layout(dm, pm, env=os.environ):
     secs, syms = pa.sasm.assemble(wrap_asm(dm, pm, env), 'phones_block.asm')
     n = sum(len(s.words) for s in secs if s.kind == 'pm')
     kpm = pm + n + (n & 1)              # from an even instruction
-    kernel = open(KERNEL_ASM).read().replace('@PH_BUS@', f"{syms['PH_BUS']:#x}").replace('KIT_PM_BASE', f'{kpm:#x}')
+    kernel = (open(KERNEL_ASM).read().replace('@PH_BUS@', f"{syms['PH_BUS']:#x}").replace('@PH_MODE@', f"{syms['PH_MODE']:#x}")
+              .replace('KIT_PM_BASE', f'{kpm:#x}'))
     return secs, syms, kpm, kernel
 
 

@@ -115,13 +115,13 @@ Global Settings > Ins/Outs > USB In 3/4 Trim sets the level at which the compute
 
 ### Size [verified offline: tools/block3.py, tests/test_block3.py]
 
-Against `next` 2a8d625, which has the Block 3 room of #290 (the GR meter's and Input Sidechain's control code in unused stock code, and no `CTRL_80` of USB monitoring beside the Phones block):
+Against `next` 1df316d, which has the Block 3 room of #290 (the GR meter's and Input Sidechain's control code in unused stock code, and no `CTRL_80` of USB monitoring beside the Phones block):
 
 - `HX_USB_MONITOR` takes 375 words of Block 3 (82 data, 194 instructions), 93 more than without USB In 3/4 Trim (282). It fits beside three NAM slots (512) with 137 to spare, and adds 1,344 bytes to Entry 2 (996 before).
 - Beside the Phones block it takes 333 words (166 instructions), 93 more than 240: only `CTRL_80`'s 28 instructions are left out, and `CTRL_T34` stays for the Phones block's jump. Entry 2 then has 256 bytes less than the two features' sum (`block3.ENTRY2_SHARED`), not 268: on `next`, `CTRL_80` was all of `usb_monitor.asm`'s code, so its whole LDR block went (180 bytes, 12 of them its header); here `CTRL_T34` keeps that block, and only `CTRL_80`'s 168 bytes of instructions go, beside the two wrapped primitives' 88.
-- The Phones block's K 30 jump and C return take it from 555 to 564 words, and from 2,176 to 2,212 bytes of Entry 2.
-- Every DSP feature but Hold Sustain together takes 2,427 words: they fit beside two NAM slots (2,528) with 101 to spare (203 without the trim), and Entry 2 has 2,308 bytes left there.
-- On the web build page's defaults (two NAM slots; the GR meter, the Metronome, the FX Loop gate, Input Sidechain and USB & Send Routing ticked) those five take 1,860 words (1,767 without the trim), which leaves 668. The MIDI block's box, which builds the Phones block with it, costs 609 (45 + 564), 42 less beside USB & Send Routing (the page's `"less"`), so it can still be ticked.
+- The Phones block's K 30 jump and C return take it from 561 to 570 words, and from 2,200 to 2,236 bytes of Entry 2.
+- Every DSP feature but Hold Sustain together takes 2,433 words: they fit beside two NAM slots (2,528) with 95 to spare (197 without the trim), and Entry 2 has 2,284 bytes left there.
+- On the web build page's defaults (two NAM slots; the GR meter, the Metronome, the FX Loop gate, Input Sidechain and USB & Send Routing ticked) those five take 1,860 words (1,767 without the trim), which leaves 668. The MIDI block's box, which builds the Phones block with it, costs 615 (45 + 570), 42 less beside USB & Send Routing (the page's `"less"`), so it can still be ticked.
 - Of the page's 128 box combinations, two lose a NAM slot to the trim, so the page builds 546 combinations instead of 550 (each box combination with and without Real block names):
   - the Metronome and USB & Send Routing: 588 words, past the 512 beside three slots (495 before), so two slots;
   - Input Sidechain, USB & Send Routing and Hold Sustain: beside one slot Block 3 takes 7,065 of 7,290 words, but Entry 2 is 60 bytes over (288 bytes were left before), so no NAM. Every other pair of the Metronome, the FX Loop gate, Input Sidechain and USB & Send Routing still fits beside Hold Sustain and one slot ([hold-sustain.md](hold-sustain.md)).

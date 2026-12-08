@@ -65,7 +65,7 @@ def test_room_ends_at_an_even_instruction():
 
 def test_costs_are_whole_instruction_pairs():
     assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
-                                                        'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 564,
+                                                        'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
@@ -155,7 +155,7 @@ def test_usb_monitoring_beside_the_phones_block_leaves_out_ctrl_80():
 
 def test_fits_counts_what_beside_saves(monkeypatch):
     both = ['HX_USB_MONITOR', 'HX_PHONES_BLOCK']
-    monkeypatch.setattr(block3, 'words', {3: 333 + 564}.get)
+    monkeypatch.setattr(block3, 'words', {3: 333 + block3.cost('HX_PHONES_BLOCK')}.get)
     monkeypatch.setitem(block3.ENTRY2_BASE, 3, 0)
     assert block3.fits(3, both) and not block3.fits(3, both + ['HX_MIDI_BLOCK'])
     monkeypatch.setattr(block3, 'BESIDE', {})
