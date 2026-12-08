@@ -1,12 +1,13 @@
 @ preset_keys.s - the preset file's extra keys: each feature's data after the stock map, under a key of its own. tools/patch_menu.py
-@ add_preset_keys() owns the three sites and lists the features' handlers in preset_keys.inc, in ORDER. A writer (stream) writes its
-@ key with the stream's write and returns how many keys it wrote; a finder (key, data, length) gets every key read back, and first
-@ START, before each read of a file.
+@ add_preset_keys() owns the sites and lists the features' handlers in preset_keys.inc, in ORDER. A writer (stream) writes its key
+@ with the stream's write and returns how many keys it wrote; a finder (key, data, length) gets every key read back, and first START,
+@ before each read of a file. HX Edit's set edit buffer (0x15) passes them too: START and its keys when it carries any, else KEEP.
 .syntax unified
 .thumb
 .include "preset_keys.inc"          @ PK_WRITERS, PK_FINDERS
 .equ NAMES, 12                      @ the last stock key, an array of strings: section 10 starts with it when there
 .equ START, -1
+.equ KEEP, -2                       @ a set edit buffer without any of our keys: keep what the preset has now
 
 .thumb_func
 .global pk_serialize
@@ -81,91 +82,234 @@ pk_section:                         @ in place of the load's read of section 10 
     bl pk_found
     cmp r5, #0
     ble pk_section_done
-    mov r6, r4
-    add.w r7, r4, r5
+    mov r0, r4
+    add.w r1, r4, r5
+    movs r2, #1
+    bl pk_scan
+pk_section_done:
+    mov r0, r5
+    add sp, #8
+    pop {r3-r7, pc}
+
+.thumb_func
+.global pk_buffer
+pk_buffer:                          @ in place of set edit buffer's call of the snapshot parser (manager, data, length, 0), its data
+    push {r4-r8, lr}                @ from key 10 to the buffer's end: our keys first, as a file's load gives them before the parser
+    mov r4, r0
+    mov r5, r1
+    mov r6, r2
+    mov r7, r3
+    mov r0, r1
+    add.w r1, r5, r6
+    ldrb r3, [r0]
+    cmp r3, #10                     @ the TOC's offset is key 10's own byte
+    it eq
+    addeq r0, #1
+    bl pk_skip
+    cbz r0, pk_buffer_keep
+    mov r8, r0                      @ where a file's section 10 would start
+    add.w r1, r5, r6
+    movs r2, #0
+    bl pk_scan
+    cbz r0, pk_buffer_keep
+    mov.w r0, #START
+    bl pk_found
+    mov r0, r8
+    add.w r1, r5, r6
+    movs r2, #1
+    bl pk_scan
+    b pk_buffer_parse
+pk_buffer_keep:
+    mvn r0, #-KEEP - 1
+    bl pk_found
+pk_buffer_parse:
+    mov r0, r4
+    mov r1, r5
+    mov r2, r6
+    mov r3, r7
+    ldr r12, =BUFFER_PARSE
+    blx r12
+    pop {r4-r8, pc}
+
+pk_skip:                            @ (p, end) -> r0 past the MessagePack value at p, 0 if it is not one or runs past end; keeps r1
+    push {r4, lr}
+    movs r2, #1                     @ values still to pass
+pk_skip_next:
+    cmp r2, #0
+    beq pk_skip_done
+    cmp r0, r1
+    bhs pk_skip_fail
+    ldrb r3, [r0], #1
+    subs r2, #1
+    cmp r3, #0x80                   @ positive fixint
+    blo pk_skip_next
+    cmp r3, #0xe0                   @ negative fixint
+    bhs pk_skip_next
+    cmp r3, #0x90
+    bhs pk_skip_fixarray
+    and r3, r3, #0x0f               @ fixmap
+    add.w r2, r2, r3, lsl #1
+    b pk_skip_next
+pk_skip_fixarray:
+    cmp r3, #0xa0
+    bhs pk_skip_fixstr
+    and r3, r3, #0x0f
+    add r2, r3
+    b pk_skip_next
+pk_skip_fixstr:
+    cmp r3, #0xc0
+    bhs pk_skip_tag
+    and r3, r3, #0x1f
+    b pk_skip_data
+pk_skip_tag:                        @ 0xc0..0xdf: {bytes after the tag and any length, length bytes | kind << 4}
+    sub.w r3, r3, #0xc0
+    adr.w r12, pk_skip_table
+    add.w r12, r12, r3, lsl #1
+    ldrb r4, [r12, #1]
+    ldrb r12, [r12]
+    and r3, r4, #0x0f
+    lsrs r4, r4, #4
+    cmp r4, #3
+    beq pk_skip_fail
+    subs r3, #1                     @ the length, big-endian, of 0, 1, 2 or 4 bytes
+    bmi pk_skip_fixed
+    push {r12}
+    movs r12, #0
+pk_skip_len_byte:
+    cmp r0, r1
+    bhs pk_skip_len_fail
+    lsl.w r12, r12, #8
+    push {r4}
+    ldrb r4, [r0], #1
+    orr r12, r12, r4
+    pop {r4}
+    subs r3, #1
+    bpl pk_skip_len_byte
+    mov r3, r12
+    pop {r12}
+    add r0, r12                     @ the bytes after the length (ext's type)
+    cmp r4, #0
+    beq pk_skip_data
+    subs r12, r1, r0                @ a count: never more than the bytes left, each value taking one at least
+    bcc pk_skip_fail
+    cmp r3, r12
+    bhi pk_skip_fail
+    cmp r4, #2
+    it eq
+    lsleq r3, r3, #1
+    add r2, r3
+    b pk_skip_next
+pk_skip_fixed:
+    mov r3, r12
+pk_skip_data:                       @ r3 bytes of data
+    subs r12, r1, r0
+    bcc pk_skip_fail
+    cmp r3, r12
+    bhi pk_skip_fail
+    add r0, r3
+    b pk_skip_next
+pk_skip_len_fail:
+    pop {r12}
+pk_skip_fail:
+    movs r0, #0
+    pop {r4, pc}
+pk_skip_done:
+    cmp r0, r1
+    it hi
+    movhi r0, #0
+    pop {r4, pc}
+
+pk_scan:                            @ (p, end, deliver) -> r0 the keys from p on: key 12's names, if p starts with them, then each
+    push {r4-r8, lr}                @ key a positive fixint with a bin8 or bin16, to the end or the first that is not; to each
+    mov r6, r0                      @ finder when deliver is set
+    mov r7, r1
+    mov r8, r2
+    movs r4, #0
     ldrb r2, [r6]
     cmp r2, #NAMES
-    bne pk_section_keys
+    bne pk_scan_keys
     ldrb r2, [r6, #1]               @ key 12: an array of strings
     cmp r2, #0xdc
-    bne pk_section_fixarray
+    bne pk_scan_fixarray
     ldrb r3, [r6, #2]
     ldrb r2, [r6, #3]
     orr.w r3, r2, r3, lsl #8
     adds r6, #4
-    b pk_section_names
-pk_section_fixarray:
+    b pk_scan_names
+pk_scan_fixarray:
     and r3, r2, #0xf0
     cmp r3, #0x90
-    bne pk_section_done
+    bne pk_scan_done
     and r3, r2, #0x0f
     adds r6, #2
-pk_section_names:
-    cbz r3, pk_section_keys
+pk_scan_names:
+    cbz r3, pk_scan_keys
     cmp r6, r7
-    bhs pk_section_done
+    bhs pk_scan_done
     ldrb r2, [r6]
     and r1, r2, #0xe0
     cmp r1, #0xa0
-    bne pk_section_str8
+    bne pk_scan_str8
     and r2, r2, #0x1f
     adds r6, #1
     add r6, r2
-    b pk_section_name_done
-pk_section_str8:
+    b pk_scan_name_done
+pk_scan_str8:
     cmp r2, #0xd9
-    bne pk_section_str16
+    bne pk_scan_str16
     ldrb r2, [r6, #1]
     adds r6, #2
     add r6, r2
-    b pk_section_name_done
-pk_section_str16:
+    b pk_scan_name_done
+pk_scan_str16:
     cmp r2, #0xda
-    bne pk_section_nil
+    bne pk_scan_nil
     ldrb r2, [r6, #1]
     ldrb r1, [r6, #2]
     orr.w r2, r1, r2, lsl #8
     adds r6, #3
     add r6, r2
-    b pk_section_name_done
-pk_section_nil:
+    b pk_scan_name_done
+pk_scan_nil:
     cmp r2, #0xc0
-    bne pk_section_done
+    bne pk_scan_done
     adds r6, #1
-pk_section_name_done:
+pk_scan_name_done:
     subs r3, #1
-    b pk_section_names
-pk_section_keys:                    @ each key a positive fixint with a bin8 or bin16, to the end or the first that is not
+    b pk_scan_names
+pk_scan_keys:
     adds r1, r6, #3
     cmp r1, r7
-    bhi pk_section_done
+    bhi pk_scan_done
     ldrb r0, [r6]
     cmp r0, #0x80
-    bhs pk_section_done
+    bhs pk_scan_done
     ldrb r2, [r6, #1]
     cmp r2, #0xc4
-    bne pk_section_bin16
+    bne pk_scan_bin16
     ldrb r2, [r6, #2]
-    b pk_section_key
-pk_section_bin16:
+    b pk_scan_key
+pk_scan_bin16:
     cmp r2, #0xc5
-    bne pk_section_done
+    bne pk_scan_done
     adds r1, r6, #4
     cmp r1, r7
-    bhi pk_section_done
+    bhi pk_scan_done
     ldrb r2, [r6, #2]
     ldrb r3, [r6, #3]
     orr.w r2, r3, r2, lsl #8
-pk_section_key:                     @ r0 the key, r1 its data, r2 its length
+pk_scan_key:                        @ r0 the key, r1 its data, r2 its length
     adds r6, r1, r2
     cmp r6, r7
-    bhi pk_section_done
+    bhi pk_scan_done
+    adds r4, #1
+    cmp r8, #0
+    beq pk_scan_keys
     bl pk_found
-    b pk_section_keys
-pk_section_done:
-    mov r0, r5
-    add sp, #8
-    pop {r3-r7, pc}
+    b pk_scan_keys
+pk_scan_done:
+    mov r0, r4
+    pop {r4-r8, pc}
 
 pk_found:                           @ (key, data, length) to each feature's finder
     push {r4-r8, lr}
@@ -187,6 +331,18 @@ pk_found_done:
     pop {r4-r8, pc}
 
 .ltorg
+pk_skip_table:                      @ by tag 0xc0..0xdf: bytes after (the length and) the tag, then length bytes | kind << 4; kind 0
+    .byte 0, 0x00, 0, 0x30          @ data, 1 an array's count, 2 a map's, 3 not MessagePack. nil, (never used)
+    .byte 0, 0x00, 0, 0x00          @ false, true
+    .byte 0, 0x01, 0, 0x02, 0, 0x04 @ bin8, bin16, bin32
+    .byte 1, 0x01, 1, 0x02, 1, 0x04 @ ext8, ext16, ext32: a type byte after the length
+    .byte 4, 0x00, 8, 0x00          @ float32, float64
+    .byte 1, 0x00, 2, 0x00, 4, 0x00, 8, 0x00   @ uint8..uint64
+    .byte 1, 0x00, 2, 0x00, 4, 0x00, 8, 0x00   @ int8..int64
+    .byte 2, 0x00, 3, 0x00, 5, 0x00, 9, 0x00, 17, 0x00   @ fixext1..fixext16, their type byte included
+    .byte 0, 0x01, 0, 0x02, 0, 0x04 @ str8, str16, str32
+    .byte 0, 0x12, 0, 0x14          @ array16, array32
+    .byte 0, 0x22, 0, 0x24          @ map16, map32
 .balign 4
 pk_writers:
     PK_WRITERS

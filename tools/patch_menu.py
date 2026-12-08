@@ -37,6 +37,9 @@ STRCPY, VALUE_LEN = 0x28e24c78, 20                               # the function'
 # load reads them back with section 10, the bytes from the end of key 10 to the end of the file, which stock parses only as far as
 # key 12's names. (site, the stock function it calls, the engine's handler)
 PRESET_FILE_CALLS = ((0x28df20f2, 0x28deacf4, 'pk_serialize'), (0x28df210a, 0x28deabdc, 'pk_toc'), (0x28deb53c, 0x28def9a8, 'pk_section'))
+# Set edit buffer (0x15: 0x28df1fa4 -> 0x28deb1f4, which reads the buffer by its TOC and never section 10): its call of the snapshot
+# parser, the only one on that path (the file load's is 0x28deb862)
+PRESET_BUFFER_CALL = (0x28deb34a, 0x28de42c4, 'pk_buffer')
 NAMES_KEY = 12
 VIRTUAL_HOOKS = {   # name: (function, its stock first instructions)
     'get': (GET_VALUE, bytes.fromhex('b0f5bf7f')),           # cmp.w r0,#0x17e
@@ -198,6 +201,7 @@ class MenuLayout:
     virtual_hooks: dict
     virtual_addresses: dict
     preset_calls: tuple
+    preset_buffer: tuple
     preset_get: int
     preset_flag: int
     nav_cmp: int
@@ -217,7 +221,7 @@ STOMP_MENU = MenuLayout(
     base=STOCK_BASE, names_long=NAMES_LONG, names_short=NAMES_SHORT, limits_low=LIMITS_TAB_LOW,
     limits_high=LIMITS_TAB_HIGH, enum01=ENUM01_TARGET, limits_tail=LIMITS_TAIL, text_fn=TEXT_FN,
     text_cont=TEXT_FN_CONT, strcpy=STRCPY, get=GET_VALUE, setter=SETTER, context=SETTER_CONTEXT,
-    virtual_hooks=VIRTUAL_HOOKS, virtual_addresses=VIRTUAL_ADDRESSES, preset_calls=PRESET_FILE_CALLS,
+    virtual_hooks=VIRTUAL_HOOKS, virtual_addresses=VIRTUAL_ADDRESSES, preset_calls=PRESET_FILE_CALLS, preset_buffer=PRESET_BUFFER_CALL,
     preset_get=0x28d92a98, preset_flag=0x28e026f0, nav_cmp=NAV_CMP, nav_wrap=NAV_WRAP,
     arrays=ARRAYS, strip_dim=STRIP_DIM, strip_lit=STRIP_LIT, strip_x=STRIP_X, strip_image=0x28e24c19,
     strip_pos=0x28e24c69, strip_loops=STRIP_LOOPS, categories=STOCK_CATEGORIES, sites=SITES)
@@ -236,7 +240,7 @@ XL_MENU = replace(
     virtual_hooks={name: (fn + (0x2cf0 if name == 'label' else 0x642c), stock) for name, (fn, stock) in VIRTUAL_HOOKS.items()},
     virtual_addresses=VIRTUAL_ADDRESSES_XL,
     preset_calls=((0x28df820a, 0x28df0d34, 'pk_serialize'), (0x28df8222, 0x28df0c1c, 'pk_toc'),
-                  (0x28df157c, 0x28df59e0, 'pk_section')),
+                  (0x28df157c, 0x28df59e0, 'pk_section')), preset_buffer=None,
     preset_get=0x28d95248, preset_flag=0x28e08810, nav_cmp=NAV_CMP + XL_MENU_SHIFT, nav_wrap=NAV_WRAP + XL_MENU_SHIFT,
     arrays={name: (table + XL_DATA_SHIFT, tuple(ptr + XL_MENU_SHIFT for ptr in pointers)) for name, (table, pointers) in ARRAYS.items()},
     strip_dim=STRIP_DIM + XL_DATA_SHIFT, strip_lit=STRIP_LIT + XL_DATA_SHIFT, strip_x=STRIP_X + XL_DATA_SHIFT,
@@ -1048,7 +1052,8 @@ def preset_keys_inc(keys, layout=STOMP_MENU, callbacks=None):
     """The text of preset_keys.inc for src/m4/preset_keys.s: each key's writer and finder, in the order they were registered."""
     words = lambda i: '\n'.join(f'    .word {h[i] | 1:#x}' for h in keys.values())
     functions = dict(zip(('SERIALIZE', 'TOC_WRITE', 'SECTION_READ'), (stock for _, stock, _ in layout.preset_calls)))
-    functions.update(PRESET=layout.preset_get, PRESET_FLAG=layout.preset_flag)
+    functions.update(PRESET=layout.preset_get, PRESET_FLAG=layout.preset_flag,
+                     BUFFER_PARSE=layout.preset_buffer[1] if layout.preset_buffer else 0)
     addresses = ''.join(f'.equ {name}, {address | 1:#x}\n' for name, address in functions.items())
     callbacks = callbacks or {'before': (), 'after': ()}
 
@@ -1065,8 +1070,8 @@ def preset_keys_inc(keys, layout=STOMP_MENU, callbacks=None):
 
 
 def add_preset_keys(p):
-    """The engine for the features' keys in the preset file, when there are any: the three sites the file's write and read pass,
-    owned by HXtra, sent to src/m4/preset_keys.s. Returns the module."""
+    """The engine for the features' keys in the preset file, when there are any: the three sites the file's write and read pass, and
+    set edit buffer's call of the snapshot parser, owned by HXtra, sent to src/m4/preset_keys.s. Returns the module."""
     if not p.preset_keys:
         return None
     owner, p.owner = p.owner, 'HXtra'
@@ -1075,6 +1080,9 @@ def add_preset_keys(p):
                                                                                  p.preset_callbacks)})
     for site, stock, handler in layout.preset_calls:
         p.own_call(site, stock, f'the preset file ({handler})', m[handler])
+    if layout.preset_buffer:
+        site, stock, handler = layout.preset_buffer
+        p.own_call(site, stock, f'set edit buffer ({handler})', m[handler])
     p.owner = owner
     return m
 

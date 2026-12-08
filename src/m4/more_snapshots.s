@@ -532,7 +532,33 @@ snaps_key_found:                    @ preset_keys.s's finder (key, data, length)
     itt eq
     moveq r0, #0
     strbeq r0, [r3, #6]
+    cmn r0, #2                      @ KEEP: a set edit buffer (0x15) without our keys, which its parse would leave without bank B
+    beq snaps_key_keep
     bx lr
+snaps_key_keep:                     @ the bank B the preset has now into snaps_staged, as a file's would be, for snaps_loaded
+    push {r4, lr}
+    bl snaps_dsp_lock               @ a cross must not swap the records it copies
+    mov r4, r0
+    adr.w r3, snaps_data
+    ldr r1, =MANAGER + RECS         @ bank B live: the manager's records
+    ldrb r0, [r3]
+    cbnz r0, snaps_key_keep_copy
+    adr.w r1, snaps_shadow          @ else bank B waiting, if the preset has one
+    ldrb r0, [r3, #1]
+    cbz r0, snaps_key_keep_done
+snaps_key_keep_copy:
+    adr.w r0, snaps_shadow
+    add.w r0, r0, #3 * REC          @ snaps_staged
+    movw r2, #3 * REC
+    ldr r3, =MEMCPY
+    blx r3
+    adr.w r3, snaps_data
+    movs r0, #1
+    strb r0, [r3, #6]
+snaps_key_keep_done:
+    mov r0, r4
+    bl snaps_dsp_unlock
+    pop {r4, pc}
 snaps_key_ours:
     movw r0, #FILE_LEN
     cmp r2, r0

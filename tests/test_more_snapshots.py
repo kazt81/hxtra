@@ -1108,6 +1108,105 @@ def test_a_load_without_a_whole_bank_b_starts_bank_b_anew(mgr, section):
     assert mgr.inits == [b'SNAPSHOT 4', b'SNAPSHOT 5', b'SNAPSHOT 6']
 
 
+BUFFER = 0x28710000                         # set edit buffer's data (0x15), from key 10 to the buffer's end, as 0x28deb34a passes it
+SNAPSHOTS_VALUE = bytes.fromhex('8406') + bytes(3) + bytes.fromhex('07ca3f800000') + bytes.fromhex('0bdc0002c0c3')   # a map of four
+
+
+def bank_b_records(base=0xb0):
+    return b''.join(bytes([base + i]) * REC for i in range(3))
+
+
+def set_edit_buffer(mgr, tail=b'', value=SNAPSHOTS_VALUE):
+    """0x15 as the build runs it: set edit buffer's call of the parser goes to pk_buffer, which hands our keys (or KEEP) to the
+    finders and then calls the parser; the parser stand-in here records its arguments, then its chain (snaps_loaded) runs and it
+    fills the records with the buffer's snapshots, which a 0x16 read gave as bank A's."""
+    data = b'\x0a' + value + tail
+    mgr.m.write(BUFFER, data)
+    calls = []
+    mgr.m.stub(ms.PARSE, lambda m: calls.append((m.reg('r0'), m.reg('r1'), m.reg('r2'), m.reg('r3'))))
+    mgr.engine('pk_buffer', MGR, BUFFER, len(data), 0)
+    assert calls == [(MGR, BUFFER, len(data), 0)], 'the parser, with the arguments it would have had'
+    mgr.call('snaps_loaded', MGR, 0, 0, 0)
+    for i in range(3):
+        mgr.m.write(record(i), bank_a(i))
+
+
+def load_file_with_bank_b(mgr, records):
+    mgr.section = b'\x0c\x90' + bank_b_file(records)
+    mgr.read_section()
+    mgr.call('snaps_loaded', MGR, 0, 0, 0)
+    for i in range(3):
+        mgr.m.write(record(i), bank_a(i))
+    assert mgr.data(1) == 1, 'bank B waits in snaps_shadow'
+
+
+def test_a_set_edit_buffer_without_our_keys_keeps_the_waiting_bank_b(mgr):
+    """HX Edit's write-backs and editors send no key 0x64: the bank B waiting in snaps_shadow stays the preset's (it was lost)."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    set_edit_buffer(mgr, b'\x0c\x91\xa2hi')
+    assert mgr.data(1) == 1 and mgr.data(0) == 0
+    assert mgr.m.read(CODE + mgr.sym['snaps_shadow'], 3 * REC) == bank_b_records()
+    mgr.inits.clear()
+    mgr.press(0)
+    assert mgr.inits == [] and mgr.rec(0)[:VALID] == bank_b_records()[:VALID], "the preset's snapshot 4, not a new one"
+
+
+def test_a_set_edit_buffer_without_our_keys_while_bank_b_is_live_keeps_it_waiting(mgr):
+    """With bank B live, the manager holds it: it goes to snaps_shadow, and the buffer's snapshots (bank A's) are the live bank."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    mgr.press(0)
+    assert mgr.bank_b_live()
+    live = b''.join(mgr.rec(i) for i in range(3))
+    set_edit_buffer(mgr)
+    assert mgr.data(0) == 0 and mgr.data(1) == 1
+    assert mgr.m.read(CODE + mgr.sym['snaps_shadow'], 3 * REC) == live
+
+
+def test_a_set_edit_buffer_with_key_0x64_takes_bank_b_from_it(mgr):
+    """A buffer that carries key 0x64 (an editor sending back what a file gave it) sets bank B, as a file's load does."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    set_edit_buffer(mgr, b'\x0c\x90' + bank_b_file(bank_b_records(0xc0)))
+    assert mgr.data(1) == 1
+    assert mgr.m.read(CODE + mgr.sym['snaps_shadow'], 3 * REC) == bank_b_records(0xc0)
+
+
+def test_a_set_edit_buffer_with_other_keys_only_has_no_bank_b(mgr):
+    """A buffer with any of our keys describes the preset whole, as a file does: without key 0x64 it has no bank B."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    set_edit_buffer(mgr, b'\x0c\x90' + bytes([0x65, 0xc4, 5]) + b'PCOL\x02')
+    assert mgr.data(1) == 0
+
+
+@pytest.mark.parametrize('value', [b'\xc1', SNAPSHOTS_VALUE[:-3], b'\xdc\xff\xff'])
+def test_a_set_edit_buffer_it_cannot_read_keeps_bank_b(mgr, value):
+    """Not MessagePack, cut short, or a count past the end: no keys can be told, so bank B stays as it is."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    data = b'\x0a' + value
+    mgr.m.write(BUFFER, data)
+    mgr.m.stub(ms.PARSE, lambda m: None)
+    mgr.engine('pk_buffer', MGR, BUFFER, len(data), 0)
+    mgr.call('snaps_loaded', MGR, 0, 0, 0)
+    assert mgr.data(1) == 1
+
+
+def test_pk_skip_passes_one_messagepack_value(mgr):
+    """pk_skip(p, end): past exactly one value of each kind, nested ones whole, and 0 for a value cut short or 0xc1."""
+    import msgpack
+    values = [0, 127, -1, -32, 200, 70000, 2 ** 40, -200, -70000, -(2 ** 40), 1.5, None, True, False, 'a' * 31, 'b' * 40,
+              'c' * 300, b'x' * 3, b'y' * 300, b'z' * 70000, [1, [2, [3]]], list(range(20)), {1: {2: [3.25, b'q']}},
+              {i: i for i in range(20)}, msgpack.ExtType(1, b'1'), msgpack.ExtType(2, b'12345678'), msgpack.ExtType(3, b'abc'),
+              msgpack.ExtType(4, b'e' * 300)]
+    for v in values:
+        for single in (True, False):
+            raw = msgpack.packb(v, use_bin_type=True, use_single_float=single) + b'\xc0'
+            mgr.m.write(BUFFER, raw)
+            end = BUFFER + len(raw)
+            assert mgr.engine('pk_skip', BUFFER, end) == end - 1, repr(v)[:40]
+            assert mgr.engine('pk_skip', BUFFER, end - 2) == 0, repr(v)[:40]
+    mgr.m.write(BUFFER, b'\xc1')
+    assert mgr.engine('pk_skip', BUFFER, BUFFER + 1) == 0
+
+
 FIXTURE = os.path.join(os.path.dirname(__file__), 'data', 'more_snapshots_bank_b_v1.bin')
 FIXTURE_NAMES = b'\x0c\x92\xa3abc\xc0'
 
@@ -2761,6 +2860,8 @@ def test_build_sends_the_snapshot_footswitch_to_the_module_and_wraps_load_and_sa
     assert read(module, len(code)) == code
     engine = branch_target(pm.PRESET_FILE_CALLS[0][0], read(pm.PRESET_FILE_CALLS[0][0], 4)) - esym['pk_serialize']
     assert [branch_target(s, read(s, 4)) for s, _, _ in pm.PRESET_FILE_CALLS] == [engine + esym[h] for _, _, h in pm.PRESET_FILE_CALLS]
+    site, _, handler = pm.PRESET_BUFFER_CALL
+    assert branch_target(site, read(site, 4)) == engine + esym[handler], "set edit buffer's call of the parser"
     tables = struct.unpack('<2I', read(engine + esym['pk_writers'], 8))
     assert tables == ((module + sym['snaps_key_write']) | 1, (module + sym['snaps_key_found']) | 1), 'key 0x64 on the preset file engine'
     hooks = ((ms.FS_SELECT_CALL, 'snaps_select'), (ms.ACTION_SELECT_CALL, 'snaps_action_select'), (ms.NEXT_CUR, 'snaps_next_cur'),
