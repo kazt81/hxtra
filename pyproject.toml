@@ -1,7 +1,8 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tools", "tools/sharc"]
-addopts = "-ra --strict-markers"
+# worksteal: a few files (the SHARC simulator ones) take minutes, so idle workers take their tests
+addopts = "-ra --strict-markers -n auto --dist worksteal"
 markers = [
     "slow: runs the kernel in the SHARC simulator (~20 s)",
     "firmware: needs the stock HX Stomp 3.80.0 .hxf (set HX_STOMP_HXF)",
