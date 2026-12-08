@@ -655,9 +655,9 @@ def foot_hold(u, fs, seconds=1.5, look=None, settle=SETTLE):
 def foot_tap(u, fs, settle=SETTLE):
     """fs tapped as a foot taps it, its touch sensor with the press and let go with the release (hx_input.press sends no touch)."""
     i = u.input
-    i.send(hx_input.key(fs, hx_input.PRESS, 'touch'), hx_input.key(fs, hx_input.PRESS))
+    i.send(i.key(fs, hx_input.PRESS, 'touch'), i.key(fs, hx_input.PRESS))
     u.s.wait(hx_input.CLICK_S)
-    i.send(hx_input.key(fs, hx_input.RELEASE), hx_input.key(fs, hx_input.RELEASED), hx_input.key(fs, hx_input.RELEASE, 'touch'))
+    i.send(i.key(fs, hx_input.RELEASE), i.key(fs, hx_input.RELEASED), i.key(fs, hx_input.RELEASE, 'touch'))
     u.s.wait(settle)
 
 

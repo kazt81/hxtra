@@ -211,6 +211,16 @@ def test_a_foot_tap_touches_with_the_press_and_lets_go_with_the_release():
     assert events == [[(1, 10, 1), (1, 13, 1)], [(1, 13, 2), (1, 13, 3), (1, 10, 2)]], 'touch code 10, press code 13'
 
 
+def test_a_foot_tap_uses_xl_event_codes():
+    session = FakeSession()
+    session.link = SimpleNamespace(dev=SimpleNamespace(idProduct=0x4253))
+    unit = dt.Unit(session, FakeOcr(HOME))
+    dt.foot_tap(unit, 'fs2')
+    events = [[(blob[index], blob[index + 1], blob[index + 4]) for index in range(0, len(blob), 8)]
+              for _, _, blob in session.sent]
+    assert events == [[(1, 10, 1), (1, 18, 1)], [(1, 18, 2), (1, 18, 3), (1, 10, 2)]], 'XL touch code 10, press code 18'
+
+
 def test_a_foot_hold_uses_xl_event_codes():
     session = FakeSession()
     session.link = SimpleNamespace(dev=SimpleNamespace(idProduct=0x4253))
