@@ -143,11 +143,11 @@ def test_sources_cover_the_build():
             "tools/sharc/nam_lite.py",
             "tools/sharc/nam_multi.py", "tools/sharc/nam_multi_kernel.asm",
             *(f"tools/features/{f.name}" for f in (ROOT / "tools/features").glob("*.py")),
-            "tools/patch_click.py", "build.py", "src/sharc/click.asm",      # the Metronome: patch_click.py reads both
+            "tools/patch_click.py", "build.py", "src/sharc/metronome.asm",      # the Metronome: patch_click.py reads both
             "tools/patch_hold_sustain.py", "src/sharc/hold_sustain.asm",                # the Hold Sustain block
             "tools/patch_gate.py", "src/sharc/fx_gate.asm",                 # the gate in the FX Loop and Return blocks
-            "tools/patch_sidechain.py", "src/sharc/gate_sc.asm",            # the Noise Gate's Input Sidechain
-            "tools/patch_comp.py", "src/sharc/frame_probe.asm"}             # the GR meter's knobs and DSP code
+            "tools/patch_sidechain.py", "src/sharc/gate_sidechain.asm",            # the Noise Gate's Input Sidechain
+            "tools/patch_comp.py", "src/sharc/gr.asm"}             # the GR meter's knobs and DSP code
     for d in ("tools", "tools/sharc"):
         for f in listed:
             if not f.endswith(".py"):

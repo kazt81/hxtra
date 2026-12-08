@@ -3,7 +3,7 @@ usbInGain0_1 (30000 + dB) and keeps gain - 1 in T_TGT; main_send.asm's ENTRY_2AA
 input in place, smoothed as the stock Level gain smooths, before USB Only's silence and Main+Snd's add. With the stock file: the
 stock powf, Level gain process and Send writer it relies on, run from the firmware; the stock powf's 0 for a Level past 764 dB;
 the stock control function's immediate flag; the root list facts that put USB 3 and 4 at the writer's I1 + 16. In a build with
-the Phones block, src/sharc/phones.asm's CTRL_80 takes 0x80's control function and hands K 30 to usb_monitor.asm's CTRL_T34: the
+the Phones block, src/sharc/phones_block.asm's CTRL_80 takes 0x80's control function and hands K 30 to usb_monitor.asm's CTRL_T34: the
 two control wrappers read every word USB monitoring sends alike."""
 import functools
 import math
@@ -91,22 +91,22 @@ TRAMPOLINE = f"""
 
 @functools.lru_cache(maxsize=None)
 def assembled(stock_writer, phones):
-    """(sections, usb_monitor.asm's symbols, phones.asm's or {}): with `phones`, both where a build with both places them, the
-    trampoline calling phones.asm's CTRL_80."""
+    """(sections, usb_monitor.asm's symbols, phones_block.asm's or {}): with `phones`, both where a build with both places them, the
+    trampoline calling phones_block.asm's CTRL_80."""
     subs = {'ORIG_CTRL_80': CTRL} | ({} if stock_writer else {'ORIG_2AAA': WRITER})
     if not phones:
         return (*sasm.assemble(stand_ins(pu.dsp_asm(DM_BASE, PM_BASE), subs) + TRAMPOLINE, 'usb34_trim_test'), {})
-    usecs, syms = sasm.assemble(stand_ins(pu.dsp_asm(*block3.place(pu.FLAG, BOTH)), subs), 'usb34_trim_test')
+    usecs, syms = sasm.assemble(stand_ins(pu.dsp_asm(*block3.place(pu.FLAG, BOTH), True), subs), 'usb34_trim_test')
     psrc = stand_ins(pp.wrap_asm(*block3.place(pp.FLAG, BOTH), BOTH), {'ORIG_CTRL_80': CTRL})
     psecs, ph = sasm.assemble(psrc + TRAMPOLINE, 'phones_test')
-    assert pp.usb_syms(BOTH)['CTRL_T34'] == syms['CTRL_T34'], 'phones.asm jumps where this usb_monitor.asm has CTRL_T34'
+    assert pp.usb_syms(BOTH)['CTRL_T34'] == syms['CTRL_T34'], 'phones_block.asm jumps where this usb_monitor.asm has CTRL_T34'
     return usecs + psecs, syms, ph
 
 
 class Rig:
     """usb_monitor.asm (and main_send.asm after it) in ssim, the stock control function and, without `image`, powf and the Send
     writer stood in for by Python; with `image` (visa_dis.load of the stock file) the stock powf and writer run from it. With
-    `phones`, phones.asm beside it as a build with both has them, and ctrl() calls phones.asm's CTRL_80."""
+    `phones`, phones_block.asm beside it as a build with both has them, and ctrl() calls phones_block.asm's CTRL_80."""
 
     def __init__(self, image=None, phones=False):
         secs, self.syms, self.ph = assembled(bool(image), phones)
@@ -313,10 +313,10 @@ def test_today_s_mode_words_leave_the_trim(mode):
     assert r.rd('USB_MODE') == mode and r.rd('T_TGT') == tgt
 
 
-# ---- with the Phones block: phones.asm's CTRL_80 in usb_monitor.asm's
+# ---- with the Phones block: phones_block.asm's CTRL_80 in usb_monitor.asm's
 
 def decode_phones(v):
-    """phones.asm's CTRL_80 in a build with USB monitoring: decode()'s reading, but K 5..24 (U + 5 * H, H 1..4) is ('phones',
+    """phones_block.asm's CTRL_80 in a build with USB monitoring: decode()'s reading, but K 5..24 (U + 5 * H, H 1..4) is ('phones',
     U - 1 or None when U is 0, H - 1, the trim's bits), handed on as the trim."""
     x = u2f(v)
     k = f32(f32(x * u2f(0x3A83126F)) + 0.5) if x > 500.0 else None
@@ -342,7 +342,7 @@ def ctrl_after_setup(r, v):
 
 
 def test_with_the_phones_block_every_word_of_usb_monitoring_is_read_as_without_it():
-    """Every value but the Phones block's own K 5..24 does through phones.asm's CTRL_80 what it does through usb_monitor.asm's:
+    """Every value but the Phones block's own K 5..24 does through phones_block.asm's CTRL_80 what it does through usb_monitor.asm's:
     the same value to the stock function or none, the same powf call and T_TGT, the same mode, and the Phones block's mode stays."""
     n = 0
     for v in PH_SWEEP:
@@ -878,7 +878,7 @@ def every_dsp_feature(request, tmp_path_factory):
 @pytest.mark.firmware
 def test_a_build_s_level_gain_reads_k_30_through_its_registry_row(every_dsp_feature):
     """The row as the build's boot stream leaves it (its last write) names the Level gain's control wrapper the build installs:
-    usb_monitor.asm's CTRL_80, or with the Phones block phones.asm's (beside its process wrapper). A K 30 word called through
+    usb_monitor.asm's CTRL_80, or with the Phones block phones_block.asm's (beside its process wrapper). A K 30 word called through
     that pointer in the built Entry 2 sets T_TGT with the stock powf and reaches no stock control function, nor does a word in
     no field, while a plain trim and a mode word go on as the trim. A later feature that wraps 0x80's control function fails
     here unless it reads K 30 the same way."""
@@ -1168,8 +1168,8 @@ def asm_equ(path, name):
 
 
 def test_the_trim_s_k_is_above_every_mode_word_s_k():
-    """USB In 3/4 Trim's K (usb_monitor.asm's T34_K, phones.asm's and src/m4/usb_monitor.s's T34_CODE alike) must sit above every
-    K a mode word carries: phones.asm's K_MAX, read from its source, and what the two features' settings can make, U = Path A Out +
+    """USB In 3/4 Trim's K (usb_monitor.asm's T34_K, phones_block.asm's and src/m4/usb_monitor.s's T34_CODE alike) must sit above every
+    K a mode word carries: phones_block.asm's K_MAX, read from its source, and what the two features' settings can make, U = Path A Out +
     1 (1..4) and U + 5 * H with the Phones block, H = 1 for Phones Monitor's Main L/R and Send, else its value. A new Phones
     Monitor value that pushes K_MAX up to the trim's K fails here before a build sends a mode word the DSP reads as a trim."""
     import features
@@ -1181,7 +1181,7 @@ def test_the_trim_s_k_is_above_every_mode_word_s_k():
     u_max = settings['usb_monitor.path_a'].max + 1
     h_max = max(settings['phones_block.monitor'].max, 1)
     assert u_max == pu.MODE_MAX + 1 == asm_equ(pu.ASM, 'MODE_MAX') + 1
-    assert u_max + asm_equ(pp.WRAP_ASM, 'H_STEP') * h_max <= k_max, 'phones.asm reads every K the two features send'
+    assert u_max + asm_equ(pp.WRAP_ASM, 'H_STEP') * h_max <= k_max, 'phones_block.asm reads every K the two features send'
     assert k > k_max >= u_max
     assert all((decode(f2u(f32(1000.0 * kk + db))) or ('',))[0] != 't34' for kk in range(1, k_max + 1)
                for db in (-60.0, 0.0, 18.0))

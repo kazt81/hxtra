@@ -8,7 +8,9 @@ A feature module may have:
   CONFLICTS  names of features it cannot be built with
   WEB        True (the default): every web page build has it; 'opt-in': a checkbox on the page, off until ticked; 'dsp': a checkbox in
              the page's DSP features, which share Block 3 with NAM A2 Lite's slots (tools/block3.py FEATURES places its code); False:
-             never on the page or in a release, built only from a checkout
+             never on the page or in a release, built only from a checkout. Not for a feature with a tuple FLAG, nor WEB_WITH:
+             the page has no switch of its own for it, and each page build with one of its switches has it (tools/m4cache.py
+             switch refuses either)
   WEB_WITH   with WEB 'dsp': the switch of another DSP box the page builds it with, so it has no box of its own and that box's
              cost counts its Block 3 words too (tools/m4cache.py web_with)
   REPLACES   with MENU a stock category: the stock setting ID its first setting takes the slot of, which leaves the menu (the

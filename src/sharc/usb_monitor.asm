@@ -7,7 +7,8 @@
 //   as the stock function sets a Level's gain; any other K goes nowhere: the stock function would take it for a Level of
 //   thousands of dB, which its powf makes a gain of 0. Every other value and pid goes to the stock function as it came. In a
 //   build with the Phones block its CTRL_80 takes 0x80's control function instead and hands K 30 to CTRL_T34 here
-//   (src/sharc/phones.asm). main_send.asm, appended to it, wraps the writers; its Send writer's wrapper applies T_D.
+//   (src/sharc/phones_block.asm), and CTRL_80 here is left out up to CTRL_T34 (tools/patch_usbmon.py without(), block3.BESIDE).
+//   main_send.asm, appended to it, wraps the writers; its Send writer's wrapper applies T_D.
 // USB_MODE is the one mode word every output-writer wrapper reads (DECISIONS.md, "Output modes share one mode word").
 // tools/patch_usbmon.py places it in Block 3 (UM_DM_BASE, UM_PM_BASE).
 .equ PEYEN,   0x200000
@@ -22,7 +23,7 @@
 .equ MODE_MAX, 3                        // 0 Main L/R, 1 Send/USB, 2 USB Only, 3 Main+Snd
 .equ USB_ONLY, 2
 .equ BLOCK,   16                        // samples a call
-.equ T34_K, 30                          // USB In 3/4 Trim's field: above phones.asm's K_MAX (tests/test_usb34_trim.py)
+.equ T34_K, 30                          // USB In 3/4 Trim's field: above phones_block.asm's K_MAX (tests/test_usb34_trim.py)
 .equ T34_ZERO, 0x46EA6000               // 30000.0: its 0 dB
 .equ T34_MIN, 0xC2700000                // -60.0
 .equ T34_MAX, 0x41900000                // 18.0

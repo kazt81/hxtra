@@ -1,12 +1,14 @@
-@ long_press.s - long-press footswitch actions: in Stomp mode, a latching stomp footswitch 1..5 with a Hold action set and no looper acts on release
-@ when tapped (its press is held back and replayed on the click) and runs the action when held for 1 s: the tuner, a press of FS4/FS5,
-@ or a press of a virtual footswitch FS6..FS10, which runs its FS6..FS10 Function: as Stomp it toggles the blocks assigned to MIDI CC 20..24
+@ long_press.s - long-press footswitch actions: in Stomp mode, a latching stomp footswitch 1..5 with a Hold action set, no looper and no
+@ Command Center Snpsht or Looper on Prs/Hld or Tap acts on release when tapped (its press is held back and replayed on the click) and
+@ runs the action when held for 1 s: the tuner, a press of FS4/FS5, or a press of a virtual footswitch FS6..FS10, which runs its
+@ FS6..FS10 Function: as Stomp it toggles the blocks assigned to MIDI CC 20..24
 @ (Bypass Assign > MIDI In, where they read FS6..FS10 under the label FootswIn), GlobalEQ opens Global EQ, and any other function
 @ runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
 .include "hxtra.inc"
+.include "long_press.inc"
 .equ PRESS, 1
 .equ RELEASE, 2
 .equ CLICK, 3                       @ a release before a hold, posted after the release
@@ -38,6 +40,14 @@
 .equ INFO_SIZE, 0x34                @ a block's info, as the stock press clears it; preset model ID at +1
 .equ IS_LOOPER, 0x28de778d          @ (preset ID) -> 1 for the 1 Switch Looper, 504/505
 .equ IS_SHUFFLING_LOOPER, 0x28de779d    @ (preset ID) -> 1 for the Shuffling Looper, 570/571 and 616/617
+.equ COMMAND_CENTER, 0x28d96095     @ () -> the Command Center; footswitch k's slot is k + 6
+.equ COMMAND_TYPE, 0x28de6635       @ (cc, slot) -> the slot's command type
+.equ COMMAND_PARAM, 0x28de671d      @ (cc, slot, p) -> its parameter p; p 1 is Snpsht's and Looper's Behavior
+.equ COMMAND_FS_SLOT, 6
+.equ COMMAND_TAP, 9                 @ tools/features/tap_command.py stores Tap as type 9
+.equ COMMAND_SNAPSHOT, 15
+.equ COMMAND_LOOPER, 16
+.equ PRESS_HOLD, 1                  @ Behavior Prs/Hld: the stock hold (0x28dd1e18) runs the slot's Release side
 
 .thumb_func
 lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the handler's object, r2 the stock handler
@@ -389,6 +399,10 @@ mode_ok:
     cmp r0, #0
     bne none
     mov r0, r4
+    bl command_keeps_stock
+    cmp r0, #0
+    bne none
+    mov r0, r4
     bl hosts_looper
     cmp r0, #0
     bne none
@@ -399,6 +413,36 @@ none:
 action_out:
     add sp, #12
     pop {r4, r5, pc}
+
+command_keeps_stock:                @ r0 footswitch 0..4 -> r0 1 when its Command Center command is Snpsht or Looper on Prs/Hld, whose
+    push {r4, r5, r6, lr}           @ hold is stock's own, or Tap, which taps on the press as TAP does
+    adds r5, r0, #COMMAND_FS_SLOT
+    ldr r3, =COMMAND_CENTER
+    blx r3
+    mov r4, r0
+    mov r1, r5
+    ldr r3, =COMMAND_TYPE
+    blx r3
+    cmp r0, #COMMAND_TAP
+    beq command_stock
+    cmp r0, #COMMAND_SNAPSHOT
+    beq command_behavior
+    cmp r0, #COMMAND_LOOPER
+    bne command_held
+command_behavior:
+    mov r0, r4
+    mov r1, r5
+    movs r2, #1
+    ldr r3, =COMMAND_PARAM
+    blx r3
+    cmp r0, #PRESS_HOLD
+    beq command_stock
+command_held:
+    movs r0, #0
+    pop {r4, r5, r6, pc}
+command_stock:
+    movs r0, #1
+    pop {r4, r5, r6, pc}
 
 hosts_looper:                       @ r0 footswitch 0..4 -> r0 1 when a looper is among its blocks: it latches on the press and holds only then
     push {r4-r7, lr}
@@ -461,6 +505,7 @@ lp_cc_text:                         @ after the itoa that puts a CC's digits aft
     movs r2, #'S'
     strb r2, [r1, #1]
     movs r3, #0
+.if VIRTUAL_FIRST == 6
     cmp r0, #4
     beq cc_text_ten
     adds r0, #'6'
@@ -472,6 +517,19 @@ cc_text_ten:
     strb r2, [r1, #2]
     movs r2, #'0'
     strb r2, [r1, #3]
+.else
+    cmp r0, #10 - VIRTUAL_FIRST
+    bhs cc_text_two_digits
+    adds r0, #'0' + VIRTUAL_FIRST
+    strb r0, [r1, #2]
+    strb r3, [r1, #3]
+    bx lr
+cc_text_two_digits:
+    movs r2, #'1'
+    strb r2, [r1, #2]
+    adds r0, #'0' + VIRTUAL_FIRST - 10
+    strb r0, [r1, #3]
+.endif
     strb r3, [r1, #4]
 cc_text_out:
     bx lr

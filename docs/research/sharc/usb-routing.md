@@ -204,19 +204,22 @@ How it was tested: the USB Monitor build (image `997d079e…`, boot usb-monitor-
 - So **a USB-only output = Path A on Send, with the `0x2aaa` (SP4B) writer's ch 0 and 1 instances writing silence.** USB 3/4 (`0x2aac` ch 2, 3) still carries the Send bus.
 
 
-## Blob 1 cannot change [verified on unit, 2026-11-16]
+## Blob 1's size is capped [verified on unit, 2026-12-05]
 
-A new app parameter for the output mode needed blob 1 (HelixStomp_App) to grow. Every image that changed blob 1 froze at boot (RAM runs `usb-monitor-7*`, all with the same M4 and DSP code):
+- The SHARC refuses a model blob longer than `0x63ae` words, the size of stock blob 1 (HelixStomp_App), the largest. From its cache: the length is compared at `0x1770ec` (`R2 = 0x63ae; COMPU(R9, R2)`, with `R0 = -0x2a`, −42, in the jump's delay slot). Sent inline: `0x176a38` pushes `0x63ae` and the work buffer `0xed9000`, which its cache follows at `0xedf3ae`. [verified offline: disassembly]
+- Nothing checks blob 1's contents. The M4 only streams blobs: `0x28da901a` opens Entry 4 and checks its first word (`0x28267e5e`), and `0x28da9074` seeks a blob by its number. The SHARC's blob parser `0x17a34e` checks the header and that offsets stay inside the blob. [verified offline: disassembly; not every subroutine of the parser was read]
+- A same-size edit loads and takes effect [verified on unit, RAM runs over a build with every feature, Entry 4 one word changed each time]: the last value of masterVolume's curve (the parameter map's table B row 0, −120 to 0 dB) set to −40 dB booted, and the Volume knob turned fully up went almost silent, while three quarters was as before. Table F's row 89 (all zero) with word 1 set to 1 booted; with word 0, its nested map's offset, set to 1, the unit never answered over USB.
+- The runs of 2026-11-16 (`usb-monitor-7*`, all with the same M4 and DSP code):
 
-| image | blob 1 | boots |
-|---|---|---|
-| 7a, 7c, 7e, 7f | stock (M4 side; DSP wraps; Entry 3 string move; an Entry 3 app parameter with no blob change) | yes |
-| 7j | stock words, moved to the end of Entry 4 | yes |
-| 7k | its parameter map 2 zero words longer | no |
-| 7h, 7b, 7g | an input node; a writer to [83, 10], with the tables copied or grown in place | no |
-| 7m (`6ef1e863…`) | one word of table F's unused row 89, 0 → 1, same size | no |
+| image | blob 1 | boots | why |
+|---|---|---|---|
+| 7a, 7c, 7e, 7f | stock (M4 side; DSP wraps; Entry 3 string move; an Entry 3 app parameter with no blob change) | yes | |
+| 7j | stock words, moved to the end of Entry 4 | yes | same size |
+| 7k | its parameter map 2 zero words longer | no | 25520 words, over the cap |
+| 7h, 7b, 7g | an input node; a writer to [83, 10], with the tables copied or grown in place | no | 45 words more, over the cap |
+| 7m (`6ef1e863…`) | one word of table F's unused row 89, 0 → 1, same size | no | [hypothesis] word 0, as in the run above: a nested map read at pm + 1 |
 
-So blob 1's contents are checked, not only its size: no feature may edit it.
+- So a feature may edit blob 1 at its size, keeping every offset. A new app parameter makes it grow, so it needs the cap raised (the `0x63ae` at `0x1770ec`, `0x176a38` and `0x609a38`) and the work buffer moved off the cache [hypothesis, not tried].
 
 ## How the app turns its parameters into DSP calls [verified offline]
 

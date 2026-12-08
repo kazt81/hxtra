@@ -2756,14 +2756,25 @@ var LANG_NAMES = {
     var r = slotRadios.filter(function (r) { return r.checked; })[0];
     return !namOn.checked ? 0 : r ? Number(r.value) : 3;
   }
+  // what the boxes `on` take less of k ("cost" or "e2_cost") than their costs add up to: the cache's "less" (tools/m4cache.py)
+  function lessOf(k, on) {
+    return (dsp.less || []).filter(function (l) { return l.boxes.every(function (b) { return on.indexOf(b) >= 0; }); })
+      .reduce(function (n, l) { return n + l[k]; }, 0);
+  }
   // Block 3 (words) and Entry 2 (bytes; none in an m4cache.json made before it was counted): what the picked NAM slots and the
-  // ticked features take of each, and whether `slots` NAM slots leave room for them
+  // ticked features take of each, what each box adds to the others ticked, and whether `slots` NAM slots leave room for them
   function budgets() {
     var kinds = [["room", "cost"]].concat(dsp.e2_room ? [["e2_room", "e2_cost"]] : []);
+    var on = ticked(dspBoxes, "dsp");
     return kinds.map(function (k) {
       var room = dsp[k[0]], total = Math.max.apply(null, dsp.slots.map(function (s) { return room[s]; }));
-      var used = ticked(dspBoxes, "dsp").reduce(function (n, f) { return n + dsp[k[1]][f]; }, 0);
-      return { room: room, cost: dsp[k[1]], total: total, nam: total - room[slotsPicked()], used: used,
+      var used = on.reduce(function (n, f) { return n + dsp[k[1]][f]; }, 0) - lessOf(k[1], on);
+      var cost = {};
+      dsp.features.forEach(function (f) {
+        var others = on.filter(function (g) { return g !== f; });
+        cost[f] = dsp[k[1]][f] - lessOf(k[1], others.concat([f])) + lessOf(k[1], others);
+      });
+      return { room: room, cost: cost, total: total, nam: total - room[slotsPicked()], used: used,
                left: total - (total - room[slotsPicked()]) - used };
     });
   }

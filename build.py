@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Build HXtra, HX Stomp or HX Stomp XL firmware 3.80.0, from your own copy of the stock firmware.
 
-usage: python3 build.py HX_Stomp_v3.80.0_0x103966115.hxf [-o out.hxf] [--no-check]
+usage: python3 build.py HX_Stomp_v3.80.0_0x103966115.hxf [-o out.hxf] [--no-check] [--work dir]
                         [--splash picture [--splash-fit fill|fit]] [--splash-text "text" [--splash-glyph EMOJI=picture ...]]
 
 The input is Line 6's own HX Stomp or HX Stomp XL firmware file, version 3.80.0
 (Line 6 Updater keeps a copy; see README.md). Nothing of it is in this
 repository: the build reads it, adds HXtra features and writes a new .hxf
-(default build/<unit>_v3.80.0_HXtra.hxf) for Line 6 Updater, with NAM A2 Lite on either unit.
+(default build/<unit>_v3.80.0_HXtra.hxf) for Line 6 Updater, with NAM A2 Lite on either unit. Its steps write their files in build/,
+or in --work's directory: builds that run at once each need their own (tools/m4cache.py).
 
 NAM A2 Lite runs as up to three blocks at once, each playing its own capture from a User IR slot.
 HX_NAM_SLOTS=3, 2, 1 or 0 sets how many (0: no NAM A2 Lite); unset, the most that
@@ -107,7 +108,7 @@ def main():
         os.environ["HX_SPLASH_GLYPHS"] = ",".join(f"{e}={os.path.abspath(path)}" for e, path in glyphs)
     out = os.path.abspath(argv[argv.index("-o") + 1]) if "-o" in argv else \
         os.path.join(HERE, "build", f"{unit}_v3.80.0_HXtra.hxf")
-    build = os.path.join(HERE, "build")
+    build = os.path.abspath(argv[argv.index("--work") + 1]) if "--work" in argv else os.path.join(HERE, "build")
     os.makedirs(build, exist_ok=True)
     asm = os.path.join(build, "nam_lite.asm")
     image = os.path.join(build, "nam_lite.l6ia")

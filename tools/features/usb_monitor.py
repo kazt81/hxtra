@@ -15,7 +15,7 @@ Ins/Outs > USB In 3/4 Trim (page 4, after Path A Out) is the stock I/O setting 0
 USB In 1/2 Trim does: -60..+18 dB, the stock knob steps, a click and a Global Settings reset to 0 dB, saved with the Globals. Its
 record takes USB In 1/2 Trim's limits after each I/O init, and its stock setters' sends go to USB Input Trim as the trim + 1000 *
 30 (code 30, above the mode words' K 1..24; also before each mode word), which src/sharc/usb_monitor.asm takes as the gain of USB
-3/4 into the Send jacks (with the Phones block, its control wrapper src/sharc/phones.asm hands code 30 on to usb_monitor.asm's).
+3/4 into the Send jacks (with the Phones block, its control wrapper src/sharc/phones_block.asm hands code 30 on to usb_monitor.asm's).
 The I/O init copies the app's usbInGain0_1 into USB In 1/2 Trim's record, and the app may hold the last word sent on it: when
 the copy is a code word (above 500), USB In 1/2 Trim gets back the value it held before the init, or 0 dB when that was a code
 word too."""
@@ -51,7 +51,7 @@ T34_LABEL = b'Trim\nUSB In 3/4'
 
 def apply(p):
     hook = p.own_entry(SEND_FN, SEND_FN_STOCK, 'the send of a path\'s destination to the DSP')
-    phones = 'phones_block' in p.values     # built with it (p.mods is every feature): its mode rides in the same code word (phones.asm)
+    phones = 'phones_block' in p.values     # built with it (p.mods is every feature): its mode rides in the same code word (phones_block.asm)
     m = p.module('src/m4/usb_monitor.s', {'usb_monitor.inc': '.equ UM_PHONES, 1\n' if phones else '@ no Phones block\n'})
     p.chain_entry(CHANGED, CHANGED_STOCK, after=m['um_changed'])
     p.chain_entry(PAGE, PAGE_STOCK, after=m['um_page'])

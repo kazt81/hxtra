@@ -6,7 +6,7 @@
 @ USB In 3/4 Trim is the stock I/O setting 0xa2, which has no app parameter on the HX Stomp: after each I/O init its record takes
 @ USB In 1/2 Trim's limits, and its stock setters' sends go to USB Input Trim instead, as the trim in dB + 1000 * 30: a code word
 @ as the mode's is, which the DSP tells from the mode word by its 30, above every K a mode word carries (usb_monitor.asm's CTRL_80,
-@ or with the Phones block phones.asm's, which hands it to usb_monitor.asm's CTRL_T34); um_mode sends it again just before the mode
+@ or with the Phones block phones_block.asm's, which hands it to usb_monitor.asm's CTRL_T34); um_mode sends it again just before the mode
 @ word, 0 dB too, so that after a preset's load the mode word is the last value usbInGain0_1 got.
 .syntax unified
 .thumb
@@ -20,7 +20,7 @@
 .equ TRIM_NAME, 4209                @ usbInGain0_1, USB Input Trim: a float the DSP's Level gains [99] and [105] take as it comes
 .equ TRIM_ID, 0x99                  @ its Global Setting, USB In 1/2 Trim (an I/O setting): GET_VALUE gives what the stock last sent
 .equ CODE_STEP, 1000                @ trim + CODE_STEP * (mode + 1): above any trim, as usb_monitor.asm splits it; with the Phones
-                                    @ block, trim + CODE_STEP * K, K = mode + 1 + 5 * H, as phones.asm splits it
+                                    @ block, trim + CODE_STEP * K, K = mode + 1 + 5 * H, as phones_block.asm splits it
 .equ CODE_MIN, 500                  @ above it USB Input Trim carries a code word, as both CTRL_80s read it
 .equ T34_CODE, 30                   @ trim + CODE_STEP * T34_CODE: USB In 3/4 Trim's word, 29940..30018, 0 dB 30000.0 exactly
 .equ PHONES_SEND, 1                 @ the Phones block's Phones Monitor: 0 Main L/R, 1 Send, 2 HP Block, 3 Dry, 4 Input
@@ -120,7 +120,7 @@ um_mode_trim:
     strb r0, [r1, #1]
     adds r0, #1
 .ifdef UM_PHONES
-    mov r7, r0                      @ with the Phones block, its mode in the same word: K = U + 5 * H (phones.asm)
+    mov r7, r0                      @ with the Phones block, its mode in the same word: K = U + 5 * H (phones_block.asm)
     movs r0, #SETTING_PHONES_BLOCK_MONITOR
     movs r1, #SETTING_PHONES_BLOCK_MONITOR_MAX
     movs r2, #SETTING_PHONES_BLOCK_MONITOR_DEFAULT
