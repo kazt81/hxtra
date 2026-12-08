@@ -207,11 +207,12 @@ def test_xl_monitor_uses_the_same_signal_routing(m4emu):
 
 def test_xl_leaves_usb34_trim_out(m4emu):
     """The XL has no USB In 3/4 Trim row (no XL_STOCK_ROWS), so its hxtra.inc has no SETTING_USB_MONITOR_USB34_TRIM: its M4 code
-    has none of the trim's handlers, and a send of path A puts the mode word alone on usbInGain0_1, no code 30 word before it."""
+    has none of the trim's handlers or state, and a send of path A puts the mode word alone on usbInGain0_1, no code 30 word
+    before it."""
     assert pm.feature_rows(um, pm.XL_MENU) == () and pm.feature_rows(um) == um.STOCK_ROWS
     mon = Monitor(m4emu, um.XL, pm.XL_MENU)
-    assert not [s for s in mon.sym if s.startswith(('um_io', 'um_t34'))]
-    assert {'um_io_init', 'um_io_send_r4', 'um_io_send_r5', 'um_io_reset', 'um_t34_send'} <= set(Monitor(m4emu).sym)
+    assert not [s for s in mon.sym if s.startswith(('um_io', 'um_t34', 'um_trim'))]
+    assert {'um_io_init', 'um_io_send_r4', 'um_io_send_r5', 'um_io_reset', 'um_t34_send', 'um_trim_saved'} <= set(Monitor(m4emu).sym)
     mon.value = SEND_USB
     mon.send(CTX, APP, 0, MAIN)
     assert [round(value / 1000) for _, value in mon.words] == [SEND_USB + 1]

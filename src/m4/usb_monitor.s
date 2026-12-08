@@ -378,8 +378,10 @@ HXTRA_SETTING_GET
 .ltorg
 um_sent:                            @ what um_send last sent for path A: its destination in byte 0, the mode in byte 1
     .word 0xffff
+.ifdef SETTING_USB_MONITOR_USB34_TRIM
 um_trim_saved:                      @ USB In 1/2 Trim's {type, value} before the last I/O init
     .space 8
+.endif
 .ifdef UM_PHONES
 um_ctx:                             @ the last path A send's context and app
     .word 0, 0
