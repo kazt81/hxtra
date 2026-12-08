@@ -7,11 +7,14 @@ the Metronome would otherwise click from the moment the preset loads, and Hold S
 footswitch node keeps its light with its own block, as the stock press does, so a footswitch that also turns other blocks on or
 switches a parameter comes up with them out of step with it. Snapshot select leaves the block's on/off as it is, whatever the
 slot's Snapshot Bypass flag says, and the block's menu (ACTION, page 2) has no Snapshot Bypass on Knob 3, as the Output block's
-has none. Each block's own code makes it start off when added (tools/features/metronome.py, tools/patch_hold_sustain.py)."""
+has none. Each block's own code makes it start off when added (tools/features/metronome.py, tools/patch_hold_sustain.py).
+
+HX Stomp only: an HX Stomp XL build leaves it out (STOMP_ONLY), and its Metronome starts on and follows snapshots."""
 from features import hold_sustain
 
 FLAG = ('HX_CLICK', 'HX_HOLD_SUSTAIN')
 MODULE = 'src/m4/blocks_off.s'
+STOMP_ONLY = True                   # left out of HX Stomp XL builds: its hook sites are the HX Stomp's alone
 PRESET_IDS = {'HX_CLICK': 181,                              # tools/patch_click.py PRESET_ID
               'HX_HOLD_SUSTAIN': hold_sustain.PRESET_ID}    # never 380, the MIDI block's
 
