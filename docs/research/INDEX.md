@@ -12,6 +12,7 @@ Before writing anything, read [conventions.md](conventions.md): the status tags,
 | [tools.md](tools.md) | every tool in `tools/` and the build switches | looking for a tool, or how to build an experiment |
 | [features/engine.md](features/engine.md) | a feature module: its settings, flag, inputs, and the hooks it shares (`chain_*`) or owns (`own_entry`, `own_call`); Entries 7 and 8 access | starting a new feature, or hooking a site |
 | [../resource-limits.md](../resource-limits.md) | which resources are nearly full and what changes cost | planning a feature |
+| [hx-stomp-xl-3.80.md](hx-stomp-xl-3.80.md) | HX Stomp XL 3.80.0 entry sizes, fixed eMMC partition map and preset DSP limit | checking XL firmware limits |
 | [ideas.md](ideas.md) | open ideas from the old notes | looking for what to do next |
 
 ## Formats
@@ -76,7 +77,7 @@ Before writing anything, read [conventions.md](conventions.md): the status tags,
 | [features/more-snapshots.md](features/more-snapshots.md) | bank B (snapshots 4..6), the bank marker, saving and the preset file key, next and previous across the banks | working on more snapshots |
 | [features/fx-gate.md](features/fx-gate.md) | the FX Loop gate (#69): decisions, the two designs and the boots, builds and their MD5s, what the unit has not checked | working on the gate in the FX Loop and Return blocks |
 | [features/gate-sidechain.md](features/gate-sidechain.md) | Noise Gate Input Sidechain (#131): design, the two dropped designs, cost, unit results, builds | working on the Noise Gate's sidechain, or on the gate core |
-| [features/metronome.md](features/metronome.md) | the Metronome block: model, browser folder, look, kernel | working on the Metronome, or adding an effect model |
+| [features/metronome.md](features/metronome.md) | the Metronome block: model, browser folder, look, created off, loading off and snapshots, kernel | working on the Metronome, or adding an effect model |
 | [features/hold-sustain.md](features/hold-sustain.md) | the Hold Sustain block (#180): model, the hidden Hold that the block's on/off drives (followEnable, block kind 24), loading off, the kernel and its reference model, unit results against the reference, DSP load and cost, size | working on Hold Sustain, or on a block whose kernel must see its on/off |
 | [features/tap-color.md](features/tap-color.md) | Tap LED Color: the TAP ring, icon and label in a palette colour | working on the TAP footswitch's look |
 | [features/label-color.md](features/label-color.md) | HXtra settings' and block parameters' labels in Label Color's colour (Teal by default, Displays, 0xf1); where Global Settings, the Edit view and the tuner page colour their labels; why Rainbow was dropped | working on label colours, or Global Settings' slot paint |

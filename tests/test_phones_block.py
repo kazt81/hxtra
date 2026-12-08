@@ -14,10 +14,12 @@ import pytest
 
 import block3
 import features
+import patch_amp as pa
 import patch_phones
 import setting_ids
 from features import phones_block as pb
 from firmware import assert_virtual, branch_target, built, built_e0
+from test_metronome import assert_hooks_name_the_metronome
 
 ROOT = Path(__file__).resolve().parent.parent
 MODS = features.load()
@@ -217,7 +219,7 @@ def test_firmware(usb):
 PHONES_BUILT_MD5 = {
     'HX_PHONES_BLOCK': 'ff62f1fcc19b56537bd61d62cc481d0c',
     'HX_PHONES_BLOCK HX_USB_MONITOR': 'dab28fc2d10c93719cbb1f2e8b3f6751',
-    'HX_PHONES_BLOCK HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=2': '008a856d9e136fe29001deeca67a222c',  # every DSP option
+    'HX_PHONES_BLOCK HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=2': 'a81f9628f0dc22bc4e4847f0a8030c04',  # every DSP option
 }
 
 
@@ -232,7 +234,7 @@ def test_phones_build(tmp_path, flags):
     out = tmp_path / 'phones.hxf'
     env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'}
     env |= dict(f.split('=') if '=' in f else (f, '1') for f in flags.split())
-    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
+    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check', '--work', str(tmp_path / 'work')],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'ALL OK' in r.stdout
@@ -240,3 +242,5 @@ def test_phones_build(tmp_path, flags):
     assert ("USB out enters the Phones block's wrapper" in r.stdout) == ('HX_USB_MONITOR' in flags)
     assert r.stdout.count('primitive 0x2aac @') == 1 and r.stdout.count('primitive 0x2338 @') == 1, 'one wrapper each'
     assert hashlib.md5(out.read_bytes()).hexdigest() == PHONES_BUILT_MD5[flags]
+    if 'HX_CLICK' in env:
+        assert_hooks_name_the_metronome(pa.load_l6ia_from_any(str(out))[0])
