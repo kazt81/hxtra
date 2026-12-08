@@ -418,7 +418,7 @@ HXtra itself doesn't: it runs on the processor that drives the screen and footsw
 - **Hold Sustain**, while the block is in a preset
 - **FX Loop Noise Gate**, on each FX Loop and Return block
 - **Noise Gate Input Sidechain**, on each Noise Gate block
-- **USB & Send Routing**, to move path A's output
+- **USB & Send Routing**, to move path A's output, and to trim USB 3/4's playback on the Send jacks while USB In 3/4 Trim is not at 0 dB
 - **MIDI Block**, while the block is in a preset
 - **Phones Block**, while the block is in a preset, and on the phones' two gains and the Input blocks' outputs while Phones Monitor is HP Block, Dry or Input
 - **NAM A2 Lite** blocks, like any amp block
