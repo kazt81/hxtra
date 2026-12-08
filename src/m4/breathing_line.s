@@ -98,6 +98,14 @@ bl_paint_play:
 .if LINE_XL
     str r2, [r9, #28]
 .endif
+    ldr r0, [r9, #4]
+    movw r1, #HOME_GONE_MS
+    cmp r0, r1
+    blo bl_home_stayed
+    adr.w r1, bl_thick_saved        @ another view has painted the screen since: the saved pixels are stale
+    movs r0, #0
+    str r0, [r1]
+bl_home_stayed:
     movs r0, #0
     str r0, [r9, #4]
     ldr r0, [r9, #24]
@@ -355,7 +363,7 @@ bl_clear_thick:
     push {r4-r11, lr}
     sub sp, #4
     mov r4, r0
-    adr.w r5, bl_thick_frame
+    adr.w r5, bl_thick_saved
     ldr r11, [r5]
     movs r0, #0
     str r0, [r5]
@@ -366,8 +374,8 @@ bl_clear_strip:
     cbz r7, bl_clear_next
     movs r0, #0
     strb r0, [r5, #2]
-    cmp r4, r11
-    bne bl_clear_next
+    cmp r11, #0                     @ any of the 3 framebuffers: each paint's is a GPDMA copy of the last one painted
+    beq bl_clear_next
     ldrh r8, [r5]
     ldrh r9, [r5, #4]
     movs r10, #0
@@ -409,7 +417,7 @@ bl_save_thick:
     mov r5, r1
     subs r6, r2, #1                 @ the fill's anchor 6 draws rows y - 1 down to y - h
     mov r7, r3
-    adr.w r0, bl_thick_frame
+    adr.w r0, bl_thick_saved
     str r4, [r0]
     adr.w r8, bl_thick_data
     movs r0, #56
@@ -874,7 +882,7 @@ bl_sine:                            @ 128 + 127.5 sin(2 pi i / 256), rounded
     .byte 37, 40, 42, 44, 47, 49, 52, 54, 57, 59, 62, 65, 67, 70, 73, 76
     .byte 79, 82, 85, 88, 90, 93, 97, 100, 103, 106, 109, 112, 115, 118, 121, 124
 .balign 4
-bl_thick_frame:
+bl_thick_saved:                     @ not 0 while bl_thick_data holds pixels to restore
     .word 0
 bl_thick_data:
     .space STRIPS * 56

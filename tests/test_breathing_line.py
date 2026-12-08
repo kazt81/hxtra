@@ -613,6 +613,7 @@ def test_thickness_applies_in_play_view(request, fixture, view):
 
 FBS = [0x28a00000 + 0x25800 * k for k in range(3)]   # the UI loop's 3 framebuffers, 320 columns of 240 pixels, bottom-up
 FB_BYTES = 0x25800
+HOME_GONE_MS = 1000                                 # src/m4/breathing_line.s: no Home paint this long, another view is up
 ROM_CODE = 0x100000f0                               # where Entry 0's copy of the boot ROM's functions goes
 
 
@@ -652,16 +653,21 @@ def drawn(screen, fills):
 
 
 class Screens:
-    """Each paint into framebuffer 0."""
+    """Paint k into framebuffer k % 3, then its GPDMA copy into the next, as the UI loop does (0x28db809c..0x28db80c0)."""
 
     def __init__(self, line, screen):
         self.line, self.k = line, 0
-        line.m.write(FBS[0], screen)
+        for fb in FBS:
+            line.m.write(fb, screen)
 
     def paint(self, **settings):
-        """The framebuffer's pixels after a paint."""
-        self.fills = self.line.paint(fb=FBS[0], **settings)
-        return self.line.m.read(FBS[0], FB_BYTES)
+        """The shown framebuffer's pixels after a paint."""
+        fb, nxt = FBS[self.k % 3], FBS[(self.k + 1) % 3]
+        self.k += 1
+        self.fills = self.line.paint(fb=fb, **settings)
+        shown = self.line.m.read(fb, FB_BYTES)
+        self.line.m.write(nxt, shown)
+        return shown
 
 
 def test_model_fill_draws_above_y():
@@ -707,7 +713,7 @@ def test_extra_thickness_is_removed_after_a_change(request, fixture, fill, next_
     for _ in range(4):
         assert s.paint(motion=1, color=0, speed=0, thickness=4) == drawn(screen, s.fills)
     other = 2 * (240 * 100 + (120 if fixture == 'line_xl' else 0x77) - 3)   # another widget's pixel in the old band
-    line.m.write(FBS[0] + other, struct.pack('<H', 0x5678))
+    line.m.write(FBS[s.k % 3] + other, struct.pack('<H', 0x5678))
     screen = screen[:other] + struct.pack('<H', 0x5678) + screen[other + 2:]
     for _ in range(4):
         shown = s.paint(motion=next_motion, color=0, speed=0, thickness=next_thickness)
@@ -723,6 +729,17 @@ def test_moving_the_selection_leaves_no_row_behind(request, fill):
     line.segment(1)
     line.segment(2, h=2)
     assert s.paint(motion=1, color=0, speed=0, thickness=4) == drawn(background(), s.fills)
+
+
+def test_saved_pixels_are_dropped_after_a_home_gap(line):
+    """Back on Home after another view: its fresh screen is not patched with the line's old pixels, even where they match."""
+    line.m.stub(FILL, model_fill)
+    s = Screens(line, background())
+    s.paint(motion=1, color=0, speed=0, thickness=4)
+    fresh = bytes([0xff]) * FB_BYTES                    # every pixel the line's white
+    line.m.write(FBS[s.k % 3], fresh)
+    line.set_data(1, HOME_GONE_MS)
+    assert s.paint(motion=1, color=0, speed=0, thickness=0) == drawn(fresh, s.fills)
 
 
 def ticks(line, n):
