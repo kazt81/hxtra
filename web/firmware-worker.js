@@ -72,6 +72,7 @@ var SOURCES = [
   "tools/setting_ids.py",
   "tools/usb_commands.py",
   "tools/features/__init__.py",
+  "tools/features/blocks_off.py",
   "tools/features/bpm.py",
   "tools/features/breathing_line.py",
   "tools/features/dsp_meter.py",
@@ -86,7 +87,6 @@ var SOURCES = [
   "tools/features/looper.py",
   "tools/features/metronome.py",
   "tools/features/midi_block.py",
-  "tools/features/_more_snapshots_stomp.py",
   "tools/features/more_blocks.py",
   "tools/features/more_snapshots.py",
   "tools/features/phones_block.py",
@@ -109,14 +109,15 @@ var SOURCES = [
   "tools/sharc/recips_table.json",
   "tools/sharc/sasm.py",
   "tools/sharc/ssim.py",
+  "tools/sharc/visa_dis.py",
   "tools/ramboot/ramboot-hook.bin",
+  "src/m4/blocks_off.s",
   "src/m4/bpm.s",
   "src/m4/breathing_line.s",
   "src/m4/dsp_meter.s",
   "src/m4/exp_display.s",
   "src/m4/footswitch_view.s",
-  "src/m4/gr_meter.s",
-  "src/m4/hold_sustain.s",
+  "src/m4/gr.s",
   "src/m4/label_color.s",
   "src/m4/long_press.s",
   "src/m4/looper.s",
@@ -125,7 +126,7 @@ var SOURCES = [
   "src/m4/midi_block.s",
   "src/m4/more_blocks.s",
   "src/m4/more_snapshots.s",
-  "src/m4/more_snapshots_stomp.s",
+  "src/m4/more_snapshots_xl.s",
   "src/m4/page_mode_xl.s",
   "src/m4/phones_block.s",
   "src/m4/preset_color.s",
@@ -141,14 +142,14 @@ var SOURCES = [
   "src/m4/usb_monitor.s",
   "src/m4/virtual_settings.s",
   "src/m4/volume_off.s",
-  "src/sharc/click.asm",
+  "src/sharc/metronome.asm",
   "src/sharc/hold_sustain.asm",
-  "src/sharc/midi_thru.asm",
-  "src/sharc/phones.asm",
+  "src/sharc/midi_block.asm",
+  "src/sharc/phones_block.asm",
   "src/sharc/phones_send.asm",
-  "src/sharc/frame_probe.asm",
+  "src/sharc/gr.asm",
   "src/sharc/fx_gate.asm",
-  "src/sharc/gate_sc.asm",
+  "src/sharc/gate_sidechain.asm",
   "src/sharc/usb_monitor.asm",
   "src/sharc/main_send.asm",
 ];
@@ -239,11 +240,16 @@ async function build(stock, flags, slots) {
     }
   });
   if (dsp.slots.indexOf(slots) < 0) throw new Error("This release has no build with " + slots + " NAM slots.");
-  var need = flags.reduce(function (n, f) { return n + (dsp.cost[f] || 0); }, 0);
+  // what boxes ticked together take less than their costs add up to (tools/m4cache.py "less")
+  function less(k) {
+    return (dsp.less || []).filter(function (l) { return l.boxes.every(function (b) { return flags.indexOf(b) >= 0; }); })
+      .reduce(function (n, l) { return n + l[k]; }, 0);
+  }
+  var need = flags.reduce(function (n, f) { return n + (dsp.cost[f] || 0); }, 0) - less("cost");
   if (cache && need > dsp.room[slots]) {
     throw new Error("The DSP features take " + need + " words; " + slots + " NAM slots leave " + dsp.room[slots] + ".");
   }
-  var needE2 = flags.reduce(function (n, f) { return n + ((dsp.e2_cost || {})[f] || 0); }, 0);
+  var needE2 = flags.reduce(function (n, f) { return n + ((dsp.e2_cost || {})[f] || 0); }, 0) - less("e2_cost");
   if (cache && dsp.e2_room && needE2 > dsp.e2_room[slots]) {
     throw new Error("The DSP features take " + needE2 + " bytes of Entry 2; " + slots + " NAM slots leave " + dsp.e2_room[slots] + ".");
   }

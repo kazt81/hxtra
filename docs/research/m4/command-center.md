@@ -37,6 +37,8 @@ Types 0..21; the tables below are indexed by type and all have 22 rows.
 - Short names: 8-byte slots at `0x28e3c628` (`0x28de663c(cc, type)` returns type's; the Command value text, called at `0x28dbd338`).
 - Parameter count per type (the Command knob included): bytes at `0x28e3c6d8` (`0x28de66e4`; callers `0x28dbd1fa`, `0x28dbd860`, `0x28dbdabc`, `0x28de3210`, `0x28e1d086`).
 - Knob labels: 7 x 16-byte strings per type at `0x28e3c76c`. Parameter kinds: 7 bytes per type at `0x28e3d10c`; kind k's range is the 4 bytes at `0x28e3c6f0 + 4k` (byte 1 the maximum; kind 22 is "no parameter"). Setting a parameter of kind `0xd` or `0x15` on an FS slot also sets that footswitch's momentary flag (`0x28dd83e4`).
+- **The momentary flag from a type** [verified offline: disassembly, and unicorn with the real `0x28de67e4` and `0x28de4e74`]: setting an FS slot's type writes the footswitch's momentary byte (`[lists + 0x28 + 32k]`, `0x28dd83e4` at `0x28de4f50`) only while its list is empty or holds just the kind-3 node. Types 6, and 1, 4, 15 and 16 (mask `0x18012` at `0x28de4fbc`) get 1; types 5 and 12 get 1 when set from the UI (`0x28de67e4` passes 0 as the fourth argument), else NoteOn's Off Note or Hotkey's Type decides; type 2 takes its Type; types 9 and 14 get 0. With a block already on the footswitch the byte stays as the block left it. A preset load restores the stored byte (key 12, `0x28ddd720`).
+- **Preset turns the footswitch's function** [verified offline]: `0x28dd511c(funcs, k, 2)` changes a Stomp footswitch whose slot holds type 14 into function 5 or 6 (PresetUp, PresetDn; parameter 1 = 0 or 1) or 13 (a preset, parameter 1 ≥ 2), so its label and LED come from those functions' cases.
 - **Types 7..11 are complete in every table but the HX Stomp never offers them**, and its fire function does nothing for them. A preset holding one is harmless to stock 3.80: the Command knob sits on None (the type-to-choice map returns 0), the name and labels come from the type's own rows, and the footswitch gets no node (below), so a press reaches nothing.
 
 ## The Command knob [verified offline]
@@ -54,8 +56,10 @@ Types 0..21; the tables below are indexed by type and all have 22 rows.
   - `0x28dd1298` and `0x28dd1342`, in the stomp toggle `0x28dd10c0` (footswitch function 2, Stomp N): the press flips the footswitch's command state (`[fs + 0x20]`, fs = `0x28dd7218(0x28d96084(), k)`), fires the slot with it, then sets the LED colour from `0x28db7e1c(0, state)` and refreshes the LED. `0x28dd1298` is the Looper (type 16) branch; type 15 (Snapshot) with Behavior 1 goes elsewhere (`0x28dd144a`); every other type goes through `0x28dd1342`.
   - `0x28de36b6`, in snapshot recall (`0x28de2f90` and on, per snapshot `0x260` bytes): an FS command whose stored state differs in the new snapshot is fired again with that state.
 - So a command is fired by a footswitch only when that footswitch's function is Stomp N: FS3 with its default TAP/Tunr function never reaches its Command Center slot.
+- **The hold** [verified offline]: the footswitch hold's function-2 row (`0x28dd1e18`) reads slot k + 6's type; for Snpsht (15) or Looper (16) with parameter 1 (Behavior, Prs/Rel 0 or Prs/Hld 1) = 1 it calls `0x28de59a8` or `0x28de5a24` with state 0, which runs the slot's Release side (labelled Hold under Prs/Hld), then clears the node's state and the pressed byte so the release does nothing.
 - The Home screen's footswitch label (`0x28dc7288(home, k)`) handles only types 14 (Preset), 15 (Snapshot) and 16 (Looper); every other type leaves the label as it was.
 
 ## Use in HXtra
 
 - [Tap command](../features/tap-command.md) (#108): a Tap FS command stored as type 9.
+- [Long press](../features/long-press.md): a footswitch whose slot holds Tap, or Snpsht or Looper on Prs/Hld, keeps stock's events, so the hold above and Tap's press stay as they are.

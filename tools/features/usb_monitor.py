@@ -30,7 +30,7 @@ PAGE_STOCK = bytes.fromhex('2de9 f047')             # push.w {r4-r10, lr}
 
 def apply(p):
     hook = p.own_entry(SEND_FN, SEND_FN_STOCK, 'the send of a path\'s destination to the DSP')
-    phones = 'phones_block' in p.values     # built with it (p.mods is every feature): its mode rides in the same code word (phones.asm)
+    phones = 'phones_block' in p.values     # built with it (p.mods is every feature): its mode rides in the same code word (phones_block.asm)
     m = p.module('src/m4/usb_monitor.s', {'usb_monitor.inc': '.equ UM_PHONES, 1\n' if phones else '@ no Phones block\n'})
     p.chain_entry(CHANGED, CHANGED_STOCK, after=m['um_changed'])
     p.chain_entry(PAGE, PAGE_STOCK, after=m['um_page'])

@@ -177,7 +177,7 @@ def test_plan_of_the_build(tmp_path):
     if not stock:
         pytest.skip("HX_STOMP_HXF is not set")
     out = tmp_path / "out.hxf"
-    r = subprocess.run([sys.executable, str(ROOT / "build.py"), stock, "-o", str(out), "--no-check"],
+    r = subprocess.run([sys.executable, str(ROOT / "build.py"), stock, "-o", str(out), "--no-check", "--work", str(tmp_path / "work")],
                        capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stdout + r.stderr
     regions, checks, summary = hxf_ram.plan(str(out), stock)

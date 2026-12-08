@@ -65,7 +65,7 @@ def test_smoke_reads_the_built_image(tmp_path):
     if not stock:
         pytest.skip("HX_STOMP_HXF is not set")
     out = tmp_path / "nam.hxf"
-    subprocess.run([sys.executable, "build.py", stock, "-o", str(out)], cwd=ROOT, check=True,
+    subprocess.run([sys.executable, "build.py", stock, "-o", str(out), "--work", str(tmp_path / "work")], cwd=ROOT, check=True,
                    capture_output=True, timeout=1200)
     l6ia, _ = hx_smoke.patch_amp.load_l6ia_from_any(str(out))
     hx_smoke.set_profile(l6ia)

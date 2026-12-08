@@ -29,7 +29,7 @@ def test_build(tmp_path, env):
     if not stock:
         pytest.skip(f"{env} is not set")
     out = tmp_path / "out.hxf"
-    r = subprocess.run([sys.executable, str(ROOT / "build.py"), stock, "-o", str(out), "--no-check"],
+    r = subprocess.run([sys.executable, str(ROOT / "build.py"), stock, "-o", str(out), "--no-check", "--work", str(tmp_path / "work")],
                        capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "ALL OK" in r.stdout
