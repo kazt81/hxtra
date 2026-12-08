@@ -11,6 +11,7 @@ import types
 import pytest
 
 import features
+import l6ia
 import m4asm
 import m4cache
 import patch_amp as pa
@@ -395,3 +396,23 @@ def test_the_cache_holds_the_module_for_each_set_of_its_blocks(monkeypatch):
         m4cache.modules(os.environ['HX_STOMP_HXF'], m4cache.web_flags() + flags + [m4cache.slots_flag(0)], nam=False, out=out)
     assert sorted(assembled.values()) == sorted(feature.inc(list(ids)) for ids in SETS.values())
     assert set(assembled) <= set(out)
+
+
+def test_hx_stomp_only():
+    assert feature.STOMP_ONLY and not getattr(feature, 'XL_PORTED', False)
+
+
+@pytest.mark.firmware
+def test_xl_builds_leave_it_and_the_created_off_tests_out():
+    """An HX Stomp XL build with the Metronome has no blocks_off and no created-off tests: it is not refused, and the Metronome
+    starts on and follows snapshots there."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    entries, enabled = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index), MODS, {'HX_CLICK': '1'}, IDS,
+                                       layout=pm.XL_MENU)
+    names = {features.name(m) for m in enabled}
+    assert 'metronome' in names and 'blocks_off' not in names
+    with pytest.raises(SystemExit, match='found 0 created-off tests'):
+        patch_click.created_off(l6ia.rebuild_archive(archive, entries)[0], 0x1086, log=lambda *a: None)

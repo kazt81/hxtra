@@ -138,7 +138,7 @@ def main():
     else:
         os.replace(base, image)
     if os.environ.get("HX_CLICK"):
-        run(py, "tools/patch_click.py", image, titled)
+        run(py, "tools/patch_click.py", image, titled, "--device", unit)
         os.replace(titled, image)
     if os.environ.get("HX_HOLD_SUSTAIN"):
         # before the MIDI block's step: it takes the primitive after Hold Sustain's (tools/fx_block.py free_prim)
