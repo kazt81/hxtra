@@ -8,10 +8,46 @@ on:
 permissions:
   contents: read
 
+env:
+  # Balanced by measured time; a test file listed nowhere runs in the rest shard.
+  SHARD_SHARC: tests/test_hold_sustain_kernel.py tests/test_hold_sustain_model.py tests/test_phones_block.py
+  SHARD_BUILDS: tests/test_block3.py tests/test_qa_tools.py tests/test_looper.py
+  SHARD_NAM: tests/test_gr.py tests/test_more_snapshots.py tests/test_gate.py
+
 jobs:
-  test:
+  split:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: every test in exactly one shard
+        run: |
+          ids() { pytest --collect-only -q "$@" | grep '::' | sort; }
+          for f in $SHARD_SHARC $SHARD_BUILDS $SHARD_NAM; do
+            [ -f "$f" ] || { echo "::error::$f is listed in a shard but does not exist"; exit 1; }
+          done
+          dup=$(printf '%s\n' $SHARD_SHARC $SHARD_BUILDS $SHARD_NAM | sort | uniq -d)
+          [ -z "$dup" ] || { echo "::error::listed in two shards: $dup"; exit 1; }
+          ids > all.txt
+          { ids $SHARD_SHARC; ids $SHARD_BUILDS; ids $SHARD_NAM
+            ids $(for f in $SHARD_SHARC $SHARD_BUILDS $SHARD_NAM; do echo "--ignore=$f"; done); } | sort > shards.txt
+          echo "$(wc -l < all.txt) tests collected, $(wc -l < shards.txt) across the shards"
+          diff all.txt shards.txt
+
+  shard:
+    name: shard (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [sharc, builds, nam, rest]
     env:
       STOCK_HXF: HX_Stomp_v3.80.0_0x103966115.hxf
       STOCK_MD5: a2cd8f4ae56f49415380270ebc484bf1
@@ -61,8 +97,27 @@ jobs:
       - name: clang
         run: clang --version
       - name: tests
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
-          if [ "${{ steps.decide.outputs.firmware }}" = true ]; then pytest; else pytest -m "not firmware"; fi
+          case "$SHARD" in
+            sharc) args=$SHARD_SHARC ;;
+            builds) args=$SHARD_BUILDS ;;
+            nam) args=$SHARD_NAM ;;
+            rest) args=$(for f in $SHARD_SHARC $SHARD_BUILDS $SHARD_NAM; do echo "--ignore=$f"; done) ;;
+          esac
+          if [ "${{ steps.decide.outputs.firmware }}" = true ]; then pytest $args; else pytest -m "not firmware" $args; fi
       - name: upstream NAM A2 Lite tests
+        if: matrix.shard == 'nam'
         run: |
           if [ "${{ steps.decide.outputs.firmware }}" = true ]; then pytest -m nam; else pytest -m "nam and not firmware"; fi
+
+  # The required check: one name for branch protection, red unless every shard passed.
+  test:
+    if: always()
+    needs: [split, shard]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "split: ${{ needs.split.result }}, shards: ${{ needs.shard.result }}"
+          [ "${{ needs.split.result }}" = success ] && [ "${{ needs.shard.result }}" = success ]
