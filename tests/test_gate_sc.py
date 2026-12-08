@@ -1,4 +1,4 @@
-"""Input Sidechain on the Noise Gate block (issue #131): src/sharc/gate_sc.asm in ssim around a stand-in gate core, the knob and
+"""Input Sidechain on the Noise Gate block (issue #131): src/sharc/gate_sidechain.asm in ssim around a stand-in gate core, the knob and
 its writers, the Input block's source marks (tools/patch_sidechain.py), its place in Block 3 and the registry, its place among
 build.py's steps, and its feature (tools/features/gate_sidechain.py)."""
 import hashlib
@@ -35,7 +35,7 @@ SIG, OUT, SEEN = 0x7000, 0x7100, 0x6f10  # a core's [signal, key] at I1, its I2,
 
 
 def dsp():
-    """(sim, symbols) of gate_sc.asm with a stand-in core writing the key it was given (I1 + 16..) to I2, and a stand-in control
+    """(sim, symbols) of gate_sidechain.asm with a stand-in core writing the key it was given (I1 + 16..) to I2, and a stand-in control
     function."""
     src = sc.dsp_asm(0xe7a00, 0xe5200)
     for k, v in (('ORIG', CORE), ('ORIG_CTRL_2720', CTRL), ('ORIG_2A94', JACK), ('ORIG_2390', METER)):
@@ -296,7 +296,7 @@ def writes(b, pid):
 def test_the_core_enters_the_wrapper(sided):
     _, new = sided
     dm, pm = sc.dsp_place()
-    _, syms = pa.sasm.assemble(sc.dsp_asm(dm, pm), 'gate_sc.asm')
+    _, syms = pa.sasm.assemble(sc.dsp_asm(dm, pm), 'gate_sidechain.asm')
     rec = [b for t, a, b in ldr_blocks(new) if t == 4 and len(b) == 8 and b[0] == sc.CORE]
     assert rec[-1][4:6] == (syms['CTRL_2720'], syms['ENTRY_2720'])
     jack = [b for t, a, b in ldr_blocks(new) if t == 4 and len(b) == 8 and b[0] == sc.JACK]
@@ -412,8 +412,8 @@ def test_after_the_fx_gate_and_before_the_gr_knobs():
 
 
 SC_BUILT_MD5 = {
-    'HX_GATE_SC': 'd77b54023ee0732a8cd56052c962523a',
-    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': '182e49f5e266cbfa5f05de486c123daa',  # every DSP step
+    'HX_GATE_SC': '75889ab64d58017cd2322a570b6d20a0',
+    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': 'a49bd7834da3462705f1e342d7a7b6e7',  # every DSP step
 }
 
 
@@ -450,7 +450,7 @@ def test_web_worker_runs_it_after_the_fx_gate_and_before_the_gr_knobs():
     at = lambda s: js.index(s, js.index('step(5,'))
     assert at('"tools/patch_gate.py", "build/') < at('"tools/patch_sidechain.py", "build/') < at('"tools/patch_comp.py", "build/')
     assert 'flags.indexOf("HX_GATE_SC")' in js
-    for f in ('tools/patch_sidechain.py', 'tools/features/gate_sidechain.py', 'src/sharc/gate_sc.asm'):
+    for f in ('tools/patch_sidechain.py', 'tools/features/gate_sidechain.py', 'src/sharc/gate_sidechain.asm'):
         assert f'"{f}"' in js
 
 

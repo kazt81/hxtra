@@ -1,5 +1,5 @@
 @ phones_block.s - Global Settings > Ins/Outs > Phones Monitor with HP Block, Dry and Input: the phones carry only what the Phones
-@ blocks send them, the guitar jacks, or path A's Input block (tools/patch_phones.py, src/sharc/phones.asm). This Phones Monitor is a
+@ blocks send them, the guitar jacks, or path A's Input block (tools/patch_phones.py, src/sharc/phones_block.asm). This Phones Monitor is a
 @ virtual setting in the stock one's slot (tools/features/phones_block.py REPLACES): Main L/R and Send set the stock Phones Monitor
 @ as its knob would, the other three set it to Main L/R (what the phones play if the DSP never hears of the mode) and turn the mode
 @ on. The mode rides to the DSP inside USB Input Trim (USB In 1/2 Trim, I/O setting 0x99) as trim + 1000 * K, K = U + 5 * H:
@@ -25,7 +25,7 @@
 .equ TRIM_NAME, 4209                @ usbInGain0_1, USB Input Trim
 .equ TRIM_ID, 0x99                  @ its Global Setting, USB In 1/2 Trim (an I/O setting): GET_VALUE gives what the stock last sent
 .equ CODE_STEP, 1000
-.equ H_STEP, 5                      @ K = U + 5 * H (src/sharc/phones.asm): H as above, U = USB monitoring's mode + 1 or 0
+.equ H_STEP, 5                      @ K = U + 5 * H (src/sharc/phones_block.asm): H as above, U = USB monitoring's mode + 1 or 0
 
 .thumb_func
 phones_block_dest_before:                     @ before 0x28df5760(ctx, app, path, value): its context and app, for the mode's sends
