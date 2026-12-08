@@ -12,6 +12,7 @@
 .equ SELECT, 0x28de2f91             @ (manager, index): recalls a snapshot; its hook (snaps_selecting) runs first
 .equ RESELECT, 103                  @ Reselect Snapshot: 0 the lit one recalls itself, else it goes back to PREV
 .equ RECORD_INIT, 0x28de14b5        @ (manager, record, name): a record's defaults; takes the manager's lock itself
+.equ RECORD_COPY, 0x28de12d5        @ (manager, to, from, 0): a record's sound as select's fill copies it; no lock, no valid byte
 .equ LOCK, 0x28e24c01
 .equ UNLOCK, 0x28e24bb1
 .equ MEMCPY, 0x28e24c79
@@ -20,6 +21,7 @@
 .equ RECS, 0xc                      @ record 0, in the manager
 .equ COLOUR, 0x254                  @ in a record: its colour, 0 the default
 .equ NAME, 0x255                    @ its name
+.equ VALID, 0x24b                   @ set once the snapshot holds a sound: select fills a record without it from the one left
 .equ RENAMED, 0x24c                 @ set once it has a name of its own: the label shows the name, not a camera
 .equ CUR, 0x743                     @ the current snapshot
 .equ PREV, 0x744                    @ the one before it
@@ -312,7 +314,7 @@ snaps_cross:                        @ (manager, index, the index being left): un
     adr.w r6, snaps_data
     ldrb r0, [r6, #1]
     cbnz r0, snaps_ready
-    adr.w r0, snaps_shadow          @ bank B since the preset loaded: three default records, which select fills from the sound
+    adr.w r0, snaps_shadow          @ bank B since the preset loaded: three default records, which snaps_own gives a sound
     movs r1, #0
     movw r2, #3 * REC
     ldr r3, =MEMSET
@@ -336,6 +338,7 @@ snaps_ready:
     add.w r0, r4, #4
     ldr r3, =LOCK
     blx r3
+    bl snaps_own
     bl snaps_swap
     bl snaps_match
     cmp r5, #0                      @ j, another index: its record stands in for the old one while select runs
@@ -796,6 +799,32 @@ snaps_copy:                         @ (to, from): a record
     mov.w r2, #REC
     ldr r3, =MEMCPY
     bx r3
+
+snaps_own:                          @ (r4 manager, r6 snaps_data) bank B's unmarked k gets A's k, marked: else select refills it each visit
+    push {r4-r8, lr}
+    ldrb r0, [r6]
+    cbnz r0, snaps_own_done
+    adr.w r5, snaps_shadow
+    add.w r6, r4, #RECS
+    ldr.w r8, =RECORD_COPY
+    movs r7, #3
+snaps_own_record:
+    ldrb.w r0, [r5, #VALID]
+    cbnz r0, snaps_own_next
+    mov r0, r4
+    mov r1, r5
+    mov r2, r6
+    movs r3, #0
+    blx r8
+    movs r0, #1
+    strb.w r0, [r5, #VALID]
+snaps_own_next:
+    add.w r5, r5, #REC
+    add.w r6, r6, #REC
+    subs r7, #1
+    bne snaps_own_record
+snaps_own_done:
+    pop {r4-r8, pc}
 
 snaps_event:                        @ in place of the footswitch event handler's call of the selected block's getter (out), which every
     push {r3-r7, lr}                @ event reaches, r4 the event {1 key, code, -, -, type} and r5 the handler's object: the getter's
