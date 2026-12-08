@@ -1,12 +1,13 @@
-@ long_press.s - long-press footswitch actions: in Stomp mode, a latching stomp footswitch 1..5 with a Hold action set and no looper acts on release
-@ when tapped (its press is held back and replayed on the click) and runs the action when held for 1 s: the tuner, a press of FS4/FS5,
-@ the next Stomp bank, or a press of a virtual footswitch VFS1..VFS5, which runs its VFS1..VFS5 Function: as Stomp it toggles the blocks
-@ assigned to MIDI CC 20..24 (Bypass Assign > MIDI In, where they read VFS1..VFS5 under the label FootswIn), GlobalEQ opens Global EQ,
-@ and any other function runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as
-@ one leaves the tuner. Stomp Banks 2..5 add banks B..E, which only a stomp footswitch's tap and a hold on VFS1..VFS5 see: in bank b a tap
-@ of FS k toggles FS(5b+k) and the hold VFS(5b+j), virtual footswitches on ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp.
-@ Bank> and MIDI CC 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..10 pick bank A..E
-@ in Stomp mode, and a preset load opens the bank it was saved in.
+@ long_press.s - long-press footswitch actions: in Stomp mode, a latching stomp footswitch 1..5 with a Hold action set, no looper and no
+@ Command Center Snpsht or Looper on Prs/Hld or Tap acts on release when tapped (its press is held back and replayed on the click) and
+@ runs the action when held for 1 s: the tuner, a press of FS4/FS5, the next Stomp bank, or a press of a virtual footswitch VFS1..VFS5,
+@ which runs its VFS1..VFS5 Function: as Stomp it toggles the blocks assigned to MIDI CC 20..24 (Bypass Assign > MIDI In, where they
+@ read VFS1..VFS5 under the label FootswIn), GlobalEQ opens Global EQ, and any other function runs in the stock dispatch's code, as
+@ footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner. Stomp Banks 2..5 add banks B..E, which
+@ only a stomp footswitch's tap and a hold on VFS1..VFS5 see: in bank b a tap of FS k toggles FS(5b+k) and the hold VFS(5b+j), virtual
+@ footswitches on ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp; the looper, momentary and Command Center checks above
+@ are bank A's. Bank> and MIDI CC 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..10 pick
+@ bank A..E in Stomp mode, and a preset load opens the bank it was saved in.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
@@ -61,6 +62,14 @@
 .equ INFO_SIZE, 0x34                @ a block's info, as the stock press clears it; preset model ID at +1
 .equ IS_LOOPER, 0x28de778d          @ (preset ID) -> 1 for the 1 Switch Looper, 504/505
 .equ IS_SHUFFLING_LOOPER, 0x28de779d    @ (preset ID) -> 1 for the Shuffling Looper, 570/571 and 616/617
+.equ COMMAND_CENTER, 0x28d96095     @ () -> the Command Center; footswitch k's slot is k + 6
+.equ COMMAND_TYPE, 0x28de6635       @ (cc, slot) -> the slot's command type
+.equ COMMAND_PARAM, 0x28de671d      @ (cc, slot, p) -> its parameter p; p 1 is Snpsht's and Looper's Behavior
+.equ COMMAND_FS_SLOT, 6
+.equ COMMAND_TAP, 9                 @ tools/features/tap_command.py stores Tap as type 9
+.equ COMMAND_SNAPSHOT, 15
+.equ COMMAND_LOOPER, 16
+.equ PRESS_HOLD, 1                  @ Behavior Prs/Hld: the stock hold (0x28dd1e18) runs the slot's Release side
 
 .thumb_func
 lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the handler's object, r2 the stock handler
@@ -452,6 +461,10 @@ mode_ok:
     cmp r0, #0
     bne none
     mov r0, r4
+    bl command_keeps_stock
+    cmp r0, #0
+    bne none
+    mov r0, r4
     bl hosts_looper
     cmp r0, #0
     bne none
@@ -463,6 +476,36 @@ none:
 action_out:
     add sp, #12
     pop {r4, r5, pc}
+
+command_keeps_stock:                @ r0 footswitch 0..4 -> r0 1 when its Command Center command is Snpsht or Looper on Prs/Hld, whose
+    push {r4, r5, r6, lr}           @ hold is stock's own, or Tap, which taps on the press as TAP does
+    adds r5, r0, #COMMAND_FS_SLOT
+    ldr r3, =COMMAND_CENTER
+    blx r3
+    mov r4, r0
+    mov r1, r5
+    ldr r3, =COMMAND_TYPE
+    blx r3
+    cmp r0, #COMMAND_TAP
+    beq command_stock
+    cmp r0, #COMMAND_SNAPSHOT
+    beq command_behavior
+    cmp r0, #COMMAND_LOOPER
+    bne command_held
+command_behavior:
+    mov r0, r4
+    mov r1, r5
+    movs r2, #1
+    ldr r3, =COMMAND_PARAM
+    blx r3
+    cmp r0, #PRESS_HOLD
+    beq command_stock
+command_held:
+    movs r0, #0
+    pop {r4, r5, r6, pc}
+command_stock:
+    movs r0, #1
+    pop {r4, r5, r6, pc}
 
 hosts_looper:                       @ r0 footswitch 0..4 -> r0 1 when a looper is among its blocks: it latches on the press and holds only then
     push {r4-r7, lr}

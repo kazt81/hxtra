@@ -264,8 +264,70 @@
     font: 500 14px/1.2 var(--font-ui); color: var(--ink); background: var(--panel);
     border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-width: 160px;
   }
+  .unit {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .unit legend {
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+  .unit small {
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+  .unit-choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .unit-choices label {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .unit-choices label:hover {
+    border-color: var(--muted);
+  }
+  .unit-choices label:has(input:checked) {
+    border-color: #168391;
+    background: color-mix(in srgb, #168391 14%, var(--panel));
+  }
+  .unit-choices label:has(input[value="HX_Stomp_XL"]:checked) {
+    border-color: #d65a3e;
+    background: color-mix(in srgb, #d65a3e 14%, var(--panel));
+  }
+  .unit-choices input {
+    width: 18px;
+    height: 18px;
+    margin: 3px 0 0;
+    accent-color: #168391;
+  }
+  .unit-choices input[value="HX_Stomp_XL"] {
+    accent-color: #d65a3e;
+  }
+  .unit-choices label:has(input:focus-visible) {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .unit:disabled .unit-choices label {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .lang select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  nav.steps-nav.xl ol {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
   .trybox { display: grid; gap: 10px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: var(--r); background: var(--bg); }
   .trybox h3 { margin: 0; }
   .trybox .status { background: var(--panel); }
@@ -274,7 +336,7 @@
 </head>
 <body>
 <div class="wrap">
-  <nav class="steps-nav" data-i18n-label="nav.label">
+  <nav class="steps-nav" id="stepsNav" data-i18n-label="nav.label">
     <ol>
       <li><a href="#get-ready" id="nav1"><span class="n">1</span><span class="t" data-i18n="nav.1"></span></a></li>
       <li><a href="#options" id="nav2"><span class="n">2</span><span class="t" data-i18n="nav.select"></span></a></li>
@@ -306,9 +368,25 @@
       <span class="n">1</span>
       <h2 id="h1s" data-i18n="s1.title"></h2>
     </div>
+        <fieldset class="unit" id="device">
+          <legend data-i18n="device.label"></legend>
+          <div class="unit-choices">
+            <label
+              ><input
+                type="radio"
+                name="device"
+                value="HX_Stomp"
+                checked /><span data-i18n="device.stomp"></span
+            ></label>
+            <label
+              ><input type="radio" name="device" value="HX_Stomp_XL" /><span
+                data-i18n="device.xl"
+              ></span
+            ></label>
+          </div>
+        <small data-i18n="s1.c1s"></small>
+        </fieldset>
     <div class="checks" id="checks">
-      <label><input type="checkbox"><span><span data-i18n="s1.c1"></span>
-        <small data-i18n="s1.c1s"></small></span></label>
       <label><input type="checkbox"><span><span data-i18n="s1.c2"></span>
         <small data-i18n="s1.c2s"></small></span></label>
       <label><input type="checkbox"><span><span data-i18n="s1.c3"></span>
@@ -589,6 +667,14 @@
 var EN = {
   "brand": "HXtra · HX Stomp",
   "lang": "Language",
+  "device.label": "Device",
+  "device.stomp": "HX Stomp",
+  "device.xl": "HX Stomp XL",
+  "device.stompReady": "HXtra supports HX Stomp and HX Stomp XL. HX Effects and other Helix devices are not supported.",
+  "device.xlNoCache": "This copy of the page has no XL feature cache, so XL builds are unavailable here.",
+  "device.xlStep": "Patching XL features…",
+  "device.unpinnedTitle": "Built without a reference fingerprint.",
+  "device.unpinnedText": "The firmware checksums passed, but this combination has no reference fingerprint. Take care before installing.",
   "hero.title": "HXtra Setup Instructions",
   "warn": "<b>Unofficial and experimental.</b> HXtra is made by a guy in Canada, not Line 6. Installing modified firmware is at your own risk and may void your warranty. Don't worry though: if anything goes wrong, the <a href=\"#recovery\">Recovery</a> steps put the stock firmware back easily.",
   "opt.title": "Select features",
@@ -791,6 +877,14 @@ var EN = {
 var LANGS = {
   "es": {
     "lang": "Idioma",
+    "device.label": "Dispositivo",
+    "device.stomp": "HX Stomp",
+    "device.xl": "HX Stomp XL",
+    "device.stompReady": "HXtra es compatible con HX Stomp y HX Stomp XL. HX Effects y los demás dispositivos Helix no son compatibles.",
+    "device.xlNoCache": "Esta copia de la página no incluye la caché de funciones XL, así que aquí no se pueden crear versiones XL.",
+    "device.xlStep": "Aplicando las funciones XL…",
+    "device.unpinnedTitle": "Creado sin una huella de referencia.",
+    "device.unpinnedText": "Las sumas de verificación son correctas, pero esta combinación no tiene una huella de referencia. Ten cuidado antes de instalarla.",
     "brand": "HXtra · HX Stomp",
     "nav.label": "Pasos",
     "hero.title": "Instrucciones de instalación de HXtra",
@@ -990,6 +1084,14 @@ var LANGS = {
   },
   "pt": {
     "lang": "Idioma",
+    "device.label": "Dispositivo",
+    "device.stomp": "HX Stomp",
+    "device.xl": "HX Stomp XL",
+    "device.stompReady": "O HXtra é compatível com HX Stomp e HX Stomp XL. HX Effects e outros aparelhos Helix não são compatíveis.",
+    "device.xlNoCache": "Esta cópia da página não inclui o cache de recursos do XL, então não é possível gerar versões para XL aqui.",
+    "device.xlStep": "Aplicando recursos do XL…",
+    "device.unpinnedTitle": "Gerado sem uma impressão digital de referência.",
+    "device.unpinnedText": "Os checksums passaram, mas esta combinação não tem uma impressão digital de referência. Tenha cuidado antes de instalar.",
     "brand": "HXtra · HX Stomp",
     "nav.label": "Passos",
     "hero.title": "Instruções de instalação do HXtra",
@@ -1189,6 +1291,14 @@ var LANGS = {
   },
   "fr": {
     "lang": "Langue",
+    "device.label": "Appareil",
+    "device.stomp": "HX Stomp",
+    "device.xl": "HX Stomp XL",
+    "device.stompReady": "HXtra est compatible avec HX Stomp et HX Stomp XL. HX Effects et les autres appareils Helix ne sont pas pris en charge.",
+    "device.xlNoCache": "Cette copie de la page ne contient pas le cache des fonctions XL ; la création pour XL n'est donc pas disponible ici.",
+    "device.xlStep": "Application des fonctions XL…",
+    "device.unpinnedTitle": "Créé sans empreinte de référence.",
+    "device.unpinnedText": "Les sommes de contrôle sont correctes, mais cette combinaison n'a pas d'empreinte de référence. Soyez prudent avant de l'installer.",
     "brand": "HXtra · HX Stomp",
     "nav.label": "Étapes",
     "hero.title": "Instructions d'installation de HXtra",
@@ -1388,6 +1498,14 @@ var LANGS = {
   },
   "de": {
     "lang": "Sprache",
+    "device.label": "Gerät",
+    "device.stomp": "HX Stomp",
+    "device.xl": "HX Stomp XL",
+    "device.stompReady": "HXtra unterstützt HX Stomp und HX Stomp XL. HX Effects und andere Helix-Geräte werden nicht unterstützt.",
+    "device.xlNoCache": "Diese Seitenkopie enthält keinen XL-Funktionscache; XL-Firmware kann hier daher nicht erstellt werden.",
+    "device.xlStep": "XL-Funktionen werden eingepflegt…",
+    "device.unpinnedTitle": "Ohne Referenz-Fingerabdruck erstellt.",
+    "device.unpinnedText": "Die Prüfsummen stimmen, aber für diese Kombination gibt es keinen Referenz-Fingerabdruck. Sei vor der Installation vorsichtig.",
     "brand": "HXtra · HX Stomp",
     "nav.label": "Schritte",
     "hero.title": "HXtra-Installationsanleitung",
@@ -1587,6 +1705,14 @@ var LANGS = {
   },
   "it": {
     "lang": "Lingua",
+    "device.label": "Dispositivo",
+    "device.stomp": "HX Stomp",
+    "device.xl": "HX Stomp XL",
+    "device.stompReady": "HXtra supporta HX Stomp e HX Stomp XL. HX Effects e gli altri dispositivi Helix non sono supportati.",
+    "device.xlNoCache": "Questa copia della pagina non include la cache delle funzioni XL, quindi qui non è possibile creare firmware per XL.",
+    "device.xlStep": "Applicazione delle funzioni XL…",
+    "device.unpinnedTitle": "Creato senza un'impronta di riferimento.",
+    "device.unpinnedText": "I checksum sono corretti, ma questa combinazione non ha un'impronta di riferimento. Fai attenzione prima di installarla.",
     "brand": "HXtra · HX Stomp",
     "nav.label": "Passaggi",
     "hero.title": "Istruzioni di installazione di HXtra",
@@ -1786,6 +1912,14 @@ var LANGS = {
   },
   "ja": {
     "lang": "言語",
+    "device.label": "デバイス",
+    "device.stomp": "HX Stomp",
+    "device.xl": "HX Stomp XL",
+    "device.stompReady": "HXtra は HX Stomp と HX Stomp XL に対応しています。HX Effects とその他の Helix デバイスには対応していません。",
+    "device.xlNoCache": "このページには XL 機能キャッシュが含まれていないため、ここでは XL 用ファームウェアを作成できません。",
+    "device.xlStep": "XL 機能を適用中…",
+    "device.unpinnedTitle": "基準フィンガープリントなしで作成しました。",
+    "device.unpinnedText": "チェックサムは正常ですが、この組み合わせには基準フィンガープリントがありません。インストールする前にご注意ください。",
     "brand": "HXtra · HX Stomp",
     "nav.label": "ステップ",
     "hero.title": "HXtra セットアップ手順",
@@ -1985,6 +2119,14 @@ var LANGS = {
   },
   "zh": {
     "lang": "语言",
+    "device.label": "设备",
+    "device.stomp": "HX Stomp",
+    "device.xl": "HX Stomp XL",
+    "device.stompReady": "HXtra 支持 HX Stomp 和 HX Stomp XL，不支持 HX Effects 及其他 Helix 设备。",
+    "device.xlNoCache": "此页面副本未包含 XL 功能缓存，因此无法在此构建 XL 固件。",
+    "device.xlStep": "正在应用 XL 功能…",
+    "device.unpinnedTitle": "已构建，但没有参考指纹。",
+    "device.unpinnedText": "固件校验和已通过，但此组合没有参考指纹。安装前请谨慎。",
     "brand": "HXtra · HX Stomp",
     "nav.label": "步骤",
     "hero.title": "HXtra 安装说明",
@@ -2184,6 +2326,14 @@ var LANGS = {
   },
   "ko": {
     "lang": "언어",
+    "device.label": "기기",
+    "device.stomp": "HX Stomp",
+    "device.xl": "HX Stomp XL",
+    "device.stompReady": "HXtra는 HX Stomp와 HX Stomp XL을 지원합니다. HX Effects와 다른 Helix 기기는 지원하지 않습니다.",
+    "device.xlNoCache": "이 페이지 사본에는 XL 기능 캐시가 없어 여기서 XL 펌웨어를 빌드할 수 없습니다.",
+    "device.xlStep": "XL 기능 적용 중…",
+    "device.unpinnedTitle": "기준 지문 없이 빌드되었습니다.",
+    "device.unpinnedText": "펌웨어 체크섬은 통과했지만 이 조합에는 기준 지문이 없습니다. 설치 전에 주의하세요.",
     "brand": "HXtra · HX Stomp",
     "nav.label": "단계",
     "hero.title": "HXtra 설치 안내",
@@ -2383,6 +2533,14 @@ var LANGS = {
   },
   "ru": {
     "lang": "Язык",
+    "device.label": "Устройство",
+    "device.stomp": "HX Stomp",
+    "device.xl": "HX Stomp XL",
+    "device.stompReady": "HXtra поддерживает HX Stomp и HX Stomp XL. HX Effects и другие устройства Helix не поддерживаются.",
+    "device.xlNoCache": "В этой копии страницы нет кэша функций XL, поэтому собрать прошивку для XL здесь нельзя.",
+    "device.xlStep": "Применение функций XL…",
+    "device.unpinnedTitle": "Собрано без эталонного отпечатка.",
+    "device.unpinnedText": "Контрольные суммы прошли проверку, но у этой комбинации нет эталонного отпечатка. Соблюдайте осторожность при установке.",
     "brand": "HXtra · HX Stomp",
     "nav.label": "Шаги",
     "hero.title": "Инструкция по установке HXtra",
@@ -2597,10 +2755,29 @@ var LANG_NAMES = {
   var labels = Array.prototype.slice.call(document.querySelectorAll("[data-i18n-label]"));
   var lang = "en";
   var redraw = [];                // what the script wrote, redrawn on a change of language
-
+  var device = "HX_Stomp";
   function t(key, vars) {
     var d = LANGS[lang] || {};
     var s = d[key] != null ? d[key] : EN[key];
+    if (key === "s1.c1s") {
+      key = "device.stompReady";
+      s = d[key] || EN[key];
+    }
+    if (device === "HX_Stomp_XL" && key === "feat.none")
+      s = d["device.xlNoCache"] || EN["device.xlNoCache"];
+    if (device === "HX_Stomp_XL" && key.indexOf("device.") !== 0) {
+      s = String(s)
+        .replace(/HX Stomp(?! XL)/g, "HX Stomp XL")
+        .replace(
+          /HX_Stomp_v3\.80\.0_0x103966115\.hxf/g,
+          "HX_Stomp_XL_v3.80.0_0x103966115.hxf",
+        );
+      if (key === "s1.c4")
+        s = s.replace(
+          "https://line6.com/software/readeula.html?rid=12906",
+          "https://line6.com/software/",
+        );
+    }
     return String(s).replace(/\{(\w+)\}/g, function (_, k) { return vars && vars[k] != null ? vars[k] : "{" + k + "}"; });
   }
   function setLang(code) {
@@ -2696,6 +2873,8 @@ var LANG_NAMES = {
   // ---- Step 3: the firmware build (firmware-worker.js) ---------------------------------------
   var STEPS = 6;
   var built = null;           // { blob, file }
+  var activeWorker = null;
+  var buildId = 0;
   var busy = false;
   var shown = null;           // the status on screen: { kind, title: [key, vars], text: [key, vars] }
   var canBuild = location.protocol === "http:" || location.protocol === "https:";
@@ -2727,11 +2906,23 @@ var LANG_NAMES = {
   // each slot count and each feature's cost, and a box or a slot count that would overflow it can't be picked. The meter's
   // total is the room with no NAM, so NAM's blocks count as used: what they take is what Off would free.
   var features = [];
+  var caches = {};
+  var cacheFiles = {
+    HX_Stomp: "m4cache.json",
+    HX_Stomp_XL: "m4cache-xl.json",
+  };
   var optBoxes = Array.prototype.slice.call(document.querySelectorAll("[data-option]"));
   var dspBoxes = Array.prototype.slice.call(document.querySelectorAll("[data-dsp]"));
   var slotRadios = Array.prototype.slice.call(document.querySelectorAll('input[name="slots"]'));
   var namOn = $("namOn");
   var dsp = null;
+  var defaultChoices = {};
+  var defaultSlots = slotRadios.map(function (r) { return r.checked; });
+  var defaultNam = namOn.checked;
+  optBoxes.concat(dspBoxes).forEach(function (o) {
+    defaultChoices[o.dataset.option || o.dataset.dsp] =
+      o.querySelector("input").checked;
+  });
   function ticked(boxes, attr) {
     return boxes.filter(function (o) { return !o.hidden && o.querySelector("input").checked; })
       .map(function (o) { return o.dataset[attr]; });
@@ -2740,6 +2931,26 @@ var LANG_NAMES = {
     return optBoxes.concat(dsp ? dspBoxes : []).filter(function (o) { return !o.hidden; }).map(function (o) {
       return { name: (o.dataset.option || o.dataset.dsp).replace(/^HX_/, "").toLowerCase().replace(/_/g, "-"),
                on: o.querySelector("input").checked };
+    });
+  }
+  function updateNamSteps() {
+    var noNam =
+      device === "HX_Stomp_XL" &&
+      (!dsp ||
+        !dsp.slots.some(function (s) {
+          return s > 0;
+        }));
+    $("nav6").parentNode.hidden = noNam;
+    $("nav7").parentNode.hidden = noNam;
+    ["convert-captures", "play-nam"].forEach(function (id) {
+      $(id).hidden = noNam;
+    });
+    $("stepsNav").classList.toggle("xl", noNam);
+    document.querySelector('[data-i18n="s3.li7"]').hidden = noNam;
+    document.querySelector('[data-i18n="ram.note2"]').hidden =
+      device === "HX_Stomp_XL";
+    ["nav6", "nav7", "convert-captures", "play-nam"].forEach(function (id) {
+      $(id).classList.toggle("off", !noNam && !namOn.checked);
     });
   }
   function countBuild(b) {
@@ -2756,19 +2967,32 @@ var LANG_NAMES = {
     var r = slotRadios.filter(function (r) { return r.checked; })[0];
     return !namOn.checked ? 0 : r ? Number(r.value) : 3;
   }
+  // what the boxes `on` take less of k ("cost" or "e2_cost") than their costs add up to: the cache's "less" (tools/m4cache.py)
+  function lessOf(k, on) {
+    return (dsp.less || []).filter(function (l) { return l.boxes.every(function (b) { return on.indexOf(b) >= 0; }); })
+      .reduce(function (n, l) { return n + l[k]; }, 0);
+  }
   // Block 3 (words) and Entry 2 (bytes; none in an m4cache.json made before it was counted): what the picked NAM slots and the
-  // ticked features take of each, and whether `slots` NAM slots leave room for them
+  // ticked features take of each, what each box adds to the others ticked, and whether `slots` NAM slots leave room for them
   function budgets() {
     var kinds = [["room", "cost"]].concat(dsp.e2_room ? [["e2_room", "e2_cost"]] : []);
+    var on = ticked(dspBoxes, "dsp");
     return kinds.map(function (k) {
       var room = dsp[k[0]], total = Math.max.apply(null, dsp.slots.map(function (s) { return room[s]; }));
-      var used = ticked(dspBoxes, "dsp").reduce(function (n, f) { return n + dsp[k[1]][f]; }, 0);
-      return { room: room, cost: dsp[k[1]], total: total, nam: total - room[slotsPicked()], used: used,
+      var all = features.concat(on);
+      var used = all.reduce(function (n, f) { return n + (dsp[k[1]][f] || 0); }, 0) - lessOf(k[1], all);
+      var cost = {};
+      dsp.features.forEach(function (f) {
+        var others = on.filter(function (g) { return g !== f; });
+        cost[f] = dsp[k[1]][f] - lessOf(k[1], others.concat([f])) + lessOf(k[1], others);
+      });
+      return { room: room, cost: cost, total: total, nam: total - room[slotsPicked()], used: used,
                left: total - (total - room[slotsPicked()]) - used };
     });
   }
   function slotsFit(b, s) { return b.every(function (x) { return x.room[s] >= x.used; }); }
   function dspDraw() {
+    updateNamSteps();
     if (!dsp) return;
     var b = budgets(), w = b[0], e2 = b[1];
     $("roomNam").style.width = 100 * w.nam / w.total + "%";
@@ -2790,10 +3014,9 @@ var LANG_NAMES = {
       r.disabled = !namOn.checked || (!r.checked && !slotsFit(b, r.value));
       r.parentNode.classList.toggle("full", namOn.checked && r.disabled);
     });
-    namOn.disabled = !namOn.checked && !fits.length;
+    namOn.disabled = dsp.slots.indexOf(0) < 0 || (!namOn.checked && !fits.length);
     $("nam").classList.toggle("full", namOn.disabled);
-    // a build without NAM has no use for the capture steps
-    ["nav6", "nav7", "convert-captures", "play-nam"].forEach(function (id) { $(id).classList.toggle("off", !namOn.checked); });
+    updateNamSteps();
   }
   redraw.push(dspDraw);
   dspBoxes.concat(slotRadios.map(function (r) { return r.parentNode; })).forEach(function (o) {
@@ -2810,33 +3033,85 @@ var LANG_NAMES = {
   var release = null;
   function relDraw() { if (release) $("release").textContent = t("rel", { release: release }); }
   redraw.push(relDraw);
+  function firmwareName() {
+    return (
+      "HXtra" +
+      (device === "HX_Stomp_XL" ? "_XL" : "") +
+      (release ? "_" + release : "") +
+      ".hxf"
+    );
+  }
+  function applyCache(c) {
+    optBoxes.concat(dspBoxes).forEach(function (o) {
+      var box = o.querySelector("input");
+      box.checked = defaultChoices[o.dataset.option || o.dataset.dsp];
+      box.disabled = false;
+      o.classList.remove("full");
+    });
+    slotRadios.forEach(function (r, i) {
+      r.checked = defaultSlots[i];
+      r.disabled = false;
+    });
+    features = c ? c.features || [] : [];
+    optBoxes.forEach(function (o) {
+      o.hidden = !c || (c.options || []).indexOf(o.dataset.option) < 0;
+    });
+      $("other").hidden = optBoxes.every(function (o) { return o.hidden; });
+    dsp = c && c.dsp ? c.dsp : null;
+    var hasNam =
+      !!dsp &&
+      dsp.slots.some(function (s) {
+        return s > 0;
+      });
+    namOn.checked = defaultNam && (device !== "HX_Stomp_XL" || hasNam);
+    namOn.disabled = false;
+    dspBoxes.forEach(function (o) {
+      o.hidden = !dsp || dsp.features.indexOf(o.dataset.dsp) < 0;
+    });
+    slotRadios.forEach(function (r) {
+      r.parentNode.hidden = !dsp || dsp.slots.indexOf(Number(r.value)) < 0;
+    });
+    $("nam").hidden = !hasNam;
+      $("dsp").hidden = !dsp;
+    $("featNone").hidden = !!c;
+    $("fwDrop").classList.toggle(
+      "busy",
+      busy || (device === "HX_Stomp_XL" && !c),
+    );
+    $("fwPick").disabled = device === "HX_Stomp_XL" && !c;
+    release = c && c.release ? c.release : null;
+      $("release").hidden = !release;
+    $("fwName").textContent = firmwareName();
+      relDraw();
+    dspDraw();
+  }
   if (canBuild) {
-    fetch("../m4cache.json", { cache: "no-cache" }).then(function (r) {
+    Object.keys(cacheFiles).forEach(function (unit) {
+      fetch("../" + cacheFiles[unit], { cache: "no-cache" })
+        .then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.json();
-    }).then(function (c) {
-      features = c.features;
-      optBoxes.forEach(function (o) { o.hidden = (c.options || []).indexOf(o.dataset.option) < 0; });
-      $("other").hidden = optBoxes.every(function (o) { return o.hidden; });
-      dsp = c.dsp || null;
-      if (dsp) {
-        dspBoxes.forEach(function (o) { o.hidden = dsp.features.indexOf(o.dataset.dsp) < 0; });
-        slotRadios.forEach(function (r) { r.parentNode.hidden = dsp.slots.indexOf(Number(r.value)) < 0; });
-        dspDraw();
-      }
-      $("dsp").hidden = !dsp;
-      $("featNone").hidden = !$("dsp").hidden || !$("other").hidden;
-      release = c.release;
-      $("release").hidden = !release;
-      if (release) $("fwName").textContent = "HXtra_" + release + ".hxf";
-      relDraw();
-    }, function () { $("featNone").hidden = false; });
+    })
+        .then(
+          function (c) {
+            caches[unit] =
+              c.unit === unit || (unit === "HX_Stomp" && !c.unit) ? c : null;
+            if (device === unit) applyCache(caches[unit]);
+          },
+          function () {
+            caches[unit] = null;
+            if (device === unit) applyCache(null);
+          },
+        );
+    });
   } else {
-    $("featNone").hidden = false;
+    applyCache(null);
   }
 
   function buildFirmware(files) {
     if (busy || !files || !files.length) return;
+    if (device === "HX_Stomp_XL" && !caches[device]) return;
+    var token = ++buildId;
     var file = files[0];
     if (/\.nam$/i.test(file.name)) { fwShow("bad", ["fw.namTitle"], ["fw.namText"]); return; }
     if (/_(NAM_A2_Lite|HXtra)\.hxf$/i.test(file.name)) { fwShow("bad", ["fw.builtTitle"], ["fw.builtText"]); return; }
@@ -2846,20 +3121,31 @@ var LANG_NAMES = {
     }
     busy = true;
     built = null;
+    ramReady(null);
     $("fwDrop").classList.add("busy");
     $("fwLog").textContent = "";
     $("fwBar").style.width = "4%";
     fwShow("", ["fw.building"], ["fw.reading", { name: file.name }]);
 
-    var worker;
+    var worker = null;
     var picked = { choices: choices(), slots: dsp ? slotsPicked() : 3 };
     file.arrayBuffer().then(function (buf) {
+        if (token !== buildId) return;
       worker = new Worker("firmware-worker.js");
+        activeWorker = worker;
       worker.onmessage = function (e) {
+          if (token !== buildId) return;
         var m = e.data;
         if (m.type === "progress") {
           $("fwBar").style.width = Math.round(100 * (m.step - 0.5) / STEPS) + "%";
-          shown.text = ["fw.step", { step: m.step, of: STEPS, text: t("fw.p" + m.step) }];
+            var stepKey =
+              device === "HX_Stomp_XL" && !picked.slots && m.step === 4
+                ? "device.xlStep"
+                : "fw.p" + m.step;
+            shown.text = [
+              "fw.step",
+              { step: m.step, of: STEPS, text: t(stepKey) },
+            ];
           fwDraw();
         } else if (m.type === "log") {
           fwLog(m.text);
@@ -2868,10 +3154,12 @@ var LANG_NAMES = {
           built = { blob: new Blob([m.bytes], { type: "application/octet-stream" }), file: m.file,
                     choices: picked.choices, slots: picked.slots, pinned: m.pinned };
           $("fwName").textContent = m.file;
-          fwLog("\nbuilt " + m.file + ", MD5 " + m.md5 + (m.pinned ? " (the tested build)\n" : "\n"));
+          fwLog("\nbuilt " + m.file + ", MD5 " + m.md5 + (m.pinned ? " (reference fingerprint matched)\n" : "\n"));
           var unit = m.unit.replace(/_/g, " ");
           ramReady(m.ram);
           if (m.pinned) fwShow("ok", ["fw.okTitle", { unit: unit }], ["fw.okText"]);
+            else if (m.pinned === null)
+              fwShow("ok", ["device.unpinnedTitle"], ["device.unpinnedText"]);
           else fwShow("ok", ["fw.oddTitle"], ["fw.oddText"]);
           markDone(3);
         } else if (m.type === "error") {
@@ -2882,20 +3170,27 @@ var LANG_NAMES = {
         }
       };
       worker.onerror = function (e) {
+          if (token !== buildId) return;
         finish();
         fwShow("bad", ["fw.startTitle"], ["fw.startText", { err: e.message || "Worker error" }]);
       };
       worker.postMessage({ stock: buf, features: features.concat(ticked(optBoxes, "option"), dsp ? ticked(dspBoxes, "dsp") : []),
-                           slots: picked.slots }, [buf]);
+            slots: picked.slots, device: device,}, [buf]);
     }, function () {
+        if (token !== buildId) return;
       finish();
       fwShow("bad", ["fw.readTitle"], ["fw.readText"]);
     });
 
     function finish() {
+      if (token !== buildId) {
+      if (worker) worker.terminate();
+        return;
+      }
       busy = false;
       $("fwDrop").classList.remove("busy");
       if (worker) worker.terminate();
+      if (activeWorker === worker) activeWorker = null;
     }
   }
 
@@ -2925,7 +3220,9 @@ var LANG_NAMES = {
           if (!r.ok) throw new Error("firmware-ramboot.dfu: " + r.status);
           return r.arrayBuffer();
         }).then(function (b) { ramLoader = new Uint8Array(b); ramDraw(); }, function (e) {
+              if (ram === plan) {
           ram = { error: e.message }; ramDraw();
+        }
         });
       }
     }
@@ -2934,6 +3231,7 @@ var LANG_NAMES = {
   }
   function ramDraw() {
     var why = !hasUsb ? t("ram.noUsb") : !ram ? t("ram.needBuild") : ram.error ? t("ram.noPlan", { err: ram.error }) : "";
+    $("device").disabled = ramBusy;
     $("ramWhy").textContent = why;
     $("ramWhy").className = why ? "warning sign" : "note";
     $("ramGo").disabled = ramBusy || !!why || !ramLoader;
@@ -2961,6 +3259,7 @@ var LANG_NAMES = {
     ramShow("", ["ram.running"], ["ram.s.pick"]);
     RAMRUN.run({
       usb: navigator.usb,
+      device: device,
       plan: ram,
       loader: ramLoader,
       log: ramLog,
@@ -2980,8 +3279,9 @@ var LANG_NAMES = {
           $("ramNext").onclick = function () { $("ramNext").hidden = true; $("ramNext").onclick = null; resolve(); };
         });
       },
-      unask: function () { $("ramNext").hidden = true; $("ramNext").onclick = null; }
-    }).then(function () {
+      unask: function () { $("ramNext").hidden = true; $("ramNext").onclick = null; },
+    }).then(
+      function () {
       ramBusy = false;
       ramShow("ok", ["ram.okTitle"], ["ram.okText"]);
       markDone(4);
@@ -2998,6 +3298,29 @@ var LANG_NAMES = {
   }
   $("ramGo").addEventListener("click", runFromRam);
   ramReady(null);
+  $("device").addEventListener("change", function (e) {
+    device = e.target.value;
+    buildId++;
+    if (activeWorker) activeWorker.terminate();
+    activeWorker = null;
+      busy = false;
+    built = null;
+    shown = null;
+    $("fwStatus").hidden = true;
+      $("fwDrop").classList.remove("busy");
+    $("fwBar").style.width = "0%";
+    $("fwLog").textContent = "";
+    $("ramLog").textContent = "";
+    boxes[2].checked = false;
+    checkStep1();
+    ramReady(null);
+    [3, 4, 5, 6, 7].forEach(function (n) {
+      $("nav" + n).classList.remove("done");
+      $($("nav" + n).hash.slice(1)).classList.remove("done");
+    });
+    applyCache(caches[device] || null);
+    setLang(lang);
+  });
 
   // ---- Step 6: the capture converter (nam2ir-core.js) ----------------------------------------
   var items = [];                 // { file, ok, wav, info, error: [key] | message }

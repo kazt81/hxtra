@@ -5,8 +5,9 @@ Most people never need this page: the [setup page](https://wisemandenny.github.i
 ## Requirements
 
 - An **HX Stomp**, or an HX Stomp XL (see [HX Stomp XL](#hx-stomp-xl)). `build.py` refuses any other firmware file.
-- Line 6's firmware 3.80.0 for the HX Stomp. The build checks the MD5 and refuses any file but this one and the HX Stomp XL's:
+- Line 6's firmware 3.80.0 for the selected device. The build checks the MD5 and refuses any other file:
   - `HX_Stomp_v3.80.0_0x103966115.hxf`, MD5 `a2cd8f4ae56f49415380270ebc484bf1`. Download it from [line6.com](https://line6.com/software/readeula.html?rid=12906); you need to sign in with a free Line 6 (Helix) account to get the download.
+  - `HX_Stomp_XL_v3.80.0_0x103966115.hxf`, MD5 `329e3a26d60d3de1988b6785fa833ee1`. Download it from [line6.com](https://line6.com/software/).
 - Python 3.10 or newer with `numpy`: `pip install numpy`. To run a build from RAM from the command line, also `pyusb` and `dfu-util`.
 - For every feature but the boot screen and real block names, clang: their M4 code is assembled with it at build time. On a Mac, Apple's Command Line Tools (`xcode-select --install`); on Linux or WSL, `apt install clang` (clang 18 gives the same bytes as Apple's). `tools/m4asm.py` takes `HX_CLANG` (a path, or a name on `PATH`) first, then the Command Line Tools' clang, then `clang` on `PATH`. For the boot screen, macOS converts pictures (`sips`) and renders emoji (`swift`); elsewhere give a 320x240 PNG and `--splash-glyph` pictures.
 - **Line 6 Updater** to install, and **HX Edit** to import captures.
@@ -26,6 +27,8 @@ This writes `build/HX_Stomp_v3.80.0_HXtra.hxf`. It takes about 2 minutes, most o
 3. Adds the HXtra features that are turned on to the main application (`tools/patch_menu.py`, from `tools/features/`); on the HX Stomp XL, only the ported ones (see [HX Stomp XL](#hx-stomp-xl)).
 4. Adds the kernel to the DSP's boot code (`patch_amp.py patch`).
 5. Recomputes and verifies every checksum: the container MD5, the archive Fletcher-32 and CRC-32, and the image CRCs.
+
+For XL, supply its stock file instead. NAM A2 Lite uses the same slot counts and DSP memory budget as on the HX Stomp. Only features marked `XL_PORTED` are supported on XL.
 
 The build is deterministic. The default HX Stomp build (no switches) has MD5 `a070c1ddaf5d656d195f16d3e784a540`, pinned in `tests/test_firmware.py`.
 
@@ -72,7 +75,6 @@ HX_TUNER=1 HX_BPM=1 HX_DSP_METER=1 HX_BREATHING_LINE=1 HX_LONG_PRESS=1 HX_MORE_S
 ## Boot screen
 
 HX Stomp and HX Stomp XL; on the HX Stomp XL the default picture is the XL's own, relabelled the same way.
-
 ```sh
 python3 build.py path/to/HX_Stomp_v3.80.0_0x103966115.hxf --splash my_picture.jpg --splash-text "HXS OS v0.1"
 ```
@@ -94,7 +96,37 @@ The setup page, **[wisemandenny.github.io/hxtra](https://wisemandenny.github.io/
 
 The browser has no clang to assemble the features' M4 code, so each release brings that code made in advance: `tools/m4cache.py` runs the page's features on the stock file and keeps what each module assembled to, in `m4cache.json`, with the MD5 of the build, and `tools/m4asm.py` reads it when `HX_M4_CACHE` names it. The page compares its build with that MD5 and says **Verified**. The page runs `build.py`'s other steps for them too: the Metronome block (`tools/patch_click.py`), the FX Loop gate (`tools/patch_gate.py`), and the GR meter's knobs and DSP code (`tools/patch_comp.py`). `m4cache.json` also holds the DSP memory each NAM slot count leaves and each DSP feature's cost (`"dsp"`), and the MD5 of every combination that fits. A copy of the page served from a checkout (`python3 -m http.server`, then `/web/`) has no `m4cache.json` and builds without features, unless you make one: `python3 tools/m4cache.py path/to/HX_Stomp_v3.80.0_0x103966115.hxf -o m4cache.json`.
 
+Select HX Stomp XL on the setup page to build its NAM and XL-ported features. The XL release has two NAM slots and every supported web feature enabled; Real block names is the only option. XL requires its own cache; generate it for a local page with `python3 tools/m4cache.py path/to/HX_Stomp_XL_v3.80.0_0x103966115.hxf --unit HX_Stomp_XL -o m4cache-xl.json`. New releases require `--xl-stock` with the stock XL file so both unit caches are published. Older releases without the XL cache cannot build XL firmware in the browser.
+
 The page is published only for a release, never from `main`, so it always matches one; see [Releases](../CONTRIBUTING.md#releases).
+
+## Developer USB tools
+
+Optional developer builds can receive control events from a computer and stream the HX Stomp's LCD over USB. These tools use HX Edit's editor service, so **close HX Edit before running them**. They are not included in the browser builder or public release builds.
+
+Build with either or both flags, then run the resulting firmware on the unit:
+
+```sh
+HX_USB_INPUT=1 HX_SCREEN_MIRROR=1 python3 build.py path/to/HX_Stomp_v3.80.0_0x103966115.hxf
+```
+
+Use the USB input tool to press or hold a footswitch, press buttons together, turn a knob, or touch a footswitch sensor:
+
+```sh
+python3 tools/hx_input.py press fs2
+python3 tools/hx_input.py press view+action
+python3 tools/hx_input.py hold fs1 --seconds 1.5
+python3 tools/hx_input.py turn knob3 -4
+```
+
+Capture a frame or open the live viewer and record a take with its control events:
+
+```sh
+python3 tools/hx_mirror.py shot build/screen.png
+python3 tools/hx_mirror.py view --record demo.mov
+```
+
+The live viewer and `.mov` recording are macOS-only; recordings with a bare filename go in `build/recordings/`. See `python3 tools/hx_input.py --help` and `python3 tools/hx_mirror.py --help` for the other controls and capture commands.
 
 ## Try it first, from RAM
 
@@ -120,8 +152,10 @@ Then install it with Line 6 Updater, as the [setup page](https://wisemandenny.gi
 python3 build.py path/to/HX_Stomp_XL_v3.80.0_0x103966115.hxf
 ```
 
-This writes `build/HX_Stomp_XL_v3.80.0_HXtra.hxf` (`-o` names another file). The setup page doesn't make HX Stomp XL builds yet.
+This writes `build/HX_Stomp_XL_v3.80.0_HXtra.hxf` (`-o` names another file). The published setup page can build XL only from a release that includes its XL cache, `m4cache-xl.json`; older releases without that cache cannot build XL firmware.
 
-The port goes feature by feature ([#222](https://github.com/wisemandenny/hxtra/issues/222)). So far the HX Stomp XL gets NAM A2 Lite, the boot screen and the features whose `tools/features` module sets `XL_PORTED = True`: `HX_BPM`, `HX_BREATHING_LINE`, `HX_DSP_METER`, `HX_GR` (without its Global Settings section), `HX_LABEL_COLOR`, `HX_REAL_NAMES`, `HX_TAP_COLOR`, `HX_CC_TAP` and `HX_VOLUME_OFF`. Any other feature's switch stops the build with `patch-menu: HX Stomp XL features are not ported yet`, except `HX_FX_GATE` and `HX_GATE_SC`: that check misses them, but neither has been ported to or tried on an HX Stomp XL yet.
+The port goes feature by feature ([#222](https://github.com/wisemandenny/hxtra/issues/222)). A ported feature keeps one `tools/features/<name>.py` and its HX Stomp `src/m4/<name>.s`; XL code that needs its own file goes in `src/m4/<name>_xl.s` (see [CONTRIBUTING.md](../CONTRIBUTING.md#rules)). The XL browser release includes NAM A2 Lite with two slots, the boot screen and all supported web features: `HX_BPM`, `HX_BREATHING_LINE`, `HX_CC_TAP`, `HX_CLICK`, `HX_DSP_METER`, `HX_FX_GATE`, `HX_GATE_SC`, `HX_GR` (without its Global Settings section), `HX_LABEL_COLOR`, `HX_LONG_PRESS`, `HX_MORE_SNAPSHOTS`, `HX_PRESET_COLOR`, `HX_REAL_NAMES`, `HX_TAP_COLOR`, `HX_TUNER`, `HX_USB_MONITOR` and `HX_VOLUME_OFF`. Real Names is the only release option, off or on. `HX_SCREEN_MIRROR` and `HX_USB_INPUT` are XL-ported developer tools; they are not included in browser release builds.
+
+The remaining feature switches, `HX_EXP_DISPLAY`, `HX_FOOTSWITCH_VIEW`, `HX_HOLD_SUSTAIN`, `HX_LOOPER`, `HX_MIDI_BLOCK` and `HX_PHONES_BLOCK`, are not ported. Enabling one for an XL build stops `patch-menu` with `patch-menu: HX Stomp XL features are not ported yet`.
 
 Then run it from RAM as in [Try it first, from RAM](#try-it-first-from-ram), with `--stock` naming your HX Stomp XL file (the HX Stomp XL must have stock 3.80.0 installed), or install it with Line 6 Updater.

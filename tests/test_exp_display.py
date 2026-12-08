@@ -88,7 +88,7 @@ def spec(pos=None, t=0):
 
 
 def gr_area(pos, t):
-    """Every pixel the GR meter's lights can cover at pos and Mtr Size t (src/m4/gr_meter.s's layout)."""
+    """Every pixel the GR meter's lights can cover at pos and Mtr Size t (src/m4/gr.s's layout)."""
     xs, ys = range(318), range(240)
     if pos == 'Top':
         ys = range(240 - t, 240)
@@ -380,7 +380,7 @@ def test_a_build_with_every_m4_feature_shares_the_hooks(monkeypatch):
     assert after[-1] == fv['footswitch_view_paint']     # its screen fills the display, so it paints over everything else
     assert chains[ed.TOP_PAINT_LIT][2:4] == [[m['exp_top_before']],
                                              [modules['src/m4/long_press.s'][0]['lp_top_paint'],
-                                              modules['src/m4/more_snapshots_stomp.s'][0]['snaps_paint'], m['exp_top_after'],
+                                              modules['src/m4/more_snapshots.s'][0]['snaps_paint'], m['exp_top_after'],
                                               fv['footswitch_view_paint']]]
     assert chains[ed.PEDAL_LIT] == ['ptr', ed.PEDAL_LISTENER, [m['exp_event']], [], ['exp_display']]
     for site in ed.REDRIVE_CALLS:

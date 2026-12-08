@@ -5,7 +5,7 @@ GlobalEQ opens Global EQ. Stomp Banks 2..5 add banks B..E: in bank B a tap of FS
 hold set to VFS1..VFS5 toggles VFS6..VFS10 (CC 87..91), and so on up to bank E (CC 112..121)."""
 from dataclasses import replace
 
-from features import Setting
+from features import Setting, more_snapshots
 import patch_menu as pm
 
 FLAG = 'HX_LONG_PRESS'
@@ -105,7 +105,7 @@ def xl_long_press_inc(snapshot_cc69=0):
 
 
 def apply_xl(p):
-    snapshot = p.modules.get('src/m4/more_snapshots.s')
+    snapshot = p.modules.get(more_snapshots.XL_MODULE)
     snapshot_cc69 = snapshot['snaps_xl_action'] if snapshot else 0
     module = p.module(XL_MODULE, inc={
         'long_press_xl.inc': xl_long_press_inc(snapshot_cc69)})
