@@ -151,6 +151,100 @@ def test_other_keys_pass(m4emu):
     assert v.requests == []
 
 
+HOME, LISTS_GET, GET_VALUE, FILL, TEXT = 0x2812a05c, 0x28d96084, 0x28e1f844, 0x100017e8, 0x28db7aa4
+LISTS, NODE, TEXTS, FB = 0x28f70000, 0x28f71000, 0x28f72000, 0x28f73000
+FS_MODE = 21
+
+
+class Tile(View):
+    """command_tile for footswitch k (tile k + 3): the Play view's label lines (line 1 hidden, the number line), the footswitch
+    lists with a first node, Footswitch Mode; what it fills and writes."""
+
+    def __init__(self, m4emu):
+        super().__init__(m4emu)
+        self.mode, self.fills, self.texts = None, [], []
+        self.m.stub(GET_VALUE, self._get_value)
+        self.m.stub(LISTS_GET, lambda m: m.reg('r0', LISTS))
+        self.m.stub(FILL, lambda m: self.fills.append(m.u32(m.reg('sp') + 4)))
+        self.m.stub(TEXT, lambda m: self.texts.append(m.read(m.reg('r1'), m.reg('r2'))))
+
+    def _get_value(self, m):
+        assert m.reg('r0') == FS_MODE
+        if self.mode is None:
+            m.reg('r0', -1)
+            return
+        m.u32(m.reg('r1') + 4, self.mode)
+        m.reg('r0', 0)
+
+    def line(self, at, text, visible, colour):
+        """A text widget at at: its text (kept at TEXTS + its offset in Home), visible byte and colour."""
+        self.m.write(TEXTS + at - HOME, text + b'\0')
+        self.m.u32(at, TEXTS + at - HOME)
+        self.m.u8(at + 0x2a, visible)
+        self.m.u32(at + 0x1c, colour)
+
+    def run(self, k, kind, name, number=b''):
+        line1 = HOME + 0x64 + 0x30 * k
+        self.line(line1, b'', 0, 0x00ff00)
+        self.line(HOME + 0x1ec + 0x30 * k, number, int(bool(number)), 0xff0000)
+        head = LISTS + 0x20 + 0x20 * k
+        if kind is None:
+            self.m.u32(head, head)
+        else:
+            self.m.u32(head, NODE)
+            self.m.u32(NODE, head)
+            self.m.u8(NODE + 9, kind)
+            self.m.write(NODE + 0x24, name + b'\0')
+        self.fills.clear()
+        self.texts.clear()
+        self.m.reg('r11', FB)
+        return self.m.call(CODE + self.sym['command_tile'], k + 3, line1)
+
+
+@pytest.fixture
+def tile(m4emu):
+    return Tile(m4emu)
+
+
+@pytest.mark.parametrize('mode', [None, 0, 1])
+def test_a_command_tile_shows_the_preset_number_the_play_view_shows(tile, mode):
+    """A Preset command on a preset hides line 1 and shows the number line (0x28dc74ba..0x28dc74d4): the tile takes the number,
+    in the number line's colour. Stomp and Scroll modes, and a Footswitch Mode never stored (Stomp)."""
+    tile.mode = mode
+    assert tile.run(1, 3, b'Preset', number=b'12A') == 1
+    assert tile.texts == [b'12A'] and tile.fills == [0xff0000]
+
+
+def test_a_command_tile_shows_the_command_name_where_the_play_view_shows_an_icon(tile):
+    """A Looper, or a Snpsht on an unnamed snapshot, hides both lines for an icon: the tile takes the node's label."""
+    tile.mode = 0
+    assert tile.run(2, 3, b'Looper') == 1
+    assert tile.texts == [b'Looper'] and tile.fills == [0x00ff00]
+
+
+@pytest.mark.parametrize('mode', [2, 3])
+def test_preset_and_snapshot_modes_keep_the_empty_tile(tile, mode):
+    """Their labels come from their own layouts (a camera in Snapshot mode hides line 1 too), not from the footswitch's nodes."""
+    tile.mode = mode
+    assert tile.run(0, 3, b'Looper') == 0 and not tile.fills and not tile.texts
+
+
+@pytest.mark.parametrize('kind', [None, 1, 2])
+def test_a_footswitch_without_a_command_first_keeps_the_empty_tile(tile, kind):
+    tile.mode = 0
+    assert tile.run(0, kind, b'Boss SD-1') == 0 and not tile.fills and not tile.texts
+
+
+def test_the_play_views_number_line_follows_its_label_lines():
+    """The label code (0x28dc7288) puts footswitch k's number line at Home + 0x1ec + 0x30k, its two lines at + 0x64 and + 0xf4
+    (r7 = 0x30k), and shows the number line only for a Preset command on a preset."""
+    from firmware import reader, stock_e0
+    read = reader(stock_e0())
+    assert read(0x28dc7492, 4) == bytes.fromhex('07f5f678'), 'add.w r8, r7, #0x1ec'
+    assert read(0x28dc74ba, 4) == bytes.fromhex('07f16400'), 'add.w r0, r7, #0x64'
+    assert read(0x28dc74c2, 2) == bytes.fromhex('f437'), 'adds r7, #0xf4'
+
+
 @pytest.mark.firmware
 def test_firmware():
     """The post and the view controller each get a chain whose before handler is the module's; both Play paints chain to its paint."""
