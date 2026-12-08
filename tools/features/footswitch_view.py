@@ -21,6 +21,7 @@ POST, POST_STOCK = 0x28db8830, bytes.fromhex('f8b5 0446')           # (event): e
 CONTROLLER, CONTROLLER_STOCK = 0x28d93db4, bytes.fromhex('2de9 f04f')   # the view controller: push.w {r4-r11, lr}
 TOP_PAINT_LIT, TOP_PAINT = 0x28d96d90, 0x28dca359                    # the Play view's top half's paint, as registered
 HOME_PAINT_LIT, HOME_PAINT = 0x28d96e28, 0x28dc8d39                  # its bottom half's (the footswitch labels)
+FRAME_WAIT, SEM_TAKE = 0x28db8040, 0x28e24978      # the UI loop's wait for its copy into the buffer it paints next
 TAB1_BASE_PTR, TAB1_CNT_INSN = 0x28e01c08, 0x28e01c74   # Static Model Table: 12-byte rows {name index, preset ID, 0, cost}
 TAB2_BASE_PTR, TAB2_CNT_INSN = 0x28de8fd4, 0x28de8f30   # UI Model Info: 44-byte rows {name index, name +4, ..., category +0x15}
 INC = (f'.equ TAB1_BASE_PTR, {TAB1_BASE_PTR:#x}\n.equ TAB1_CNT_INSN, {TAB1_CNT_INSN:#x}\n'
@@ -35,3 +36,4 @@ def apply(p):
     p.chain_entry(CONTROLLER, CONTROLLER_STOCK, before=m['footswitch_view_controller'])
     p.chain_ptr(TOP_PAINT_LIT, TOP_PAINT, after=m['footswitch_view_paint'])
     p.chain_ptr(HOME_PAINT_LIT, HOME_PAINT, after=m['footswitch_view_paint'])
+    p.chain_bl(FRAME_WAIT, SEM_TAKE, after=m['footswitch_view_frame'])
