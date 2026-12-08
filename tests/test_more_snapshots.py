@@ -157,7 +157,7 @@ class Manager:
         self.m.stub(MEMSET, lambda m: m.write(m.reg('r0'), bytes([m.reg('r1') & 0xff]) * m.reg('r2')))
         self.m.stub(STOCK_SELECT, self._select)
         self.m.stub(RECORD_INIT, self._init)
-        self.copies = []
+        self.sounds = []                    # the module's calls of stock's record copy: (to, from)
         self.m.stub(RECORD_COPY, self._copy)
         self.written, self.section, self.flag = [], b'', 0
         self.write_held = []                # per write: D held by the task running, once the DSP model is made
@@ -416,7 +416,7 @@ class Manager:
     def _copy(self, m):
         """0x28de12d4(manager, to, from, 0) called by the module: it takes no lock, so the module holds the manager's."""
         assert m.reg('r0') == MGR and m.reg('r3') == 0 and self.depth == 1, 'a sound copied under the manager lock'
-        self.copies.append((m.reg('r1'), m.reg('r2')))
+        self.sounds.append((m.reg('r1'), m.reg('r2')))
         self._sound(m, m.reg('r1'), m.reg('r2'))
 
     def _sound(self, m, to, frm):
@@ -738,7 +738,7 @@ def test_a_bank_b_snapshot_never_edited_keeps_its_own_sound(mgr):
     mgr.press(0)                                        # 4 again, from 6
     (new, old, old_rec, new_rec), = mgr.selects
     assert (new, old) == (0, 2) and new_rec[VALID] and new_rec[:0x14] == bank_a(0)[:0x14], 'a recall, not a fill from 6'
-    assert len(mgr.copies) == 3, 'bank B given a sound once'
+    assert len(mgr.sounds) == 3, 'bank B given a sound once'
     edited = bytearray(mgr.rec(0))
     edited[5], edited[VALID] = 0x55, 1                  # an edit on 4: the block handler marks it (0x28de2572)
     mgr.m.write(record(0), edited)
@@ -1435,7 +1435,7 @@ def test_a_bank_b_from_the_file_is_crossed_into_without_a_flip(mgr):
     assert mgr.inits == [] and mgr.bank_b_live() and mgr.rec(0)[:VALID] == records[:VALID], "the file's snapshot 4"
 
 
-def switches(rec):
+def switch_values(rec):
     """A record's three footswitch entries, each as its key and first value byte."""
     return [(rec[0x1e8 + 9 * j], rec[0x1e9 + 9 * j]) for j in range(3)]
 
@@ -1460,13 +1460,13 @@ def test_with_only_4_edited_previous_from_1_recalls_6s_own_values(mgr, source):
     fresh(mgr)
     assert mgr.step(-1, source) == 1, "a recall's result, not a fill's"
     (new, old, old_rec, new_rec), = mgr.selects
-    assert (new, mgr.at_snapshot()) == (2, 6) and switches(old_rec) == switches(one)
-    assert new_rec[VALID] and switches(new_rec) == switches(three) != switches(one), "6's own values, 1's left"
+    assert (new, mgr.at_snapshot()) == (2, 6) and switch_values(old_rec) == switch_values(one)
+    assert new_rec[VALID] and switch_values(new_rec) == switch_values(three) != switch_values(one), "6's own values, 1's left"
     assert SWITCH_EV in [e for e, _ in mgr.dropped], 'select wrote the entries that changed (its posts held back under D)'
-    assert switches(mgr.rec(2)) == switches(three) and mgr.rec(0) == bytes(four), '6 kept, 4 kept its edit'
+    assert switch_values(mgr.rec(2)) == switch_values(three) and mgr.rec(0) == bytes(four), '6 kept, 4 kept its edit'
     mgr.cc(0)
     mgr.cc(5)
-    assert switches(mgr.rec(2)) == switches(three), 'and again from 1 by CC 69 5'
+    assert switch_values(mgr.rec(2)) == switch_values(three), 'and again from 1 by CC 69 5'
 
 
 def test_bank_b_is_given_a_sound_once_and_bank_a_stays_stock(mgr):
@@ -1477,9 +1477,9 @@ def test_bank_b_is_given_a_sound_once_and_bank_a_stays_stock(mgr):
     mgr.m.write(record(1), two)
     for _ in range(4):
         mgr.press(0)
-    assert len(mgr.copies) == 3 and [mgr.rec(i) for i in range(3)] == [bank_a(0), bytes(two), bank_a(2)]
+    assert len(mgr.sounds) == 3 and [mgr.rec(i) for i in range(3)] == [bank_a(0), bytes(two), bank_a(2)]
     shadow = CODE + mgr.sym['snaps_shadow']
-    assert mgr.copies == [(shadow + REC * i, record(i)) for i in range(3)], "bank B's k from bank A's k"
+    assert mgr.sounds == [(shadow + REC * i, record(i)) for i in range(3)], "bank B's k from bank A's k"
     assert all(mgr.m.read(shadow + REC * i + VALID, 1)[0] for i in range(3))
     mgr.selects.clear()
     mgr.press(1)
@@ -1513,7 +1513,7 @@ def test_a_save_writes_bank_b_marked_and_copies_nothing_more(mgr):
     mgr.call('snaps_saved', STREAM, HEADER)
     mgr.press(0)
     written = appended(mgr)[len(head()):]
-    assert [written[REC * i + VALID] for i in range(3)] == [1, 1, 1] and len(mgr.copies) == 3
+    assert [written[REC * i + VALID] for i in range(3)] == [1, 1, 1] and len(mgr.sounds) == 3
 
 
 def test_a_preset_load_forgets_the_last_presets_bank_b(mgr):
