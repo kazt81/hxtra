@@ -869,8 +869,8 @@ def every_dsp_feature(request, tmp_path_factory):
     env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'}
     env |= {f: '1' for f, _ in block3.FEATURES if request.param == 'every' or f != pp.FLAG} | {block3.VAR: '0'}
     out = tmp_path_factory.mktemp('every_dsp') / 'every_dsp.hxf'
-    r = subprocess.run([sys.executable, str(root / 'build.py'), stock, '-o', str(out), '--no-check'],
-                       capture_output=True, text=True, cwd=root, env=env)
+    r = subprocess.run([sys.executable, str(root / 'build.py'), stock, '-o', str(out), '--no-check',
+                        '--work', str(out.parent / 'work')], capture_output=True, text=True, cwd=root, env=env)
     assert r.returncode == 0 and 'ALL OK' in r.stdout, r.stdout + r.stderr
     return out, env
 
@@ -886,8 +886,11 @@ def test_a_build_s_level_gain_reads_k_30_through_its_registry_row(every_dsp_feat
     path, env = every_dsp_feature
     built = visa_dis.load(str(path))
     row = [built.dm[ROW + k] for k in range(8)]
-    _, syms = sasm.assemble(pu.dsp_asm(*block3.place(pu.FLAG, env)), 'usb_monitor.asm')
-    ph = pp.layout(*block3.place(pp.FLAG, env), env)[1] if env.get(pp.FLAG) else None
+    secs, syms = sasm.assemble(pu.dsp_asm(*block3.place(pu.FLAG, env), bool(env.get(pp.FLAG))), 'usb_monitor.asm')
+    psecs, ph = pp.layout(*block3.place(pp.FLAG, env), env)[:2] if env.get(pp.FLAG) else ([], None)
+    for sec in (s for s in [*secs, *psecs] if s.kind == 'pm'):
+        assert [built.pm.get(sec.addr + i) for i in range(len(sec.words))] == sec.words, 'the symbols are where the build has the code'
+    assert ph is None or pp.usb_syms(env)['CTRL_T34'] == syms['CTRL_T34'], 'phones_block.asm jumps to the CTRL_T34 the build has'
     assert row[0] == pu.GAIN
     assert row[4:6] == ([ph['CTRL_80'], ph['ENTRY_80']] if ph else [syms['CTRL_80'], pu.GAIN_PROC])
     seen = []
