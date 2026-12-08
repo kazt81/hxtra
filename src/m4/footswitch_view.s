@@ -27,6 +27,13 @@
 .equ VIRTUAL_CC, 20
 .equ FS_MODE, 21                    @ Footswitch Mode: 0 Stomp, 1 Scroll, 2 Preset, 3 Snapshot
 .equ GET_VALUE, 0x28e1f844          @ (id, out) -> < 0 when never stored; else the value at out + 4
+.equ FB0, 0x28d1ce98                @ the UI's three framebuffers, FB_BYTES apart
+.equ FB_BYTES, 0x25800
+.equ FB_NEXT, 0x281f322c            @ the index of the one the UI loop paints next
+.equ LCD, 0x40008000                @ +0x10 UPBASE, taken at the panel's next frame; +0x2c UPCURR, where the panel reads now
+.equ SLEEP, 0x28e24c58              @ (us)
+.equ WAIT_US, 500
+.equ WAIT_TRIES, 100                @ 50 ms at most, about three panel frames
 
 .macro CALL fn
     ldr r12, =(\fn) | 1
@@ -124,6 +131,39 @@ footswitch_view_controller:                  @ the view controller's entry: the 
     pop {r4, pc}
 controller_done:
     bx lr
+
+@ After the UI loop's wait for its copy (0x28db8040), before it paints: the loop never waits for the panel to take a shown buffer
+.thumb_func
+footswitch_view_frame:
+    adr.w r0, state
+    ldrh r0, [r0]                   @ armed or shown
+    cbnz r0, frame_check
+    bx lr
+frame_check:                        @ the screen's paint is a black fill and a redraw: a panel reading that buffer meanwhile flickers
+    push {r4-r6, lr}
+    ldr r0, =FB_NEXT
+    ldr r0, [r0]
+    mov r1, #FB_BYTES
+    ldr r4, =FB0
+    mla r4, r0, r1, r4
+    ldr r5, =LCD
+    movs r6, #WAIT_TRIES
+frame_wait:
+    ldr r0, [r5, #0x10]
+    cmp r0, r4
+    beq frame_sleep
+    ldr r0, [r5, #0x2c]
+    subs r0, r0, r4
+    cmp r0, #FB_BYTES
+    bhs frame_out
+frame_sleep:
+    subs r6, #1
+    beq frame_out
+    movw r0, #WAIT_US
+    CALL SLEEP
+    b frame_wait
+frame_out:
+    pop {r4-r6, pc}
 
 @ ---------------------------------------------------------------- the screen
 .thumb_func

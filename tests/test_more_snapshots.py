@@ -1047,6 +1047,110 @@ def test_a_flip_matches_the_incoming_banks_entries_to_the_outgoing_ones(mgr):
         assert rec[0x1e8:0x1e8 + 9] == bytes([2]) + bytes([0xa0 + i]) * 8, 'its own footswitch entry, the keys matching'
 
 
+MARKED = 14                         # in snaps_data, a halfword: Command Center slots whose entries stock removed from the live bank
+REMOVE = 0x28de2ba4
+SENDS = {'snaps_send_instant': 0x28de62dc, 'snaps_send_hotkey': 0x28de58f4, 'snaps_send_fire': 0x28de5cd4,
+         'snaps_send_toggle': 0x28de5868}
+
+
+def marked(mgr, value=None):
+    at = CODE + mgr.sym['snaps_data'] + MARKED
+    if value is None:
+        return struct.unpack('<H', mgr.m.read(at, 2))[0]
+    mgr.m.write(at, struct.pack('<H', value))
+
+
+def bank_b_waits(mgr, live, waiting, count):
+    """Bank A live with footswitch entries live(i), bank B waiting with waiting(i) (marked valid), for snapshots i 0..2."""
+    mgr.press(0)
+    mgr.press(0)
+    shadow = CODE + mgr.sym['snaps_shadow']
+    for i in range(3):
+        mgr.m.write(record(i), entries(mgr.rec(i), 0x1e8, 9, live(i)))
+        rec = bytearray(entries(mgr.m.read(shadow + REC * i, REC), 0x1e8, 9, waiting(i)))
+        rec[VALID] = 1
+        mgr.m.write(shadow + REC * i, rec)
+    mgr.m.u8(MGR + SWITCHES, count)
+
+
+def switches(mgr, i, n):
+    rec = mgr.rec(i)
+    return [(rec[0x1e8 + 9 * k], rec[0x1e8 + 9 * k + 1]) for k in range(n)]
+
+
+def test_a_command_whose_type_changed_while_bank_b_waited_takes_bank_as_entry(mgr):
+    """The Command Center's type change removes the slot's entries from the live bank's records (0x28de2ba4, which snaps_removing
+    marks) and adds the new type's at the end. The slot keeps its place when it was the last, so a key match alone would keep bank
+    B's old type's values; the mark makes the flip take bank A's."""
+    bank_b_waits(mgr, lambda i: [(6, 0x20 + i)], lambda i: [(6, 0xa0 + i)], 1)
+    mgr.call('snaps_removing', MGR, 6)
+    assert marked(mgr) == 1 << 6
+    for i in range(3):
+        mgr.m.write(record(i), entries(mgr.rec(i), 0x1e8, 9, [(6, 0x60 + i)]))
+    mgr.press(0)
+    assert [switches(mgr, i, 1) for i in range(3)] == [[(6, 0x60 + i)] for i in range(3)], "the new type's entry, bank A's"
+    assert marked(mgr) == 0, 'the bank going out was live: nothing left to mark'
+
+
+def test_a_slot_removed_while_bank_b_waited_leaves_bank_bs_other_entries_their_own_values(mgr):
+    """Slots 6, 7, 8 in both banks; slot 7's removal moves slot 8 up in bank A. By key, bank B keeps its own values for 6 and 8 and
+    drops 7; by place it took bank A's values for 8."""
+    bank_b_waits(mgr, lambda i: [(6, 0x20 + i), (8, 0x28 + i), (13, 0)], lambda i: [(6, 0xa0 + i), (7, 0xb0 + i), (8, 0xc0 + i)], 2)
+    mgr.call('snaps_removing', MGR, 7)
+    mgr.press(0)
+    assert [switches(mgr, i, 2) for i in range(3)] == [[(6, 0xa0 + i), (8, 0xc0 + i)] for i in range(3)]
+
+
+def test_a_slot_assigned_while_bank_b_waited_reaches_it_in_bank_as_place(mgr):
+    bank_b_waits(mgr, lambda i: [(9, 0x29 + i), (6, 0x20 + i)], lambda i: [(6, 0xa0 + i)], 2)
+    mgr.press(0)
+    assert [switches(mgr, i, 2) for i in range(3)] == [[(9, 0x29 + i), (6, 0xa0 + i)] for i in range(3)]
+
+
+@pytest.mark.parametrize('slot', [0, 5, 6, 10, 11, 12, 13])
+def test_a_removal_marks_slots_0_to_10(mgr, slot):
+    marked(mgr, 0)
+    mgr.call('snaps_removing', MGR, slot)
+    assert marked(mgr) == (1 << slot if slot <= 10 else 0)
+
+
+def test_a_load_clears_the_marks(mgr):
+    marked(mgr, 0x7ff)
+    mgr.call('snaps_loaded', MGR, 0, 0, 0)
+    assert marked(mgr) == 0
+
+
+@pytest.mark.parametrize('handler', SENDS)
+def test_selects_command_center_sends_wait_out_a_serializers_flips(mgr, handler):
+    """A save or HX Edit's read in bank B flips to bank A and back around the serializer (SAVING set): select's sends then would
+    send bank A's values, then bank B's again. Outside it, stock's send gets select's arguments."""
+    send = SENDS[handler]
+    mgr.m.stub(send)
+    mgr.data(SAVING, 1)
+    mgr.m.log.clear()
+    mgr.call(handler, 0x281252b8, 7, 1, 0)
+    assert not mgr.m.calls(send)
+    mgr.data(SAVING, 0)
+    mgr.call(handler, 0x281252b8, 7, 1, 0)
+    assert mgr.m.calls(send) == [(0x281252b8, 7, 1, 0)]
+
+
+def test_the_command_center_hooks_follow_the_stock_code():
+    """Stock removes a slot's entry from each record, moves the ones after it up and keys the freed last one 13 (0x28de2c8a), as a
+    new record's entries are keyed (0x28de1522): no stale key stays for the match to find. Select's sends are each followed by
+    its loop's branch, so their results are not read."""
+    read = reader(stock_e0())
+    assert read(REMOVE, 4) == bytes.fromhex('2de9 f04f'), 'push.w {r4-r11,lr}'
+    assert read(0x28de2c8a, 6) == bytes.fromhex('0d23 82f8f431'), 'movs r3, #13; strb.w r3, [r2, #0x1f4]'
+    assert read(0x28de1522, 6) == bytes.fromhex('0d23 89f8e831'), 'movs r3, #13; strb.w r3, [r9, #0x1e8]'
+    for site, send in zip((0x28de359e, 0x28de3672, 0x28de36b6, 0x28de36ca), SENDS.values()):
+        assert branch_target(site, read(site, 4)) == send
+        b = struct.unpack('<H', read(site + 4, 2))[0]
+        assert b >> 11 == 0b11100, 'a 16-bit b'
+        off = (b & 0x7ff) << 1
+        assert site + 8 + off - (0x1000 if off & 0x800 else 0) == 0x28de31c8, 'back into the loop'
+
+
 def appended(mgr):
     """What pk_serialize writes after the map (the serializer itself a stub here); key 0x64 is written under D once the DSP model
     is made, and with no D before."""
