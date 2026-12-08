@@ -165,7 +165,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 - **Each preset** opens in the bank it was saved in, or in bank A if Banks is now lower. A preset saved in bank A is saved as before.
 - **Limits**:
   - Bank B and up only latch: keep momentary blocks and loopers on bank A's footswitches (a looper's Bypass Assign has no MIDI In).
-  - In bank A, a momentary footswitch, or one with a looper on it, has no hold, as with Long Press. In bank B and up the same footswitch presses that bank's switches, so it holds as the others do.
+  - In bank A, a momentary footswitch, one with a looper on it, or one whose Command Center command is Tap, or Snpsht or Looper on Prs/Hld, has no hold, as with Long Press. In bank B and up the same footswitch presses that bank's switches, so it holds as the others do.
   - In bank B and up, a tap doesn't send FS1 … FS5's Command Center commands, and a Tap command doesn't blink the ring.
   - A footswitch set to TAP stays TAP in every bank.
   - When HX Edit writes a whole preset to the HX Stomp, as importing one or restoring a backup does, the preset opens in bank A.
