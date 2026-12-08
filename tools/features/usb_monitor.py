@@ -18,11 +18,16 @@ record takes USB In 1/2 Trim's limits after each I/O init, and its stock setters
 3/4 into the Send jacks (with the Phones block, its control wrapper src/sharc/phones_block.asm hands code 30 on to usb_monitor.asm's).
 The I/O init copies the app's usbInGain0_1 into USB In 1/2 Trim's record, and the app may hold the last word sent on it: when
 the copy is a code word (above 500), USB In 1/2 Trim gets back the value it held before the init, or 0 dB when that was a code
-word too."""
+word too. HX Stomp only: the row is a STOCK_ROWS entry and its hooks are the HX Stomp's I/O store's, so an HX Stomp XL build
+has Path A Out alone (no XL_STOCK_ROWS), and its M4 code leaves the trim out (usb_monitor.s, SETTING_USB_MONITOR_USB34_TRIM)."""
+import sys
+import types
+
 from features import Setting, StockRow
 import patch_menu as pm
 
 FLAG = 'HX_USB_MONITOR'
+XL_PORTED = True
 WEB = 'dsp'
 MENU = 'Ins/Outs'
 SETTINGS = (     # Ins/Outs' last empty slot; a label's last line shows on top
@@ -47,21 +52,37 @@ IO_SENDS = (                        # each I/O setter's bl PARAM_SEND, and the h
 IO_RESET_CALL, IO_RESET = 0x28dcf346, 0x28e1fe98    # the Global Settings reset's call of the I/O reset (ctx)
 IO_LABELS = 0x28e252f4              # the I/O settings' long labels, char[27] from ID 0x96 (0x28d97634)
 T34_LABEL = b'Trim\nUSB In 3/4'
+STOMP = types.SimpleNamespace(send=SEND_FN, changed=CHANGED, page=PAGE, engine=0x28d92a98, output=0x28e03c68,
+                              find=0x28df35a0, param_send=PARAM_SEND, get=pm.GET_VALUE)
+XL = types.SimpleNamespace(send=0x28dfb884, changed=0x28dd45e0, page=0x28dd4304, engine=0x28d95248, output=0x28e09d88,
+                           find=0x28df96c4, param_send=0x28df970c, get=0x28e25c70)
+
+
+def monitor_inc(profile):
+    addresses = {'ENGINE': profile.engine, 'SET_OUTPUT': profile.output, 'PARAM_FIND': profile.find,
+                 'PARAM_SEND': profile.param_send, 'GET_VALUE': profile.get}
+    return ''.join(f'.equ {name}, {address | 1:#x}\n' for name, address in addresses.items())
 
 
 def apply(p):
-    hook = p.own_entry(SEND_FN, SEND_FN_STOCK, 'the send of a path\'s destination to the DSP')
+    layout = getattr(p, 'layout', pm.STOMP_MENU)
+    profile = XL if layout.base == pm.XL_MENU.base else STOMP
+    hook = p.own_entry(profile.send, SEND_FN_STOCK, 'the send of a path\'s destination to the DSP')
     phones = 'phones_block' in p.values     # built with it (p.mods is every feature): its mode rides in the same code word (phones_block.asm)
-    m = p.module('src/m4/usb_monitor.s', {'usb_monitor.inc': '.equ UM_PHONES, 1\n' if phones else '@ no Phones block\n'})
-    p.chain_entry(CHANGED, CHANGED_STOCK, after=m['um_changed'])
-    p.chain_entry(PAGE, PAGE_STOCK, after=m['um_page'])
-    p.chain_entry(IO_INIT, IO_INIT_STOCK, before=m['um_io_init_save'], after=m['um_io_init'])
-    for site, handler in IO_SENDS:
-        p.own_call(site, PARAM_SEND, f'the I/O setter\'s send at {site:#x}', m[handler])
-    p.chain_bl(IO_RESET_CALL, IO_RESET, after=m['um_io_reset'])
-    label = IO_LABELS + pm.NAME_LEN * (p.id('usb_monitor.usb34_trim') - 0x96)
-    p.expect(label, b' '.ljust(pm.NAME_LEN, b'\0'), 'the empty label of I/O setting 0xa2')
-    p.put(label, T34_LABEL, 'the label of USB In 3/4 Trim')
+    inc = monitor_inc(profile) + ('.equ UM_PHONES, 1\n' if phones else '@ no Phones block\n')
+    m = p.module('src/m4/usb_monitor.s', inc={'usb_monitor.inc': inc})
+    p.chain_entry(profile.changed, CHANGED_STOCK, after=m['um_changed'])
+    p.chain_entry(profile.page, PAGE_STOCK, after=m['um_page'])
+    if any(r.key == 'usb34_trim' for r in pm.feature_rows(sys.modules[__name__], layout)):
+        if profile is not STOMP:
+            raise SystemExit('usb_monitor: USB In 3/4 Trim hooks the HX Stomp\'s I/O store alone')
+        p.chain_entry(IO_INIT, IO_INIT_STOCK, before=m['um_io_init_save'], after=m['um_io_init'])
+        for site, handler in IO_SENDS:
+            p.own_call(site, PARAM_SEND, f'the I/O setter\'s send at {site:#x}', m[handler])
+        p.chain_bl(IO_RESET_CALL, IO_RESET, after=m['um_io_reset'])
+        label = IO_LABELS + pm.NAME_LEN * (p.id('usb_monitor.usb34_trim') - 0x96)
+        p.expect(label, b' '.ljust(pm.NAME_LEN, b'\0'), 'the empty label of I/O setting 0xa2')
+        p.put(label, T34_LABEL, 'the label of USB In 3/4 Trim')
     a = pm.Asm(p.next())
     a.movw_movt(12, hook.stock | 1)
     a.bw(m['um_send'])

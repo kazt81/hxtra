@@ -949,6 +949,7 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
     mods = features.load() if mods is None else mods
     on = features.enabled(mods, env)
     if layout is not None and layout.base == XL_MENU.base:
+        on = [m for m in on if not getattr(m, 'STOMP_ONLY', False)]      # left out on the XL, not refused
         on = sorted(on, key=lambda m: getattr(m, 'XL_ORDER', getattr(m, 'ORDER', 100)))
     if layout is not None and layout.base == XL_MENU.base and any(hasattr(m, 'apply') and not getattr(m, 'XL_PORTED', False) for m in on):
         raise SystemExit('patch-menu: HX Stomp XL features are not ported yet')

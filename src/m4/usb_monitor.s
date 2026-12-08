@@ -11,12 +11,7 @@
 .syntax unified
 .thumb
 .include "hxtra.inc"
-.include "usb_monitor.inc"            @ UM_PHONES in a build with the Phones block (tools/features/usb_monitor.py)
-.equ ENGINE, 0x28d92a99             @ () -> the engine the UI's block calls take
-.equ SET_OUTPUT, 0x28e03c69         @ (engine, grid position, value): an Output block's destination, as when Path B's merge moves
-.equ PARAM_FIND, 0x28df35a1         @ (ctx, instance, name's Entry 3 string, &handle): an app parameter's handle, < 0 when it has none
-.equ PARAM_SEND, 0x28df35e9         @ (ctx, instance, handle, &{u8 type, u32 value}): an app parameter to the DSP
-.equ GET_VALUE, 0x28e1f845          @ (ID, &{type, value}): a Global Setting, < 0 when it has none
+.include "usb_monitor.inc"         @ device-profile addresses and optional UM_PHONES
 .equ TRIM_NAME, 4209                @ usbInGain0_1, USB Input Trim: a float the DSP's Level gains [99] and [105] take as it comes
 .equ TRIM_ID, 0x99                  @ its Global Setting, USB In 1/2 Trim (an I/O setting): GET_VALUE gives what the stock last sent
 .equ CODE_STEP, 1000                @ trim + CODE_STEP * (mode + 1): above any trim, as usb_monitor.asm splits it; with the Phones
@@ -28,6 +23,7 @@
 .equ MAIN, 1
 .equ SEND, 6
 .equ FLOAT, 3                       @ a setting's type: a float
+.ifdef SETTING_USB_MONITOR_USB34_TRIM      @ USB In 3/4 Trim: an HX Stomp build (tools/features/usb_monitor.py STOCK_ROWS)
 .equ IO_STORE, 0x2845e98c           @ the I/O settings' records from ID 0x96, 0x2c bytes: key +0, type +4, value +8, limits +0xc..+0x2b
 .equ TRIM_RECORD, IO_STORE + 0x2c * (TRIM_ID - 0x96)
 .equ T34_RECORD, IO_STORE + 0x2c * (SETTING_USB_MONITOR_USB34_TRIM - 0x96)
@@ -39,6 +35,7 @@
 .equ STEP_SET, 0x28e1f459           @ (ctx, ID, &{type, value}, how): the setter of a knob's step, as the I/O reset 0x28e1fe98 calls it
 .equ T34_MIN, 0xc2700000            @ -60.0f and 18.0f, USB In 1/2 Trim's limits
 .equ T34_MAX, 0x41900000
+.endif
 
 .thumb_func
 um_send:                            @ owns 0x28df5760(ctx, app, path, value), which sends a path's destination to the DSP; r12 its stock
@@ -91,6 +88,7 @@ um_mode:                            @ (ctx, app): USB In 3/4 Trim, then the sett
     blx r6                          @ looked up each time: a rebuilt app gets new handles
     cmp r0, #0
     blt um_mode_done
+.ifdef SETTING_USB_MONITOR_USB34_TRIM
     movs r0, #SETTING_USB_MONITOR_USB34_TRIM
     mov r1, sp
     ldr r6, =GET_VALUE
@@ -104,6 +102,7 @@ um_mode:                            @ (ctx, app): USB In 3/4 Trim, then the sett
     mov r1, r5
     ldr r2, [sp, #8]
     bl um_t34_send                  @ first: the mode word goes last
+.endif
 um_mode_word:
     movs r0, #TRIM_ID
     add r1, sp, #12
@@ -151,6 +150,7 @@ um_mode_done:
     add sp, #20
     pop {r4-r7, pc}
 
+.ifdef SETTING_USB_MONITOR_USB34_TRIM
 .thumb_func
 um_io_send_r4:                      @ the click's reset 0x28e1fb7c sends with the ID in r4
     mov r12, r4
@@ -305,6 +305,8 @@ um_io_reset:                        @ after the Global Settings reset's I/O step
     blx r12
     add sp, #8
     pop {r4, pc}
+
+.endif
 
 .thumb_func
 um_changed:                         @ after the Global Settings slot repaint CHANGED(view, ID): a turn of this setting
