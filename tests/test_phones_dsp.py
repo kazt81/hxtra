@@ -1,7 +1,7 @@
 """The Phones block's DSP side (src/sharc/phones_block.asm, phones_send.asm) in ssim: the phones' gains get the Phones bus while the
 mode is on, the writer learns its gain and clears the bus, the code word both the Phones block and USB monitoring ride in USB
-Input Trim (K = U + 5 * H) split by the Level gain's control wrapper, the Phones kernel sends at Level and passes at Dry Thru, and
-in Dry and Input USB out's writer (USB 5/6) and the ramped gain after the Input block fill the bus."""
+Input Trim (K = U + 5 * H) split by the Level gain's control wrapper, the Phones kernel sends at Level (in HP Block only) and
+passes at Dry Thru, and in Dry and Input USB out's writer (USB 5/6) and the ramped gain after the Input block fill the bus."""
 import os
 import random
 import struct
@@ -242,6 +242,34 @@ def test_other_modes_take_neither(h):
     d.ctrl(1000 * 5 * h)
     d.inputs((0.125, 0.375), (0.5, 0.625), (0.25, 0.875))
     assert d.bus() == [0.0, 0.0]
+
+
+@pytest.mark.parametrize('env', [{}, USB_ENV])
+@pytest.mark.parametrize('h, sends', ((1, False), (HP, True), (DRY, False), (INPUT, False)))
+def test_the_kernel_sends_to_the_bus_in_hp_block_only(env, h, sends):
+    """Dry and Input fill the bus in the Input blocks, before the path's blocks run: a Phones block in the path (after a drive) added
+    its send on top of the dry guitar [verified on unit, 2026-12-07]. Now it sends nowhere but in HP Block; Dry Thru passes in every
+    mode."""
+    d = Dsp(env)
+    d.block()
+    d.ctrl(1000 * 5 * h)
+    d.inputs((0.125, 0.375), (0.5, 0.625), (0.25, 0.875))
+    before = [ssim.b2f(d.sim.rd(d.S['PH_BUS'] + k)) for k in range(32)]
+    x = [d.rnd.uniform(-1, 1) for _ in range(16)]
+    assert close(d.send(x, -6.0, 0.0), x)
+    g = 10 ** (-6.0 / 20) if sends else 0.0
+    assert close([ssim.b2f(d.sim.rd(d.S['PH_BUS'] + k)) for k in range(32)], [b + g * x[k % 16] for k, b in enumerate(before)])
+
+
+@pytest.mark.parametrize('env', [{}, USB_ENV])
+@pytest.mark.parametrize('h, want', ((DRY, [0.375, 0.125]), (INPUT, [0.875, 0.25])))
+def test_dry_and_input_a_phones_block_in_the_path_leaves_the_phones_alone(env, h, want):
+    d = Dsp(env)
+    d.block()
+    d.ctrl(1000 * 5 * h)
+    d.inputs((0.125, 0.375), (0.5, 0.625), (0.25, 0.875))
+    d.send([0.5] * 16, 0.0, 0.0)
+    assert [round(g[0], 4) for g in d.block()] == want
 
 
 def test_only_usb_5_and_6_are_the_jacks():
