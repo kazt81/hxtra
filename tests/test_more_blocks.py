@@ -1321,9 +1321,10 @@ def test_hx_edits_move_is_refused_onto_a_taken_cell(patched, to, taken, refused)
 UI_BUSY, REQ_SETLIST, REQ_PRESET, REQ_FLAG, REQ_EVENT = 0x2812b401, 0x281ccaf8, 0x281ccaf4, 0x281ccb7f, 0x281ccb84
 
 
-def hx_select(patched, busy=0, done_after=None, setlist=0, preset=117):
+def hx_select(patched, busy=0, done_after=None, setlist=0, preset=117, busy_at=()):
     """HX Edit's 0x14 select of (setlist, preset) from its call site, with the UI task stood in for: it clears the request flag
-    at the sleep number done_after (never with None). Returns the calls, the emulator and r0."""
+    at the sleep number done_after (never with None) and sets the busy byte to v at each (sleep number, v) of busy_at. Returns
+    the calls, the emulator and r0; an exit records the critical section's state, the setlist, the preset and the flag."""
     e0, m = patched
     emu = fresh(e0, m)
     emu.w8(UI_BUSY, busy)
@@ -1334,11 +1335,15 @@ def hx_select(patched, busy=0, done_after=None, setlist=0, preset=117):
 
     def sleep(e):
         calls.append(('sleep', e.reg('r0')))
-        if done_after is not None and sum(c[0] == 'sleep' for c in calls) == done_after:
+        n = sum(c[0] == 'sleep' for c in calls)
+        if done_after is not None and n == done_after:
             e.w8(REQ_FLAG, 0)
+        for at, v in busy_at:
+            if n == at:
+                e.w8(UI_BUSY, v)
 
     emu.stub(0x28e24a90, lambda e: (calls.append('enter'), e.setreg('r0', 0x5a)))
-    emu.stub(0x28e249a8, lambda e: calls.append(('exit', e.reg('r0'), e.r32(REQ_SETLIST), e.r32(REQ_PRESET))))
+    emu.stub(0x28e249a8, lambda e: calls.append(('exit', e.reg('r0'), e.r32(REQ_SETLIST), e.r32(REQ_PRESET), e.r8(REQ_FLAG))))
     emu.stub(0x28d96800, lambda e: calls.append(('post', e.reg('r0'), e.r8(REQ_FLAG))))
     emu.stub(0x28e24c58, sleep)
     emu.stub(0x28df02fc, lambda e: calls.append('select on the USB task'))
@@ -1351,14 +1356,16 @@ def hx_select(patched, busy=0, done_after=None, setlist=0, preset=117):
 def test_hx_edits_select_is_asked_of_the_ui_task_and_waited_for(patched):
     """On the USB task a big stored preset hangs the unit within a minute of power-on: the UI task selects it, as for MIDI."""
     calls, emu, r0 = hx_select(patched, done_after=3, setlist=0, preset=117)
-    assert calls == ['enter', ('exit', 0x5a, 0, 117), ('post', REQ_EVENT, 1)] + [('sleep', 10000)] * 3, \
+    assert calls == ['enter', ('exit', 0x5a, 0, 117, 0), ('post', REQ_EVENT, 1)] + [('sleep', 10000)] * 3, \
         'written under the critical section, the flag set before the post'
     assert r0 == 0 and emu.r8(REQ_FLAG) == 0
 
 
-def test_hx_edits_select_is_asked_while_the_ui_is_busy(patched):
+def test_hx_edits_select_is_refused_while_the_ui_is_busy(patched):
+    """The UI task's 0x28d9ae88 skips a request while the busy byte is set and is not posted again: asked, it would be made late."""
     calls, emu, r0 = hx_select(patched, busy=1, done_after=1)
-    assert ('exit', 0x5a, 0, 117) in calls and ('post', REQ_EVENT, 1) in calls and r0 == 0
+    assert calls == [] and r0 == 0xfffffed0
+    assert (emu.r32(REQ_SETLIST), emu.r32(REQ_PRESET), emu.r8(REQ_FLAG)) == (0x77, 0x66, 0), 'nothing asked'
 
 
 @pytest.mark.parametrize('preset', [126, 127, 0xffffffff])
@@ -1370,13 +1377,22 @@ def test_a_select_past_the_last_preset_is_refused_as_midi_refuses_it(patched, pr
 
 def test_the_last_preset_is_asked_for(patched):
     calls, emu, r0 = hx_select(patched, done_after=1, preset=125)
-    assert ('exit', 0x5a, 0, 125) in calls and r0 == 0
+    assert ('exit', 0x5a, 0, 125, 0) in calls and r0 == 0
 
 
-def test_hx_edits_select_not_done_in_3_s_is_left_asked_and_not_refused(patched):
-    calls, emu, r0 = hx_select(patched)
-    assert [c for c in calls if c[0] == 'sleep'] == [('sleep', 10000)] * 300
-    assert r0 == 0 and emu.r8(REQ_FLAG) == 1, 'the UI task selects it when it can'
+@pytest.mark.parametrize('busy_at', [(), ((1, 1), (100, 0))], ids=['never busy', 'busy came and went'])
+def test_hx_edits_select_not_done_in_3_s_while_not_busy_is_posted_again_and_answered_0(patched, busy_at):
+    """The callback may have skipped it while busy was up (and is not posted again), or the UI task may still be selecting it."""
+    calls, emu, r0 = hx_select(patched, busy_at=busy_at)
+    assert calls[3:] == [('sleep', 10000)] * 300 + ['enter', ('exit', 0x5a, 0, 117, 1), ('post', REQ_EVENT, 1)]
+    assert r0 == 0 and emu.r8(REQ_FLAG) == 1, 'left asked'
+
+
+def test_hx_edits_select_not_done_in_3_s_while_busy_is_taken_back_and_refused(patched):
+    """Busy set after the check: the callback skips it. Taken back with the UI task held off, so it can't be selected after -304."""
+    calls, emu, r0 = hx_select(patched, busy_at=((1, 1),))
+    assert calls[3:] == [('sleep', 10000)] * 300 + ['enter', ('exit', 0x5a, 0, 117, 0)], 'cleared in the critical section, not posted'
+    assert r0 == 0xfffffed0 and emu.r8(REQ_FLAG) == 0
 
 
 def test_no_dsp_model_no_refusal(patched):

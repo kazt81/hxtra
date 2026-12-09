@@ -155,6 +155,7 @@
 .equ RECORD_NODE, 0x14              @ NODE_MAX when the cell is empty
 .equ NODE_MAX, 0x4b
 .equ REFUSED, 0xfffffed0            @ -304, stock's refusal
+.equ UI_BUSY, 0x2812b401            @ while it is set, 0x28d9ae88 skips the request and is not posted again; MIDI asks for none (0x28d9b0e4)
 .equ REQ_SETLIST, 0x281ccaf8        @ the preset the UI task's 0x28d9ae88 selects while REQ_FLAG is set; it clears the flag after
 .equ REQ_PRESET, 0x281ccaf4
 .equ REQ_FLAG, 0x281ccb7f
@@ -1546,6 +1547,9 @@ mb_hx_select:                       @ the bl at 0x28e1b308, 0x14's select (setli
     mov r6, r1                      @ hangs the unit for good; selected on the UI task it does not
     cmp r6, #LAST_PRESET            @ as MIDI's handler checks before it asks (0x28d9b0aa): the UI task hangs on preset 126
     bhi 8f
+    ldr r3, =UI_BUSY
+    ldrb r3, [r3]
+    cbnz r3, 8f
     ldr r3, =CRIT_ENTER
     blx r3
     ldr r2, =REQ_SETLIST
@@ -1568,7 +1572,23 @@ mb_hx_select:                       @ the bl at 0x28e1b308, 0x14's select (setli
     ldrb r3, [r3]
     cbz r3, 2f
     subs r4, #1
-    bne 1b                          @ not done in time: left asked, as the UI task selects it when it can, and not refused
+    bne 1b
+    ldr r3, =CRIT_ENTER             @ not done in time: taken back while busy, read and cleared with the UI task held off
+    blx r3
+    ldr r3, =UI_BUSY
+    ldrb r3, [r3]
+    cbz r3, 3f
+    ldr r3, =REQ_FLAG
+    movs r2, #0
+    strb r2, [r3]
+    ldr r3, =CRIT_EXIT
+    blx r3
+    b 8f
+3:  ldr r3, =CRIT_EXIT
+    blx r3
+    ldr r0, =REQ_EVENT              @ else posted again: the callback may have run while busy was up, and the UI task may still be
+    ldr r3, =POST                   @ selecting it; an event still queued is not posted twice (0x28d9680c)
+    blx r3
 2:  movs r0, #0
     pop {r4-r6, pc}
 8:  ldr r0, =REFUSED
