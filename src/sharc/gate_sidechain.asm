@@ -1,11 +1,12 @@
-// gate_sc.asm - Input Sidechain on the Noise Gate block: its gate keyed by the input, as the Input block's gate hears it (#131).
+// gate_sidechain.asm - Input Sidechain on the Noise Gate block: its gate keyed by the input, as the Input block's gate hears it (#131).
 // The Noise Gate runs the gate core, primitive 0x2720, which gates the 16 samples at I1 by the key at I1 + 16 into I2.
 // The Input block's jack reader, primitive 0x2a94 (only in the Input block, ahead of its meters), arms SC_ARM: the next two
 // meters, primitive 0x2390, are the Input block's on L and R, and leave (L + R) / 2 in SC_CAP, whether the Input gate runs or
 // not. The core's control function takes the Noise Gate's Input Sidechain knob (tools/patch_sidechain.py's writers, pid
 // SC_PID) into a table by core instance (its state: I0 here, R12's first word there); a core with the knob On gets SC_CAP as
 // its key, if a capture came since its last block (else its own key, as stock). Every other core and meter runs as stock.
-// tools/patch_sidechain.py places it in Block 3 (SC_DM_BASE, SC_PM_BASE).
+// tools/patch_sidechain.py places it in Block 3 (SC_DM_BASE, SC_PM_BASE), and CTRL_2720 in the stock code of an unused primitive
+// (SC_CTRL_PM, tools/block3.py STOCK_PM): at most 56 instructions there.
 
 .equ PEYEN,   0x200000
 .equ BDCST9,  0x400000
@@ -141,6 +142,7 @@ m_out:
     NOP;
     JUMP ORIG_2390;
 
+.section pm SC_CTRL_PM
 CTRL_2720:                              // (pid R4, the value at R8, the core's state R12): a C function
     R2 = R4;
     R1 = SC_PID;

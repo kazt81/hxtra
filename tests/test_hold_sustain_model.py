@@ -20,6 +20,7 @@ import patch_hold_sustain as phs
 from features import hold_sustain as feature
 from test_click import blob_words, browser, check_counts, pmap
 from test_gate import DEFAULT_E3, build_steps, ldr_blocks, stock_l6ia, table1
+from test_metronome import assert_hooks_name_the_metronome
 
 ROOT = Path(__file__).resolve().parent.parent
 QUIET = {'log': lambda *a: None}
@@ -87,7 +88,7 @@ def test_web_worker_runs_it_after_the_metronome_and_before_the_knob_tools():
 
 def test_off_unless_asked_for_and_last_on_the_page():
     assert feature.FLAG not in m4cache.web_flags() + m4cache.web_options() and m4cache.web_dsp()[-1] == feature.FLAG
-    assert callable(feature.apply) and not hasattr(feature, 'SETTINGS')       # its hooks only (src/m4/hold_sustain.s)
+    assert not hasattr(feature, 'apply') and not hasattr(feature, 'SETTINGS')    # its M4 hooks are tools/features/blocks_off.py's
 
 
 # ---- the firmware it builds (from the stock file: it needs nothing else)
@@ -125,7 +126,7 @@ def test_the_model_and_its_knobs(built):
     for k, rng in (('Attack', (0.01, 4.0, 0.1)), ('Release', (0.05, 10.0, 0.5))):
         assert (p[k]['meta']['displayType'], p[k]['meta']['units']) == ('time', 'sec')
         assert (p[k]['min'], p[k]['max'], p[k]['default']) == pytest.approx(rng)
-    for k, name, short, dflt in (('FXLevel', 'FX Level', 'FX Lvl', -12.0), ('DryLevel', 'Dry Level', 'Dry Lvl', 0.0)):
+    for k, name, short, dflt in (('FXLevel', 'FX Level', 'FX Lvl', -6.0), ('DryLevel', 'Dry Level', 'Dry Lvl', 0.0)):
         assert (p[k]['meta']['displayName'], p[k]['meta']['displayNameShort']) == (name, short)
         assert (p[k]['meta']['displayType'], p[k]['meta']['valueMinString']) == ('db', 'Off')
         assert (p[k]['min'], p[k]['max'], p[k]['default']) == (-60.0, 6.0, dflt)
@@ -237,11 +238,11 @@ def test_a_second_run_is_refused(built):
 
 
 HOLD_SUSTAIN_BUILT_MD5 = {
-    'HX_HOLD_SUSTAIN': '181c409a31dc8f8d895bfd2ef2aa50c7',                                      # beside 1 NAM slot
-    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': 'd18bd19dd772c69c2e6c81c109df9ee8',  # no NAM
+    'HX_HOLD_SUSTAIN': 'b354cf1f662f1459610e2a3e872265fd',                                      # beside 1 NAM slot
+    'HX_HOLD_SUSTAIN HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES': '75da33018bb436b21073726d2793297e',  # no NAM
     'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_REAL_NAMES':
-        '5b082600621f9e8f59691eb01485bcae',                                                     # every DSP step, no NAM
-    'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_NAM_SLOTS=0': '5cde2ee23c2f9d7ef7f9ba5105df2b7a',  # beside 1 slot: past Entry 2
+        '244c7b87cf8b1f4919bd050d7b43aefc',                                                     # every DSP step, no NAM
+    'HX_HOLD_SUSTAIN HX_MIDI_BLOCK HX_PHONES_BLOCK HX_NAM_SLOTS=0': 'a5e28b92936eb2fcb0ce8f014ebc40b3',  # beside 1 slot: past Entry 2
 }
 
 
@@ -254,7 +255,7 @@ def test_hold_sustain_build(tmp_path, flags):
     out = tmp_path / 'hold_sustain.hxf'
     env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'}
     env.update(f.split('=', 1) if '=' in f else (f, '1') for f in flags.split())
-    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
+    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check', '--work', str(tmp_path / 'work')],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'ALL OK' in r.stdout and '[+] Entry 0: preset_id 382' in r.stdout
@@ -267,5 +268,7 @@ def test_hold_sustain_build(tmp_path, flags):
     name_idx = kit.find_model(kit.parse_entry3_full(pa.get_entry_swapped(data, 3)), phs.NAME)['words'][2]
     for va in (0x28dfc668, 0x28dfd20a):                   # (the later steps keep its name's index)
         assert movws(kit.get_entry_swapped(data, 0), va, 1) == [name_idx]
+    if 'HX_CLICK' in env:
+        assert_hooks_name_the_metronome(data)
     assert len(pa.get_entry_swapped(data, 3)) <= DEFAULT_E3
     assert pa.l6ia.parse(data)[2]['payload_len'] == block3.entry2(block3.slots(env), block3.on(env))

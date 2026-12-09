@@ -22,8 +22,10 @@ import patch_amp as pa
 import patch_click
 import patch_comp as pc
 import patch_gate as pg
+import patch_menu as pm
 import sasm
 import ssim
+import setting_ids
 from features import fx_gate
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -352,6 +354,36 @@ def test_entry0_counts_and_costs(gated):
 
 
 @pytest.mark.firmware
+def test_xl_gate_uses_shared_dsp_and_updates_its_model_tables():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    stomp = stock_l6ia()
+    xl = pa.load_l6ia_from_any(path)[0]
+    outputs = [pg.patch_gate(pg.patch_dsp(data, **QUIET), **QUIET) for data in (stomp, xl)]
+    for entry in (2, 3, 4):
+        assert pa.get_entry_swapped(outputs[0], entry) == pa.get_entry_swapped(outputs[1], entry)
+    old, new = table1(xl), table1(outputs[1])
+    info = entries(xl)[0]
+    for name in pg.MODELS:
+        model = pa.find_model(info, name)
+        index = model['words'][2]
+        assert new[index] == (old[index][0], old[index][1] + pg.GATE_COST * (2 if 'Stereo' in name else 1))
+        assert ui_counts(outputs[1], index) == (len(model['params']) + 3,) * 3
+
+
+@pytest.mark.firmware
+def test_xl_menu_gate_allows_fx_loop_noise_gate():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    load = lambda index: pa.get_entry_swapped(archive, index)
+    _, enabled = pm.menu_entries(load, features.load(), {'HX_FX_GATE': '1'}, setting_ids.by_name(), layout=pm.XL_MENU)
+    assert fx_gate in enabled
+
+
+@pytest.mark.firmware
 def test_other_models_and_slot_lists_are_unchanged(gated):
     data, new = gated
     keep = lambda d: [pc.models_view({'models': [m]}) for m in entries(d)[0]['models'] if m['name'] not in pg.MODELS]
@@ -384,7 +416,7 @@ def test_after_the_metronome_and_before_the_gr_knobs():
 
 GATE_BUILT_MD5 = {
     'HX_FX_GATE': '905f646ea1e11bcfb90734472cfb24fe',
-    'HX_FX_GATE HX_GR HX_CLICK HX_REAL_NAMES': 'd0043e4cce24265eeedb3b87a0fac268',      # every DSP and model step, and an Entry 0 renamer
+    'HX_FX_GATE HX_GR HX_CLICK HX_REAL_NAMES': 'c727700da8ebbfcf7abd9e9e167eddc2',      # every DSP and model step, and an Entry 0 renamer
 }
 
 
@@ -396,7 +428,7 @@ def test_gate_build(tmp_path, flags):
         pytest.skip('HX_STOMP_HXF is not set')
     out = tmp_path / 'gate.hxf'
     env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'} | {f: '1' for f in flags.split()}
-    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
+    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check', '--work', str(tmp_path / 'work')],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'ALL OK' in r.stdout

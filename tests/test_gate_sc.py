@@ -1,4 +1,4 @@
-"""Input Sidechain on the Noise Gate block (issue #131): src/sharc/gate_sc.asm in ssim around a stand-in gate core, the knob and
+"""Input Sidechain on the Noise Gate block (issue #131): src/sharc/gate_sidechain.asm in ssim around a stand-in gate core, the knob and
 its writers, the Input block's source marks (tools/patch_sidechain.py), its place in Block 3 and the registry, its place among
 build.py's steps, and its feature (tools/features/gate_sidechain.py)."""
 import hashlib
@@ -17,9 +17,11 @@ import m4cache
 import patch_amp as pa
 import patch_comp as pc
 import patch_gate as pg
+import patch_menu as pm
 import patch_sidechain as sc
 import sasm
 import ssim
+import setting_ids
 from features import gate_sidechain
 from test_gate import DEFAULT_E3, QUIET, build_steps, entries, ldr_blocks, stock_l6ia, table1, ui_counts
 
@@ -35,7 +37,7 @@ SIG, OUT, SEEN = 0x7000, 0x7100, 0x6f10  # a core's [signal, key] at I1, its I2,
 
 
 def dsp():
-    """(sim, symbols) of gate_sc.asm with a stand-in core writing the key it was given (I1 + 16..) to I2, and a stand-in control
+    """(sim, symbols) of gate_sidechain.asm with a stand-in core writing the key it was given (I1 + 16..) to I2, and a stand-in control
     function."""
     src = sc.dsp_asm(0xe7a00, 0xe5200)
     for k, v in (('ORIG', CORE), ('ORIG_CTRL_2720', CTRL), ('ORIG_2A94', JACK), ('ORIG_2390', METER)):
@@ -296,7 +298,7 @@ def writes(b, pid):
 def test_the_core_enters_the_wrapper(sided):
     _, new = sided
     dm, pm = sc.dsp_place()
-    _, syms = pa.sasm.assemble(sc.dsp_asm(dm, pm), 'gate_sc.asm')
+    _, syms = pa.sasm.assemble(sc.dsp_asm(dm, pm), 'gate_sidechain.asm')
     rec = [b for t, a, b in ldr_blocks(new) if t == 4 and len(b) == 8 and b[0] == sc.CORE]
     assert rec[-1][4:6] == (syms['CTRL_2720'], syms['ENTRY_2720'])
     jack = [b for t, a, b in ldr_blocks(new) if t == 4 and len(b) == 8 and b[0] == sc.JACK]
@@ -378,6 +380,36 @@ def test_entry0_counts_and_costs(sided):
 
 
 @pytest.mark.firmware
+def test_xl_sidechain_uses_shared_dsp_and_updates_its_model_tables():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    stomp = stock_l6ia()
+    xl = pa.load_l6ia_from_any(path)[0]
+    outputs = [sc.patch_sidechain(sc.patch_dsp(data, **QUIET), **QUIET) for data in (stomp, xl)]
+    for entry in (2, 3, 4):
+        assert pa.get_entry_swapped(outputs[0], entry) == pa.get_entry_swapped(outputs[1], entry)
+    old, new = table1(xl), table1(outputs[1])
+    info = entries(xl)[0]
+    for name in sc.MODELS:
+        model = pa.find_model(info, name)
+        index = model['words'][2]
+        assert new[index] == (old[index][0], old[index][1] + sc.SC_COST * (2 if 'Stereo' in name else 1))
+        assert ui_counts(outputs[1], index) == (len(model['params']) + 1,) * 3
+
+
+@pytest.mark.firmware
+def test_xl_menu_gate_allows_input_sidechain():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    load = lambda index: pa.get_entry_swapped(archive, index)
+    _, enabled = pm.menu_entries(load, features.load(), {'HX_GATE_SC': '1'}, setting_ids.by_name(), layout=pm.XL_MENU)
+    assert gate_sidechain in enabled
+
+
+@pytest.mark.firmware
 def test_other_models_and_slot_lists_are_unchanged(sided):
     data, new = sided
     keep = lambda d: [pc.models_view({'models': [m]}) for m in entries(d)[0]['models'] if m['name'] not in sc.MODELS]
@@ -412,8 +444,8 @@ def test_after_the_fx_gate_and_before_the_gr_knobs():
 
 
 SC_BUILT_MD5 = {
-    'HX_GATE_SC': 'd77b54023ee0732a8cd56052c962523a',
-    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': '182e49f5e266cbfa5f05de486c123daa',  # every DSP step
+    'HX_GATE_SC': '75889ab64d58017cd2322a570b6d20a0',
+    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': 'a49bd7834da3462705f1e342d7a7b6e7',  # every DSP step
 }
 
 
@@ -425,7 +457,7 @@ def test_sidechain_build(tmp_path, flags):
         pytest.skip('HX_STOMP_HXF is not set')
     out = tmp_path / 'sc.hxf'
     env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'} | {f: '1' for f in flags.split()}
-    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
+    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check', '--work', str(tmp_path / 'work')],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'ALL OK' in r.stdout
@@ -450,7 +482,7 @@ def test_web_worker_runs_it_after_the_fx_gate_and_before_the_gr_knobs():
     at = lambda s: js.index(s, js.index('step(5,'))
     assert at('"tools/patch_gate.py", "build/') < at('"tools/patch_sidechain.py", "build/') < at('"tools/patch_comp.py", "build/')
     assert 'flags.indexOf("HX_GATE_SC")' in js
-    for f in ('tools/patch_sidechain.py', 'tools/features/gate_sidechain.py', 'src/sharc/gate_sc.asm'):
+    for f in ('tools/patch_sidechain.py', 'tools/features/gate_sidechain.py', 'src/sharc/gate_sidechain.asm'):
         assert f'"{f}"' in js
 
 
