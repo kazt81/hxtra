@@ -26,7 +26,7 @@ SINE = [round(127.5 + 127.5 * math.sin(2 * math.pi * a / 256)) for a in range(25
 
 def test_settings_values_defaults_and_ids():
     s = {x.key: x for x in bl.SETTINGS}
-    assert [x.label for x in bl.SETTINGS] == [b'Color', b'Type', b'Speed'], 'one line: a 2-line label shows its name above its page'
+    assert [x.label for x in bl.SETTINGS] == [b'Color', b'Type', b'Speed', b'Thick'], 'one line: a 2-line label shows its name above its page'
     assert s['color'].values == (b'White', b'Red', b'Green', b'Blue', b'Fire', b'Ice', b'Sunset', b'Ocean', b'Aurora', b'Neon',
                                  b'Rainbow')
     assert s['color'].values[s['color'].default] == b'Rainbow' and len(s['color'].values) == len(SCHEMES) + 1
@@ -34,10 +34,14 @@ def test_settings_values_defaults_and_ids():
     assert s['motion'].values[s['motion'].default] == b'Breathe'
     assert s['speed'].values == tuple(str(n).encode() for n in range(1, 11)) + (b'Tempo',)
     assert s['speed'].values[s['speed'].default] == b'4'
+    assert s['thickness'].values == (b'Normal', b'+1 px', b'+2 px', b'+3 px', b'+4 px')
+    assert s['thickness'].default == 0
     ids = setting_ids.by_name()
-    assert (ids['breathing_line.color'], ids['breathing_line.motion'], ids['breathing_line.speed']) == (0xd7, 0xd8, 0xd9)
+    assert (ids['breathing_line.color'], ids['breathing_line.motion'], ids['breathing_line.speed'],
+            ids['breathing_line.thickness']) == (0xd7, 0xd8, 0xd9, 0xf7)
     fields = {who: (cid, bit, bits) for _, cid, bit, bits, who, _ in setting_ids.VIRTUAL}
-    assert [fields[f'breathing_line.{k}'] for k in ('color', 'motion', 'speed')] == [(109, 0, 4), (109, 4, 4), (109, 8, 4)]
+    assert [fields[f'breathing_line.{k}'] for k in ('color', 'motion', 'speed', 'thickness')] == [
+        (109, 0, 4), (109, 4, 4), (109, 8, 4), (109, 12, 4)]
     assert bl.FLAG == 'HX_BREATHING_LINE'
 
 
@@ -247,7 +251,7 @@ def colour(scheme, strip, t16, lvl):
 MOD = 0x28e60000
 SEGMENTS, NODES = 0x2812a594, 0x2812b000
 REDRAW, GET_VALUE, CLOCK, LOCK, UNLOCK, FILL = 0x28db8508, 0x28e1f844, 0x28da6458, 0x28e24970, 0x28e24ae8, 0x100017e8
-IDS = {'color': 0xd7, 'motion': 0xd8, 'speed': 0xd9}
+IDS = {'color': 0xd7, 'motion': 0xd8, 'speed': 0xd9, 'thickness': 0xf7}
 START_MS = 2000                     # the line starts this long after the first Home paint
 _code = {}
 
@@ -579,6 +583,163 @@ def test_line_holds_still_while_a_gr_meter_shows(line_gr):
     assert ticks(line_gr, 100) == 0, 'no repaints while it holds'
     line_gr.m.u32(GR_SHOWN, 0)
     assert len(line_gr.paint(motion=3)) == 80 and line_gr.data(0) == 1
+
+
+@pytest.mark.parametrize('fixture', ['line', 'line_xl'])
+@pytest.mark.parametrize('value', [1, 2, 3, 4])
+def test_thickness_changes_the_rendered_line(request, fixture, value):
+    line = request.getfixturevalue(fixture)
+    fills = line.paint(motion=1, color=0, speed=0, thickness=value)
+    assert len(fills) == 80
+    assert {fill[4] for fill in fills} == {(2 if fixture == 'line_xl' else 1) + value}
+
+
+@pytest.mark.parametrize(('fixture', 'view'), [('line', 'play'), ('line_xl', 'play')])
+def test_thickness_applies_in_play_view(request, fixture, view):
+    line = request.getfixturevalue(fixture)
+    if fixture == 'line_xl':
+        line.segment(1, h=2, segments=bl.XL.play_segments, node_index=1)
+    else:
+        line.segment(1, h=2)
+    fills = line.paint(motion=1, color=0, speed=0, thickness=3, view=view)
+    assert len(fills) == 80
+    selected_start, selected_end = (240, 320) if fixture == 'line_xl' else (80, 160)
+    assert {fill[4] for fill in fills if not selected_start <= fill[1] < selected_end} == {4}
+    assert {fill[4] for fill in fills if selected_start <= fill[1] < selected_end} == {5}
+    if fixture == 'line_xl':
+        assert {fill[2] for fill in fills if fill[1] < selected_start} == {156}
+        assert {fill[2] for fill in fills if fill[1] >= selected_start} == {155}
+
+
+FBS = [0x28a00000 + 0x25800 * k for k in range(3)]   # the UI loop's 3 framebuffers, 320 columns of 240 pixels, bottom-up
+FB_BYTES = 0x25800
+HOME_GONE_MS = 1000                                 # src/m4/breathing_line.s: no Home paint this long, another view is up
+ROM_CODE = 0x100000f0                               # where Entry 0's copy of the boot ROM's functions goes
+
+
+def pixel(c):
+    """0xRRGGBB as the framebuffer's 5-6-5 halfword, blue high."""
+    return (c >> 3 & 31) << 11 | (c >> 10 & 63) << 5 | (c >> 19 & 31)
+
+
+def model_fill(m):
+    """The ROM fill 0x100017e8 at anchor 6: rows [y - h, y) of columns [x, x + w) (test_stock_fill_is_the_model checks it)."""
+    fb, x, y, w = (m.reg(r) for r in ('r0', 'r1', 'r2', 'r3'))
+    h, c, anchor = m.stack_args(3)
+    assert anchor == 6
+    for col in range(x, x + w):
+        m.write(fb + 2 * (240 * col + y - h), struct.pack('<H', pixel(c)) * h)
+
+
+def stock_fill(line):
+    """The real fill: stock Entry 0's copy of the boot ROM's functions over the FILL stub (its log hook still records the calls)."""
+    e0 = stock_e0()
+    (off, n), = [(off, n) for _, off, n, dst, _ in pa._parse_e0_segments(e0) if dst == ROM_CODE]
+    line.m.load(ROM_CODE, e0[off:off + n])
+
+
+def background():
+    """A screen whose every pixel differs from its neighbours and from the line's white."""
+    return struct.pack('<76800H', *((y * 0x0101 + x) & 0x7fff for x in range(320) for y in range(240)))
+
+
+def drawn(screen, fills):
+    """screen with fills drawn on it as the anchor-6 fill draws them."""
+    px = list(struct.unpack('<76800H', screen))
+    for _, x, y, w, h, c, _ in fills:
+        for col in range(x, x + w):
+            px[240 * col + y - h:240 * col + y] = [pixel(c)] * h
+    return struct.pack('<76800H', *px)
+
+
+class Screens:
+    """Paint k into framebuffer k % 3, then its GPDMA copy into the next, as the UI loop does (0x28db809c..0x28db80c0)."""
+
+    def __init__(self, line, screen):
+        self.line, self.k = line, 0
+        for fb in FBS:
+            line.m.write(fb, screen)
+
+    def paint(self, **settings):
+        """The shown framebuffer's pixels after a paint."""
+        fb, nxt = FBS[self.k % 3], FBS[(self.k + 1) % 3]
+        self.k += 1
+        self.fills = self.line.paint(fb=fb, **settings)
+        shown = self.line.m.read(fb, FB_BYTES)
+        self.line.m.write(nxt, shown)
+        return shown
+
+
+def test_model_fill_draws_above_y():
+    """Anchor 6 puts y at the top edge of a bottom-up framebuffer: the rows below it."""
+    screen = drawn(bytes(FB_BYTES), [(FBS[0], 8, 0x77, 4, 5, 0xffffff, 6)])
+    rows = {(i // 240, i % 240) for i, v in enumerate(struct.unpack('<76800H', screen)) if v}
+    assert rows == {(x, y) for x in range(8, 12) for y in range(0x77 - 5, 0x77)}
+
+
+@pytest.mark.firmware
+def test_stock_fill_is_the_model(m4emu):
+    m = m4emu.M4(b'', 0x28f80000)
+    e0 = stock_e0()
+    (off, n), = [(off, n) for _, off, n, dst, _ in pa._parse_e0_segments(e0) if dst == ROM_CODE]
+    m.load(ROM_CODE, e0[off:off + n])
+    for x, y, w, h, c in ((0, 0x77, 4, 1, 0xffffff), (80, 0x77, 4, 6, 0xff8040), (316, 120, 4, 2, 0x123456), (40, 156, 4, 5, 0x00ff00)):
+        m.write(FBS[0], bytes(FB_BYTES))
+        m.write(m4emu.STACK_TOP, struct.pack('<3I', h, c, 6))      # the stack arguments, at SP as call() enters
+        m.call(FILL, FBS[0], x, y, w)
+        assert m.read(FBS[0], FB_BYTES) == drawn(bytes(FB_BYTES), [(FBS[0], x, y, w, h, c, 6)]), (x, y, h)
+
+
+FILLS = ['model', pytest.param('stock', marks=pytest.mark.firmware)]
+
+
+def screens(request, fixture, fill):
+    line = request.getfixturevalue(fixture)
+    if fill == 'stock':
+        if fixture != 'line':
+            pytest.skip('the stock fill is checked on the HX Stomp file')
+        stock_fill(line)
+    else:
+        line.m.stub(FILL, model_fill)
+    return line, Screens(line, background())
+
+
+@pytest.mark.parametrize('fill', FILLS)
+@pytest.mark.parametrize('fixture', ['line', 'line_xl'])
+@pytest.mark.parametrize('next_motion,next_thickness', [(0, 4), (1, 0), (1, 1), (1, 4)])
+def test_extra_thickness_is_removed_after_a_change(request, fixture, fill, next_motion, next_thickness):
+    line, s = screens(request, fixture, fill)
+    screen = background()
+    for _ in range(4):
+        assert s.paint(motion=1, color=0, speed=0, thickness=4) == drawn(screen, s.fills)
+    other = 2 * (240 * 100 + (120 if fixture == 'line_xl' else 0x77) - 3)   # another widget's pixel in the old band
+    line.m.write(FBS[s.k % 3] + other, struct.pack('<H', 0x5678))
+    screen = screen[:other] + struct.pack('<H', 0x5678) + screen[other + 2:]
+    for _ in range(4):
+        shown = s.paint(motion=next_motion, color=0, speed=0, thickness=next_thickness)
+        assert shown == drawn(screen, s.fills if next_motion else []), 'the old band is gone, the other pixel kept'
+
+
+@pytest.mark.parametrize('fill', FILLS)
+def test_moving_the_selection_leaves_no_row_behind(request, fill):
+    line, s = screens(request, 'line', fill)
+    line.segment(1, h=2)
+    assert s.paint(motion=1, color=0, speed=0, thickness=4) == drawn(background(), s.fills)
+    assert {f[4] for f in s.fills if 80 <= f[1] < 160} == {6}
+    line.segment(1)
+    line.segment(2, h=2)
+    assert s.paint(motion=1, color=0, speed=0, thickness=4) == drawn(background(), s.fills)
+
+
+def test_saved_pixels_are_dropped_after_a_home_gap(line):
+    """Back on Home after another view: its fresh screen is not patched with the line's old pixels, even where they match."""
+    line.m.stub(FILL, model_fill)
+    s = Screens(line, background())
+    s.paint(motion=1, color=0, speed=0, thickness=4)
+    fresh = bytes([0xff]) * FB_BYTES                    # every pixel the line's white
+    line.m.write(FBS[s.k % 3], fresh)
+    line.set_data(1, HOME_GONE_MS)
+    assert s.paint(motion=1, color=0, speed=0, thickness=0) == drawn(fresh, s.fills)
 
 
 def ticks(line, n):
