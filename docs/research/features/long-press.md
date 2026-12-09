@@ -5,6 +5,7 @@ A hold action per footswitch, FS1..FS5 Hold, and the virtual footswitches FS6..F
 ## HX Stomp XL port
 
 - **HX Stomp XL** [verified offline]: FS1..FS6 are built in and FS7..FS8 are external. The five virtual switches are FS9..FS13, on MIDI CC 20..24; XL hold actions default to Off.
+- **Footswitch modes on the XL** [verified offline]: `long_press_xl.s` still gives no hold action in Footswitch Mode 2 and 3 (Preset and Snapshot) for every switch. The HX Stomp's FS4/FS5 change below is not ported, so XL holds still work only outside those two modes.
 
 ## As built [verified offline]
 
