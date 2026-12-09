@@ -255,10 +255,11 @@ def test_a_command_tile_shows_the_preset_number_the_play_view_shows(tile, mode):
 
 
 def test_a_command_tile_shows_the_command_name_where_the_play_view_shows_an_icon(tile):
-    """A Looper, or a Snpsht on an unnamed snapshot, hides both lines for an icon: the tile takes the node's label."""
+    """A Looper, or a Snpsht on an unnamed snapshot, hides both lines for an icon: the tile takes the node's label, on the icons'
+    grey rather than the hidden line 1's colour, which stays whatever it showed before (a block's category on the unit)."""
     tile.mode = 0
     assert tile.run(2, 3, b'Looper') == 1
-    assert tile.texts == [b'Looper'] and tile.fills == [0x00ff00]
+    assert tile.texts == [b'Looper'] and tile.fills == [0x646464]
 
 
 @pytest.mark.parametrize('mode', [2, 3])
