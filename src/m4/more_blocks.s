@@ -51,6 +51,12 @@
 .equ SERIAL_FLAG, 0x10              @ in the routing byte (key 0, field 0x15); stock writes 0..4 there and never reads it back
 .equ SPLIT_KIND, 1                  @ the path struct's byte: 0 with no split, as with row B empty
 .equ SLOT_BLOCK, 4                  @ a position slot's block object, 0 when empty
+.equ SLOT_ROOT, 8                   @ a position slot's pointer to the pointer to the path, whose +0xac8 is the parameters' root
+.equ SLOT_DISABLE, 0xc
+.equ ROOT_ID, 0xac8
+.equ BLOCK_DSP, 0x30                @ a block object's DSP handle
+.equ SEND, 0x28df35e9               @ (context, root, handle, &{u8 type, u32 value}), as stock sends a slot's disable (0x28df37e2)
+.equ ATTACH, 0x28df35e1             @ (context, node, DSP handle), as stock puts a block on a slot's node (0x28df3846)
 
 .equ KNOB_NEXT, 0x28dbff81          @ the Lower Knob's turn for any other block
 .equ KNOB_RETURN, 0x28dbff29        @ the turn's return
@@ -410,12 +416,92 @@ mb_load:                            @ before the blocks section's apply (the bl 
 .ltorg
 
 .thumb_func
-mb_bind:                            @ after the clear 0x28df4a98 (r1 the path): the tables are empty; bind row B for this preset
+mb_bind:                            @ after the clear 0x28df4a98 (r0 the context, r1 the path, r2 0 when the looper is kept): bind
+    push {r3-r9, lr}                @ row B for this preset. A kept looper stays in its slot: where its slot's binding changes, it
+    mov r4, r0                      @ moves as stock's move 0x28df3798 moves a block, its old disable to 1, then the new node and
+    mov r5, r1                      @ its disable to 0; the restore 0x28df5ab8 leaves a looper that stays put where it is
     adr r2, serial
-    ldrb r0, [r2]
+    ldrb r6, [r2]
     adr r2, bound
-    strb r0, [r2]
-    b bind_rows
+    strb r6, [r2]
+    movs r7, #0
+    movs r8, #0                     @ the slots moved, a bit each
+1:  movs r3, #SLOT
+    mla r9, r7, r3, r5
+    addw r9, r9, #LOWER_SLOTS
+    ldr r3, [r9, #SLOT_BLOCK]
+    cbz r3, 3f
+    cbz r6, 2f
+    movs r3, #SLOT
+    mla r2, r7, r3, r5
+    addw r2, r2, #POST_SLOTS
+    ldr r0, [r2]
+    ldr r1, [r2, #SLOT_DISABLE]
+    b 4f
+2:  adr r2, lower_set
+    add r2, r2, r7, lsl #3
+    ldr r0, [r2]
+    ldr r1, [r2, #4]
+4:  ldr r2, [r9]
+    cmp r0, r2
+    bne 5f
+    ldr r2, [r9, #SLOT_DISABLE]
+    cmp r1, r2
+    beq 3f
+5:  mov r0, r4
+    mov r1, r9
+    movs r2, #1
+    bl slot_disable
+    movs r3, #1
+    lsls r3, r7
+    orr r8, r8, r3
+3:  adds r7, #1
+    cmp r7, #8
+    bne 1b
+    mov r0, r6
+    mov r1, r5
+    bl bind_rows
+    movs r7, #0
+6:  movs r3, #1
+    lsls r3, r7
+    tst r8, r3
+    beq 7f
+    movs r3, #SLOT
+    mla r9, r7, r3, r5
+    addw r9, r9, #LOWER_SLOTS
+    ldr r0, [r4, #0xc]
+    adds r0, #4
+    ldr r1, [r9]
+    ldr r2, [r9, #SLOT_BLOCK]
+    ldr r2, [r2, #BLOCK_DSP]
+    ldr r3, =ATTACH
+    blx r3
+    mov r0, r4
+    mov r1, r9
+    movs r2, #0
+    bl slot_disable
+7:  adds r7, #1
+    cmp r7, #8
+    bne 6b
+    pop {r3-r9, pc}
+
+slot_disable:                       @ (context, slot, value): the slot's disable parameter to value
+    push {r4, lr}
+    sub sp, #8
+    movs r3, #1
+    strb r3, [sp]
+    str r2, [sp, #4]
+    ldr r2, [r1, #SLOT_DISABLE]
+    ldr r1, [r1, #SLOT_ROOT]
+    ldr r1, [r1]
+    ldr r1, [r1, #ROOT_ID]
+    ldr r0, [r0, #0xc]
+    adds r0, #4
+    mov r3, sp
+    ldr r12, =SEND
+    blx r12
+    add sp, #8
+    pop {r4, pc}
 
 .thumb_func
 bind_rows:                          @ (serial, path): row B's eight slots to post.0..7 (serial) or lower.0..7

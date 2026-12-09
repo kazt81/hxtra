@@ -377,6 +377,47 @@ def test_clear_binds_row_b_for_the_preset(patched, serial):
     assert emu.r8(PATH + 0x69c) == 2 and emu.r8(PATH + 0x7f4) == 2, 'the next split and join values go out'
 
 
+@pytest.mark.parametrize('was_serial, now_serial', [(1, 0), (0, 1), (0, 0), (1, 1)])
+def test_a_kept_looper_on_row_b_moves_with_its_slots_binding(patched, was_serial, now_serial):
+    """A switch that keeps the looper (the clear's r2 0) leaves it in its slot: where row B's binding changes under it, it moves
+    as stock's move 0x28df3798 moves a block, its old disable to 1 first; the restore 0x28df5ab8 leaves it where it stays."""
+    e0, m = patched
+    emu = fresh(e0, m)
+    lower = [(0x100 + k, 0x200 + k) for k in range(8)]
+    post = [(0x300 + k, 0x400 + k) for k in range(8)]
+    root_p, root_q, looper, k = 0x28f30000, 0x28f30100, 0x28f31000, 5
+    old = post if was_serial else lower
+    for i in range(8):
+        emu.w32(m['lower_set'] + 8 * i, lower[i][0])
+        emu.w32(m['lower_set'] + 8 * i + 4, lower[i][1])
+        emu.w32(PATH + 0x944 + 0x14 * i, post[i][0])
+        emu.w32(PATH + 0x950 + 0x14 * i, post[i][1])
+        emu.w32(PATH + 0x9e8 + 0x14 * i, old[i][0])
+        emu.w32(PATH + 0x9f0 + 0x14 * i, root_p)
+        emu.w32(PATH + 0x9f4 + 0x14 * i, old[i][1])
+    emu.w32(root_p, root_q)
+    emu.w32(root_q + 0xac8, 0x777)
+    slot = PATH + 0x9e8 + 0x14 * k
+    emu.w32(slot + 4, looper)
+    emu.w32(looper + 0x30, 0xd5)
+    emu.w8(m['serial'], now_serial)
+    calls = []
+    emu.stub(0x28df35e8, lambda e: calls.append(('send', e.reg('r0'), e.reg('r1'), e.reg('r2'), e.r8(e.reg('r3')),
+                                                 e.r32(e.reg('r3') + 4), e.r32(slot))))
+    emu.stub(0x28df35e0, lambda e: calls.append(('attach', e.reg('r0'), e.reg('r1'), e.reg('r2'))))
+    emu.stub(0x28dfcee4, lambda e: e.setreg('r0', 0))
+    emu.stub(0x28df48ac, lambda e: e.setreg('r0', 0))
+    assert emu.call(CLEAR, CTX, PATH, 0) == 0
+    new = post if now_serial else lower
+    assert tables(emu) == new
+    if was_serial == now_serial:
+        assert calls == [], 'bound as before: left alone'
+    else:
+        assert calls == [('send', GRAPH + 4, 0x777, old[k][1], 1, 1, old[k][0]),
+                         ('attach', GRAPH + 4, new[k][0], 0xd5),
+                         ('send', GRAPH + 4, 0x777, new[k][1], 1, 0, new[k][0])], 'the old disable sent before the slot is bound'
+
+
 @pytest.mark.parametrize('bound, which, forced', [(1, 0xae8, True), (1, 0xaec, True), (1, 0xadc, False), (0, 0xae8, False)])
 def test_app_parameters_split_and_join_are_zero_in_a_serial_preset(patched, bound, which, forced):
     e0, m = patched
