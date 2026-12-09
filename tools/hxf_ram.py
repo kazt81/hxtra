@@ -498,10 +498,10 @@ def dfu_target(core, sel):
     """The running HX Stomp to put into update mode, or None when the selected one is in update mode already."""
     dfu = hx_select.find_all(core, DFU_VID, (DFU_PID,))
     if not sel:
-        units, pending = hx_select.running_units(core, LINE6_PIDS), hx_select.updating(core)
-        if units and pending:
-            fail(f"several Line 6 devices ({', '.join(hx_select.describe(d) for d in units + pending)}): one is in its "
-                 f"DFU or RAM loader, where only its USB path names it; pick one with --usb-path")
+        try:
+            hx_select.check_alone(core, hx_select.running_units(core, LINE6_PIDS), sel)
+        except hx_select.SelectError as e:
+            fail(str(e))
         if dfu:
             try:
                 hx_select.at_path(dfu, None, "DFU device")

@@ -227,6 +227,31 @@ def test_reamp_without_a_selection_takes_the_one_units_serial(reamp, bus):
     assert reamp.argv("play_mac")[1][1] == reamp.argv("record_mac")[1][1] == f"serial:{BLANK_SERIAL}"
 
 
+def test_reamp_stops_when_the_ram_run_does_not_come_up(reamp, monkeypatch):
+    monkeypatch.setattr(hs, "WHY", "error: several Line 6 devices (0e41:4246 at 2-1.2.3, 1209:0001 at 2-1.2.4)")
+    monkeypatch.setattr(hs, "ramrun", lambda image, stock: (False, b""))
+    with pytest.raises(SystemExit, match=r"hx_reamp: the RAM run did not come up, so nothing was measured: "
+                                         r"error: several Line 6 devices"):
+        hx_reamp.main(["build/x.hxf", "dry"])
+    assert not [a for a, _ in reamp.calls if "tools/hx_ctl.py" in a]
+    assert not reamp.argv("play_mac")
+
+
+def test_hx_smoke_says_why_the_unit_did_not_answer(monkeypatch):
+    said = SimpleNamespace(returncode=1, stdout="", stderr="trace\nerror: several Line 6 devices (two)\n")
+    monkeypatch.setattr(hs, "run", lambda *a, **kw: said)
+    monkeypatch.setattr(hs.time, "sleep", lambda s: None)
+    monkeypatch.setattr(hs, "WHY", "")
+    assert hs.alive(2) is False
+    assert hs.WHY == "error: several Line 6 devices (two)"
+    monkeypatch.setattr(hs.patch_amp, "load_l6ia_from_any", lambda p: (b"l6ia", None))
+    monkeypatch.setattr(hs.subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=1, stdout="== dfu\n",
+                                                                               stderr="error: no unit\n"))
+    monkeypatch.setattr(hs, "alive", lambda tries=1: pytest.fail("no status calls after a failed RAM run"))
+    assert hs.ramrun("x.hxf", "stock.hxf") == (False, b"l6ia")
+    assert hs.WHY == "error: no unit"
+
+
 def test_reamp_stops_on_a_refusal_before_any_case(reamp, bus):
     bus.errors[None] = PermissionError("unit 1 (Main) is held by another session")
     with pytest.raises(SystemExit, match="hx_reamp: unit 1 \\(Main\\) is held"):
@@ -267,6 +292,14 @@ def freqresp(monkeypatch, tmp_path):
     monkeypatch.setattr(fr, "ctl", lambda *a, **kw: (ctl.append((a, {k: os.environ.get(k) for k in VARS[:2]})),
                                                       SimpleNamespace(stdout="", stderr=""))[1])
     return SimpleNamespace(args=[str(cases), str(tmp_path / "out")], ctl=ctl)
+
+
+def test_freqresp_says_why_the_unit_does_not_answer(freqresp, monkeypatch):
+    monkeypatch.setattr(hs, "alive", lambda tries=1: False)
+    monkeypatch.setattr(hs, "WHY", "error: several Line 6 devices (two)")
+    with pytest.raises(SystemExit, match=r"does not answer \(USB connected\? HX Edit closed\?\): error: several"):
+        fr.main(freqresp.args)
+    assert not freqresp.ctl
 
 
 def test_freqresp_refuses_a_unit_without_its_serial_before_touching_the_edit_buffer(freqresp, two_units):

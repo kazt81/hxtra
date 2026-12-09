@@ -167,6 +167,17 @@ def updating(core):
     return find_all(core, DFU_VID, (DFU_PID,)) + find_all(core, LOADER_VID, (LOADER_PID,))
 
 
+def check_alone(core, units, sel):
+    """With nothing selected, SelectError when a running unit of units shares the USB with a unit in its DFU or RAM
+    loader: the caller may mean either, and only its USB path names the one updating."""
+    if sel or not units:
+        return
+    pending = updating(core)
+    if pending:
+        raise SelectError(f"several Line 6 devices ({', '.join(describe(d) for d in list(units) + pending)}): one is "
+                          f"in its DFU or RAM loader, where only its USB path names it; pick one with --usb-path")
+
+
 def updating_elsewhere(core, path):
     """Descriptions of the update-mode (1fc9:000c) and RAM-loader (1209:0001) devices not at path."""
     return [describe(d) for d in updating(core) if device_path(d) != path]
@@ -184,8 +195,9 @@ def serialless_hint(devs, path=None):
 
 def pick_midi_port(names, prefix=None, environ=None, what="MIDI port", default="HX Stomp"):
     """The one port of names to open: the one whose name starts with prefix (default $HX_STOMP_MIDI_PORT),
-    else the one named like default (case ignored). SelectError when that is not exactly one name."""
-    names = list(dict.fromkeys(names))
+    else the one named like default (case ignored). SelectError when that is not exactly one port: two ports with the
+    same name count as two, since opening the name opens the first of them."""
+    names = list(names)
     prefix = _given(prefix, MIDI_ENV, environ, strip=False)
     if prefix:
         found = [n for n in names if n.startswith(prefix)]
@@ -210,7 +222,7 @@ def audio_device(sel, default="HX Stomp", core=None):
     """The device argument for tools/mac's audio tools: "serial:<serial>" of the unit selected (its serial read over
     USB when only a path was given) or, with nothing selected, of the one HX Stomp on USB. With nothing selected,
     default (the first audio device named like it) when pyusb cannot look or finds no HX Stomp or no serial;
-    SelectError when it finds several."""
+    SelectError when it finds several, or one beside a unit in its DFU or RAM loader."""
     if sel.serial:
         return "serial:" + sel.serial
     if core is None:
@@ -218,7 +230,8 @@ def audio_device(sel, default="HX Stomp", core=None):
             import usb.core as core
         except ImportError:
             if sel.path:
-                raise
+                raise SelectError(f"pyusb is not installed: it reads the USB serial of the HX Stomp at {sel.path}, "
+                                  f"which the audio tools select by") from None
             return default
     if sel.path:
         dev = pick(running_units(core), Selection(usb_path=sel.path, environ={}), "HX Stomp")
@@ -227,7 +240,9 @@ def audio_device(sel, default="HX Stomp", core=None):
             raise SelectError(f"cannot read the USB serial of the HX Stomp at {sel.path}: the audio tools select by serial")
         return "serial:" + serial
     try:
-        dev = pick(running_units(core), sel, "HX Stomp")
+        units = running_units(core)
+        dev = pick(units, sel, "HX Stomp")
+        check_alone(core, units, sel)
     except getattr(core, "NoBackendError", ()):
         return default
     serial = _serial_let_go(dev) if dev is not None else None

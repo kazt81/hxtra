@@ -132,6 +132,7 @@ class UsbLink:
             self.selection = sel = hx_select.Selection(serial, usb_path)
             devs = hx_select.running_units(usb.core, (PID_HX_STOMP, PID_HX_STOMP_XL) if pid is None else (pid,))
             dev = hx_select.pick(devs, sel)
+            hx_select.check_alone(usb.core, devs, sel)
         except hx_select.NoMatch as e:
             dfu = hx_select.find_all(usb.core, VID_DFU, (PID_DFU,))
             if sel.path and hx_select.at_path(dfu, sel.path, 'DFU device') is not None:

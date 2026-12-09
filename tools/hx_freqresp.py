@@ -270,7 +270,8 @@ def main(argv=None):
             if not os.path.exists(tool):
                 sys.exit(f"missing {tool}: build it as the docstring says (HX_MAC_HELPERS names the folder)")
         if not hs.alive(2):
-            sys.exit("the HX Stomp does not answer (USB connected? HX Edit closed?)")
+            why = f": {hs.WHY}" if hs.WHY else ""
+            sys.exit(f"the HX Stomp does not answer (USB connected? HX Edit closed?){why}")
         try:
             hs.audio_device()
         except (hx_select.SelectError, PermissionError) as e:

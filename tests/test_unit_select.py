@@ -140,9 +140,13 @@ def test_updating_elsewhere(bus):
 
 def test_midi_port_choice():
     one = ["IAC Driver Bus 1", "HX Stomp"]
-    two = ["IAC Driver Bus 1", "HX Stomp A", "HX Stomp B", "HX Stomp A"]
+    two = ["IAC Driver Bus 1", "HX Stomp A", "HX Stomp B"]
     assert hx_select.pick_midi_port(one, environ={}) == "HX Stomp"
-    assert hx_select.pick_midi_port(["HX Stomp", "HX Stomp"], environ={}) == "HX Stomp"
+    same = ["HX Stomp", "HX Stomp"]                      # two units whose ports were never renamed
+    with pytest.raises(hx_select.SelectError, match="several MIDI ports named like 'HX Stomp'"):
+        hx_select.pick_midi_port(same, environ={})
+    with pytest.raises(hx_select.SelectError, match="several MIDI ports start with 'HX Stomp'"):
+        hx_select.pick_midi_port(same, "HX Stomp", environ={})
     with pytest.raises(hx_select.SelectError, match=r"several MIDI ports named like 'HX Stomp' .*--midi-port"):
         hx_select.pick_midi_port(two, environ={})
     assert hx_select.pick_midi_port(two, "HX Stomp B", environ={}) == "HX Stomp B"
@@ -155,6 +159,19 @@ def test_midi_port_choice():
         hx_select.pick_midi_port(["IAC Driver Bus 1"], environ={}, what="MIDI output")
     assert hx_select.midi_port_given(environ={hx_select.MIDI_ENV: "HX"})
     assert not hx_select.midi_port_given("", environ={hx_select.MIDI_ENV: "HX"})
+
+
+def test_check_alone(bus):
+    core = _core(bus)
+    unit = bus.add(HX, PATH_A, serial=SPACED_SERIAL)
+    hx_select.check_alone(core, [unit], sel())
+    bus.add(LOADER, PATH_B)
+    with pytest.raises(hx_select.SelectError, match=r"several Line 6 devices \(0e41:4246 at 2-1.2.3, 1209:0001 at "
+                                                    r"2-1.2.4\): one is in its DFU or RAM loader") as e:
+        hx_select.check_alone(core, [unit], sel())
+    assert "in update mode" not in str(e.value)          # scripts read that phrase as success
+    hx_select.check_alone(core, [unit], sel(usb_path=PATH_A))
+    hx_select.check_alone(core, [], sel())
 
 
 def test_export_hands_the_options_to_children():
@@ -187,6 +204,22 @@ def test_audio_device_without_a_selection_is_the_one_units_serial(bus):
     assert hx_select.audio_device(sel(), core=core) == "HX Stomp", "no serial: the name, as before"
     bus.errors[None] = fake_usb.NoBackendError("No backend available")
     assert hx_select.audio_device(sel(), core=core) == "HX Stomp", "no libusb: the name, as before"
+
+
+def test_audio_device_beside_a_unit_in_its_loader_needs_a_selection(bus):
+    bus.add(HX, PATH_A, serial=SPACED_SERIAL)
+    bus.add(LOADER, PATH_B)
+    with pytest.raises(hx_select.SelectError, match="one is in its DFU or RAM loader"):
+        hx_select.audio_device(sel(), core=_core(bus))
+    assert hx_select.audio_device(sel(usb_path=PATH_A), core=_core(bus)) == "serial:1234567"
+
+
+def test_audio_device_by_path_without_pyusb_is_a_selection_error(monkeypatch):
+    monkeypatch.setitem(sys.modules, "usb.core", None)
+    with pytest.raises(hx_select.SelectError, match="pyusb is not installed: it reads the USB serial of the HX Stomp "
+                                                    "at 2-1.2.4"):
+        hx_select.audio_device(sel(usb_path=PATH_B))
+    assert hx_select.audio_device(sel()) == "HX Stomp"
 
 
 def test_usb_path_command(two_units, capsys):
@@ -238,6 +271,15 @@ def test_two_units_need_a_selection(two_units):
         link(pid=0x4246)
     assert link(serial="1234567").dev is two_units.devices[0]
     assert link(usb_path=PATH_B).dev is two_units.devices[1]
+
+
+def test_one_running_unit_beside_one_in_its_loader_needs_a_selection(bus):
+    main = bus.add(HX, PATH_A, serial=SPACED_SERIAL)
+    bus.add(LOADER, PATH_B)
+    with pytest.raises(SystemExit, match=r"several Line 6 devices .*one is in its DFU or RAM loader"):
+        link()
+    assert not main.claimed
+    assert link(usb_path=PATH_A).dev is main
 
 
 def test_the_selection_comes_from_the_environment(two_units, monkeypatch):

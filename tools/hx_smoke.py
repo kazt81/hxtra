@@ -214,10 +214,21 @@ def run(*args, timeout=60):
     return subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True, timeout=timeout)
 
 
+WHY = ""                                     # the last line of the last failed RAM run or status call, for reports
+
+
+def _note_failure(r):
+    global WHY
+    lines = (r.stderr or "").strip().splitlines() or (r.stdout or "").strip().splitlines()
+    WHY = lines[-1] if lines else ""
+
+
 def alive(tries=1):
     for _ in range(tries):
-        if run("tools/hx_ctl.py", "--timeout", "3", "status").returncode == 0:
+        r = run("tools/hx_ctl.py", "--timeout", "3", "status")
+        if r.returncode == 0:
             return True
+        _note_failure(r)
         time.sleep(3)
     return False
 
@@ -364,7 +375,10 @@ def ramrun(image, stock):
     open(tmp, "wb").write(l6ia)
     r = subprocess.run(["sh", "tools/hx_ramrun.sh", tmp, stock], cwd=ROOT, capture_output=True, text=True, timeout=600)
     os.remove(tmp)
-    return r.returncode == 0 and alive(tries=40), l6ia
+    if r.returncode != 0:
+        _note_failure(r)
+        return False, l6ia
+    return alive(tries=40), l6ia
 
 
 class Report:
@@ -718,7 +732,7 @@ def main():
     else:
         print(f"image {image}: RAM run", flush=True)
         up, l6ia = ramrun(image, stock)
-    rep.add("boot", up, "answers over USB" if up else "no answer")
+    rep.add("boot", up, "answers over USB" if up else "no answer" + (f": {WHY}" if WHY else ""))
     set_profile(l6ia)
     print(f"NAM: the {NAM['name']} entries ({', '.join(map(str, sorted(nam_pids())))})", flush=True)
     if up:

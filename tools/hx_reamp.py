@@ -41,6 +41,9 @@ def main(argv=None):
     if not args.no_ramrun:
         image, *cases = cases
         up, l6ia = hs.ramrun(os.path.abspath(image), hs.STOCK)
+        if not up:
+            why = f": {hs.WHY}" if hs.WHY else ""
+            sys.exit(f"hx_reamp: the RAM run did not come up, so nothing was measured{why}")
     else:
         l6ia, _ = hs.patch_amp.load_l6ia_from_any(os.path.join(ROOT, "build/HX_Stomp_v3.80.0_HXtra.hxf"))
     hs.set_profile(l6ia)
