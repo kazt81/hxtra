@@ -1067,7 +1067,7 @@ def test_banks_setting():
     s = long_press.BANKS
     assert long_press.SETTINGS[10:] == (s,)
     assert (s.key, s.label, s.values, s.default) == ('banks', b'Function\nBanks', (b'1', b'2', b'3', b'4', b'5'), 0)
-    assert BANKS_ID == 0xf7 and setting_ids.packing()[0xf7] == (108, 20, 3), 'beside FS1..FS5 Hold, which a unit may have stored'
+    assert BANKS_ID == 0xf6 and setting_ids.packing()[0xf6] == (108, 20, 3), 'beside FS1..FS5 Hold, which a unit may have stored'
     assert long_press.BANK_CC == 82 and long_press.BANK_CC + 10 * 4 - 1 <= 127, 'banks B..E fit the assignable CCs 82..127'
 
 
