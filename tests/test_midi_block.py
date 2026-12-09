@@ -1,6 +1,6 @@
 """tools/features/midi_block.py, src/m4/midi_block.s and tools/patch_midi.py: the look at the preset's blocks in unicorn (a MIDI block
-turning on or off sends its CC, a PC goes only on turning on, All sends on 16 channels, a new preset sends again, other blocks and
-other events are left alone) and the firmware it builds (the post's chain, the model)."""
+turning on or off sends its CC, a PC goes only on turning on, All sends on 16 channels, each load sends again, the same preset's
+too, other blocks and other events are left alone) and the firmware it builds (the posts' chains, the model)."""
 import hashlib
 import os
 import struct
@@ -12,6 +12,7 @@ import pytest
 
 import features
 import setting_ids
+import patch_menu as pm
 import patch_midi
 from features import midi_block as mb
 from firmware import branch_target, built
@@ -25,29 +26,50 @@ SENDER = 0x281252f0
 NUMBER_TEXT, NAME_TEXT = 0x2812aae0 + 0x30, 0x2812aae0 + 0x8c     # the Play view's text widgets: a pointer to their text
 TEXTS = 0x28f40000
 EVENT = 0x28f41000
+GROUP_EVENT = 0x28f42000            # 0x28df02fc's 0x14-byte event: {group, code, 0, 0, setlist, preset, 0...}
 KNOBS = ('channel', 'type', 'number', 'on', 'off')
+
+
+def assemble(m4emu):
+    return m4emu.assemble('src/m4/midi_block.s', MODS, IDS, inc={'midi_block.inc': f'.equ MIDI_PID, {mb.MIDI_PID}\n'})
 
 
 class Unit:
     """midi_block.s with a fake preset: blocks {position: (preset ID, on, {knob: value})}."""
 
-    def __init__(self, m4emu):
-        code, self.sym = m4emu.assemble('src/m4/midi_block.s', MODS, IDS, inc={'midi_block.inc': f'.equ MIDI_PID, {mb.MIDI_PID}\n'})
+    def __init__(self, m4emu, booted=True):
+        code, self.sym = assemble(m4emu)
         self.m = m4emu.M4(code, CODE)
         self.blocks, self.sent = {}, []
-        self.preset(b'01A', b'Clean')
+        self.texts(b'01A', b'Clean')
         self.m.stub(MEMSET, self.memset)
         self.m.stub(ENGINE, lambda m: m.reg('r0', 0x2844adcc))
         self.m.stub(BLOCK, self.block)
         self.m.stub(BYPASS, self.bypass)
         self.m.stub(PARAM, self.param)
         self.m.stub(SEND, self.send)
+        if booted:
+            self.boot()
 
-    def preset(self, number, name):
+    def boot(self):
+        """The boot has set the stock's event callbacks (0x28d96fb8, chain_bl after-handler)."""
+        self.m.call(CODE + self.sym['midi_block_booted'])
+
+    def texts(self, number, name):
+        """The Play view's number and name, as a load's redraw or the knob's and the hold-scroll's preview writes them."""
         self.m.write(TEXTS, number + b'\0')
         self.m.write(TEXTS + 0x40, name + b'\0')
         self.m.u32(NUMBER_TEXT, TEXTS)
         self.m.u32(NAME_TEXT, TEXTS + 0x40)
+
+    def post(self, group, code, preset=0):
+        """The post at 0x28df0390 (chain_bl before-handler): r0 = the event on 0x28df02fc's stack."""
+        self.m.write(GROUP_EVENT, struct.pack('<BBHII8x', group, code, 0, 0, preset))
+        self.m.call(CODE + self.sym['midi_block_loaded'], GROUP_EVENT)
+
+    def load(self, preset=0):
+        """A load that worked, the stock's {1,6}."""
+        self.post(1, 6, preset)
 
     def memset(self, m):
         m.write(m.reg('r0'), bytes([m.reg('r1') & 0xff]) * m.reg('r2'))
@@ -79,7 +101,7 @@ class Unit:
         self.sent.append((msg[0], msg[8] + 1, msg[9], msg[10]))
 
     def ticks(self, n=5):
-        """n of the UI task's ticks (5 make one look) -> the messages sent [(kind, channel, d1, d2)]."""
+        """n of the key task's ticks (5 make one look) -> the messages sent [(kind, channel, d1, d2)]."""
         self.sent = []
         for _ in range(n):
             self.m.write(EVENT, bytes([3, 0, 0, 0, 0, 0, 0, 0]))
@@ -103,6 +125,17 @@ def test_cc_on_load_and_on_each_turn(m4emu):
     assert u.ticks() == [(CC, 2, 64, 5)]
     u.blocks[3][1] = True
     assert u.ticks() == [(CC, 2, 64, 100)]
+
+
+def test_nothing_until_the_boot_has_set_the_callbacks(m4emu):
+    u = Unit(m4emu, booted=False)
+    u.blocks[3] = [mb.MIDI_PID, True, knobs(number=20, on=127)]     # a preset an update's Rebuilding pass loads
+    assert u.ticks(5 * RESCAN) == []
+    u.blocks[3] = [mb.MIDI_PID, True, knobs(number=64, on=90)]      # the boot's preset, which posts no {1,6}: on at the same position
+    assert u.ticks(5 * RESCAN) == []
+    u.boot()
+    assert u.ticks() == [(CC, 1, 64, 90)], 'the first look after the boot sends its preset'
+    assert u.ticks(5 * RESCAN) == []
 
 
 def test_looks_five_ticks_apart(m4emu):
@@ -132,8 +165,49 @@ def test_a_new_preset_sends_again(m4emu):
     u = Unit(m4emu)
     u.blocks[5] = [mb.MIDI_PID, True, knobs()]
     assert len(u.ticks()) == 1
-    u.preset(b'01B', b'Lead')
+    u.texts(b'01B', b'Lead')
+    u.load(1)
     assert u.ticks() == [(CC, 1, 20, 127)]
+    assert u.ticks() == [], 'once'
+
+
+def test_reloading_the_same_preset_sends_again(m4emu):
+    u = Unit(m4emu)
+    u.blocks[3] = [mb.MIDI_PID, True, knobs(number=64, on=100)]
+    u.blocks[8] = [mb.MIDI_PID, False, knobs(number=65)]
+    assert len(u.ticks()) == 2
+    u.load()                            # Preset mode's footswitch of the current preset: the same texts, the same states
+    assert u.ticks() == [(CC, 1, 64, 100), (CC, 1, 65, 0)]
+
+
+def test_a_failed_load_and_other_events_send_nothing(m4emu):
+    u = Unit(m4emu)
+    u.blocks[3] = [mb.MIDI_PID, True, knobs()]
+    u.ticks()
+    for group, code in ((1, 5), (1, 7), (1, 8), (3, 0x11), (2, 0x0d), (6, 1)):   # only {1,6} counts; of these only {1,7}, a failed
+        u.post(group, code)                                                     # load, reaches the hook (test_firmware pins it)
+    assert u.ticks(5 * RESCAN) == [], 'not even at the next full look'
+
+
+def test_a_text_change_alone_sends_nothing(m4emu):
+    u = Unit(m4emu)
+    u.blocks[3] = [mb.MIDI_PID, True, knobs(on=90)]
+    u.ticks()
+    u.texts(b'02B', b'Lead')            # the knob's preview of another preset, some 150 ms before its load
+    assert u.ticks(5 * RESCAN) == []
+    u.blocks[3][2]['on'] = 30           # the load: another preset's MIDI block at the same position, on too
+    u.load(5)
+    assert u.ticks() == [(CC, 1, 20, 30)], 'the new preset\'s, after its load'
+
+
+def test_loads_between_two_looks_send_once(m4emu):
+    u = Unit(m4emu)
+    u.blocks[3] = [mb.MIDI_PID, True, knobs()]
+    u.ticks()
+    u.load(1)
+    u.load(2)
+    assert u.ticks() == [(CC, 1, 20, 127)]
+    assert u.ticks(5 * RESCAN) == []
 
 
 def test_other_blocks_and_events_are_left_alone(m4emu):
@@ -205,7 +279,7 @@ def test_a_new_preset_looks_everywhere_at_once(m4emu):
     looked_at(u)
     del u.blocks[4]
     u.blocks[30] = [mb.MIDI_PID, True, knobs(number=5)]
-    u.preset(b'02A', b'Lead')
+    u.load(4)
     assert u.ticks() == [(CC, 1, 5, 127)], 'the next look, not a second later'
 
 
@@ -219,15 +293,24 @@ def test_off_unless_asked_for():
 
 
 @pytest.mark.firmware
-def test_firmware():
+def test_firmware(m4emu):
     read, on = built({'HX_MIDI_BLOCK': '1'}, MODS)
     assert 'midi_block' in on
     assert read(mb.POST, 4) != mb.POST_STOCK and branch_target(mb.POST, read(mb.POST, 4)) > mb.POST
+    code, sym = assemble(m4emu)
+    stub = branch_target(mb.LOADED_POST, read(mb.LOADED_POST, 4))
+    module_at = branch_target(stub + 6, read(stub + 6, 4)) - sym['midi_block_loaded']     # push, ldm, then the before handler
+    assert read(module_at, len(code)) == code
+    for site, original, before, after in ((mb.LOADED_POST, mb.GROUP_POST, ['midi_block_loaded'], []),
+                                          (mb.BOOTED, mb.SET_CALLBACKS, [], ['midi_block_booted'])):
+        stub = branch_target(site, read(site, 4))
+        cave = pm.chain_cave(stub, original, [module_at + sym[h] for h in before], [module_at + sym[h] for h in after])
+        assert read(site, 4) == pm.bl(site, stub) and read(stub, len(cave)) == cave, hex(site)
 
 
 MIDI_BUILT_MD5 = {
-    'HX_MIDI_BLOCK': '90af7dd5eb0e826879708adfa060206e',
-    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': 'e982444490c2dcb633e37a52274af83f',  # beside every DSP option
+    'HX_MIDI_BLOCK': 'c4d37fc4f10ed0d50cd681b6da688bf2',
+    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': '10fe815b864a470dbb8dfc2ff8448ca8',  # beside every DSP option
 }
 
 
