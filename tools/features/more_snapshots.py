@@ -38,6 +38,12 @@ CC_WRAP_CALLS, MANAGER_GET, CC_SELECT = (0x28d9b676, 0x28d9b6d8), 0x28d960a4, 0x
 # getter at CC_VALUE_CALL, as next and previous within a bank select 0..2 through the same tail call
 CC_RANGE, CC_RANGE_STOCK, CC_RANGE_SIX, CC_VALUE_CALL = 0x28d9b5a2, bytes.fromhex('0229'), bytes.fromhex('0529'), 0x28d9b63a
 PARSE, PARSE_STOCK = 0x28de42c4, bytes.fromhex('2de9 f04f')     # the preset's snapshots into the manager; push.w {r4-r11,lr}
+# A preset change's load (0x28df22f8, under D): its one call of the section loop 0x28df2234 (whose loop 0x28deb4e8 has the file's
+# parser call at 0x28deb862), the loop's call after a parse that went through, and its select of a snapshot asked for while the load
+# ran (manager +0x9aa and +0x9ab, from 0x28d9baca); a preset saved in bank B crosses there once the whole load is done
+LOAD_CALL, LOAD = 0x28df2360, 0x28df2234
+PARSED_CALL, PARSED = 0x28deb86c, 0x28df3400
+PENDING_SELECT_CALL = 0x28deb8a0
 # The preset serializers: each copies the blocks, with their live values, then calls the snapshot writer 0x28de3c9c; a load takes the
 # live values as its current snapshot's. 0x28dea8c4 (push.w {r4-r8,lr}) is the one a save on the unit took [verified on unit],
 # 0x28deacf4 (push.w {r4-r11,lr}) the other save path's and HX Edit's (0x28e1c5b2). They are the writer's only callers.
@@ -227,6 +233,9 @@ def apply(p):
     p.put(CC_RANGE, CC_RANGE_SIX, "MIDI CC 69's values 3..5, snapshots 4..6")
     p.chain_entry(SELECT, SELECT_STOCK, before=m['snaps_selecting'])
     p.chain_entry(PARSE, PARSE_STOCK, before=m['snaps_loaded'])
+    p.chain_bl(PARSED_CALL, PARSED, before=m['snaps_parsed'])
+    p.chain_bl(PENDING_SELECT_CALL, SELECT, before=m['snaps_load_pending'])
+    p.chain_bl(LOAD_CALL, LOAD, after=m['snaps_load_end'])
     p.preset_key(FILE_KEY, m['snaps_key_write'], m['snaps_key_found'])
     for fn, stock in SERIALIZERS:
         p.chain_entry(fn, stock, before=m['snaps_saving'], after=m['snaps_saved'])
