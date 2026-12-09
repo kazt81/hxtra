@@ -9,6 +9,7 @@ mode, and back in the mode it found at the end), then:
   hx_devtest.py --only bpm,tuner    # by case name
   hx_devtest.py --list
   hx_devtest.py --record devtest    # also records the run (build/recordings/devtest.mov, as hx_mirror.py view --record)
+  hx_devtest.py --serial SERIAL     # with several units on USB (or --usb-path PATH: tools/hx_select.py)
 
 Each case starts and ends on the Home screen and puts back every setting it changes; nothing is saved to the unit. A failed case
 saves the screen as it was when the check failed as build/devtest/<case>.png, and the run its results as
@@ -30,6 +31,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hx_input  # noqa: E402
 import hx_mirror as hm  # noqa: E402
+import hx_select  # noqa: E402
 
 ROOT = hm.ROOT
 OCR_SRC = os.path.join(ROOT, 'tools', 'mac', 'ocr_mac.swift')
@@ -1119,7 +1121,9 @@ def main(argv=None):
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--record', help='record the run as build/recordings/<name>.mov')
     ap.add_argument('-x', '--stop', action='store_true', help='stop at the first failure')
+    hx_select.add_arguments(ap)
     args = ap.parse_args(argv)
+    hx_select.export(args)
     if args.list:
         for name, what, _ in CASES:
             print(f'{name:16s} {what}')

@@ -11,6 +11,7 @@ own controls queue theirs (src/m4/usb_input.s), so its UI cannot tell them apart
   hx_input.py hold fs1 [--seconds 1.5]  # held: the hold comes after 1 s, as the unit's own
   hx_input.py turn knob3 -4             # four clicks anticlockwise
     hx_input.py touch fs1 [--seconds 1]   # FS1..FS3's touch sensors on Stomp, FS1..FS6 on XL
+    hx_input.py --serial SERIAL press fs2 # with several units on USB (or --usb-path PATH: tools/hx_select.py)
 
 A script uses Input(ctl): with an hx_mirror.Session, Input(s.ctl) presses while the mirror records, its calls taking turns with
 the frames.
@@ -24,6 +25,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hx_ctl  # noqa: E402
 from hx_dfu_reboot import PID_HX_STOMP, PID_HX_STOMP_XL  # noqa: E402
+import hx_select  # noqa: E402
 from hx_mirror import STOMP  # noqa: E402
 
 PRESS, RELEASE, RELEASED, HOLD = 1, 2, 3, 5     # key events' types; RELEASED follows a release that came before the hold
@@ -120,8 +122,9 @@ def main(argv=None):
     a.add_argument('control')
     a.add_argument('clicks', type=int)
     ap.add_argument('-v', '--verbose', action='store_true')
+    hx_select.add_arguments(ap)
     args = ap.parse_args(argv)
-    with hx_ctl.HxCtl(verbose=args.verbose) as ctl:
+    with hx_ctl.HxCtl(verbose=args.verbose, serial=args.serial, usb_path=args.usb_path) as ctl:
         i = Input(ctl)
         if args.what == 'turn':
             i.turn(args.control, args.clicks)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""hx_freqresp.py CASES.json OUTDIR [--level DBFS] [--secs S] [--expect CSV] [--reanalyse] : magnitude
-response of stock blocks on the HX Stomp over USB, one case a block and knob setting.
+"""hx_freqresp.py CASES.json OUTDIR [--level DBFS] [--secs S] [--expect CSV] [--reanalyse] [--serial SERIAL]
+[--usb-path PATH] : magnitude response of stock blocks on the HX Stomp over USB, one case a block and knob setting.
 
 CASES.json (examples in tools/freqresp/):
   {"reference": "dry",
@@ -34,6 +34,7 @@ is within 40 dB of its maximum). --expect CSV: "Hz" and one column a case or cas
 The edit buffer is saved first and written back at the end. Needs the installed firmware to answer hx_ctl
 (stock 3.80.0 or an HXtra build), HX Edit closed. Each case is one preset write, plus the input block and the
 restore: stock 3.80 stops answering after about 30 a boot, so a run refuses more than --max-writes (28).
+With several units on USB, --serial or --usb-path names the one, as for tools/hx_smoke.py.
 
 Helpers (built once; HX_MAC_HELPERS names their folder, default build/):
   swiftc -O tools/mac/noise_mac.swift -o build/noise_mac
@@ -42,6 +43,7 @@ Helpers (built once; HX_MAC_HELPERS names their folder, default build/):
 import argparse, csv, glob, json, os, subprocess, sys, time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hx_select
 import hx_smoke as hs
 
 ROOT = hs.ROOT
@@ -127,9 +129,10 @@ def usb_input(tmp):
 
 
 def take(wav, secs, level_db):
-    play = subprocess.Popen([NOISE, "HX Stomp", str(secs + 2), "5,6", str(level_db)], stderr=subprocess.DEVNULL)
+    device = hs.audio_device()
+    play = subprocess.Popen([NOISE, device, str(secs + 2), "5,6", str(level_db)], stderr=subprocess.DEVNULL)
     time.sleep(1.0)
-    subprocess.run([RECORDER, "HX Stomp", str(secs), wav], capture_output=True, timeout=secs + 30)
+    subprocess.run([RECORDER, device, str(secs), wav], capture_output=True, timeout=secs + 30)
     play.wait()
 
 
@@ -244,7 +247,7 @@ def load_expect(path):
     return data[:, 0], {h: data[:, k] for k, h in enumerate(head) if k}
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("cases")
     ap.add_argument("outdir")
@@ -253,7 +256,9 @@ def main():
     ap.add_argument("--expect", help="CSV of expected curves (Hz, then case or case|variant columns, dB)")
     ap.add_argument("--reanalyse", action="store_true", help="analyse the WAVs in OUTDIR, no device")
     ap.add_argument("--max-writes", type=int, default=28, help="preset writes allowed a run (default 28)")
-    a = ap.parse_args()
+    hx_select.add_arguments(ap)
+    a = ap.parse_args(argv)
+    hs.select_unit(a.serial, a.usb_path, prog="hx_freqresp")
     ref, cases = load_cases(a.cases)
     writes = len(cases) + 2
     print(f"{len(cases)} cases, {writes} preset writes", flush=True)
@@ -266,6 +271,10 @@ def main():
                 sys.exit(f"missing {tool}: build it as the docstring says (HX_MAC_HELPERS names the folder)")
         if not hs.alive(2):
             sys.exit("the HX Stomp does not answer (USB connected? HX Edit closed?)")
+        try:
+            hs.audio_device()
+        except (hx_select.SelectError, PermissionError) as e:
+            sys.exit(f"hx_freqresp: {e}")
         backup = os.path.join(a.outdir, "edit_buffer_before.json")
         ctl("get-preset", "-o", backup)
         print(f"edit buffer saved to {backup}", flush=True)

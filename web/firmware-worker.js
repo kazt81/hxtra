@@ -60,6 +60,7 @@ var SOURCES = [
   "tools/hxf.py",
   "tools/l6ia.py",
   "tools/hxf_ram.py",
+  "tools/hx_select.py",
   "tools/l6ia_verify.py",
   "tools/patch_amp.py",
   "tools/block3.py",

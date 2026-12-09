@@ -1,7 +1,9 @@
 // record_mac.swift - record an audio input to a .wav on macOS, without ffmpeg.
 //   swiftc -O tools/mac/record_mac.swift -o build/record_mac
 //   ./build/record_mac "HX Stomp" 2.5 out.wav
-// Picks the first audio capture device whose name contains the first argument
+//   ./build/record_mac serial:1234567 2.5 out.wav     (the HX Stomp with that USB serial, when several are connected)
+// Picks the first audio capture device whose name contains the first argument, or with serial:SERIAL the one
+// whose unique ID (its Core Audio UID) carries that USB serial (exactly one, else it stops),
 // and writes every sample buffer it delivers, as 32-bit float, all channels.
 // (AVCaptureAudioFileOutput dropped a quarter of the Stomp's 8-channel audio.)
 // A gap in the buffers' timestamps is reported and makes the exit status 3.
@@ -12,18 +14,41 @@ import Foundation
 
 let args = CommandLine.arguments
 guard args.count == 4, let seconds = Double(args[2]) else {
-    FileHandle.standardError.write("usage: record_mac DEVICE-NAME SECONDS OUT.wav\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: record_mac DEVICE-NAME|serial:SERIAL SECONDS OUT.wav\n".data(using: .utf8)!)
     exit(2)
 }
 let want = args[1], outPath = args[3]
 func say(_ s: String) { FileHandle.standardError.write((s + "\n").data(using: .utf8)!) }
 
-let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio,
-                                             position: .unspecified).devices
-guard let dev = found.first(where: { $0.localizedName.contains(want) }) else {
-    say("no audio input like '\(want)'; have: " + found.map { $0.localizedName }.joined(separator: ", "))
-    exit(1)
+// An audio device's uniqueID is its Core Audio UID, AppleUSBAudioEngine:LINE 6:HX Stomp:<USB serial>:2,3; the serial may carry spaces
+func uidSerial(_ uid: String) -> String? {
+    let f = uid.components(separatedBy: ":")
+    return f.count > 3 ? f[3].trimmingCharacters(in: .whitespacesAndNewlines) : nil
 }
+
+func pickInput(_ want: String) -> AVCaptureDevice {
+    let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio,
+                                                 position: .unspecified).devices
+    guard want.hasPrefix("serial:") else {
+        guard let d = found.first(where: { $0.localizedName.contains(want) }) else {
+            say("no audio input like '\(want)'; have: " + found.map { $0.localizedName }.joined(separator: ", "))
+            exit(1)
+        }
+        return d
+    }
+    let serial = want.dropFirst("serial:".count).trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !serial.isEmpty else { say("no USB serial after serial:"); exit(2) }
+    let hits = found.filter { uidSerial($0.uniqueID) == serial }
+    guard hits.count == 1 else {
+        let have = found.map { "\($0.localizedName) (\($0.uniqueID))" }.joined(separator: ", ")
+        say((hits.isEmpty ? "no audio input with USB serial '\(serial)'" : "several audio inputs with USB serial '\(serial)'")
+            + "; have: " + have)
+        exit(1)
+    }
+    return hits[0]
+}
+
+let dev = pickInput(want)
 
 final class Sink: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     var data = Data()
@@ -128,5 +153,5 @@ wav.append("fmt ".data(using: .ascii)!); u32(16); u16(3); u16(UInt16(ch)); u32(r
 u32(rate * UInt32(4 * ch)); u16(UInt16(4 * ch)); u16(32)
 wav.append("data".data(using: .ascii)!); u32(UInt32(sink.data.count)); wav.append(sink.data)
 try wav.write(to: URL(fileURLWithPath: outPath))
-say("recorded \(sink.frames) frames (\(String(format: "%.3f", Double(sink.frames) / sink.rate)) s), \(ch) channels at \(rate) Hz from \(dev.localizedName) to \(outPath); \(sink.gaps) gap(s)")
+say("recorded \(sink.frames) frames (\(String(format: "%.3f", Double(sink.frames) / sink.rate)) s), \(ch) channels at \(rate) Hz from \(dev.localizedName) (\(dev.uniqueID)) to \(outPath); \(sink.gaps) gap(s)")
 exit(sink.gaps == 0 ? 0 : 3)

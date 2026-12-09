@@ -99,6 +99,8 @@ python3 tools/hx_ctl.py --dry-run set-model --slot 0 --model-id 182    # prints,
 
 `tools/hx_dfu_reboot.py` restarts the running Stomp in update mode, as Line 6 Updater does (`--dry-run` prints the exchange). `tools/hx_ramrun.sh IMAGE` does the whole RAM run in one step.
 
+With more than one HX Stomp on USB, these tools stop and ask which one to use. Name it with `--serial SERIAL` or `--usb-path PATH` (dfu-util's `-p` form, such as `2-1.2.4`) on `hx_ctl.py`, `hx_dfu_reboot.py`, `hxf_ram.py`, `hx_smoke.py`, `hx_reamp.py`, `hx_freqresp.py`, `hx_mirror.py`, `hx_devtest.py` and `hx_input.py`, or with `HX_STOMP_SERIAL` and `HX_STOMP_USB_PATH`, which `hx_ramrun.sh` also reads. The audio tools (`play_mac`, `noise_mac`, `record_mac`, `mirror_mac`) take `serial:SERIAL` in place of a device name, the HX Stomp whose Core Audio UID carries that USB serial, and the Python tools above pass it to them for the unit named. `hx_ctl.py select N --midi` then also needs `--midi-port NAME` (or `HX_STOMP_MIDI_PORT`), the start of that unit's MIDI port name, so give each unit its own name in Audio MIDI Setup first. A unit that a stopped RAM run left in update mode or in the RAM loader has no serial to go by: name it with `--usb-path` (or `HX_STOMP_USB_PATH`). `tools/hx_select.py` has the rules.
+
 ## When something goes wrong
 
 - **The unit stops answering or the screen freezes:** turn it off and on. The installed firmware comes back.

@@ -27,6 +27,8 @@ python3 tools/hxf_ram.py run build/HX_Stomp_v3.80.0_HXtra.hxf --stock HX_Stomp_v
 
 dfu-util may report an I/O error at the end: the loader has started and left update mode. `hxf_ram.py plan` makes the same checks and layout without a unit (`--out DIR` writes what would be sent), and `hxf_ram.py info` shows what the loader reports. `hxf_ram.py dfu` sends the same update-mode request as the setup page (step 1 below); it needs HX Edit and Line 6 Updater closed, and the installed firmware running.
 
+With more than one HX Stomp on USB, name the one to use with `--serial` (its USB serial number) or `--usb-path` (its USB port path in dfu-util's `-p` form, such as `2-1.2.4`). `hxf_ram.py dfu --serial SERIAL` prints the dfu-util line with `-p` for that unit, and `hxf_ram.py run` and `info` then take `--usb-path`. In update mode and in the RAM loader every unit looks the same (serial `ABCD`, or none), so only the USB path tells them apart; once a unit is named, `hxf_ram.py dfu` refuses while another unit is in either. To go on with a unit that a stopped run left in update mode or in the loader, name it with `--usb-path`: `--serial` finds no running unit and lists the devices in update mode or in the loader by path. `HX_STOMP_SERIAL` and `HX_STOMP_USB_PATH` stand in for the options, and `tools/hx_ramrun.sh` reads them too. `tools/hx_select.py` has the rules.
+
 ## What to expect
 
 - What you change during the run (presets, settings, imported IRs) goes to SDRAM and is gone at power-off. Import captures with the normal firmware first. (`--writes pass` sends writes outside the overlay to the card instead.)

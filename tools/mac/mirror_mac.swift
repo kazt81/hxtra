@@ -6,7 +6,8 @@
 // each frame at its time after the first, so the video keeps the HX Stomp's timing however unevenly the frames came: as H.264,
 // or ProRes 4444, which keeps every pixel's colour. An even REC_SCALE keeps H.264's half-resolution colour inside each screen
 // pixel; at an odd one, colours bleed across pixel edges. It finishes the file and exits when stdin ends or the window closes.
-// With AUDIO_DEVICE (part of an input's name, e.g. HX Stomp; - for none) it records that device's sound beside the video.
+// With AUDIO_DEVICE (part of an input's name, e.g. HX Stomp; - for none) it records that device's sound beside the video;
+// serial:SERIAL names the one input whose unique ID (its Core Audio UID) carries that USB serial, and without exactly one it stops.
 import AVFoundation
 import AppKit
 
@@ -25,6 +26,33 @@ let prores = args.count > 7 && args[7] == "prores"
 let audioName = args.count > 8 && args[8] != "-" ? args[8] : nil
 let sw = w * scale, sh = h * scale, rw = w * rscale, rh = h * rscale
 func say(_ s: String) { FileHandle.standardError.write(("mirror_mac: " + s + "\n").data(using: .utf8)!) }
+
+// An audio device's uniqueID is its Core Audio UID, AppleUSBAudioEngine:LINE 6:HX Stomp:<USB serial>:2,3; the serial may carry spaces
+func uidSerial(_ uid: String) -> String? {
+    let f = uid.components(separatedBy: ":")
+    return f.count > 3 ? f[3].trimmingCharacters(in: .whitespacesAndNewlines) : nil
+}
+
+func audioInput(_ want: String) -> AVCaptureDevice? {
+    let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified)
+        .devices
+    guard want.hasPrefix("serial:") else {
+        guard let dev = found.first(where: { $0.localizedName.localizedCaseInsensitiveContains(want) }) else {
+            say("no sound input named \(want): recording without sound"); return nil
+        }
+        return dev
+    }
+    let serial = want.dropFirst("serial:".count).trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !serial.isEmpty else { say("no USB serial after serial:"); exit(2) }
+    let hits = found.filter { uidSerial($0.uniqueID) == serial }
+    guard hits.count == 1 else {
+        let have = found.map { "\($0.localizedName) (\($0.uniqueID))" }.joined(separator: ", ")
+        say((hits.isEmpty ? "no sound input with USB serial '\(serial)'" : "several sound inputs with USB serial '\(serial)'")
+            + "; have: " + have)
+        exit(1)
+    }
+    return hits[0]
+}
 
 final class Recorder {
     let writer: AVAssetWriter
@@ -101,11 +129,7 @@ final class AudioTake: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     let writer: AVAssetWriter, input: AVAssetWriterInput, meta: String
     var start: Double?
 
-    init?(named name: String, base: String) {
-        let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified)
-        guard let dev = found.devices.first(where: { $0.localizedName.localizedCaseInsensitiveContains(name) }) else {
-            say("no sound input named \(name): recording without sound"); return nil
-        }
+    init?(device dev: AVCaptureDevice, base: String) {
         if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
             let asked = DispatchSemaphore(value: 0)
             AVCaptureDevice.requestAccess(for: .audio) { _ in asked.signal() }
@@ -137,7 +161,7 @@ final class AudioTake: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         session.addOutput(out)
         w.startWriting()
         session.startRunning()
-        say("recording sound from \(dev.localizedName)")
+        say("recording sound from \(dev.localizedName) (\(dev.uniqueID))")
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
@@ -162,10 +186,11 @@ final class AudioTake: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     }
 }
 
+let audioDevice: AVCaptureDevice? = outPath == nil ? nil : audioName.flatMap { audioInput($0) }
 let recorder: Recorder? = outPath.map { p in
     do { return try Recorder(path: p) } catch { say("cannot record to \(p): \(error)"); exit(1) }
 }
-let audioTake: AudioTake? = outPath.flatMap { p in audioName.flatMap { AudioTake(named: $0, base: (p as NSString).deletingPathExtension) } }
+let audioTake: AudioTake? = outPath.flatMap { p in audioDevice.flatMap { AudioTake(device: $0, base: (p as NSString).deletingPathExtension) } }
 var finished = false
 let finishLock = NSLock()
 func finish() {

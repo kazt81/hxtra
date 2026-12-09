@@ -1,7 +1,9 @@
 // noise_mac.swift - play steady white noise into an audio output's channels on macOS.
 //   swiftc -O tools/mac/noise_mac.swift -o build/noise_mac
 //   ./build/noise_mac "HX Stomp" 8 5,6 -40
-// Picks the first output device whose name contains the first argument and plays, for SECONDS,
+//   ./build/noise_mac serial:1234567 8 5,6 -40      (the HX Stomp with that USB serial, when several are connected)
+// Picks the first output device whose name contains the first argument, or with serial:SERIAL the one output device
+// whose Core Audio UID carries that USB serial (exactly one, else it stops), and plays, for SECONDS,
 // white noise (xorshift32, fixed seed, uniform, so the same signal every run) at RMS LEVEL dBFS
 // (default -40) on the listed channels (1-based); every other channel is silent. For transfer
 // function measurements with tools/hx_freqresp.py: a low level keeps drive blocks in their linear range.
@@ -11,7 +13,7 @@ import Foundation
 
 let args = CommandLine.arguments
 guard args.count >= 4, let seconds = Double(args[2]) else {
-    FileHandle.standardError.write("usage: noise_mac DEVICE-NAME SECONDS CH[,CH..] [LEVEL_DBFS]\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: noise_mac DEVICE-NAME|serial:SERIAL SECONDS CH[,CH..] [LEVEL_DBFS]\n".data(using: .utf8)!)
     exit(2)
 }
 let want = args[1]
@@ -20,7 +22,16 @@ let levelDb = args.count > 4 ? Double(args[4]) ?? -40 : -40
 let amp = Float(pow(10.0, levelDb / 20.0) * 3.0.squareRoot())   // uniform in [-a, a] has RMS a / sqrt(3)
 func say(_ s: String) { FileHandle.standardError.write((s + "\n").data(using: .utf8)!) }
 
-func outputDevice(named want: String) -> AudioDeviceID? {
+func stringProperty(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector) -> String? {
+    var addr = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                          mElement: kAudioObjectPropertyElementMain)
+    var value: Unmanaged<CFString>?
+    var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+    guard AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &value) == noErr else { return nil }
+    return value?.takeRetainedValue() as String?
+}
+
+func outputDevices() -> [(id: AudioDeviceID, name: String, uid: String)] {
     var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices,
                                           mScope: kAudioObjectPropertyScopeGlobal,
                                           mElement: kAudioObjectPropertyElementMain)
@@ -28,26 +39,46 @@ func outputDevice(named want: String) -> AudioDeviceID? {
     AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size)
     var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
     AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &ids)
+    var found: [(id: AudioDeviceID, name: String, uid: String)] = []
     for id in ids {
-        var nameAddr = AudioObjectPropertyAddress(mSelector: kAudioObjectPropertyName,
-                                                  mScope: kAudioObjectPropertyScopeGlobal,
-                                                  mElement: kAudioObjectPropertyElementMain)
-        var name: Unmanaged<CFString>?
-        var nsize = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-        AudioObjectGetPropertyData(id, &nameAddr, 0, nil, &nsize, &name)
         var outAddr = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreamConfiguration,
                                                  mScope: kAudioDevicePropertyScopeOutput,
                                                  mElement: kAudioObjectPropertyElementMain)
         var osize: UInt32 = 0
         AudioObjectGetPropertyDataSize(id, &outAddr, 0, nil, &osize)
-        if let n = name?.takeRetainedValue() as String?, n.contains(want), osize > UInt32(MemoryLayout<AudioBufferList>.size) - 16 {
-            return id
+        if let n = stringProperty(id, kAudioObjectPropertyName), osize > UInt32(MemoryLayout<AudioBufferList>.size) - 16 {
+            found.append((id, n, stringProperty(id, kAudioDevicePropertyDeviceUID) ?? ""))
         }
     }
-    return nil
+    return found
 }
 
-guard var dev = outputDevice(named: want) else { say("no audio output like '\(want)'"); exit(1) }
+// A USB audio device's UID is AppleUSBAudioEngine:LINE 6:HX Stomp:<USB serial>:2,3; the serial may carry spaces
+func uidSerial(_ uid: String) -> String? {
+    let f = uid.components(separatedBy: ":")
+    return f.count > 3 ? f[3].trimmingCharacters(in: .whitespacesAndNewlines) : nil
+}
+
+func pickOutput(_ want: String) -> (id: AudioDeviceID, name: String, uid: String) {
+    let outs = outputDevices()
+    guard want.hasPrefix("serial:") else {
+        guard let d = outs.first(where: { $0.name.contains(want) }) else { say("no audio output like '\(want)'"); exit(1) }
+        return d
+    }
+    let serial = want.dropFirst("serial:".count).trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !serial.isEmpty else { say("no USB serial after serial:"); exit(2) }
+    let hits = outs.filter { uidSerial($0.uid) == serial }
+    guard hits.count == 1 else {
+        let have = outs.map { "\($0.name) (\($0.uid))" }.joined(separator: ", ")
+        say((hits.isEmpty ? "no audio output with USB serial '\(serial)'" : "several audio outputs with USB serial '\(serial)'")
+            + "; have: " + have)
+        exit(1)
+    }
+    return hits[0]
+}
+
+let picked = pickOutput(want)
+var dev = picked.id
 let engine = AVAudioEngine()
 let out = engine.outputNode
 guard let au = out.audioUnit else { exit(1) }
@@ -76,6 +107,6 @@ let src = AVAudioSourceNode(format: srcFmt) {
 engine.attach(src)
 engine.connect(src, to: out, format: srcFmt)
 do { try engine.start() } catch { say("engine: \(error)"); exit(1) }
-say("playing white noise (\(levelDb) dBFS RMS) on channel(s) \(chans.map { $0 + 1 }) of \(nch) at \(Int(rate)) Hz for \(seconds) s")
+say("playing white noise (\(levelDb) dBFS RMS) on channel(s) \(chans.map { $0 + 1 }) of \(nch) at \(Int(rate)) Hz for \(seconds) s on \(picked.name) (\(picked.uid))")
 Thread.sleep(forTimeInterval: seconds)
 engine.stop()

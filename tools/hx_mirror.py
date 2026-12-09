@@ -12,10 +12,15 @@ shows, coded as its changes since the frame before (src/m4/screen_mirror.s).
   hx_mirror.py gif demo 2 9 14 20               # seconds 2-9 and 14-20 joined, cutting out a slip
   hx_mirror.py mp4 demo 0 7 18 54               # the MP4 again, of those windows only, its sound cut with them
   hx_mirror.py bench [--frames 50]              # frames a second
+  hx_mirror.py --serial SERIAL view --record demo  # with several units on USB (or --usb-path PATH: tools/hx_select.py)
 
 A script can drive the HX Stomp while recording: Session(record='demo.mov') mirrors in the background, and its ctl (hx_ctl.HxCtl)
 selects presets and writes the edit buffer between frames. No frame arrives while a ctl call runs (a preset select waits about a
 second for the unit's notifications), so the recording holds the last frame meanwhile.
+
+A recording's sound comes from the unit mirrored (the one selected with --serial, --usb-path, or HX_STOMP_SERIAL and
+HX_STOMP_USB_PATH, else the one on USB): the input whose Core Audio UID carries that unit's USB serial (mirror_mac's
+serial:SERIAL), or the first input named like HX Stomp when no unit was selected and it gives no serial.
 """
 import argparse
 import json
@@ -32,6 +37,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hx_ctl  # noqa: E402
 import hx_dfu_reboot as hxu  # noqa: E402
+import hx_select  # noqa: E402
 
 CMD_SCREEN = 0x52
 FPS = 15                            # each frame costs the unit ~25 ms of CPU, which its own UI then waits for: more lags it
@@ -267,6 +273,23 @@ class Mirror:
         self.close()
 
 
+def unit_audio(ctl, default=AUDIO):
+    """The sound input of the unit ctl talks to: serial:SERIAL, its USB serial (read over USB unless it was given); default when
+    ctl has no USB link, or when no unit was selected and the one it opened gives no serial."""
+    link = getattr(ctl, 'link', None)
+    selected = getattr(link, 'selection', None)
+    if selected and selected.serial:
+        return 'serial:' + selected.serial
+    dev = getattr(link, 'dev', None)
+    serial = hx_select.device_serial(dev) if dev is not None else None
+    if serial:
+        return 'serial:' + serial
+    if not selected:
+        return default
+    raise hx_ctl.HxError('cannot read the USB serial of the HX Stomp at %s: the recording selects its sound by serial'
+                         % (link.usb_path or 'an unknown USB path'))
+
+
 def viewer(scale, record=None, title='HX Stomp', record_scale=4, codec='h264', audio=None):
     """The macOS window (and recorder, with the sound of the input named audio beside it): a process taking frames on stdin.
     Builds it on first use."""
@@ -284,6 +307,12 @@ class Session(Mirror):
                  on_events=None, render=True, skin='black', audio=AUDIO):
         super().__init__(ctl, verbose)
         self.period = 1 / fps if fps else 0
+        if record and audio == AUDIO:
+            try:
+                audio = unit_audio(self._ctl)
+            except hx_ctl.HxError:
+                Mirror.close(self)
+                raise
         self.view = viewer(scale, record, record_scale=record_scale, codec=codec, audio=audio) if window or record else None
         self.record, self.on_events, self.times, self.render, self.rendered = record, on_events, [], render, None
         self.skin = skin
@@ -311,10 +340,23 @@ class Session(Mirror):
                 if self.view:
                     self.view.stdin.write(struct.pack('<d', t) + img.tobytes())
                     self.view.stdin.flush()
-        except (BrokenPipeError, OSError):          # the window was closed
+        except (BrokenPipeError, OSError) as e:     # the window was closed
             self.running = False
+            code = self._viewer_exit(5 if isinstance(e, BrokenPipeError) else 0)
+            if code is not None and code > 0:
+                self.error = hx_ctl.HxError('the window and recorder (mirror_mac) stopped with exit status %d; '
+                                            'its message is above' % code)
         except Exception as e:                      # noqa: BLE001 (reported by wait() and close())
             self.error, self.running = e, False
+
+    def _viewer_exit(self, seconds):
+        """The viewer's exit status once it has ended, waiting up to seconds for it; None while it runs."""
+        if not self.view:
+            return None
+        try:
+            return self.view.wait(seconds) if seconds else self.view.poll()
+        except subprocess.TimeoutExpired:
+            return None
 
     def wait(self, seconds):
         """Lets the recording run for seconds."""
@@ -546,9 +588,10 @@ def report(m, frames, took):
     return out
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('-v', '--verbose', action='store_true')
+    hx_select.add_arguments(ap)
     sub = ap.add_subparsers(dest='cmd', required=True)
     sp = sub.add_parser('shot', help='one frame as a PNG')
     sp.add_argument('out')
@@ -583,7 +626,8 @@ def main():
     sp.add_argument('--only', help='these controls (comma-separated names, e.g. view,action), not all of them')
     sp = sub.add_parser('bench', help='frames a second')
     sp.add_argument('--frames', type=int, default=50)
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+    hx_select.export(args)
 
     if args.cmd == 'shot':
         with Mirror(verbose=args.verbose) as m:

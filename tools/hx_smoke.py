@@ -4,6 +4,7 @@
 usage: python3 tools/hx_smoke.py IMAGE [--stock STOCK.hxf]
                                  [--only CASES|TAGS] [--skip CASES|TAGS] [--record S] [--soak S]
                                  [--json OUT] [--no-ramrun] [--list] [--steps]
+                                 [--serial SERIAL] [--usb-path PATH]
 
 IMAGE (.hxf or .l6ia, e.g. build/HX_Stomp_v3.80.0_HXtra.hxf) runs from RAM
 (tools/hx_ramrun.sh: the eMMC is not touched, what the image saves stays in RAM, a power
@@ -59,6 +60,11 @@ empty. The stock 3.80 firmware stops answering after ~30 whole-preset writes ove
 set-model, load-preset and select is one; the suite reboots the image from RAM before a case
 once 10 writes are used, so a run never comes near it (the rewrites cases cross it on
 purpose). Exit status 0 when nothing failed.
+
+With several units on USB, --serial or --usb-path (or HX_STOMP_SERIAL, HX_STOMP_USB_PATH: tools/hx_select.py)
+names the one to test: the RAM run and hx_ctl get it through those variables, and record_mac takes
+serial:SERIAL, the unit's USB serial (read over USB when only the path is given, or from the one unit on USB
+when none is named).
 """
 import json
 import math
@@ -69,10 +75,12 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import hx_ctl  # noqa: E402
+import hx_select  # noqa: E402
 import patch_amp  # noqa: E402
 
 STOCK = os.environ.get("HX_STOMP_HXF") or os.path.join(ROOT, "HX_Stomp_v3.80.0_0x103966115.hxf")
@@ -170,6 +178,22 @@ def nam_values(model, polarity=False):
         return f"0.5,0.5,0.5,{1 if polarity in (True, 'True') else 0},0.5,0.5,{float(model)},0.5,0,0.5"
     return f"{model},0.5,0.5,0.5,0.5,0.5,0.5,{polarity}"
 RECORDER = os.path.join(ROOT, "build", "record_mac")   # tools/mac/record_mac.swift
+AUDIO = "HX Stomp"
+_audio = None
+
+
+def audio_device():
+    """The device argument of tools/mac's audio tools: serial:SERIAL of the unit HX_STOMP_SERIAL or HX_STOMP_USB_PATH
+    names, else of the one HX Stomp on USB, else AUDIO (the first audio device named like it); a serial is worked out
+    once a run, AUDIO again at each call. SelectError when the unit at the path does not give its serial, or when
+    nothing is selected and several HX Stomps are on USB."""
+    global _audio
+    if _audio is None:
+        device = hx_select.audio_device(hx_select.Selection(), AUDIO)
+        if device == AUDIO:
+            return device
+        _audio = device
+    return _audio
 
 
 STEPS = "--steps" in sys.argv                 # log every hx_ctl edit as it goes (to find a hanging step)
@@ -319,13 +343,19 @@ def record(seconds, tries=4):
     power cycle or a re-plug brings it back)."""
     if not os.path.exists(RECORDER):
         return None
+    try:
+        device = audio_device()
+    except hx_select.SelectError as e:
+        raise NoAudio(str(e)) from e
     path = tempfile.mktemp(suffix=".wav")
+    said = b""
     for _ in range(tries):
-        subprocess.run([RECORDER, "HX Stomp", str(seconds), path], capture_output=True, timeout=seconds + 30)
+        said = subprocess.run([RECORDER, device, str(seconds), path], capture_output=True, timeout=seconds + 30).stderr
         if os.path.exists(path) and os.path.getsize(path) > 1000:
             return path
         time.sleep(3)
-    raise NoAudio("no audio frames from the unit (power-cycle or re-plug it)")
+    last = (said or b"").decode(errors="replace").strip().splitlines()[-1:]
+    raise NoAudio("no audio frames from the unit (power-cycle or re-plug it)" + "".join(f"; record_mac: {x}" for x in last))
 
 
 def ramrun(image, stock):
@@ -658,6 +688,15 @@ def selected(name, tags, only, skip):
     return (not only or keys & only) and not (keys & skip)
 
 
+def select_unit(serial=None, usb_path=None, environ=None, prog="hx_smoke"):
+    """--serial and --usb-path into HX_STOMP_SERIAL and HX_STOMP_USB_PATH, for this run's RAM runs, hx_ctl and audio."""
+    hx_select.export(types.SimpleNamespace(serial=serial, usb_path=usb_path), environ)
+    try:
+        return hx_select.Selection(environ=environ)
+    except hx_select.SelectError as e:
+        sys.exit(f"{prog}: {e}")
+
+
 def main():
     a = sys.argv[1:]
     if "--list" in a:
@@ -667,6 +706,7 @@ def main():
     if not a or a[0].startswith("-"):
         sys.exit(__doc__)
     opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
+    select_unit(opt("--serial"), opt("--usb-path"))
     image, stock = os.path.abspath(a[0]), os.path.abspath(opt("--stock", STOCK))
     only = set(filter(None, (opt("--only") or "").split(",")))
     skip = set(filter(None, (opt("--skip") or "").split(",")))

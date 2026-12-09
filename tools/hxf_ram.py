@@ -13,6 +13,9 @@ same in the browser, over WebUSB.
                                          the same checks and layout, no unit
     python3 tools/hxf_ram.py info        what the loader reports
 
+With several units on USB, name one with --usb-path (dfu, info, run) or --serial (dfu; see
+tools/hx_select.py): in update mode and in the loader a unit is known only by its USB path.
+
 The changed firmware's application (entry 0) is loaded whole, checked the way
 the stock bootloader checks it. Every other entry is compared with the stock
 .hxf sector by sector; the sectors that differ become an overlay in SDRAM, and
@@ -37,6 +40,7 @@ import zlib
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TOOLS)
+import hx_select                                          # noqa: E402
 
 SECTOR = 512
 VID, PID = 0x1209, 0x0001
@@ -284,18 +288,43 @@ def describe(summary, checks):
 
 # ------------------------------------------------------------------ device
 
+def selection(args):
+    try:
+        return hx_select.Selection.from_args(args)
+    except hx_select.SelectError as e:
+        fail(str(e))
+
+
+def loader_path(sel):
+    """The USB path to find the loader at (None: the only one on USB); the loader has no serial to go by."""
+    if sel.serial and not sel.path:
+        fail(f"the RAM loader (1209:0001) has no serial number: select the unit with --usb-path "
+             f"(hx_select.py usb-path --serial {sel.serial} prints it while the unit runs)")
+    return sel.path
+
+
+def dfu_util_hint(path):
+    return "dfu-util -d 1fc9:000c " + (f"-p {path} " if path else "") + "-a 0 -D tools/ramboot/firmware-ramboot.dfu"
+
+
 class Loader:
-    def __init__(self, wait=10):
+    def __init__(self, wait=10, sel=None):
         import usb.core
+        path = loader_path(selection(argparse.Namespace()) if sel is None else sel)
         end = time.time() + wait
         while True:
-            self.dev = usb.core.find(idVendor=VID, idProduct=PID)
+            try:
+                self.dev = hx_select.at_path(hx_select.find_all(usb.core, VID, (PID,)), path, "RAM loader")
+            except hx_select.SelectError as e:
+                fail(str(e))
             if self.dev is not None or time.time() >= end:
                 break
             time.sleep(0.2)
         if self.dev is None:
-            fail("no loader on USB (1209:0001): hxf_ram.py dfu (or Page Right at power-up), then "
-                 "dfu-util -d 1fc9:000c -a 0 -D tools/ramboot/firmware-ramboot.dfu")
+            fail("no loader on USB (1209:0001)" + (f" at USB path {path}" if path else "") +
+                 ": hxf_ram.py dfu" + (f" --usb-path {path}" if path else "") + " (or Page Right at power-up), then " +
+                 dfu_util_hint(path))
+        self.path = path
         try:
             self.dev.set_configuration()
         except Exception:
@@ -465,15 +494,46 @@ def enter_update_mode(st):
         fail(f"the HX Stomp refused update mode ({res})")
 
 
+def dfu_target(core, sel):
+    """The running HX Stomp to put into update mode, or None when the selected one is in update mode already."""
+    dfu = hx_select.find_all(core, DFU_VID, (DFU_PID,))
+    if not sel:
+        units, pending = hx_select.running_units(core, LINE6_PIDS), hx_select.updating(core)
+        if units and pending:
+            fail(f"several Line 6 devices ({', '.join(hx_select.describe(d) for d in units + pending)}): one is in its "
+                 f"DFU or RAM loader, where only its USB path names it; pick one with --usb-path")
+        if dfu:
+            try:
+                hx_select.at_path(dfu, None, "DFU device")
+            except hx_select.SelectError as e:
+                fail(str(e))
+            return None
+    if sel.path and hx_select.at_path(dfu, sel.path, "update-mode device") is not None:
+        return None
+    try:
+        dev = hx_select.pick(hx_select.running_units(core, LINE6_PIDS), sel)
+    except hx_select.NoMatch as e:
+        fail(f"{e}{hx_select.serialless_hint(hx_select.updating(core), sel.path)}")
+    except hx_select.SelectError as e:
+        fail(str(e))
+    if dev is None:
+        fail("no HX Stomp on USB (0e41:4246 or 0e41:4253): is it on and connected?")
+    others = hx_select.updating_elsewhere(core, hx_select.device_path(dev)) if sel else []
+    if others:
+        fail(f"another unit is in its DFU or RAM loader ({', '.join(others)}); bring it back first: "
+             f"those can only be told apart by USB path")
+    return dev
+
+
 def cmd_dfu(args):
     import usb.core
     import usb.util
-    if usb.core.find(idVendor=DFU_VID, idProduct=DFU_PID) is not None:
-        print("[+] the HX Stomp is already in update mode (1fc9:000c)")
-        return
-    dev = next((d for d in usb.core.find(find_all=True, idVendor=LINE6_VID) if d.idProduct in LINE6_PIDS), None)
+    sel = selection(args)
+    dev = dfu_target(usb.core, sel)
     if dev is None:
-        fail("no HX Stomp on USB (0e41:4246 or 0e41:4253): is it on and connected?")
+        print("[+] the HX Stomp is already in update mode (1fc9:000c" + (f" at USB path {sel.path})" if sel.path else ")"))
+        return
+    path = hx_select.device_path(dev)
     try:
         cfg = dev.get_active_configuration()
     except usb.core.USBError:
@@ -494,7 +554,7 @@ def cmd_dfu(args):
         usb.util.claim_interface(dev, 0)
     except usb.core.USBError as e:
         fail(f"cannot claim interface 0 ({e}): close HX Edit and Line 6 Updater")
-    print(f"[+] HX Stomp {dev.idProduct:04x}: asking it to restart in update mode")
+    print(f"[+] HX Stomp {dev.idProduct:04x} at USB path {path or '?'}: asking it to restart in update mode")
     try:
         enter_update_mode(Stream(dev, ep_out.bEndpointAddress, ep_in.bEndpointAddress, ep_in.wMaxPacketSize,
                                  usb.core.USBTimeoutError))
@@ -505,16 +565,18 @@ def cmd_dfu(args):
             pass                              # it is resetting
         usb.util.dispose_resources(dev)
     end = time.time() + 60
-    while usb.core.find(idVendor=DFU_VID, idProduct=DFU_PID) is None:
+    while not any(path is None or hx_select.device_path(d) == path
+                  for d in hx_select.find_all(usb.core, DFU_VID, (DFU_PID,))):
         if time.time() > end:
-            fail("the HX Stomp accepted, but update mode (1fc9:000c) did not appear within 60 s")
+            fail("the HX Stomp accepted, but update mode (1fc9:000c) did not appear" +
+                 (f" at USB path {path}" if path else "") + " within 60 s")
         time.sleep(0.2)
-    print("[+] in update mode (1fc9:000c); next: "
-          "dfu-util -d 1fc9:000c -a 0 -D tools/ramboot/firmware-ramboot.dfu")
+    print("[+] in update mode (1fc9:000c" + (f" at USB path {path}" if path else "") + "); next: " +
+          dfu_util_hint(path))
 
 
 def cmd_info(args):
-    d = Loader()
+    d = Loader(sel=selection(args))
     i = d.info
     print(f"RAM loader v{i['version']}: SDRAM {'ok' if i['flags'] & 1 else 'FAILED at %#x' % i['sdram_bad_at']}, "
           f"core {i['core_mhz']} MHz, EMC {i['emc_mhz']} MHz; eMMC "
@@ -538,9 +600,11 @@ def cmd_plan(args):
 
 
 def cmd_run(args):
+    sel = selection(args)
+    loader_path(sel)
     regions, checks, summary = plan(args.firmware, args.stock, args.writes, args.pool)
     describe(summary, checks)
-    d = Loader()
+    d = Loader(sel=sel)
     i = d.info
     if not i["flags"] & 1:
         fail(f"the loader's SDRAM test failed at {i['sdram_bad_at']:#x}")
@@ -561,10 +625,13 @@ def cmd_run(args):
     print("[+] all regions checked in SDRAM; starting the application")
     d.out(REQ_GO, GO_KEY)
     import usb.core
+
+    def loader_there():
+        return any(d.path is None or hx_select.device_path(x) == d.path for x in hx_select.find_all(usb.core, VID, (PID,)))
     end = time.time() + 5
-    while time.time() < end and usb.core.find(idVendor=VID, idProduct=PID) is not None:
+    while time.time() < end and loader_there():
         time.sleep(0.2)
-    if usb.core.find(idVendor=VID, idProduct=PID) is not None:
+    if loader_there():
         fail("the loader is still on USB: it refused the boot descriptor")
     print("[+] started: the loader has left USB. A power-cycle returns to the stock firmware.")
 
@@ -584,10 +651,15 @@ def main():
         else:
             p.add_argument("--no-emmc-check", action="store_true",
                            help="do not check that the eMMC holds the stock firmware first")
-    sub.add_parser("info")
-    sub.add_parser("dfu", help="restart a running HX Stomp in update mode, as Page Right at power-up does")
+            hx_select.add_arguments(p)
+    hx_select.add_arguments(sub.add_parser("info"))
+    hx_select.add_arguments(sub.add_parser("dfu", help="restart a running HX Stomp in update mode, as Page Right at "
+                                                       "power-up does"))
     args = ap.parse_args()
-    {"plan": cmd_plan, "run": cmd_run, "info": cmd_info, "dfu": cmd_dfu}[args.cmd](args)
+    try:
+        {"plan": cmd_plan, "run": cmd_run, "info": cmd_info, "dfu": cmd_dfu}[args.cmd](args)
+    except PermissionError as e:
+        fail(str(e))
 
 
 if __name__ == "__main__":

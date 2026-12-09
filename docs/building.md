@@ -139,7 +139,7 @@ dfu-util -d 1fc9:000c -a 0 -D tools/ramboot/firmware-ramboot.dfu
 python3 tools/hxf_ram.py run build/HX_Stomp_v3.80.0_HXtra.hxf --stock HX_Stomp_v3.80.0_0x103966115.hxf
 ```
 
-The setup page's **Run from RAM** step does the same in Chrome or Edge. Presets and IRs you change during the run are lost at power-off. [RAM_RUN.md](../RAM_RUN.md) explains how it works and its limits.
+With more than one HX Stomp on USB, name the one to use as [RAM_RUN.md](../RAM_RUN.md#from-the-command-line) shows. The setup page's **Run from RAM** step does the same in Chrome or Edge. Presets and IRs you change during the run are lost at power-off. [RAM_RUN.md](../RAM_RUN.md) explains how it works and its limits.
 
 Then install it with Line 6 Updater, as the [setup page](https://wisemandenny.github.io/hxtra/web/)'s install step says.
 

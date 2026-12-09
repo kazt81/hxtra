@@ -45,6 +45,8 @@ Examples:
   hx_ctl.py load-preset cur.json
   hx_ctl.py --dry-run set-model --slot 0 --model-id 572 --clear-after
   hx_ctl.py move --from 0:2 --to 0:0    # the block at path A slot 2 to slot 0, as HX Edit drags it
+  hx_ctl.py --serial 4294967295 status  # with several units on USB (or --usb-path 2-1.2.4: tools/hx_select.py)
+  hx_ctl.py --usb-path 2-1.2.4 --midi-port "HX Stomp B" select 3 --midi
 """
 
 import argparse
@@ -61,6 +63,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import msgpack                                    # noqa: E402
 import hx_dfu_reboot as hxu                       # noqa: E402  (UsbLink, Stream; not modified)
+import hx_select                                  # noqa: E402
 
 EDITOR = dict(local=0x1000, remote=0x03ED, svc=6)
 LIBRARIAN = dict(local=0x1001, remote=0x03EF, svc=2)
@@ -580,12 +583,13 @@ class Channel:
 
 
 class HxCtl:
-    """Session with the editor (and, on demand, librarian) service of a running HX Stomp."""
+    """Session with the editor (and, on demand, librarian) service of a running HX Stomp: the one on USB,
+    or the one serial and usb_path name (each None: $HX_STOMP_SERIAL, $HX_STOMP_USB_PATH)."""
 
-    def __init__(self, verbose=False, timeout=3.0, pid=None):
+    def __init__(self, verbose=False, timeout=3.0, pid=None, serial=None, usb_path=None):
         self.verbose, self.timeout = verbose, timeout
         with _Quiet(verbose):
-            self.link = hxu.UsbLink(pid, int(timeout * 1000), verbose)
+            self.link = hxu.UsbLink(pid, int(timeout * 1000), verbose, serial, usb_path)
             self.link.purge(0.5)
         self.ed = Channel(self.link, verbose=verbose, timeout=timeout, **EDITOR)
         self._lib = None
@@ -667,14 +671,43 @@ class HxCtl:
         return self.lib.request(CMD_LIB_PRESET_LIST, {K_SETLIST: setlist}, timeout=max(self.timeout, 5))
 
 
-def midi_program_change(program, channel=0, port_name='HX Stomp'):
+def midi_output(port=None):
+    """The MIDI output to send to: the one whose name starts with port (None: $HX_STOMP_MIDI_PORT), else the
+    one output named like HX Stomp."""
     import mido
-    names = [n for n in mido.get_output_names() if port_name.lower() in n.lower()]
-    if not names:
-        raise HxError('no MIDI output named like %r (have: %s)' % (port_name, mido.get_output_names()))
-    with mido.open_output(names[0]) as out:
+    try:
+        return hx_select.pick_midi_port(mido.get_output_names(), port, what='MIDI output')
+    except hx_select.SelectError as e:
+        raise HxError(str(e))
+
+
+def midi_program_change(program, channel=0, port=None):
+    import mido
+    name = midi_output(port)
+    with mido.open_output(name) as out:
         out.send(mido.Message('program_change', channel=channel, program=program))
-    return names[0]
+    return name
+
+
+def check_midi_unit(serial=None, usb_path=None, port=None, pid=None):
+    """Before a MIDI Program Change that is read back over USB: HxError unless the USB selection names one
+    unit, and, with several HX Stomps on USB, the MIDI port was named too (the same unit's, by the caller's word).
+    Without pyusb or libusb there is no USB to check: the MIDI port's own choice stands."""
+    try:
+        import usb.core
+    except ImportError:
+        return
+    try:
+        sel = hx_select.Selection(serial, usb_path)
+        devs = hx_select.running_units(usb.core, hx_select.HX_PIDS if pid is None else (pid,))
+        hx_select.pick(devs, sel)
+    except getattr(usb.core, 'NoBackendError', ()):
+        return
+    except (hx_select.SelectError, PermissionError) as e:
+        raise HxError(str(e))
+    if len(devs) > 1 and not hx_select.midi_port_given(port):
+        raise HxError('%d HX Stomps on USB: name the MIDI port of the unit --serial/--usb-path picks with --midi-port'
+                      % len(devs))
 
 
 # --------------------------------------------------------------------------- CLI
@@ -740,6 +773,7 @@ def main(argv=None):
     ap.add_argument('--verbose', action='store_true', help='print every USB transfer')
     ap.add_argument('--timeout', type=float, default=3.0)
     ap.add_argument('--pid', type=lambda s: int(s, 0), default=None)
+    hx_select.add_arguments(ap, midi=True)
     sub = ap.add_subparsers(dest='cmd', required=True)
 
     sub.add_parser('status', help='current setlist/preset/name and the blocks in the edit buffer')
@@ -804,10 +838,14 @@ def main(argv=None):
         if args.dry_run:
             print('[dry-run] would send MIDI Program Change %d on channel %d' % (prog, args.midi_channel))
             return 0
-        port = midi_program_change(prog, args.midi_channel - 1)
+        try:
+            check_midi_unit(args.serial, args.usb_path, args.midi_port, args.pid)
+            port = midi_program_change(prog, args.midi_channel - 1, args.midi_port)
+        except HxError as e:
+            sys.exit('error: %s' % e)
         print('sent Program Change %d ch %d to %s' % (prog, args.midi_channel, port))
         try:
-            with HxCtl(args.verbose, args.timeout, args.pid) as hx:
+            with HxCtl(args.verbose, args.timeout, args.pid, args.serial, args.usb_path) as hx:
                 hx.ed.idle(0.7)
                 c = hx.current()
                 print('now: setlist %s preset %s "%s"' % (c['setlist'], c['preset'], c['name']))
@@ -816,7 +854,7 @@ def main(argv=None):
         return 0
 
     try:
-        hx = HxCtl(args.verbose, args.timeout, args.pid)
+        hx = HxCtl(args.verbose, args.timeout, args.pid, args.serial, args.usb_path)
     except hxu.ProtocolError as e:
         sys.exit('error: %s' % e)
     try:

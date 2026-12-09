@@ -39,13 +39,18 @@ Session on device port 0xEF (librarian), stock app service #3:
                                       the app writes "BootIntoDfu!" at
                                       0x1001FF00 and resets.
 
-Use --dry-run to print every transfer without touching USB.
+Use --dry-run to print every transfer without touching USB. With several units on USB, name one
+with --serial or --usb-path (tools/hx_select.py); the wait afterwards is for 1fc9:000c at its path.
 """
 
 import argparse
+import os
 import struct
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hx_select                # noqa: E402
 
 VID_LINE6 = 0x0E41
 PID_HX_STOMP = 0x4246          # "P33"
@@ -111,7 +116,10 @@ def parse_in_transfer(buf):
 # --------------------------------------------------------------------------- USB back ends
 
 class UsbLink:
-    def __init__(self, pid, timeout_ms, verbose):
+    """The message interface of one running unit: the one on USB, or the one serial and usb_path name
+    (each None: $HX_STOMP_SERIAL, $HX_STOMP_USB_PATH; tools/hx_select.py)."""
+
+    def __init__(self, pid, timeout_ms, verbose, serial=None, usb_path=None):
         try:
             import usb.core
             import usb.util
@@ -120,19 +128,27 @@ class UsbLink:
         self.usb = usb
         self.verbose = verbose
         self.timeout_ms = timeout_ms
-        if pid is None:                 # the one HX Stomp or HX Stomp XL there
-            devs = [d for d in usb.core.find(find_all=True, idVendor=VID_LINE6)
-                    if d.idProduct in (PID_HX_STOMP, PID_HX_STOMP_XL)]
-            if len(devs) > 1:
-                sys.exit('error: several Line 6 devices (%s); pick one with --pid'
-                         % ', '.join('%04x' % d.idProduct for d in devs))
-            pid = devs[0].idProduct if devs else PID_HX_STOMP
-        dev = usb.core.find(idVendor=VID_LINE6, idProduct=pid)
+        try:
+            self.selection = sel = hx_select.Selection(serial, usb_path)
+            devs = hx_select.running_units(usb.core, (PID_HX_STOMP, PID_HX_STOMP_XL) if pid is None else (pid,))
+            dev = hx_select.pick(devs, sel)
+        except hx_select.NoMatch as e:
+            dfu = hx_select.find_all(usb.core, VID_DFU, (PID_DFU,))
+            if sel.path and hx_select.at_path(dfu, sel.path, 'DFU device') is not None:
+                sys.exit('error: a 1fc9:000c DFU device is already present at USB path %s; the unit is already in '
+                         'its DFU loader' % sel.path)
+            sys.exit('error: %s%s' % (e, hx_select.serialless_hint(hx_select.updating(usb.core), sel.path)))
+        except hx_select.SelectError as e:
+            sys.exit('error: %s' % e)
         if dev is None:
+            pid = PID_HX_STOMP if pid is None else pid
             if usb.core.find(idVendor=VID_DFU, idProduct=PID_DFU) is not None:
                 sys.exit('error: a 1fc9:000c DFU device is already present; the unit is already in its DFU loader')
             sys.exit('error: no %04x:%04x device found (is the unit on and running its normal firmware?)'
                      % (VID_LINE6, pid))
+        pid = dev.idProduct
+        self.usb_path = hx_select.device_path(dev)
+        self.serial = sel.serial
         self.dev = dev
         try:
             cfg = dev.get_active_configuration()
@@ -158,8 +174,9 @@ class UsbLink:
         except usb.core.USBError as e:
             sys.exit('error: cannot claim interface 0 (%s). Quit HX Edit, Line 6 Updater and anything else '
                      'talking to the unit, then retry.' % e)
-        print('found %04x:%04x, interface 0: OUT 0x%02x, IN 0x%02x, mtu %d'
-              % (VID_LINE6, pid, self.ep_out.bEndpointAddress, self.ep_in.bEndpointAddress, self.mtu))
+        print('found %04x:%04x at USB path %s%s, interface 0: OUT 0x%02x, IN 0x%02x, mtu %d'
+              % (VID_LINE6, pid, self.usb_path or '?', ' (serial %s)' % self.serial if self.serial else '',
+                 self.ep_out.bEndpointAddress, self.ep_in.bEndpointAddress, self.mtu))
 
     def write(self, data, what):
         print('OUT ep 0x%02x %3d bytes  %-26s %s' % (self.ep_out.bEndpointAddress, len(data), what, hexs(data)))
@@ -426,20 +443,23 @@ def run(link, args):
         raise ProtocolError('device refused EnterUpdateMode (result %d)' % code)
 
 
-def wait_for_dfu(seconds):
+def wait_for_dfu(seconds, usb_path=None):
+    """Wait for 1fc9:000c at usb_path (the path the unit had while it ran), or anywhere when None."""
     import usb.core
-    print('waiting up to %d s for %04x:%04x ...' % (seconds, VID_DFU, PID_DFU))
+    where = ' at USB path %s' % usb_path if usb_path else ''
+    print('waiting up to %d s for %04x:%04x%s ...' % (seconds, VID_DFU, PID_DFU, where))
     end = time.monotonic() + seconds
     while time.monotonic() < end:
-        if usb.core.find(idVendor=VID_DFU, idProduct=PID_DFU) is not None:
-            print('DFU loader present: %04x:%04x' % (VID_DFU, PID_DFU))
+        if any(usb_path is None or hx_select.device_path(d) == usb_path
+               for d in hx_select.find_all(usb.core, VID_DFU, (PID_DFU,))):
+            print('DFU loader present: %04x:%04x%s' % (VID_DFU, PID_DFU, where))
             return True
         time.sleep(0.25)
-    print('warning: %04x:%04x did not appear within %d s' % (VID_DFU, PID_DFU, seconds))
+    print('warning: %04x:%04x did not appear%s within %d s' % (VID_DFU, PID_DFU, where, seconds))
     return False
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--pid', type=lambda s: int(s, 0), default=None,
                     help='USB product id of the running unit (default: the one HX Stomp 0x4246 or HX Stomp XL 0x4253)')
@@ -454,9 +474,24 @@ def main():
     ap.add_argument('--local-addr', type=lambda s: int(s, 0), default=LOCAL_ADDR,
                     help='host stream address (Updater uses 0x1001 for its first device)')
     ap.add_argument('--verbose', action='store_true', help=argparse.SUPPRESS)
-    args = ap.parse_args()
+    hx_select.add_arguments(ap)
+    args = ap.parse_args(argv)
 
-    link = DryLink(args.mtu) if args.dry_run else UsbLink(args.pid, int(args.timeout * 1000), args.verbose)
+    if args.dry_run:
+        link = DryLink(args.mtu)
+    else:
+        link = None
+        try:
+            link = UsbLink(args.pid, int(args.timeout * 1000), args.verbose, args.serial, args.usb_path)
+            others = hx_select.updating_elsewhere(link.usb.core, link.usb_path) if link.selection else []
+        except PermissionError as e:
+            if link is not None:
+                link.close()
+            sys.exit('error: %s' % e)
+        if others:
+            link.close()
+            sys.exit('error: another unit is in its DFU or RAM loader (%s); bring it back first: those can only be '
+                     'told apart by USB path' % ', '.join(others))
     try:
         run(link, args)
     except ProtocolError as e:
@@ -470,8 +505,11 @@ def main():
         print('[dry-run] done; a real run would now wait for %04x:%04x' % (VID_DFU, PID_DFU))
         return
     print('reboot requested')
-    if args.wait > 0 and not wait_for_dfu(args.wait):
-        sys.exit(1)
+    try:
+        if args.wait > 0 and not wait_for_dfu(args.wait, link.usb_path):
+            sys.exit(1)
+    except PermissionError as e:
+        sys.exit('error: %s' % e)
 
 
 if __name__ == '__main__':
