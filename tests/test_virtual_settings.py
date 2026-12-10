@@ -117,9 +117,9 @@ def assemble(virt=VIRT, packing=PACKING, stocks=None, addresses=pm.VIRTUAL_ADDRE
 class Engine:
     """virtual_settings.s in unicorn: fake container records, a step that adds the delta, and the stock exits as stubs."""
 
-    def __init__(self, m4emu, addresses=pm.VIRTUAL_ADDRESSES, virt=VIRT, packing=PACKING):
+    def __init__(self, m4emu, addresses=pm.VIRTUAL_ADDRESSES, **build):
         self.addresses = addresses
-        code, self.sym = assemble(virt, packing, addresses=addresses)
+        code, self.sym = assemble(addresses=addresses, **build)
         self.m = m = m4emu.M4(code, CODE)
         for cid in (105, 116):
             self.set(cid, 3, FLOAT_ONE)
