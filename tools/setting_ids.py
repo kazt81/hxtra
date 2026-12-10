@@ -6,7 +6,7 @@ so an ID never moves once a build has used it, and an ID that held another setti
 A feature claims an ID by putting its setting's '<feature>.<key>' on the ID's line. Two branches claiming the same ID edit the same
 line, so the merge conflicts; tests/test_hxtra.py fails on a duplicate, on a setting with no ID and on an ID claimed by no setting.
 
-A new setting takes a virtual ID instead (VIRTUAL): an ID in 0xcc..0xf9, which no stock settings function knows, served by
+A new setting takes a virtual ID instead (VIRTUAL): an ID in 0xcc..0xff, which no stock settings store holds, served by
 tools/patch_menu.py's engine (src/m4/virtual_settings.s) from a bit field of the record of a dead float ID 105..116 (CONTAINERS),
 which the stock Globals file saves. A virtual setting's line names its ID, its container, its first bit and its width; like an ID,
 a field never moves once a build has used it, so a removed setting's line stays, with None, to keep its bits.
@@ -43,7 +43,7 @@ IDS = (   # (ID, the '<feature>.<key>' using it or None, what is known: its stoc
 )
 
 
-VIRTUAL_IDS = range(0xcc, 0xfa)     # every stock settings function returns -3 or does nothing for these
+VIRTUAL_IDS = range(0xcc, 0x100)    # no stock store holds these: get, set, limits and label return -3; the engine answers their class
 CONTAINERS = range(105, 117)        # the main-store records whose bits hold the virtual settings' values
 
 VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>' using it or None, notes)
@@ -62,6 +62,7 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xd7, 109, 0, 4, 'breathing_line.color', ''),
     (0xd8, 109, 4, 4, 'breathing_line.motion', ''),
     (0xd9, 109, 8, 4, 'breathing_line.speed', ''),
+    (0xf7, 109, 12, 4, 'breathing_line.thickness', ''),
     (0xda, 110, 0, 4, 'long_press.fs6_function', "long press's second container: its Hold settings fill 108 to bit 19"),
     (0xdb, 110, 4, 4, 'long_press.fs7_function', ''),
     (0xdc, 110, 8, 4, 'long_press.fs8_function', ''),

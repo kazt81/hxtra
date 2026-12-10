@@ -1,4 +1,4 @@
-@ virtual_settings.s - the Global Settings IDs HXtra serves itself (tools/setting_ids.py VIRTUAL, 0xcc..0xf9): each value is a bit
+@ virtual_settings.s - the Global Settings IDs HXtra serves itself (tools/setting_ids.py VIRTUAL, 0xcc..0xff): each value is a bit
 @ field of the main-store record of a dead float ID 105..116, which the stock Globals file saves with the other 136 records.
 @ tools/patch_menu.py owns GET_VALUE, the limits getter, the class function and the long-label function for virt_get, virt_limits,
 @ virt_class and virt_label, and its HXtra turn and click caves enter virt_turn and virt_click. Features store through virt_set

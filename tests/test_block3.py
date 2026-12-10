@@ -65,7 +65,7 @@ def test_room_ends_at_an_even_instruction():
 
 def test_costs_are_whole_instruction_pairs():
     assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 282,
-                                                        'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 555,
+                                                        'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 561,
                                                         'HX_HOLD_SUSTAIN': 6441}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
@@ -155,7 +155,7 @@ def test_usb_monitoring_beside_the_phones_block_leaves_out_ctrl_80():
 
 def test_fits_counts_what_beside_saves(monkeypatch):
     both = ['HX_USB_MONITOR', 'HX_PHONES_BLOCK']
-    monkeypatch.setattr(block3, 'words', {3: 240 + 555}.get)
+    monkeypatch.setattr(block3, 'words', {3: 240 + block3.cost('HX_PHONES_BLOCK')}.get)
     monkeypatch.setitem(block3.ENTRY2_BASE, 3, 0)
     assert block3.fits(3, both) and not block3.fits(3, both + ['HX_MIDI_BLOCK'])
     monkeypatch.setattr(block3, 'BESIDE', {})
@@ -175,10 +175,10 @@ def test_build_py_kernel_takes_the_slot_count():
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '444db6a823a8dee48e67daa62cc98d53',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '91e60c99e734110069b50614b5c7b9fd',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '29211f24c79160e0fb498171368e7783',               # no add-model before patch_comp: its strings grow at the tail
-    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'd54b045e7f34257f3445cce184bf3367',
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '1c9d060dde452d1f4e6e1965385ca556',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': 'd32f3bfef1b18ed422565ab567f69cbe',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '780e2750f8ec45a38ed128ef77777043',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'cc4287b7158ffe68d48c31164b5fe14f',
     'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '6503210cba134568f2580888e031af11',      # patch_sidechain.py's strings, after patch_gate.py's
 }
 
