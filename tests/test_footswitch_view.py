@@ -128,6 +128,68 @@ def test_other_keys_pass(m4emu):
     assert v.requests == []
 
 
+FB0, FB_BYTES, FB_NEXT, LCD, SLEEP = 0x28d1ce98, 0x25800, 0x281f322c, 0x40008000, 0x28e24c58
+UPBASE, UPCURR = LCD + 0x10, LCD + 0x2c
+
+
+def fb(k):
+    return FB0 + FB_BYTES * k
+
+
+def frame(m4emu, state, index, panel, lcd=True):
+    """footswitch_view_frame with the screen's state bytes and the UI loop about to paint buffer index; panel: the LCD's (UPBASE,
+    UPCURR) at the start and after each sleep (the last one stays). -> the sleeps it took (us)."""
+    v = View(m4emu)
+    if lcd:
+        v.m.map(LCD, 0x1000)
+    v.m.write(CODE + v.sym['state'], bytes(state))
+    v.m.u32(FB_NEXT, index)
+    later, sleeps = iter(panel[1:]), []
+
+    def show(at):
+        v.m.u32(UPBASE, at[0])
+        v.m.u32(UPCURR, at[1])
+
+    def sleep(m):
+        sleeps.append(m.reg('r0'))
+        show(next(later, panel[-1]))
+    if lcd:
+        show(panel[0])
+    v.m.stub(SLEEP, sleep)
+    v.m.call(CODE + v.sym['footswitch_view_frame'], 0x281f3230)
+    return sleeps
+
+
+SHOWN, ARMED = (0, 1, 0, 0), (1, 0, 0, 0)
+
+
+@pytest.mark.parametrize('state', [SHOWN, ARMED])
+def test_the_screen_waits_while_the_panel_reads_the_buffer_painted_next(m4emu, state):
+    """The UI loop shows a buffer without waiting for the panel to take it: paints close together reach the one it still reads,
+    and the screen's black fill and redraw would show half drawn there (the right side, which the panel reads last). It waits."""
+    assert frame(m4emu, state, 1, [(fb(0), fb(1) + 0x9000), (fb(0), fb(1) + 0x20000), (fb(0), fb(0) + 0x100)]) == [500, 500]
+
+
+def test_the_screen_waits_while_the_panel_is_still_to_take_that_buffer(m4emu):
+    """UPBASE is taken at the panel's next frame: the buffer as UPBASE, even with UPCURR past its end, is read next."""
+    assert frame(m4emu, SHOWN, 2, [(fb(2), fb(2) + FB_BYTES), (fb(0), fb(2) + 0x10), (fb(0), fb(0) + 0x10)]) == [500, 500]
+
+
+@pytest.mark.parametrize('index, upcurr', [(1, fb(0) + 0x5000), (1, fb(2)), (2, fb(2) - 2), (0, fb(1) + FB_BYTES - 2)])
+def test_no_wait_while_the_panel_reads_another_buffer(m4emu, index, upcurr):
+    assert frame(m4emu, SHOWN, index, [(fb((index + 2) % 3), upcurr)]) == []
+
+
+def test_other_screens_never_wait_nor_read_the_panel(m4emu):
+    """Without the screen the handler returns at once: the LCD is not even mapped here."""
+    assert frame(m4emu, (0, 0, 0, 0), 1, [(fb(1), fb(1))], lcd=False) == []
+
+
+def test_the_wait_gives_up_after_about_three_panel_frames(m4emu):
+    sleeps = frame(m4emu, SHOWN, 0, [(fb(2), fb(0) + 0x100)])
+    assert len(sleeps) == 99 and sum(sleeps) < 50_000
+
+
 HOME, LISTS_GET, GET_VALUE, FILL, TEXT = 0x2812a05c, 0x28d96084, 0x28e1f844, 0x100017e8, 0x28db7aa4
 LISTS, NODE, TEXTS, FB = 0x28f70000, 0x28f71000, 0x28f72000, 0x28f73000
 FS_MODE = 21
@@ -223,6 +285,19 @@ def test_the_play_views_number_line_follows_its_label_lines():
 
 
 @pytest.mark.firmware
+def test_the_ui_loop_paints_the_buffer_the_frame_wait_reads():
+    """The UI loop (0x28db7fd8): it waits for the copy (0x28e24978 on the semaphore 0x281f3230) at FRAME_WAIT, then paints buffer
+    FB0 + 0x25800 * [FB_NEXT]; a shown buffer goes to UPBASE (0x28d9f9a2) later, from the display task, at the LCD's base update."""
+    from firmware import reader, stock_e0
+    read = reader(stock_e0())
+    assert branch_target(fv.FRAME_WAIT, read(fv.FRAME_WAIT, 4)) == fv.SEM_TAKE
+    assert read(0x28db803e, 2) == bytes.fromhex('3748') and read(0x28db811c, 4) == struct.pack('<I', 0x281f3230)
+    assert read(0x28db809c, 12) == bytes.fromhex('3368224a4ff4163000fb0320'), 'ldr r3,[r6]; ldr r2,=FB0; mla r0,0x25800,r3,r2'
+    assert read(0x28db8110, 4) == struct.pack('<I', FB_NEXT) and read(0x28db8128, 4) == struct.pack('<I', FB0)
+    assert read(0x28d9f9a2, 2) == bytes.fromhex('1861') and read(0x28d9f9b0, 4) == struct.pack('<I', LCD), 'str r0, [r3, #0x10]'
+
+
+@pytest.mark.firmware
 def test_firmware():
     """The post and the view controller each get a chain whose before handler is the module's; both Play paints chain to its paint."""
     read, on = built({'HX_FOOTSWITCH_VIEW': '1'})
@@ -231,3 +306,4 @@ def test_firmware():
         assert branch_target(site, read(site, 4)) is not None, f'{site:#x} not hooked'
     for lit, stock in ((fv.TOP_PAINT_LIT, fv.TOP_PAINT), (fv.HOME_PAINT_LIT, fv.HOME_PAINT)):
         assert struct.unpack('<I', read(lit, 4))[0] != stock
+    assert branch_target(fv.FRAME_WAIT, read(fv.FRAME_WAIT, 4)) != fv.SEM_TAKE, 'the UI loop\'s copy wait chains to the frame wait'
