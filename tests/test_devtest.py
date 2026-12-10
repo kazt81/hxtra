@@ -121,6 +121,13 @@ def test_home_takes_the_number_word_when_vision_reads_the_badge_as_a_mark():
     assert unit([('99', 0, 3, 20, 23), line] + HOME[2:]).at_home()
 
 
+
+def test_home_takes_an_o_beside_the_numbers_digits_as_0():
+    """'•O1A': the BPM display's dot and the 0 beside it read as one word, the 0 as the letter O."""
+    line = ('•O1A', 69, 0, 70, 37, ('•O1A', 69, 0, 70, 37))
+    assert unit([('99', 0, 4, 20, 23), line] + HOME[2:]).at_home()
+    assert not unit([('BAS:Studio Jazz', 6, 3, 300, 34)] + HOME[2:]).at_home()
+
 def test_the_edit_views_title_is_not_home_even_word_by_word():
     title = ('01A FX:Stereo Swirl', 0, 6, 300, 26, ('01A', 0, 6, 40, 26), ('FX:Stereo', 50, 6, 120, 26), ('Swirl', 180, 6, 80, 26))
     assert not unit([title] + HOME[2:]).at_home()
