@@ -13,16 +13,13 @@ import patch_amp as pa
 import patch_menu as pm
 import setting_ids
 import usb_commands
-from features import Setting, StockRow
+from features import Setting
 from firmware import branch_target, built, menu_entry0, reader, stock, stock_e0
 
 MODS = features.load()
 SETTINGS = {f'{features.name(m)}.{s.key}': s for m in MODS for s in getattr(m, 'SETTINGS', ())}
 XL_SETTINGS = {f'{features.name(m)}.{s.key}': s for m in MODS for s in getattr(m, 'XL_SETTINGS', ())}
-ROWS = {f'{features.name(m)}.{r.key}': r for m in MODS for r in (*getattr(m, 'STOCK_ROWS', ()), *getattr(m, 'XL_STOCK_ROWS', ()))}
 CLANG = pytest.mark.skipif(not os.path.exists(m4asm.CLANG), reason='no clang')
-IO_KEYED = {0x99, 0x9a, 0x9c, 0x9d, 0x9e}           # I/O IDs whose stock key names an app parameter (0x28e3ec68)
-IO_ENGINE = {0x98, 0x9c, 0x9e, 0x9f, 0xa0, 0xa1}    # I/O IDs whose stock setters call the engine (0x28e02344) around the send
 
 
 def test_ids_claimed_once():
@@ -31,15 +28,6 @@ def test_ids_claimed_once():
     assert len(pids) == len(set(pids)), 'an ID is listed twice in tools/setting_ids.py'
     assert len(names) == len(set(names)), 'a setting has two IDs in tools/setting_ids.py'
     assert all(pid in pm.MAIN_STORE_IDS for pid in pids)
-
-
-def test_stock_rows_claimed_once_on_io_ids():
-    pids = [pid for pid, _, _ in setting_ids.STOCK]
-    names = [name for _, name, _ in setting_ids.STOCK if name]
-    assert len(pids) == len(set(pids)) and len(names) == len(set(names))
-    assert all(pid in setting_ids.IO_IDS for pid in pids), 'an I/O-store ID'
-    assert not set(pids) & (IO_KEYED | IO_ENGINE), 'no app parameter of its own, no engine call around its send'
-    assert not set(names) & ({name for _, name, _ in setting_ids.IDS} | {name for *_, name, _ in setting_ids.VIRTUAL})
 
 
 def test_usb_commands_claimed_once_and_free_in_stock():
@@ -64,7 +52,7 @@ def test_no_avoided_id_is_claimed():
 
 def test_every_setting_has_an_id_and_every_claim_a_setting():
     ids = setting_ids.by_name()
-    settings = set(SETTINGS) | set(XL_SETTINGS) | set(ROWS)
+    settings = set(SETTINGS) | set(XL_SETTINGS)
     assert settings - set(ids) == set(), 'settings with no line in tools/setting_ids.py'
     assert set(ids) - settings == set(), 'IDs claimed by no feature setting: set them to None, keeping the note'
 
@@ -236,8 +224,6 @@ def test_hxtra_inc_lists_every_setting():
         assert f'.equ {sym}, {setting_ids.by_name()[name]}\n' in inc
         assert f'.equ {sym}_MAX, {s.max}\n' in inc
         assert f'.equ {sym}_DEFAULT, {s.default}\n' in inc
-    for name in ROWS:
-        assert f'.equ SETTING_{name.replace(".", "_").upper()}, {setting_ids.by_name()[name]:#x}\n' in inc
     assert '.macro HXTRA_SETTING_GET' in inc
 
 
@@ -445,48 +431,6 @@ def test_replaces_needs_a_stock_setting_of_that_category():
     demo = fake('demo', MENU='Displays', REPLACES=27, SETTINGS=(Setting('a', b'A', (b'0', b'1')),))
     with pytest.raises(SystemExit, match='setting ID 27 is not in stock category 5'):
         menu_entry0(stock_e0(), [demo], {}, dict(setting_ids.by_name(), **{'demo.a': 0xcc}))
-
-
-ROW_DEMO = dict(MENU='Ins/Outs', SETTINGS=(Setting('a', b'A', (b'0', b'1')),), STOCK_ROWS=(StockRow('row', 0x99),))
-INS_OUTS_STOCK = (0x1f, 0x5e, 2, 3, 0x9a, 0x99, 0x9e, 0x9c)
-
-
-def test_stock_rows_are_the_hx_stomp_s_and_the_xl_takes_only_its_own():
-    rows, xl_rows = ROW_DEMO['STOCK_ROWS'], (StockRow('xl_row', 0x99),)
-    demo = fake('demo', **ROW_DEMO)
-    assert pm.feature_rows(demo) == rows and pm.feature_rows(demo, pm.XL_MENU) == (), 'no fallback to STOCK_ROWS on the XL'
-    both = fake('demo', **dict(ROW_DEMO, XL_STOCK_ROWS=xl_rows))
-    assert pm.feature_rows(both) == rows and pm.feature_rows(both, pm.XL_MENU) == xl_rows
-    ids = {'demo.a': 0xcc, 'demo.row': 0xa3, 'demo.xl_row': 0xa3}
-    assert '.equ SETTING_DEMO_ROW, 0xa3' in pm.hxtra_inc([demo], ids).splitlines()
-    assert 'SETTING_DEMO_ROW' not in pm.hxtra_inc([demo], ids, layout=pm.XL_MENU)
-    assert '.equ SETTING_DEMO_XL_ROW, 0xa3' in pm.hxtra_inc([both], ids, layout=pm.XL_MENU).splitlines()
-
-
-@pytest.mark.firmware
-def test_stock_row_follows_the_settings_in_its_stock_category_and_shows_its_like():
-    demo = fake('demo', **ROW_DEMO)
-    new, _ = menu_entry0(stock_e0(), [demo], {}, dict(setting_ids.by_name(), **{'demo.a': 0xcc, 'demo.row': 0xa3}))
-    read = reader(new)
-    pages = struct.unpack('<I', read(pm.ARRAYS['pages'][1][0], 4))[0]
-    assert read(pages, 4) == struct.pack('<I', 4), 'Ins/Outs has four pages'
-    for site in pm.SITES:      # the setting in the last stock slot, then the row on a page of its own
-        want = (*INS_OUTS_STOCK, 0xcc, 0xa3, pm.EMPTY_SLOT, pm.EMPTY_SLOT)
-        assert struct.unpack('<12H', read(page_table(read, 0, site), 24)) == want, site
-    cave = branch_target(pm.TEXT_FN, read(pm.TEXT_FN, 4))
-    assert struct.pack('<3H', 0x28a3, 0xd100, 0x2099) in read(cave, 0x24), 'past the setting: cmp r0,#0xa3; bne; movs r0,#0x99'
-
-
-@pytest.mark.firmware
-@pytest.mark.parametrize('menu, row, error', [
-    (True, 0xa3, 'STOCK_ROWS needs MENU to name a stock category'),
-    ('Ins/Outs', 0x99, 'setting ID 0x99 is in stock category 0 already'),
-    ('Ins/Outs', 0xcc, 'ID 0xcc is a virtual ID'),
-])
-def test_stock_row_refused(menu, row, error):
-    demo = fake('demo', **dict(ROW_DEMO, MENU=menu))
-    with pytest.raises(SystemExit, match=error):
-        menu_entry0(stock_e0(), [demo], {}, dict(setting_ids.by_name(), **{'demo.a': 0xcd, 'demo.row': row}))
 
 
 @pytest.mark.firmware

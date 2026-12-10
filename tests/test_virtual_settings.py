@@ -392,8 +392,7 @@ def test_hxtra_setting_set_sends_virtual_ids_to_the_engine_and_others_to_the_sto
 
 
 def test_every_feature_setting_is_virtual():
-    rows = {name for _, name, _ in setting_ids.STOCK}          # a stock row shows a stock setting, which keeps its stock ID
-    real = {name: pid for name, pid in setting_ids.by_name().items() if pid not in setting_ids.VIRTUAL_IDS and name not in rows}
+    real = {name: pid for name, pid in setting_ids.by_name().items() if pid not in setting_ids.VIRTUAL_IDS}
     assert real == {}, 'a feature setting takes a virtual ID (tools/setting_ids.py VIRTUAL), not a real one'
 
 

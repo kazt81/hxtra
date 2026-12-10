@@ -77,5 +77,6 @@ def assert_virtual(e0, feature, setting):
     (vid, cid, bit, bits), = [(v, c, b, n) for v, c, b, n, who, _ in setting_ids.VIRTUAL if who == name]
     fn, stock = pm.VIRTUAL_HOOKS['get']
     assert reader(e0)(fn, len(stock)) != stock, 'GET_VALUE goes to the engine'
-    assert struct.pack('<HBBBBB', vid, cid, bit, bits, setting.max, setting.default) in e0, f'{name}: no table entry'
+    width = bits | (pm.FROM_DEFAULT if setting.from_default else 0)
+    assert struct.pack('<HBBBBB', vid, cid, bit, width, setting.max, setting.default) in e0, f'{name}: no table entry'
     assert setting.label.ljust(pm.VIRTUAL_LABEL_LEN, b'\0') in e0, f'{name}: no label'

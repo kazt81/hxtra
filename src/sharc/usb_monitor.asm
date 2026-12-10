@@ -1,8 +1,8 @@
 // usb_monitor.asm - Path A Out's output modes in the DSP (issues #81, #93, #133) and USB In 3/4 Trim: the Level gain 0x80's control
 //   function reads USB Input Trim (usbInGain0_1, pid 1 of the app's [99] and [105]): a value above CODE_MIN is a field K (its
 //   thousands, rounded) and a dB (the rest), which the M4 sends as dB + 1000 * K (src/m4/usb_monitor.s): K 1..4 is the mode
-//   (K - 1), kept in USB_MODE (0..3), with USB In 1/2 Trim, handed on to the stock function; K 30 is USB In 3/4 Trim (I/O ID
-//   0xa2), its dB held to -60..+18: its gain - 1 goes to T_TGT, made by the stock powf as the stock function makes a Level's
+//   (K - 1), kept in USB_MODE (0..3), with USB In 1/2 Trim, handed on to the stock function; K 30 is USB In 3/4 Trim (virtual
+//   setting 0xf6), its dB held to -60..+18: its gain - 1 goes to T_TGT, made by the stock powf as the stock function makes a Level's
 //   gain, and nothing to the stock function; while the stock flag IMMEDIATE is set, the smoothed gains T_D take it at once too,
 //   as the stock function sets a Level's gain; any other K goes nowhere: the stock function would take it for a Level of
 //   thousands of dB, which its powf makes a gain of 0. Every other value and pid goes to the stock function as it came. In a

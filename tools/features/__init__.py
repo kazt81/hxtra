@@ -28,11 +28,6 @@ A feature module may have:
              (default True: a section of its own); or a stock
              category's name (patch_menu.STOCK_CATEGORIES, e.g. 'Footswitches'): its settings fill that category's trailing empty
              slots, then pages after its own
-  STOCK_ROWS StockRow()s, with MENU a stock category: stock setting IDs the HX Stomp's menu has no row for, as rows of that
-             category after its SETTINGS; each takes the ID tools/setting_ids.py STOCK gives '<feature>.<key>', which the stock
-             settings functions serve, and shows its value as the stock setting `like` does; the feature writes its label and
-             gives it whatever else the stock leaves out. HX Stomp only: the XL takes XL_STOCK_ROWS (default none), as such a
-             row's ID, label slot and value text rest on the HX Stomp's firmware
   apply(p)   its code and hooks, through tools/patch_menu.py's Patch: p.put() (a write no other feature may overlap), p.expect(),
              p.add() (bytes into the code cave), p.module() (an M4 .s assembled at build time), p.chain_ptr(), p.chain_bl() and
              p.chain_entry() (handlers on a hook other features may share), p.own_entry() and p.own_call() (a function start or
@@ -45,10 +40,9 @@ A feature module may have:
              tool such as sips only inside apply(p).
 
 An M4 .s file gets `.include "hxtra.inc"`, generated at build time: SETTING_<FEATURE>_<KEY> (the ID), ..._MAX and ..._DEFAULT for
-every setting (the ID alone for a stock row), the macro HXTRA_SETTING_GET, a function hxtra_setting_get (r0 ID, r1 max, r2 default
--> r0 the value, the default when it is unset or above max: a unit may hold a value stored by another build), and the macro
-HXTRA_SETTING_SET, a function hxtra_setting_set (r0 ID, r1 value) for a feature that stores a setting itself: the stock setter
-refuses virtual IDs.
+every setting, the macro HXTRA_SETTING_GET, a function hxtra_setting_get (r0 ID, r1 max, r2 default -> r0 the value, the
+default when it is unset or above max: a unit may hold a value stored by another build), and the macro HXTRA_SETTING_SET, a function
+hxtra_setting_set (r0 ID, r1 value) for a feature that stores a setting itself: the stock setter refuses virtual IDs.
 """
 import importlib
 import os
@@ -76,12 +70,6 @@ class Setting:
     @property
     def max(self):
         return len(self.values) - 1
-
-
-@dataclass(frozen=True)
-class StockRow:
-    key: str
-    like: int               # the stock setting ID whose value text it shows
 
 
 def name(feature):

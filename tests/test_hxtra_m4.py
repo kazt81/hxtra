@@ -187,14 +187,13 @@ def settings():
     return {**real, next(pid for pid in pm.MAIN_STORE_IDS if pid not in real): DEMO}
 
 
-def text_fn(m4emu, settings, aliases=None):
-    """The value-text cave for {ID: Setting} (and aliases {ID: stock ID}), its tables in memory, and STRCPY copying the chosen
-    string."""
+def text_fn(m4emu, settings):
+    """The value-text cave for {ID: Setting}, its tables in memory, and STRCPY copying the chosen string."""
     tables, at = {}, TABLES
     for pid, s in settings.items():
         tables[pid] = (at, s.max, s.default)
         at += pm.VALUE_LEN * len(s.values)
-    m = m4emu.M4(pm.text_cave(CAVE, tables, aliases=aliases), CAVE)
+    m = m4emu.M4(pm.text_cave(CAVE, tables), CAVE)
     for pid, s in settings.items():
         m.write(tables[pid][0], b''.join(pm.padded(v) for v in s.values))
     m.stub(pm.STRCPY, lambda m: m.write(m.reg('r0'), m.read(m.reg('r1'), pm.VALUE_LEN)))
@@ -243,24 +242,6 @@ def test_value_text_leaves_other_ids_to_the_stock_function(m4emu):
     assert m.call(CAVE, other, VALUE, DST, pm.VALUE_LEN) == 0x77
     assert seen == [((other, VALUE, DST, pm.VALUE_LEN), m4emu.STACK_TOP - 0x20, [0x1004, 0x1005, m4emu.RETURN | 1])]
     assert m.calls(pm.STRCPY) == []
-
-
-def test_value_text_of_a_stock_row_is_its_like_s(m4emu):
-    """A stock row's ID goes on to the stock function as the stock ID it shows its value as; other IDs go on as they came, and
-    the settings' own IDs still read their tables."""
-    m, tables = text_fn(m4emu, settings(), {0xa2: 0x99, 0xa3: 0x9a})
-    ids = []
-    m.stub(pm.TEXT_FN_CONT, lambda m: ids.append(m.reg('r0')), code=bytes.fromhex('05b0 30bd'))    # add sp,#0x14; pop {r4,r5,pc}
-    for pid in (0xa2, 0xa3, 0xa4, 0x99):
-        m.call(CAVE, pid, VALUE, DST, pm.VALUE_LEN)
-    assert ids == [0x99, 0x9a, 0xa4, 0x99]
-    pid, s = next(iter(settings().items()))
-    assert text(m, pid, s.default) == s.values[s.default]
-
-
-def test_value_text_refuses_an_alias_of_a_setting():
-    with pytest.raises(SystemExit, match='two texts for one ID'):
-        pm.text_cave(CAVE, {0xa2: (TABLES, 1, 0)}, aliases={0xa2: 0x99})
 
 
 VIEW, PAGE = 0x28e91000, 2
