@@ -70,6 +70,8 @@ class Setting:
     label: bytes            # b'Section\nName', at most 8 characters before the newline and 9 after it, as the stock labels
     values: tuple           # the value strings, value 0 first; at most 19 bytes each
     default: int = 0        # what a reset sets; an unset ID reads 0
+    from_default: bool = False      # the field holds the value less the default, modulo the values: a field a unit never wrote
+                                    # (0, as a container another build wrote holds it) reads the default, not value 0
 
     @property
     def max(self):
