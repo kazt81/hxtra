@@ -1436,6 +1436,24 @@ def test_hx_edits_select_not_done_in_3_s_while_busy_is_taken_back_and_refused(pa
     assert r0 == 0xfffffed0 and emu.r8(REQ_FLAG) == 0
 
 
+def test_hx_stomp_only():
+    assert more_blocks.STOMP_ONLY and not getattr(more_blocks, 'XL_PORTED', False)
+
+
+@pytest.mark.firmware
+def test_xl_builds_leave_it_out():
+    """An HX Stomp XL build asked for More Blocks is not refused: it leaves the module out."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    import features
+    import setting_ids
+    archive = pa.load_l6ia_from_any(path)[0]
+    _, enabled = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index), features.load(),
+                                 {'HX_MORE_BLOCKS': '1'}, setting_ids.by_name(), layout=pm.XL_MENU)
+    assert 'more_blocks' not in {features.name(m) for m in enabled}
+
+
 def test_no_dsp_model_no_refusal(patched):
     emu, m, calls = hx_guard(patched, set(range(16)), model=0)
     loaded = []

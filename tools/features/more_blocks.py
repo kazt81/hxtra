@@ -9,13 +9,15 @@ the Split's to the Merge's) and stock's one cell in the others. The move mode ke
 whole-preset write is refused while it would drop row B (a block there and two in a column, or a serial preset), and so is its
 move onto a taken cell; its preset select is run by the UI task, as a MIDI Program Change's. Global Settings > More Blocks (0xf5),
 Off by default: Off, a preset with one block a column and no serial flag steps, moves and turns as stock, while a preset that needs
-both rows still shows and steps them and every preset opens and plays as saved. In every web page build."""
+both rows still shows and steps them and every preset opens and plays as saved. In every web page build. HX Stomp only: an HX
+Stomp XL build leaves it out (STOMP_ONLY)."""
 
 import patch_menu as pm
 from features import Setting
 
 FLAG = 'HX_MORE_BLOCKS'
 MODULE = 'src/m4/more_blocks.s'
+STOMP_ONLY = True                   # left out of HX Stomp XL builds: its hook sites are the HX Stomp's alone
 TITLE = 'More Blocks'
 SETTINGS = (     # a label's last line shows on top
     Setting('enabled', b'Blocks\nMore', (b'Off', b'On')),
