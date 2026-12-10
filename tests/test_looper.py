@@ -835,7 +835,7 @@ def test_build_serves_both_settings_as_virtual_settings(setting):
 @pytest.mark.parametrize('flags, ids, pages', [
     (('HX_LOOPER',), (17, 97, 98, 99, 0xe7, 0xe8), 2),                          # page 2, beside FS5 Function
     (('HX_LONG_PRESS', 'HX_LOOPER'),
-     (17, 97, 98, 99) + tuple(range(0xd2, 0xd7)) + tuple(range(0xda, 0xdf)) + (0xf6, 0xe7, 0xe8, pm.EMPTY_SLOT), 6),
+     (17, 97, 98, 99) + tuple(range(0xd2, 0xd7)) + tuple(range(0xda, 0xdf)) + (0xfa, 0xe7, 0xe8, pm.EMPTY_SLOT), 6),
 ])
 def test_the_settings_take_the_next_footswitches_slots(flags, ids, pages):
     """After long press's Holds, Functions and Banks, when it is built: the first two slots of page 6."""
