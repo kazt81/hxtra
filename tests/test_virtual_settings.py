@@ -1,5 +1,5 @@
 """Virtual settings (tools/setting_ids.py VIRTUAL, src/m4/virtual_settings.s): the ledger, the engine's handlers run in unicorn against
-fake container records, the stock facts they rest on (emulating the stock store write), and a build with virtual settings run end to
+fake container records, the stock facts they rest on (emulating the stock settings functions), and a build with virtual settings run end to
 end in unicorn: the owned settings functions, and a knob turn through the stock turn handler and the stock step arithmetic."""
 import os
 import struct
@@ -57,11 +57,12 @@ def test_virtual_problems_finds_each_mistake():
            (0xce, 106, 0, 4, 'd', ''), (0xcf, 106, 3, 2, 'e', ''), (0xcf, 107, 0, 1, 'f', '')]
     problems = setting_ids.virtual_problems(bad)
     assert any('0xcb is not a virtual ID' in s for s in problems)
+    assert setting_ids.virtual_problems([(0x100, 105, 0, 4, 'g', '')]) == ['0x100 is not a virtual ID (0xcc..0xff)']
     assert any('104 is not a container' in s for s in problems)
     assert any('bits 30..33' in s for s in problems)
     assert any('bit 3 of 106' in s for s in problems)
     assert any('0xcf is listed twice' in s for s in problems)
-    assert setting_ids.virtual_problems([(0xcc, 105, 0, 32, 'a', ''), (0xf9, 116, 31, 1, None, '')]) == []
+    assert setting_ids.virtual_problems([(0xcc, 105, 0, 32, 'a', ''), (0xff, 116, 31, 1, None, '')]) == []
 
 
 def test_packing_and_by_name_take_virtual_lines():
@@ -82,7 +83,7 @@ def test_add_virtual_refuses_a_field_too_narrow_and_a_long_label():
 
 def test_virtual_inc_lists_the_table_and_labels():
     inc = pm.virtual_inc(VIRT, PACKING, {'get': 0x28e60000, 'limits': 0x28e60010, 'label': 0x28e60020})
-    assert '.equ VIRT_FIRST, 0xcc\n' in inc and '.equ VIRT_LAST, 0xf9\n' in inc and '.equ VIRT_COUNT, 3\n' in inc
+    assert '.equ VIRT_FIRST, 0xcc\n' in inc and '.equ VIRT_LAST, 0xff\n' in inc and '.equ VIRT_COUNT, 3\n' in inc
     assert '.equ GET_STOCK, 0x28e60001\n' in inc and '.equ LABEL_STOCK, 0x28e60021\n' in inc
     assert '    .hword 0xce\n    .byte 116, 24, 8, 199, 7, 2\n' in inc
     assert inc.count('    .byte 68, 101, 109, 111, 10') == 3     # b'Demo\n', each label padded to 36 bytes
@@ -116,9 +117,9 @@ def assemble(virt=VIRT, packing=PACKING, stocks=None, addresses=pm.VIRTUAL_ADDRE
 class Engine:
     """virtual_settings.s in unicorn: fake container records, a step that adds the delta, and the stock exits as stubs."""
 
-    def __init__(self, m4emu, addresses=pm.VIRTUAL_ADDRESSES):
+    def __init__(self, m4emu, addresses=pm.VIRTUAL_ADDRESSES, virt=VIRT, packing=PACKING):
         self.addresses = addresses
-        code, self.sym = assemble(addresses=addresses)
+        code, self.sym = assemble(virt, packing, addresses=addresses)
         self.m = m = m4emu.M4(code, CODE)
         for cid in (105, 116):
             self.set(cid, 3, FLOAT_ONE)
@@ -189,11 +190,20 @@ def test_get_reads_each_field_and_the_default_above_max(m4emu):
 
 def test_get_leaves_other_ids_to_stock_and_unused_virtual_ids_unknown(m4emu):
     e = Engine(m4emu)
-    for pid in (0x40, 0xcb, 0xfa, 0x17d):
+    for pid in (0x40, 0xcb, 0x100, 0x17d):
         e.m.log.clear()
         e.m.call(e.va('virt_get'), pid, OUT)
         assert [at for at, _ in e.m.log] == [GET_STOCK] and e.m.reg('r0') == pid and e.m.reg('r1') == OUT
-    assert e.get(0xd0)[0] == -3 and e.get(0xf9)[0] == -3
+    assert e.get(0xd0)[0] == -3 and e.get(0xfa)[0] == -3 and e.get(0xff)[0] == -3
+
+
+def test_the_last_virtual_id_is_served_like_the_first(m4emu):
+    e = Engine(m4emu, virt=[(0xcc, POS), (0xff, DIR)], packing={0xcc: (105, 0, 3), 0xff: (105, 3, 1)})
+    e.set(105, 2, 1 << 3)
+    assert e.get(0xff) == (0, (2, 1)) and e.get(0xcc) == (0, (2, 0))
+    e.m.write(DST, b'\xee')
+    assert e.m.call(e.va('virt_class'), 0xff, DST) == 0 and e.m.read(DST, 1) == b'\0' and e.m.log == []
+    assert e.m.call(e.va('virt_label'), 0xff, DST, 0x21) == 0 and e.m.read(DST, 15) == b'Demo\nDirection\0'
 
 
 def test_limits_fill_a_main_store_record(m4emu):
@@ -213,8 +223,8 @@ def test_class_is_the_main_store_and_other_ids_go_back_to_stock(m4emu):
     e = Engine(m4emu)
     e.m.write(DST, b'\xee')
     assert e.m.call(e.va('virt_class'), 0xcd, DST) == 0 and e.m.read(DST, 1) == b'\0'
-    assert e.m.call(e.va('virt_class'), 0xd0, DST) == 0xfffffffd
-    for pid, to in ((0x10, CLASS_BELOW), (0xcb, CLASS_BELOW), (0xfa, CLASS_ABOVE), (0x17d, CLASS_ABOVE)):
+    assert e.m.call(e.va('virt_class'), 0xd0, DST) == 0xfffffffd and e.m.call(e.va('virt_class'), 0xff, DST) == 0xfffffffd
+    for pid, to in ((0x10, CLASS_BELOW), (0xcb, CLASS_BELOW), (0x100, CLASS_ABOVE), (0x17d, CLASS_ABOVE)):
         e.m.log.clear()
         e.m.call(e.va('virt_class'), pid, DST)
         assert [at for at, _ in e.m.log] == [to] and e.m.reg('r0') == pid
@@ -350,6 +360,36 @@ def test_stock_store_write_refuses_the_containers_and_the_variax_block(m4emu):
         assert (r0 == 0xffffffeb) == refused, pid
         assert m.read(record(pid) + 8, 8) == (b'\0' * 8 if refused else struct.pack('<BxxxI', 2, 7))
         assert m.read(DIRTY, 1) == (b'\0' if refused else b'\1')
+
+
+STOCK_SETTINGS_FUNCTIONS = {   # unit: (stock file variable, get, GET_VALUE, store write, limits, label, step, class, mutex lock, unlock)
+    'HX Stomp': ('HX_STOMP_HXF', 0x28e1ef64, pm.GET_VALUE, 0x28e1f0d8, 0x28e20280, 0x28d97634, 0x28e20158, 0x28e20250, MUTEX_LOCK,
+                 MUTEX_UNLOCK),
+    'HX Stomp XL': ('HX_STOMP_XL_HXF', 0x28e25390, 0x28e25c70, 0x28e25504, 0x28e266ac, 0x28d9a324, 0x28e26584, 0x28e2667c, 0x28e2ae80,
+                    0x28e2aef8),
+}
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('unit', STOCK_SETTINGS_FUNCTIONS)
+def test_no_stock_store_holds_a_virtual_id(m4emu, unit):
+    """Every virtual ID gets -3 from the stock get (which the setters and the reset call first), GET_VALUE, the store write, the limits
+    and the label, and nothing from the step; the class function alone gives 0xfa.. class 0, which the engine answers itself."""
+    var, get, get_value, store, limits, label, step, klass, lock, unlock = STOCK_SETTINGS_FUNCTIONS[unit]
+    path = os.environ.get(var)
+    if not path:
+        pytest.skip(f'{var} is not set')
+    e0 = pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0)
+    hdr, poff, slen, va, _ = pa._parse_e0_segments(e0)[6]
+    m = m4emu.M4(e0[poff:poff + slen], va)
+    for fn in (lock, unlock):
+        m.stub(fn)
+    for pid in setting_ids.VIRTUAL_IDS:
+        for fn, *args in ((get, OUT), (get_value, OUT), (store, OUT, 8), (limits, LIMITS), (label, DST, 0x21)):
+            assert m.call(fn, pid, *args) == 0xfffffffd, (hex(fn), hex(pid))
+        assert m.call(step, pid, 0, 1) == 0, hex(pid)
+        m.write(DST, b'\xee')
+        assert (m.call(klass, pid, DST), m.read(DST, 1)) == ((0, b'\0') if pid >= 0xfa else (0xfffffffd, b'\xee')), hex(pid)
 
 
 @pytest.mark.firmware
@@ -525,8 +565,8 @@ def test_built_settings_functions_serve_virtual_and_stock_ids(m4emu):
 @pytest.mark.firmware
 def test_built_class_matches_stock_for_stock_ids(m4emu):
     built, stock = Built(m4emu, demo_build()).m, stock_m4(m4emu)
-    for pid in (0, 0x10, 0x95, 0x96, 0xbd, 0xcb, 0xd0, 0xfa, 0x17d, 0x17e, 0x200):
-        if 0xcc <= pid <= 0xf9:
+    for pid in (0, 0x10, 0x95, 0x96, 0xbd, 0xcb, 0xd0, 0xfa, 0x100, 0x17d, 0x17e, 0x200):
+        if pid in setting_ids.VIRTUAL_IDS:
             continue
         got = []
         for m in (built, stock):
