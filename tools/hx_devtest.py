@@ -861,14 +861,61 @@ def set_banks(u, knob, want=None):
     raise Fail('Banks did not reach the value wanted')
 
 
-@case('stomp_banks', 'Stomp banks: with Banks on 1 no bank badge shows; on 2 it shows bank A right of the preset number, a hold on '
-                     'Bank> changes its letter, and a second hold brings bank A back')
+def assign_bank_b(u):
+    """Puts a block of the loaded preset on bank B's first CC, unsaved, so that Bank> has a bank to visit (it visits bank A and
+    the banks a preset assigns anything to). Turning the block's Bypass Assign > MIDI In on in the Menu adds its MIDI CC node
+    (the preset's controller list 8), and a whole-preset write moves that node to long press's BANK_CC."""
+    import hx_ctl
+    from features import long_press
+    c = u.s.ctl
+    midi_in = re.compile(r'midiin|footswin')
+    for b in hx_ctl.summarize(c.get_preset()[1]):
+        obj = 10 * b['path'] + b['slot'] + 1
+        u.home()
+        with u.s.lock:                  # the raw editor service: its calls bypass the frames' lock unless taken here
+            c.ed.request(0x4e, {0x62: obj, 0x1a: 0})
+        u.s.wait(0.5)
+        try:
+            u.press('view', settle=0.8)
+            u.both_pages()
+            u.see('menu', (0, 120, 160, 30), what='the Menu')
+            tiles = (0, 150, 320, 90)
+            for _ in range(3):
+                if u.find('bypass', tiles):
+                    break
+                u.press('page_right')
+            u.press(knob_under(u.see('bypass', tiles, what='the Bypass Assign tile in the Menu').cx), settle=0.6)
+            u.page_to(midi_in)
+            knob = knob_under(u.see(midi_in, (0, 185, 320, 55), what="Bypass Assign's MIDI In knob").cx)
+        except Fail:
+            continue                    # a block with no Bypass Assign, or a looper's, which has no MIDI In
+        for _ in range(6):
+            if norm(u.value(int(knob[4]))) != 'off':
+                break
+            u.turn(knob, 1, settle=0.4)
+        u.home()
+        magic, sec = c.get_preset()
+        nodes = [n for n in sec[4][8] or () if n[1].get(5) == obj]
+        if not nodes:
+            raise Fail(f'no MIDI CC node for block {obj} after its MIDI In was turned on')
+        nodes[0][1][1] = long_press.BANK_CC
+        c.set_preset_blob(hx_ctl.encode_preset(magic, sec, like=c.get_preset_blob()))
+        u.s.wait(1.0)
+        u.home()
+        return obj
+    raise Skip('the preset has no block whose Bypass Assign has a MIDI In, to put on bank B')
+
+
+@case('stomp_banks', 'Stomp banks: with Banks on 1 no bank badge shows; on 2 it shows bank A right of the preset number; with a '
+                     'block of the preset put on bank B (unsaved), a hold on Bank> changes its letter, and a second hold brings bank '
+                     'A back')
 def t_stomp_banks(u):
     from features import long_press
     holds = [v.decode() for v in long_press.VALUES]
     if u.in_stomp is False:
         raise Skip('the run found no Stomp footswitch mode (no TAP/TUNER label), and the badge shows only in Stomp and Scroll '
                    'modes, with a stomp switch among FS1..FS3')
+    at = u.preset()                             # loaded again after the case, which drops its bank B assignment
     u.home()
     tap = u.find(TAP, TAP_LABELS)               # a hold of TAP opens the tuner, so the case holds another footswitch
     tap = int(tap.cx // (hm.W / 3)) if tap else None
@@ -884,14 +931,14 @@ def t_stomp_banks(u):
             raise Fail('a bank badge shows with Banks on 1')
         u.global_settings('Footswitches')
         set_banks(u, label_knob(u, 'Banks'))
-        u.home()
+        assign_bank_b(u)
         bank_a = until_badge(u, lambda b: b is not None)
         foot_hold(u, fs)
         until_badge(u, lambda b: b is not None and (b != bank_a).any())
         foot_hold(u, fs)
         until_badge(u, lambda b: b is not None and not (b != bank_a).any())
     finally:
-        u.home()
+        u.reload(at)
         u.global_settings('Footswitches')
         u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
         set_banks(u, label_knob(u, 'Banks'), banks_was)
