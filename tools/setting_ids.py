@@ -89,7 +89,7 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xed, 116, 0, 4, 'long_press.fs6_hold', ''),
     (0xee, 116, 4, 4, 'long_press.fs7_hold', ''),
     (0xef, 116, 8, 4, 'long_press.fs8_hold', ''),
-    (0xf9, 115, 10, 4, 'fs_mode_cycle.skip', "beside gr's bits 4..9; no field has held bits 10..13, so units read 0, stock"),
+    (0xfc, 115, 10, 4, 'fs_mode_cycle.skip', "beside gr's bits 4..9; no field has held bits 10..13, so units read 0, stock"),
 )
 
 

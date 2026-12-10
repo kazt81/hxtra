@@ -73,7 +73,7 @@ def test_feature():
     assert all(len(v) == 8 for v in s.values), 'every value shows whole'
     assert getattr(fmc, 'WEB', True) is True and fmc.FLAG in m4cache.web_flags(), 'in every page build: no DSP room, so no checkbox'
     assert not getattr(fmc, 'XL_PORTED', False)
-    assert [(v, c, b, n) for v, c, b, n, who, _ in setting_ids.VIRTUAL if who == 'fs_mode_cycle.skip'] == [(0xf9, 115, 10, 4)]
+    assert [(v, c, b, n) for v, c, b, n, who, _ in setting_ids.VIRTUAL if who == 'fs_mode_cycle.skip'] == [(0xfc, 115, 10, 4)]
 
 
 @pytest.mark.parametrize('way', (1, -1))
