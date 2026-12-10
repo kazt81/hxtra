@@ -219,7 +219,7 @@ class Unit:
         img = self.frame() if img is None else img
         lines = self.read(img) if lines is None else lines
         number = re.compile(r'(?<![a-z0-9])(\d{3}|\d{2}[a-d])[a-e]?$')
-        word = re.compile(r'[^a-z0-9]*(\d{3}|\d{2}[a-d])')     # the number as a word of its own: the badge may read as [ or |
+        word = re.compile(r'[^a-z0-9]*(\d{3}|\d{2}[a-d])[a-e]?')    # the number as a word: the badge may read as [, | or its letter
         digits = lambda t: re.sub(r'o(?=\d)|(?<=\d)o', '0', norm(t))     # a 0 beside the BPM display's dot reads as O
         big = any(ln.y < 40 and (ln.h > 24 and number.search(digits(ln.text)) or
                                  ln.h > 30 and any(word.fullmatch(digits(w.text)) for w in ln.words)) for ln in lines)
