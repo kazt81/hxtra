@@ -61,7 +61,7 @@ def test_virtual_problems_finds_each_mistake():
     assert any('bits 30..33' in s for s in problems)
     assert any('bit 3 of 106' in s for s in problems)
     assert any('0xcf is listed twice' in s for s in problems)
-    assert setting_ids.virtual_problems([(0xcc, 105, 0, 32, 'a', ''), (0xf9, 116, 31, 1, None, '')]) == []
+    assert setting_ids.virtual_problems([(0xcc, 105, 0, 32, 'a', ''), (0xff, 116, 31, 1, None, '')]) == []
 
 
 def test_packing_and_by_name_take_virtual_lines():
@@ -82,7 +82,7 @@ def test_add_virtual_refuses_a_field_too_narrow_and_a_long_label():
 
 def test_virtual_inc_lists_the_table_and_labels():
     inc = pm.virtual_inc(VIRT, PACKING, {'get': 0x28e60000, 'limits': 0x28e60010, 'label': 0x28e60020})
-    assert '.equ VIRT_FIRST, 0xcc\n' in inc and '.equ VIRT_LAST, 0xf9\n' in inc and '.equ VIRT_COUNT, 3\n' in inc
+    assert '.equ VIRT_FIRST, 0xcc\n' in inc and '.equ VIRT_LAST, 0xff\n' in inc and '.equ VIRT_COUNT, 3\n' in inc
     assert '.equ GET_STOCK, 0x28e60001\n' in inc and '.equ LABEL_STOCK, 0x28e60021\n' in inc
     assert '    .hword 0xce\n    .byte 116, 24, 8, 199, 7, 2\n' in inc
     assert inc.count('    .byte 68, 101, 109, 111, 10') == 3     # b'Demo\n', each label padded to 36 bytes
@@ -189,11 +189,11 @@ def test_get_reads_each_field_and_the_default_above_max(m4emu):
 
 def test_get_leaves_other_ids_to_stock_and_unused_virtual_ids_unknown(m4emu):
     e = Engine(m4emu)
-    for pid in (0x40, 0xcb, 0xfa, 0x17d):
+    for pid in (0x40, 0xcb, 0x100, 0x17d):
         e.m.log.clear()
         e.m.call(e.va('virt_get'), pid, OUT)
         assert [at for at, _ in e.m.log] == [GET_STOCK] and e.m.reg('r0') == pid and e.m.reg('r1') == OUT
-    assert e.get(0xd0)[0] == -3 and e.get(0xf9)[0] == -3
+    assert e.get(0xd0)[0] == -3 and e.get(0xff)[0] == -3
 
 
 def test_limits_fill_a_main_store_record(m4emu):
@@ -214,7 +214,7 @@ def test_class_is_the_main_store_and_other_ids_go_back_to_stock(m4emu):
     e.m.write(DST, b'\xee')
     assert e.m.call(e.va('virt_class'), 0xcd, DST) == 0 and e.m.read(DST, 1) == b'\0'
     assert e.m.call(e.va('virt_class'), 0xd0, DST) == 0xfffffffd
-    for pid, to in ((0x10, CLASS_BELOW), (0xcb, CLASS_BELOW), (0xfa, CLASS_ABOVE), (0x17d, CLASS_ABOVE)):
+    for pid, to in ((0x10, CLASS_BELOW), (0xcb, CLASS_BELOW), (0x100, CLASS_ABOVE), (0x17d, CLASS_ABOVE)):
         e.m.log.clear()
         e.m.call(e.va('virt_class'), pid, DST)
         assert [at for at, _ in e.m.log] == [to] and e.m.reg('r0') == pid
@@ -350,6 +350,48 @@ def test_stock_store_write_refuses_the_containers_and_the_variax_block(m4emu):
         assert (r0 == 0xffffffeb) == refused, pid
         assert m.read(record(pid) + 8, 8) == (b'\0' * 8 if refused else struct.pack('<BxxxI', 2, 7))
         assert m.read(DIRTY, 1) == (b'\0' if refused else b'\1')
+
+
+
+def stock_settings_answers(m4emu, e0, fns, addresses):
+    """{ID: (GET_VALUE, limits, class and its out byte, label)} of the stock settings functions for 0xcc..0x100 and 0x17e."""
+    _, poff, slen, va, _ = pa._parse_e0_segments(e0)[6]
+    out = {}
+    get, limits, klass, label = (fns[name] for name in ('get', 'limits', 'class', 'label'))
+    for pid in (*range(0xcc, 0x101), 0x17e):
+        answers = []
+        for fn, args in ((get, (pid, OUT)), (limits, (pid, LIMITS)), (klass, (pid, DST)), (label, (pid, DST, 0x21))):
+            m = m4emu.M4(e0[poff:poff + slen], va)
+            for lock in ('MUTEX_LOCK', 'MUTEX_UNLOCK'):
+                m.stub(addresses[lock] & ~1)
+            m.write(DST, b'\xee')
+            r0 = m.call(fn, *args)
+            answers.append(r0 - (1 << 32) if r0 >> 31 else r0)
+            if fn == klass:
+                answers.append(m.read(DST, 1))
+        out[pid] = tuple(answers)
+    return out
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('device', ('stomp', 'xl'))
+def test_stock_has_no_setting_from_0xcc_to_0xff(m4emu, device):
+    """No stock value, limits or label for any virtual ID; the class function, which decides by range alone, gives 0xcc..0xf9 -3
+    and 0xfa.. class 0, as the engine gives its own IDs. The HX Stomp XL's four functions are the same code."""
+    if device == 'xl':
+        path = os.environ.get('HX_STOMP_XL_HXF')
+        if not path:
+            pytest.skip('HX_STOMP_XL_HXF is not set')
+        e0 = pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0)
+        layout = pm.XL_MENU
+    else:
+        e0, layout = stock_e0(), pm.STOMP_MENU
+    fns = {name: fn for name, (fn, _) in layout.virtual_hooks.items()}
+    got = stock_settings_answers(m4emu, e0, fns, layout.virtual_addresses)
+    for pid in setting_ids.VIRTUAL_IDS:
+        klass = (0, b'\0') if pid >= 0xfa else (-3, b'\xee')
+        assert got[pid] == (-3, -3, *klass, -3), hex(pid)
+    assert got[0x100][2:4] == (0, b'\0') and got[0x17e][2] == -3
 
 
 @pytest.mark.firmware
@@ -525,8 +567,8 @@ def test_built_settings_functions_serve_virtual_and_stock_ids(m4emu):
 @pytest.mark.firmware
 def test_built_class_matches_stock_for_stock_ids(m4emu):
     built, stock = Built(m4emu, demo_build()).m, stock_m4(m4emu)
-    for pid in (0, 0x10, 0x95, 0x96, 0xbd, 0xcb, 0xd0, 0xfa, 0x17d, 0x17e, 0x200):
-        if 0xcc <= pid <= 0xf9:
+    for pid in (0, 0x10, 0x95, 0x96, 0xbd, 0xcb, 0xd0, 0xfa, 0x100, 0x17d, 0x17e, 0x200):
+        if pid in setting_ids.VIRTUAL_IDS:
             continue
         got = []
         for m in (built, stock):
