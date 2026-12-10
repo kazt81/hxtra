@@ -59,7 +59,7 @@ Global Settings > Ins/Outs > USB In 3/4 Trim sets the level at which the compute
 ### The setting [verified offline: tests/test_usb_monitor.py, tests/test_virtual_settings.py]
 
 - A virtual setting, `0xf6`, in container 112's bits 7..14, past Path A Out's (0..1), Phones Monitor's (2..4) and More Blocks' (5..6) ([m4/settings.md](../m4/settings.md), "Virtual settings"). Decided (2026-12-10, #273): a virtual setting, as every feature setting is, so 0.5 dB steps, not USB In 1/2 Trim's.
-- 157 values, `-60.0dB` .. `+18.0dB`, shown as USB In 1/2 Trim shows its value (`0.0dB` with no sign); 0 dB (value 120) is the default. A knob detent is one step.
+- 157 values, `-60.0dB` .. `+18.0dB`, shown as USB In 1/2 Trim shows its value (`0.0dB` with no sign); 0 dB (value 120) is the default. A knob detent is one step, 0.5 dB: the engine hands the stock step a window of the range, which would otherwise move it 3 values a detent ([m4/settings.md](../m4/settings.md), "A wide setting").
 - `from_default`: the field holds the value less 120, modulo 157 ([m4/settings.md](../m4/settings.md), "A setting kept from its default"). Units hold container 112 written by any build with Path A Out or Phones Monitor, so a plain field would read 0 there, -60 dB, and the Send jacks would lose USB 3/4's playback on the first boot of a build with the trim. Kept from its default, it reads 0 dB.
 - Its label is `Trim\nUSBIn 3/4`, shown as USBIn 3/4 over Trim: a virtual label's top line takes 9 characters, one less than USB In 3/4.
 - Until 2026-12-10 the trim was the stock I/O setting `0xa2`, shown through the stock settings code; what that found about the I/O store stays in [m4/settings.md](../m4/settings.md), "The I/O store".

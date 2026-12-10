@@ -4,13 +4,16 @@
 @ virt_class and virt_label, and its HXtra turn and click caves enter virt_turn and virt_click. Features store through virt_set
 @ (hxtra.inc's hxtra_setting_set), as the stock setter refuses these IDs. A from_default setting (FROM_DEFAULT in its width byte)
 @ keeps its value less its default, modulo its values, so a field no build wrote yet reads its default; VIRT_FROM_DEFAULT assembles
-@ that code only into a build that has one.
+@ that code only into a build that has one. The stock step moves an int whose range is wider than STEP_RANGE by range / 50 a detent
+@ (0x28dfe762); VIRT_WIDE, in a build with such a setting, hands the step a STEP_RANGE window around the value instead, so every
+@ setting moves one value a detent.
 .syntax unified
 .thumb
 .include "virtual.inc"
 .equ RECORD, 40
 .equ INT, 2
 .equ ENTRY, 8                       @ a table entry: ID (2 bytes), container, first bit, bits, max, default, label index
+.equ STEP_RANGE, 0x80               @ the widest int range the stock step moves one value a detent
 
 .thumb_func
 virt_get:                           @ GET_VALUE(r0 ID, r1 out): {type, value} at out
@@ -119,6 +122,23 @@ virt_turn:                          @ the HXtra turn, from its cave: r0 view, r1
     strb r0, [sp, #40]
     ldr r7, [sp, #12]               @ fill's value
     str r7, [sp, #44]
+.ifdef VIRT_WIDE
+    ldrb r0, [r6, #5]
+    cmp r0, #STEP_RANGE
+    bls 1f
+    sub.w r1, r7, #STEP_RANGE / 2   @ a wide setting: min and max a STEP_RANGE window around the value, within 0..max
+    sub.w r2, r0, #STEP_RANGE
+    cmp r1, r2
+    it gt
+    movgt r1, r2
+    cmp r1, #0
+    it lt
+    movlt r1, #0
+    str r1, [sp, #20]
+    add.w r1, r1, #STEP_RANGE
+    str r1, [sp, #28]
+1:
+.endif
     ldr r3, =SETTINGS_CTX
     blx r3
     sub sp, #16                     @ the step's stack arguments; the buffers above move up by 16

@@ -102,6 +102,12 @@ def test_virtual_inc_marks_a_from_default_setting_and_only_then_assembles_its_co
     assert 'VIRT_FROM_DEFAULT' not in pm.virtual_inc(VIRT, PACKING, {})
 
 
+def test_virtual_inc_assembles_the_wide_window_only_with_a_setting_wider_than_the_stock_step_takes():
+    assert '.equ VIRT_WIDE, 1\n' in pm.virtual_inc(VIRT, PACKING, {})            # Wide: 200 values
+    narrow = [(0xcc, POS), (0xcd, DIR), (0xce, replace(WIDE, values=WIDE.values[:pm.STEP_RANGE + 1]))]
+    assert 'VIRT_WIDE' not in pm.virtual_inc(narrow, PACKING, {})              # 129 values: a range of STEP_RANGE
+
+
 def test_virtual_inc_uses_the_device_addresses():
     addresses = {**pm.VIRTUAL_ADDRESSES, 'RECORDS': 0x28460000}
     inc = pm.virtual_inc(VIRT, PACKING, {}, addresses)
@@ -132,6 +138,7 @@ class Engine:
 
     def __init__(self, m4emu, addresses=pm.VIRTUAL_ADDRESSES, virt=VIRT, packing=PACKING):
         self.addresses = addresses
+        self.windows = []                   # the min and max each step was given
         code, self.sym = assemble(virt, packing, addresses=addresses)
         self.m = m = m4emu.M4(code, CODE)
         for cid in sorted({cid for cid, _, _ in packing.values()}):
@@ -156,6 +163,7 @@ class Engine:
         lim, cur, delta = m.reg('r1'), m.reg('r2'), m.reg('r3')
         out = m.stack_args(1)[0]
         lo, hi = m.u32(lim + 0x14), m.u32(lim + 0x1c)
+        self.windows.append((lo, hi))
         v = m.u32(cur + 4) + (delta - (1 << 32) if delta >> 31 else delta)
         m.write(out, struct.pack('<BxxxI', 2, max(lo, min(hi, v))))
         m.reg('r0', 0)
@@ -283,6 +291,18 @@ def test_turn_of_a_wide_field_keeps_the_others(m4emu):
     assert e.container(116) == (2, 100 << 24 | 0xabcdef)
 
 
+@pytest.mark.parametrize('value, window', [(7, (0, 128)), (64, (0, 128)), (100, (36, 164)), (150, (71, 199)), (199, (71, 199))])
+def test_turn_of_a_wide_setting_hands_the_step_a_window_of_its_range(m4emu, value, window):
+    """The stock step moves an int whose range is wider than 0x80 by range / 50 a detent: Wide (0..199) gets a 0x80 window
+    around its value, within 0..199, so a detent moves it one value; a narrow setting gets its own range."""
+    e = Engine(m4emu)
+    e.set(116, 2, value << 24)
+    e.turn(0, 1, page=1)
+    assert e.windows == [window] and e.container(116) == (2, min(value + 1, 199) << 24)
+    e.turn(0, 1)
+    assert e.windows[-1] == (0, 4), 'Position: 0..4'
+
+
 def test_turn_on_a_stock_or_empty_slot_is_the_stock_turn(m4emu):
     e = Engine(m4emu)
     for slot, page in ((2, 0), (1, 1), (2, 1)):     # ID 0x40, an unused virtual ID, an empty slot
@@ -343,7 +363,10 @@ def test_a_from_default_setting_clicks_to_0_turns_and_starts_others_from_their_d
     e.turn(0, 1, page=2)
     assert e.container(106) == (2, 3 << 8 | 1) and e.get(0xcf)[1] == (2, 121)
     e.turn(0, -121, page=2)
+    assert e.get(0xcf)[1] == (2, 28), 'a turn stops at the edge of its window: 121 - 0x40 is past 156 - 0x80'
+    e.turn(0, -121, page=2)
     assert e.container(106) == (2, 3 << 8 | 37) and e.get(0xcf)[1] == (2, 0)     # value 0 is 0 - 120 + 157
+    e.turn(0, 156, page=2)
     e.turn(0, 156, page=2)
     assert e.container(106) == (2, 3 << 8 | 36) and e.get(0xcf)[1] == (2, 156)
     e.m.call(e.va('virt_click'), VIEW, 0, TABLE, 2)
@@ -623,6 +646,28 @@ def test_built_turn_steps_by_the_stock_knob_arithmetic(m4emu):
     assert b.get(0xcc) == (0, (2, 4))       # clamped at Position's max
     m.call(0x28dcef50, VIEW, 1, 4)
     assert b.get(0xcd) == (0, (2, 1)) and b.get(0xcc) == (0, (2, 4))
+
+
+@pytest.mark.firmware
+def test_built_turn_of_a_wide_setting_moves_one_value_a_detent(m4emu):
+    """Wide (0..199) on page 0's third slot, through the stock step: four counts move it one value, as Position, where the
+    stock step alone would move 199 / 50, four; eight counts in one event two; it stops at 0 and 199."""
+    b = Built(m4emu, demo_build())
+    m = b.m
+    m.write(record(116) + 8, struct.pack('<BxxxI', 3, FLOAT_ONE))
+    m.write(VIEW, b'\0' * 0x50)
+    m.write(VIEW + 0xa, bytes([6, 0]))
+    m.call(0x28dcef50, VIEW, 2, 4)
+    assert b.get(0xce) == (0, (2, 8))
+    m.call(0x28dcef50, VIEW, 2, 8)
+    assert b.get(0xce) == (0, (2, 10))
+    m.call(0x28dcef50, VIEW, 2, -4 * 11)
+    assert b.get(0xce) == (0, (2, 0))
+    for _ in range(4):
+        m.call(0x28dcef50, VIEW, 2, 400)
+    assert b.get(0xce) == (0, (2, 199))
+    m.call(0x28dcef50, VIEW, 2, -4)
+    assert b.get(0xce) == (0, (2, 198))
 
 
 @pytest.mark.firmware
