@@ -25,6 +25,15 @@
 .equ ROW_TOP, 166                   @ the top row's top edge (widget y counts up from the bottom), screen 74..153
 .equ ROW_BOTTOM, 82                 @ the bottom row's, screen 158..237
 .equ VIRTUAL_CC, 20
+.equ FS_MODE, 21                    @ Footswitch Mode: 0 Stomp, 1 Scroll, 2 Preset, 3 Snapshot
+.equ GET_VALUE, 0x28e1f844          @ (id, out) -> < 0 when never stored; else the value at out + 4
+.equ FB0, 0x28d1ce98                @ the UI's three framebuffers, FB_BYTES apart
+.equ FB_BYTES, 0x25800
+.equ FB_NEXT, 0x281f322c            @ the index of the one the UI loop paints next
+.equ LCD, 0x40008000                @ +0x10 UPBASE, taken at the panel's next frame; +0x2c UPCURR, where the panel reads now
+.equ SLEEP, 0x28e24c58              @ (us)
+.equ WAIT_US, 500
+.equ WAIT_TRIES, 100                @ 50 ms at most, about three panel frames
 
 .macro CALL fn
     ldr r12, =(\fn) | 1
@@ -123,6 +132,39 @@ footswitch_view_controller:                  @ the view controller's entry: the 
 controller_done:
     bx lr
 
+@ After the UI loop's wait for its copy (0x28db8040), before it paints: the loop never waits for the panel to take a shown buffer
+.thumb_func
+footswitch_view_frame:
+    adr.w r0, state
+    ldrh r0, [r0]                   @ armed or shown
+    cbnz r0, frame_check
+    bx lr
+frame_check:                        @ the screen's paint is a black fill and a redraw: a panel reading that buffer meanwhile flickers
+    push {r4-r6, lr}
+    ldr r0, =FB_NEXT
+    ldr r0, [r0]
+    mov r1, #FB_BYTES
+    ldr r4, =FB0
+    mla r4, r0, r1, r4
+    ldr r5, =LCD
+    movs r6, #WAIT_TRIES
+frame_wait:
+    ldr r0, [r5, #0x10]
+    cmp r0, r4
+    beq frame_sleep
+    ldr r0, [r5, #0x2c]
+    subs r0, r0, r4
+    cmp r0, #FB_BYTES
+    bhs frame_out
+frame_sleep:
+    subs r6, #1
+    beq frame_out
+    movw r0, #WAIT_US
+    CALL SLEEP
+    b frame_wait
+frame_out:
+    pop {r4-r6, pc}
+
 @ ---------------------------------------------------------------- the screen
 .thumb_func
 footswitch_view_paint:                           @ r0 framebuffer: after the Play view's top or bottom half paints
@@ -202,7 +244,7 @@ fs_real:
     ldr r6, =HOME + 0x64
     add r6, r0
     ldrb r1, [r6, #0x2a]            @ visible
-    cbz r1, fs_empty
+    cbz r1, fs_command
     mov r0, r5
     ldr r1, [r6, #0x1c]             @ the label's colour: lit or dimmed, as the block is
     bl tile_fill
@@ -229,6 +271,11 @@ fs_real_one:
     movs r3, #0
     bl two_lines
     b fs_tile_next
+fs_command:                         @ line 1 hidden: in Stomp or Scroll mode, a Command Center command's number or picture stands there
+    mov r0, r5
+    mov r1, r6
+    bl command_tile
+    cbnz r0, fs_tile_next
 fs_empty:
     mov r0, r5
     ldr r1, =0x262626
@@ -343,6 +390,67 @@ text_at:                            @ r1 text, r2 length, r6 its centre y; r7 co
     CALL 0x28db7aa4
     add sp, #20
     pop {pc}
+
+@ r0 tile 3..5, r1 its footswitch's line 1 (hidden); r11 the framebuffer, under the widget lock -> r0 1 when it drew the tile: the
+@ Play view hides both lines for a Preset command on a preset (its number shows instead), a Looper and a Snpsht on an unnamed
+@ snapshot (an icon). The tile takes the number, else the command's name (its node's label), lit or dimmed as line 1 is.
+command_tile:
+    push {r4-r10, lr}
+    sub sp, #8
+    mov r4, r0
+    mov r5, r1
+    movs r0, #FS_MODE
+    mov r1, sp
+    CALL GET_VALUE
+    cmp r0, #0
+    blt ct_mode_ok                  @ never stored: Stomp
+    ldr r0, [sp, #4]
+    cmp r0, #2                      @ Preset and Snapshot modes lay the labels out from their own lists
+    bhs ct_none
+ct_mode_ok:
+    CALL 0x28d96084                 @ the footswitch lists
+    subs r1, r4, #3
+    add.w r6, r0, r1, lsl #5
+    adds r6, #0x20                  @ footswitch k's list head
+    ldr r7, [r6]
+    cmp r7, r6
+    beq ct_none
+    ldrb r0, [r7, #9]
+    cmp r0, #3                      @ a Command Center command's node comes first in its list
+    bne ct_none
+    addw r8, r5, #0x1ec - 0x64      @ the number line, as the Play view's label code puts it (0x28dc7492)
+    ldrb r0, [r8, #0x2a]
+    cbz r0, ct_name
+    ldr r0, [r8]
+    bl strlen16
+    cbz r0, ct_name
+    mov r6, r0
+    mov r0, r4
+    ldr r1, [r8, #0x1c]
+    bl tile_fill
+    mov r7, r0
+    ldr r0, [r8]
+    mov r1, r6
+    movs r2, #0
+    movs r3, #0
+    bl two_lines
+    b ct_drawn
+ct_name:
+    mov r0, r4
+    ldr r1, [r5, #0x1c]
+    bl tile_fill
+    mov r6, r7
+    mov r7, r0
+    add.w r0, r6, #0x24             @ the node's label: Looper, Snapshot ...
+    bl name_lines
+ct_drawn:
+    movs r0, #1
+    b ct_out
+ct_none:
+    movs r0, #0
+ct_out:
+    add sp, #8
+    pop {r4-r10, pc}
 
 @ r0 a tile record (name, 16 bytes): its name centred, split into two lines if it is wider than the tile
 name_lines:

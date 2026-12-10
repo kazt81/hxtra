@@ -138,6 +138,28 @@ def test_dsp_is_under_the_gr_meter_in_block3():
     assert pu.mode_word(env) == dm, 'USB_MODE is the first data word'
 
 
+def test_beside_the_phones_block_ctrl_80_is_left_out():
+    """The Phones block's control wrapper takes the mode (tools/patch_phones.py), so usb_monitor.asm's CTRL_80 would never be
+    installed: it is not placed, and the rest assembles as before, USB_MODE still the first data word."""
+    secs, syms = sasm.assemble(pu.dsp_asm(0xe7a00, 0xe5200), 'usb_monitor.asm')
+    secs2, syms2 = sasm.assemble(pu.dsp_asm(0xe7a00, 0xe5200, phones=True), 'usb_monitor.asm')
+    assert set(syms) - set(syms2) == {'CTRL_80'} and syms2['USB_MODE'] == 0xe7a00
+    assert [s.words for s in secs if s.kind == 'dm'] == [s.words for s in secs2 if s.kind == 'dm']
+    assert pu.dsp_size() == (77, 136) and pu.dsp_size(True) == (77, 108)
+    assert min(syms2[k] for k in ('ENTRY_2AAA', 'ENTRY_2AAC')) >= 0xe5200
+
+
+def test_without_drops_one_routine_up_to_the_next():
+    src = 'A:\n    NOP;\nCTRL_80:\n    R0 = 1;\nc_x:\n    RTS;\nCTRL_T34:\n    RTS;\n'
+    assert pu.without(src, 'CTRL_80') == 'A:\n    NOP;\nCTRL_T34:\n    RTS;\n'
+    assert pu.without('X:\nCTRL_80:\n    NOP;\n', 'CTRL_80') == 'X:'
+
+
+def test_mode_word_beside_the_phones_block():
+    env = {'HX_USB_MONITOR': '1', 'HX_PHONES_BLOCK': '1'}
+    assert pu.mode_word(env) == block3.place('HX_USB_MONITOR', env)[0]
+
+
 # ---- the firmware tools/patch_usbmon.py builds, and the stock app it relies on
 
 def stock_l6ia():
@@ -181,6 +203,19 @@ def test_the_writers_and_the_gain_enter_the_dsp_code(patched):
 
 
 @pytest.mark.firmware
+def test_beside_the_phones_block_entry2_gets_no_ctrl_80(monkeypatch):
+    monkeypatch.setenv(pu.PHONES_FLAG, '1')
+    data = stock_l6ia()
+    new = pu.patch_dsp(data, **QUIET)
+    dm, pm = pu.dsp_place()
+    _, syms = pa.sasm.assemble(pu.dsp_asm(dm, pm, True), 'usb_monitor.asm')
+    added = ldr_blocks(new)[len(ldr_blocks(data)):]
+    assert [a for t, a, b in added if t == 5] == [pm] and all(b for t, a, b in added if t == 5), 'main_send.asm alone, no empty block'
+    rows = {b[0]: b for t, a, b in added if t == 4 and len(b) == 8}
+    assert set(rows) == {pu.SEND} and rows[pu.SEND][5] == syms['ENTRY_2AAA'], 'the Phones block wraps the gain and USB out'
+
+
+@pytest.mark.firmware
 def test_only_entry2_changes(patched):
     """Blob 1 cannot change at all (one word of it hangs the unit at boot): the transport needs no other entry."""
     data, new = patched
@@ -190,6 +225,17 @@ def test_only_entry2_changes(patched):
         if k != 2:
             assert data[a['payload_off']: a['payload_off'] + a['payload_len']] == \
                 new[b['payload_off']: b['payload_off'] + b['payload_len']], f'entry {k}'
+
+
+@pytest.mark.firmware
+def test_xl_monitor_uses_the_same_dsp_payload(patched):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    xl = pa.load_l6ia_from_any(path)[0]
+    out = pu.patch_dsp(xl, **QUIET)
+    assert pa.get_entry_swapped(out, 2) == pa.get_entry_swapped(patched[1], 2)
+    assert all(pa.get_entry_swapped(out, index) == pa.get_entry_swapped(xl, index) for index in (0, 3, 4))
 
 
 @pytest.mark.firmware

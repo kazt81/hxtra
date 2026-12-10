@@ -7,15 +7,15 @@ Run after tools/patch_amp.py patch, tools/patch_click.py and tools/patch_midi.py
 tools/patch_usbmon.py (build.py does it for HX_PHONES_BLOCK=1 builds). It adds:
   - the model Send/Return > Phones > Phones (Entries 0, 3, 4; preset ID PRESET_ID) on the mono effect host, with the knobs Level
     (what it sends to the phones) and Dry Thru (what goes on down the chain; at -60 dB each is off), and its kernel
-    src/sharc/phones_send.asm, which adds its input at Level into the Phones bus;
-  - src/sharc/phones.asm: the Level gain 0x80 (process and control functions) and the phones' writer 0x2aab wrapped, so that
+    src/sharc/phones_send.asm, which adds its input at Level into the Phones bus in HP Block (Dry and Input fill it themselves);
+  - src/sharc/phones_block.asm: the Level gain 0x80 (process and control functions) and the phones' writer 0x2aab wrapped, so that
     while Global Settings > Ins/Outs > Phones Monitor is HP Block, Dry or Input the phones carry the Phones bus, through the Volume
     knob, and nothing else; USB out's writer 0x2aac (its USB 5/6, the guitar jacks) and the ramped gain 0x2338 (the two calls
     after the Input block) wrapped to fill that bus in Dry and Input. The mode rides in USB Input Trim
     (tools/features/phones_block.py, src/m4/phones_block.s), beside USB monitoring's in the same code word: in a build with both,
     this control wrapper takes both modes and this 0x2aac wrapper goes on to main_send.asm's, and tools/patch_usbmon.py leaves
     0x80's control and 0x2aac to them (USB monitoring never wraps the phones' writer).
-Both go in Block 3 where tools/block3.py places them: phones.asm's data, then its code, then the kernel's.
+Both go in Block 3 where tools/block3.py places them: phones_block.asm's data, then its code, then the kernel's.
 """
 import argparse
 import os
@@ -34,7 +34,7 @@ import patch_usbmon
 
 FLAG = 'HX_PHONES_BLOCK'
 SHARC = os.path.join(SCRIPT_DIR, '..', 'src', 'sharc')
-WRAP_ASM, KERNEL_ASM = os.path.join(SHARC, 'phones.asm'), os.path.join(SHARC, 'phones_send.asm')
+WRAP_ASM, KERNEL_ASM = os.path.join(SHARC, 'phones_block.asm'), os.path.join(SHARC, 'phones_send.asm')
 NAME, DISPLAY = 'HD2_Phone', 'Phones'
 FOLDER = (17, 'Phones')             # Send/Return > Phones
 PRESET_ID = 381                     # fixed for ever: presets store it
@@ -53,7 +53,7 @@ def usb_syms(env=os.environ):
     if not env.get(patch_usbmon.FLAG):
         return None
     dm, pm = block3.place(patch_usbmon.FLAG, env)
-    return pa.sasm.assemble(patch_usbmon.dsp_asm(dm, pm), 'usb_monitor.asm')[1]
+    return pa.sasm.assemble(patch_usbmon.dsp_asm(dm, pm, bool(env.get(FLAG))), 'usb_monitor.asm')[1]
 
 
 def usb_monitoring(env=os.environ):
@@ -70,16 +70,17 @@ def wrap_asm(dm, pm, env=os.environ):
 
 
 def layout(dm, pm, env=os.environ):
-    """(phones.asm's sections, its symbols, the kernel's PM base, the kernel's text) with phones.asm at dm and pm."""
-    secs, syms = pa.sasm.assemble(wrap_asm(dm, pm, env), 'phones.asm')
+    """(phones_block.asm's sections, its symbols, the kernel's PM base, the kernel's text) with phones_block.asm at dm and pm."""
+    secs, syms = pa.sasm.assemble(wrap_asm(dm, pm, env), 'phones_block.asm')
     n = sum(len(s.words) for s in secs if s.kind == 'pm')
     kpm = pm + n + (n & 1)              # from an even instruction
-    kernel = open(KERNEL_ASM).read().replace('@PH_BUS@', f"{syms['PH_BUS']:#x}").replace('KIT_PM_BASE', f'{kpm:#x}')
+    kernel = (open(KERNEL_ASM).read().replace('@PH_BUS@', f"{syms['PH_BUS']:#x}").replace('@PH_MODE@', f"{syms['PH_MODE']:#x}")
+              .replace('KIT_PM_BASE', f'{kpm:#x}'))
     return secs, syms, kpm, kernel
 
 
 def dsp_size():
-    """(data words, instructions) of phones.asm and the kernel, the instruction between them that evens the kernel's start counted."""
+    """(data words, instructions) of phones_block.asm and the kernel, the instruction between them that evens the kernel's start counted."""
     secs, _, kpm, kernel = layout(0xe7000, 0xe0000, {})
     return sum(len(s.words) for s in secs if s.kind == 'dm'), kpm - 0xe0000 + fx_block.pm_words(kernel, 'phones_send.asm')
 
@@ -94,7 +95,7 @@ def add_phones(l6ia_bytes, log=print):
     ldr = []
     for s in secs:
         ldr += (pa.pack_init_l48 if s.kind == 'pm' else pa.pack_init_l32)(s.addr, s.words)
-        log(f"[+] Entry 2: phones.asm {len(s.words)} {'instructions' if s.kind == 'pm' else 'words'} @ {s.kind.upper()} {s.addr:#x}")
+        log(f"[+] Entry 2: phones_block.asm {len(s.words)} {'instructions' if s.kind == 'pm' else 'words'} @ {s.kind.upper()} {s.addr:#x}")
     ldr += pa.wrap_primitive(e2, f'{GAIN:#x}:{GAIN_PROC:#x}', syms['ENTRY_80'], (GAIN_CTRL, syms['CTRL_80']))
     ldr += pa.wrap_primitive(e2, f'{PHONES_W:#x}:{PHONES_W_PROC:#x}', syms['ENTRY_2AAB'])
     ldr += pa.wrap_primitive(e2, f'{USB_OUT:#x}:{USB_OUT_PROC:#x}', syms['ENTRY_2AAC'])

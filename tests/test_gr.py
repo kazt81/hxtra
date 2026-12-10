@@ -1,5 +1,5 @@
-"""The gain-reduction meter: the DSP wrapper (src/sharc/frame_probe.asm) in ssim, the compressor knobs (tools/patch_comp.py),
-its place beside the NAM and Metronome kernels, --wrap-prim (tools/patch_amp.py), the M4 meter (src/m4/gr_meter.s) in unicorn and its feature (tools/features/gr.py)."""
+"""The gain-reduction meter: the DSP wrapper (src/sharc/gr.asm) in ssim, the compressor knobs (tools/patch_comp.py),
+its place beside the NAM and Metronome kernels, --wrap-prim (tools/patch_amp.py), the M4 meter (src/m4/gr.s) in unicorn and its feature (tools/features/gr.py)."""
 import math
 import os
 import re
@@ -37,7 +37,7 @@ SCALE = 0.25                                            # the stand-in core: I2 
 
 
 def probe(span=256, image=None):
-    """(sim, symbol lookup) of frame_probe.asm, with a stand-in core and control function and the scan over `span` words from FRAME;
+    """(sim, symbol lookup) of gr.asm, with a stand-in core and control function and the scan over `span` words from FRAME;
     with the stock Entry 2 `image` (visa_dis.Image), the stock cores' own code instead of the stand-in core."""
     src = pc.dsp_asm(0xe4850, 0xc4ef8)
     cores = (('ORIG', CORE), ('ORIG_2719', CORE)) if image is None else ()
@@ -252,7 +252,7 @@ def test_probe_deluxe_ignores_state_word_10():
 
 
 def test_probe_writes_only_the_words_the_m4_reads():
-    """Frame words 200, 216..218, 250 and 251 (src/m4/gr_meter.s's); the rest of the tail is left as it was."""
+    """Frame words 200, 216..218, 250 and 251 (src/m4/gr.s's); the rest of the tail is left as it was."""
     s, sym = probe()
     for k in range(1, 255):
         s.wr(FRAME + k, 0x5A5A0000 + k)
@@ -297,10 +297,10 @@ def test_probe_output_in_i1_for_a_core_that_says_so():
 
 
 def test_dsp_stays_small():
-    """The GR meter's room in Block 3 (normal words): other DSP features need what is left."""
-    secs, _ = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'frame_probe.asm')
-    n_dm, n_pm = (sum(len(x.words) for x in secs if x.kind == k) for k in ('dm', 'pm'))
-    assert n_dm + (n_pm + (n_pm & 1)) * 3 // 2 <= 800
+    """The GR meter's room in Block 3 (normal words), fc_slot in stock code (tools/block3.py STOCK_PM): other DSP features need
+    what is left."""
+    n_dm, n_pm = pc.dsp_size()
+    assert n_dm + (n_pm + (n_pm & 1)) * 3 // 2 <= 740
 
 
 # ---- --wrap-prim
@@ -332,8 +332,8 @@ def test_wrap_prim_refuses_a_stock_address_that_differs():
 def dsp_ranges():
     """[start, end) normal-word ranges of the wrapper's data and code, beside two NAM slots."""
     dm, pm = block3.place('HX_GR', {})
-    secs, _ = sasm.assemble(pc.dsp_asm(dm, pm), 'frame_probe.asm')
-    (n_dm,), (n_pm,) = ([len(s.words) for s in secs if s.kind == k] for k in ('dm', 'pm'))
+    secs, _ = sasm.assemble(pc.dsp_asm(dm, pm), 'gr.asm')
+    (n_dm,), (n_pm,) = ([len(s.words) for s in secs if s.kind == k and s.addr in (dm, pm)] for k in ('dm', 'pm'))
     return (dm, dm + n_dm), (pc.nw(pm), pc.nw(pm + n_pm + (n_pm & 1)))
 
 
@@ -364,7 +364,7 @@ def test_dsp_does_not_fit_beside_three_slots():
 
 
 def test_wraps_call_the_stock_code_the_wrapper_calls():
-    _, syms = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'frame_probe.asm')
+    _, syms = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'gr.asm')
     assert dict(pc.WRAPS) == {0x271a: syms['ORIG'], 0x2719: syms['ORIG_2719'], 0x2710: syms['ORIG_2719']}
     assert {prim for _, prim in pc.COMP_MODELS} == set(dict(pc.WRAPS))
 
@@ -545,7 +545,7 @@ def test_dsp_patch_points_each_core_and_its_control_function_at_the_wrapper():
     data = stock_l6ia()
     stock, _ = e2_words(data)
     _, words = e2_words(pc.patch_dsp(data, log=lambda *_: None))
-    _, syms = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'frame_probe.asm')
+    _, syms = sasm.assemble(pc.dsp_asm(*pc.dsp_place()), 'gr.asm')
     joined = f",{','.join(map(str, words))},"
     for prim, orig in pc.WRAPS:
         block = pa.wrap_primitive(stock, f'{prim:#x}:{orig:#x}', syms[f'ENTRY_{prim:X}'],
@@ -611,8 +611,8 @@ def test_comp_patch_refuses_a_second_run(comp_patched):
 # ---- the whole GR build, pinned as tests/test_firmware.py pins the default one
 
 GR_BUILT_MD5 = {
-    'HX_GR': '0195683ad78faf4d15e54de1d93c9db4',
-    'HX_GR HX_CLICK': 'b3da1f77a9e618dd756287d7e6d965d4',    # patch_click.py adds a model, which would drop knobs written before it
+    'HX_GR': '70d85020052ed987416e1cc4906d66e7',
+    'HX_GR HX_CLICK': '25657b34639a2ec84ed76c6ebe97a021',    # patch_click.py adds a model, which would drop knobs written before it
 }
 
 
@@ -627,10 +627,10 @@ def test_gr_build(tmp_path, flags):
         pytest.skip('HX_STOMP_HXF is not set')
     out = tmp_path / 'gr.hxf'
     env = {k: v for k, v in os.environ.items() if k not in ('HX_GR', 'HX_CLICK')} | {f: '1' for f in flags.split()}
-    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
+    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check', '--work', str(tmp_path / 'work')],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
-    shown = 'gr, metronome, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, splash; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
+    shown = 'gr, blocks_off, metronome, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, splash; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
     assert 'ALL OK' in r.stdout and f'Entry 0: features {shown}\n' in r.stdout
     assert r.stdout.count(': Mtr Position, Mtr Direction, Mtr Size on slots') == len(pc.COMP_MODELS)
     assert hashlib.md5(out.read_bytes()).hexdigest() == GR_BUILT_MD5[flags]
@@ -752,11 +752,11 @@ def swapped(x):
 
 
 class Meter:
-    """gr_meter.s in tests/m4emu.py: the stock widget setters write the widget as the firmware's do."""
+    """gr.s in tests/m4emu.py: the stock widget setters write the widget as the firmware's do."""
 
     def __init__(self, m4emu):
         import features.gr as gr
-        code, self.sym = m4emu.assemble('src/m4/gr_meter.s', [gr], setting_ids.by_name(),
+        code, self.sym = m4emu.assemble('src/m4/gr.s', [gr], setting_ids.by_name(),
                         inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.STOMP)})
         m = self.m = m4emu.M4(code, MODULE)
         self.values = {}                                # setting ID -> the value GET_VALUE gives, 0 for any other
@@ -832,7 +832,7 @@ def test_m4_grdb_gate_at_minus_72_db(m4emu):
 
 def test_xl_gr_frame_uses_xl_window_order_and_redraw_profile(m4emu):
     import features.gr as gr
-    code, symbols = m4emu.assemble('src/m4/gr_meter.s', [], {},
+    code, symbols = m4emu.assemble('src/m4/gr.s', [], {},
                                    inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.XL)},
                                    layout=pm.XL_MENU)
     m = m4emu.M4(code, MODULE)
@@ -853,7 +853,7 @@ def test_xl_gr_frame_uses_xl_window_order_and_redraw_profile(m4emu):
 
 def test_xl_gr_play_overlay_draws_lights_into_the_framebuffer(m4emu):
     import features.gr as gr
-    code, symbols = m4emu.assemble('src/m4/gr_meter.s', [], {},
+    code, symbols = m4emu.assemble('src/m4/gr.s', [], {},
                                    inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.XL)},
                                    layout=pm.XL_MENU)
     m = m4emu.M4(code, MODULE)
