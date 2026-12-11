@@ -206,6 +206,10 @@ segment:
 repaint:
     ldr r0, [r4, #16]               @ the setters only mark the canvas: ask the UI to repaint, at most every 16 frames
     cbz r0, leave
+.if !GR_XL
+    ldr r0, [r4, #64]               @ held while Footswitch View's screen shows (footswitch_view.py HOLDS): the repaint waits
+    cbnz r0, leave
+.endif
     ldr r0, [r4, #28]
     lsls r0, r0, #GR_REPAINT_SHIFT
     bne leave
@@ -227,6 +231,8 @@ layout:                             @ from the paint, under the widget lock: the
     sub sp, #20
     adr.w r4, data
 .if !GR_XL
+    movs r0, #0                     @ a Home paint lets Footswitch View's hold go; it sets it again after each paint under its screen
+    str r0, [r4, #64]
     bl settings
 .endif
     movs r0, #0x15                  @ the setting the stock layout selects a divider segment by, read before the lock
@@ -641,6 +647,8 @@ edit:                               @ list B paints after list A into the same b
     mov r11, r0
     adr.w r10, data
 .if !GR_XL
+    movs r0, #0                     @ an Edit paint: Footswitch View's screen is not up, so its hold goes too
+    str r0, [r10, #64]
     bl settings
     movs r0, #1
     bl claim
@@ -1187,8 +1195,8 @@ comps:                              @ the compressor models' names, from gr.inc
 data:                               @ 0 shown reduction (Q16), 4 frames since a new window, 8 marker, 12 latch, 16 repaint,
     .space 52                       @ 20 ours shown, 24 the last window seen, 28 frames, 32 the block's knobs (word 218), 36 relayout at frame, 40 layout,
                                     @ 44 the selected divider segment, 48 the layout drawn into the framebuffer, 52 GR Meter's settings,
-.if !GR_XL                          @ 56 the view that drew it (1 Edit, 2 Home), 60 the Home widgets shown
-    .space 12
+.if !GR_XL                          @ 56 the view that drew it (1 Edit, 2 Home), 60 the Home widgets shown, 64 held by Footswitch View
+    .space 16
 .endif
 .if GR_XL
 .balign 4
