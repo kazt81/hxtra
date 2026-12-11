@@ -6,6 +6,7 @@ from features import Setting, gr
 
 FLAG = 'HX_BREATHING_LINE'
 XL_PORTED = True
+MODULE = 'src/m4/breathing_line.s'
 TITLE = 'Breathing Line'
 ICON = 'Icon_DualIR'
 SETTINGS = (
@@ -45,7 +46,7 @@ def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
     meter = p.modules.get(gr.MODULE)
     shown = (meter['data'] + gr.SHOWN if profile is STOMP else meter['gr_line_middle']) if meter else 0
-    m = p.module('src/m4/breathing_line.s', inc={'gr.inc': f'.equ GR_SHOWN, {shown:#x}\n',
+    m = p.module(MODULE, inc={'gr.inc': f'.equ GR_SHOWN, {shown:#x}\n',
                                                   'breathing.inc': line_inc(profile)})
     if profile is XL:
         p.chain_ptr(profile.play_paint_lit, profile.play_paint, after=m['bl_paint_play'])
