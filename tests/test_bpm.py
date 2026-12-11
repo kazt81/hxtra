@@ -10,13 +10,14 @@ import m4asm
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import bpm, tuner
+from features import bpm, footswitch_view, tuner
 from firmware import assert_virtual, branch_target, menu_entry0, reader, stock_e0
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS = (4, 5, 2, 1)                # Font's values as font numbers: XL 35 Bold, L 41 Lite, M 28 Bold, S 21 Reg; then Off
 COLOURS = (0xffffff, 0xb1b1b1, 0xff0000, 0xff7f00, 0xffff00, 0x00ff00, 0x00ffff, 0x0080ff, 0xb000ff, 0xff0000)   # Tempo: TAP red
 TAP_NOW = 0x28e70000                # Tap LED Color's shown colour, in a build with it
+FSV_HOLD = {sym: off for _, _, sym, off in footswitch_view.HOLDS}['bpm_data']   # Footswitch View's hold: the shown byte
 CLANG = pytest.mark.skipif(not os.path.exists(m4asm.CLANG), reason='no clang')
 
 
@@ -704,6 +705,19 @@ def test_font_off_hides_the_tempo_and_keeps_the_dot(m4):
 def test_before_notes_whether_any_of_it_shows(m4, font, dot, shown):
     before(m4, font=font, dot=dot)
     assert bool(m4.data(7)[0]) == shown
+
+
+def test_nothing_repaints_while_the_footswitches_screen_holds_it(m4):
+    """Footswitch View clears the shown byte after each paint under its screen (footswitch_view.py HOLDS): no repaint for a tempo
+    change until the next Home paint's before sets it again."""
+    before(m4, font=1, dot=0)
+    painted(m4)
+    m4.set_data(FSV_HOLD, b'\0')
+    m4.call('bpm_written', 15, 0, 3)
+    assert not m4.called(REDRAW)
+    before(m4, font=1, dot=0)
+    m4.call('bpm_written', 15, 0, 3)
+    assert len(m4.called(REDRAW)) == 1
 
 
 def test_nothing_repaints_for_it_while_both_are_off(m4):
