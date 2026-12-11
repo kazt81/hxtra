@@ -20,6 +20,9 @@ A feature module may have:
              that REPLACES it, when one does), so the settings added after keep their pages
   SETTINGS   Setting()s in its own Global Settings section, after Displays, three to a page; each takes the ID tools/setting_ids.py gives '<feature>.<key>'
              (a virtual ID, which the engine serves from a bit field: see tools/setting_ids.py VIRTUAL)
+  EXTRAS     Extra()s, HX Stomp only: a value after the last of a stock setting's, on that setting's knob, which must be in the stock
+             category its MENU names; choosing it sets a flag (the line of '<feature>.<key>' in tools/setting_ids.py VIRTUAL, on
+             ID 0x8000 | the stock ID) and leaves the stock value as it was, so the stock code reading the setting acts as before
   TITLE      the title of its Global Settings section, on each of its pages (default: its name in words, breathing_line ->
              Breathing Line); 1..63 printable ASCII characters
   ICON       the stock image shown by that title, by name, e.g. 'Icon_Tempo' (default Icon_Displays); a name in
@@ -42,7 +45,8 @@ A feature module may have:
 An M4 .s file gets `.include "hxtra.inc"`, generated at build time: SETTING_<FEATURE>_<KEY> (the ID), ..._MAX and ..._DEFAULT for
 every setting, the macro HXTRA_SETTING_GET, a function hxtra_setting_get (r0 ID, r1 max, r2 default -> r0 the value, the
 default when it is unset or above max: a unit may hold a value stored by another build), and the macro HXTRA_SETTING_SET, a function
-hxtra_setting_set (r0 ID, r1 value) for a feature that stores a setting itself: the stock setter refuses virtual IDs.
+hxtra_setting_set (r0 ID, r1 value) for a feature that stores a setting itself: the stock setter refuses virtual IDs. An extra's flag
+gets SETTING_<FEATURE>_<KEY> too, read by hxtra_setting_get (max 1, default 0).
 """
 import importlib
 import os
@@ -68,6 +72,14 @@ class Setting:
     @property
     def max(self):
         return len(self.values) - 1
+
+
+@dataclass(frozen=True)
+class Extra:
+    key: str                # its flag's '<feature>.<key>', on virtual ID 0x8000 | stock
+    stock: int              # the stock setting ID whose knob gets the value
+    after: int              # the stock setting's max: the extra value is after + 1
+    value: bytes            # its text, at most 19 bytes
 
 
 def name(feature):

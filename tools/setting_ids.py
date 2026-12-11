@@ -9,7 +9,8 @@ line, so the merge conflicts; tests/test_hxtra.py fails on a duplicate, on a set
 A new setting takes a virtual ID instead (VIRTUAL): an ID in 0xcc..0xff, which no stock settings store, label or limits knows, served by
 tools/patch_menu.py's engine (src/m4/virtual_settings.s) from a bit field of the record of a dead float ID 105..116 (CONTAINERS),
 which the stock Globals file saves. A virtual setting's line names its ID, its container, its first bit and its width; like an ID,
-a field never moves once a build has used it, so a removed setting's line stays, with None, to keep its bits.
+a field never moves once a build has used it, so a removed setting's line stays, with None, to keep its bits. An extra value on a
+stock setting's knob (features.Extra) keeps its flag the same way, on ID EXTRA_FLAG | the stock ID.
 """
 import struct
 import sys
@@ -45,6 +46,8 @@ IDS = (   # (ID, the '<feature>.<key>' using it or None, what is known: its stoc
 
 VIRTUAL_IDS = range(0xcc, 0x100)    # stock has no value, limits or label for these; its class function gives 0xfa.. class 0, as the engine does
 CONTAINERS = range(105, 117)        # the main-store records whose bits hold the virtual settings' values
+EXTRA_FLAG = 0x8000                 # 0x8000 | a stock ID: the flag of an extra value on that stock setting's knob (features.Extra)
+STOCK_IDS = range(1, 0x17e)
 
 VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>' using it or None, notes)
     # a container per feature, bits 0..23 only; a two-value setting takes 2 bits and a longer one 4, so either can grow
@@ -69,6 +72,8 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xdc, 110, 8, 4, 'long_press.fs8_function', ''),
     (0xdd, 110, 12, 4, 'long_press.fs9_function', ''),
     (0xde, 110, 16, 4, 'long_press.fs10_function', ''),
+    (0x8062, 110, 20, 1, 'long_press.fs4_flexbnk', "FS4 Function (stock ID 98) on FlexBnk>, beside FS6..FS10 Function's bits 0..19"),
+    (0x8063, 110, 21, 1, 'long_press.fs5_flexbnk', 'FS5 Function (stock ID 99) on FlexBnk>'),
     (0xdf, 111, 0, 4, 'tap_color.color', ''),
     (0xe0, 112, 0, 2, 'usb_monitor.path_a', ''),
     (0xe1, 113, 0, 4, 'preset_color.color', ''),
@@ -107,8 +112,8 @@ def virtual_problems(entries=VIRTUAL):
     """What is wrong with a VIRTUAL table: an ID out of range or listed twice, a field outside a container or over another."""
     out, used = [], {}
     for vid, cid, bit, bits, name, _ in entries:
-        if vid not in VIRTUAL_IDS:
-            out.append(f'{vid:#x} is not a virtual ID ({VIRTUAL_IDS.start:#x}..{VIRTUAL_IDS.stop - 1:#x})')
+        if vid not in VIRTUAL_IDS and not (vid & EXTRA_FLAG and (vid & ~EXTRA_FLAG) in STOCK_IDS):
+            out.append(f'{vid:#x} is not a virtual ID ({VIRTUAL_IDS.start:#x}..{VIRTUAL_IDS.stop - 1:#x}, or {EXTRA_FLAG:#x} | a stock ID)')
         if cid not in CONTAINERS:
             out.append(f'{vid:#x}: {cid} is not a container ({CONTAINERS.start}..{CONTAINERS.stop - 1})')
         if not (bits >= 1 and bit >= 0 and bit + bits <= 32):

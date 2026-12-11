@@ -20,6 +20,7 @@ from firmware import branch_target, menu_entry0, reader, stock_e0, stock_entry
 MODS = features.load()
 SETTINGS = {f'{features.name(m)}.{s.key}': s for m in MODS for s in getattr(m, 'SETTINGS', ())}
 XL_SETTINGS = {f'{features.name(m)}.{s.key}': s for m in MODS for s in getattr(m, 'XL_SETTINGS', ())}
+EXTRAS = {f'{features.name(m)}.{x.key}': x for m in MODS for x in getattr(m, 'EXTRAS', ())}
 CLANG = pytest.mark.skipif(not os.path.exists(m4asm.CLANG), reason='no clang')
 
 RECORDS, DIRTY, STORE_LOCK = 0x2845ee9c, 0x2845ee95, 0x2845ee88
@@ -34,6 +35,10 @@ DIR = Setting('dir', b'Demo\nDirection', (b'Normal', b'Reverse'))
 WIDE = Setting('wide', b'Demo\nWide', tuple(b'%d' % i for i in range(200)), default=7)
 VIRT = [(0xcc, POS), (0xcd, DIR), (0xce, WIDE)]
 PACKING = {0xcc: (105, 0, 3), 0xcd: (105, 3, 1), 0xce: (116, 24, 8)}
+FS4_FUNCTION, FLEX, KNOB_SETTER = 98, 12, 0x28e1f458   # FS4 Function: TAP/Tunr .. TogglEXP are 0..11; the extra value after them
+FLAG_ID = setting_ids.EXTRA_FLAG | FS4_FUNCTION
+EXTRA_VIRT = VIRT + [(FLAG_ID, Setting('flag', b'', (b'Off', b'On')))]
+EXTRA_PACKING = {**PACKING, FLAG_ID: (110, 20, 1)}
 
 
 def record(cid):
@@ -47,7 +52,9 @@ def test_ledger_is_sound():
     names = [name for *_, name, _ in setting_ids.VIRTUAL if name]
     assert len(names) == len(set(names)) and not set(names) & {name for _, name, _ in setting_ids.IDS}
     for vid, cid, bit, bits, name, _ in setting_ids.VIRTUAL:
-        if name:
+        if name in EXTRAS:
+            assert vid == setting_ids.EXTRA_FLAG | EXTRAS[name].stock, f'{name}: its flag is on 0x8000 | its stock ID'
+        elif name:
             variants = [settings[name] for settings in (SETTINGS, XL_SETTINGS) if name in settings]
             assert variants and all(setting.max < 1 << bits for setting in variants), f'{name}: {bits} bits cannot hold its values'
 
@@ -62,6 +69,9 @@ def test_virtual_problems_finds_each_mistake():
     assert any('bit 3 of 106' in s for s in problems)
     assert any('0xcf is listed twice' in s for s in problems)
     assert setting_ids.virtual_problems([(0xcc, 105, 0, 32, 'a', ''), (0xff, 116, 31, 1, None, '')]) == []
+    assert setting_ids.virtual_problems([(0x8062, 110, 20, 1, 'x', '')]) == []
+    for vid in (0x8000, 0x817e, 0x62):
+        assert any(f'{vid:#x} is not a virtual ID' in s for s in setting_ids.virtual_problems([(vid, 110, 20, 1, 'x', '')]))
 
 
 def test_packing_and_by_name_take_virtual_lines():
@@ -101,13 +111,13 @@ CODE, TABLE, VIEW, DST, OUT, LIMITS = 0x28e60000, 0x28e70000, 0x28e71000, 0x28e7
 GET_STOCK, LIMITS_STOCK, LABEL_STOCK, TRAMPOLINE, DELTA = 0x28d90000, 0x28d90100, 0x28d90200, 0x28e78000, 0x28e79000
 
 
-def assemble(virt=VIRT, packing=PACKING, stocks=None, addresses=pm.VIRTUAL_ADDRESSES):
+def assemble(virt=VIRT, packing=PACKING, stocks=None, addresses=pm.VIRTUAL_ADDRESSES, extras=()):
     if not os.path.exists(m4asm.CLANG):
         pytest.skip('no clang')
     stocks = stocks or {'get': GET_STOCK, 'limits': LIMITS_STOCK, 'label': LABEL_STOCK}
     with tempfile.TemporaryDirectory() as d:
         for name, text in (('hxtra.inc', pm.hxtra_inc(MODS, setting_ids.by_name())),
-                           ('virtual.inc', pm.virtual_inc(virt, packing, stocks, addresses))):
+                           ('virtual.inc', pm.virtual_inc(virt, packing, stocks, addresses, extras))):
             with open(os.path.join(d, name), 'w') as f:
                 f.write(text)
         return m4asm.assemble_module(os.path.join(pm.ROOT, 'src/m4/virtual_settings.s'), include=(d,))
@@ -116,18 +126,23 @@ def assemble(virt=VIRT, packing=PACKING, stocks=None, addresses=pm.VIRTUAL_ADDRE
 class Engine:
     """virtual_settings.s in unicorn: fake container records, a step that adds the delta, and the stock exits as stubs."""
 
-    def __init__(self, m4emu, addresses=pm.VIRTUAL_ADDRESSES):
+    def __init__(self, m4emu, addresses=pm.VIRTUAL_ADDRESSES, extras=False):
         self.addresses = addresses
-        code, self.sym = assemble(addresses=addresses)
+        code, self.sym = assemble(EXTRA_VIRT, EXTRA_PACKING, extras=((FS4_FUNCTION, FLEX),)) if extras else assemble(addresses=addresses)
         self.m = m = m4emu.M4(code, CODE)
-        for cid in (105, 116):
+        for cid in (105, 110, 116):
             self.set(cid, 3, FLOAT_ONE)
-        m.write(TABLE, struct.pack('<6H', 0xcc, 0xcd, 0x40, 0xce, 0xd0, pm.EMPTY_SLOT))     # pages 0 and 1
+        m.write(TABLE, struct.pack('<9H', 0xcc, 0xcd, 0x40, 0xce, 0xd0, pm.EMPTY_SLOT,      # pages 0 and 1
+                                   FS4_FUNCTION, pm.EMPTY_SLOT, pm.EMPTY_SLOT))     # page 2
         for name in ('MUTEX_LOCK', 'MUTEX_UNLOCK', 'CHANGED', 'SETTINGS_CTX', 'CLASS_ABOVE', 'CLASS_BELOW',
                      'TURN_STUB', 'TURN_EXIT', 'CLICK_STUB', 'CLICK_DONE'):
             m.stub(addresses[name] & ~1)
-        for fn in (GET_STOCK, LIMITS_STOCK, LABEL_STOCK):
-            m.stub(fn)
+        self.stock = 11                     # FS4 Function as stock keeps it: an int 0..11, set by the knob's store
+        m.stub(LABEL_STOCK)
+        m.stub(GET_STOCK, self._get_stock if extras else None)
+        m.stub(LIMITS_STOCK, self._limits_stock if extras else None)
+        if extras:
+            m.stub(KNOB_SETTER, self._knob_setter)
         m.stub(addresses['MEMCPY'] & ~1, lambda m: m.write(m.reg('r0'), m.read(m.reg('r1'), m.reg('r2'))))
         m.stub(addresses['STEP_MATH'] & ~1, self._step)
         a = pm.Asm(TRAMPOLINE)              # the stock turn hands the delta over in r5
@@ -137,6 +152,25 @@ class Engine:
         a.bl(self.va('virt_turn'))
         a.h(0xbd20)                         # pop {r5,pc}
         m.load(TRAMPOLINE, a.bytes())
+
+    def _get_stock(self, m):
+        if m.reg('r0') != FS4_FUNCTION:
+            m.reg('r0', -3)
+            return
+        m.write(m.reg('r1'), struct.pack('<BxxxI', 2, self.stock))
+        m.reg('r0', 0)
+
+    def _limits_stock(self, m):
+        assert m.reg('r0') == FS4_FUNCTION
+        m.write(m.reg('r1'), struct.pack('<II' + 'BxxxI' * 4, 0, FS4_FUNCTION, 2, self.stock, 2, 0, 2, 11, 2, 1))
+
+    def _knob_setter(self, m):
+        assert (m.reg('r1'), m.reg('r3')) == (FS4_FUNCTION, 1)
+        kind, self.stock = struct.unpack('<BxxxI', m.read(m.reg('r2'), 8))
+        assert kind == 2
+
+    def flag(self):
+        return self.container(110)[1] >> 20 & 1 if self.container(110)[0] == 2 else 0
 
     def _step(self, m):
         lim, cur, delta = m.reg('r1'), m.reg('r2'), m.reg('r3')
@@ -306,6 +340,85 @@ def test_set_stores_a_field_clamps_to_max_and_refuses_other_ids(m4emu):
 SET_STUB, SETTER_CTX = 0x28e80000, 0x28400000
 
 
+# an extra value on a stock setting's knob (features.Extra): FS4 Function's FlexBnk>
+
+def test_turn_steps_a_stock_setting_onto_its_extra_value_and_back(m4emu):
+    e = Engine(m4emu, extras=True)
+    e.stock = 10
+    calls = e.turn(0, 1, page=2)
+    assert e.stock == 11 and e.flag() == 0 and STEP_MATH in calls and KNOB_SETTER in calls, 'a stock value: the knob\'s store'
+    assert e.m.calls(CHANGED)[-1][:2] == (VIEW, FS4_FUNCTION)
+    e.m.write(DIRTY, b'\0')
+    calls = e.turn(0, 1, page=2)
+    assert e.flag() == 1 and e.stock == 11 and KNOB_SETTER not in calls, 'the extra value: the flag alone'
+    assert e.container(110) == (2, 1 << 20) and e.m.read(DIRTY, 1) == b'\1' and CHANGED in calls
+    assert e.turn(0, 5, page=2) == [LIMITS_STOCK, GET_STOCK, SETTINGS_CTX, STEP_MATH, TURN_EXIT], 'at the top: nothing stored'
+    calls = e.turn(0, -1, page=2)
+    assert e.flag() == 0 and e.stock == 11 and KNOB_SETTER not in calls and CHANGED in calls, 'back on the stock value it kept'
+    e.turn(0, 1, page=2)
+    e.turn(0, -3, page=2)
+    assert e.flag() == 0 and e.stock == 9
+
+
+def test_turn_of_a_stock_setting_without_an_extra_value_is_still_the_stock_turn(m4emu):
+    e = Engine(m4emu, extras=True)
+    assert e.turn(2, 1) == [TURN_STUB] and e.turn(1, 1, page=2) == [TURN_STUB]     # ID 0x40, an empty slot
+
+
+def test_click_on_the_extra_value_clears_the_flag_before_the_stock_reset(m4emu):
+    e = Engine(m4emu, extras=True)
+    e.turn(0, 1, page=2)
+    e.m.log.clear()
+    e.m.call(e.va('virt_click'), VIEW, 0, TABLE, 2)
+    assert e.flag() == 0 and [at for at, _ in e.m.log] == [MUTEX_LOCK, MUTEX_UNLOCK, CHANGED, CLICK_STUB]
+    assert [e.m.reg(f'r{i}') for i in range(4)] == [VIEW, 0, TABLE, 2]
+    e.m.log.clear()
+    e.m.call(e.va('virt_click'), VIEW, 0, TABLE, 2)
+    assert [at for at, _ in e.m.log] == [CLICK_STUB], 'on a stock value: the stock reset alone'
+
+
+def test_paint_shows_the_extra_value_while_its_flag_is_set(m4emu):
+    e = Engine(m4emu, extras=True)
+    m = e.m
+
+    def paint():
+        return m.call(e.va('virt_paint_get'), FS4_FUNCTION, OUT), struct.unpack('<BxxxI', m.read(OUT, 8))
+
+    assert paint() == (0, (2, 11))
+    m.call(e.va('virt_paint_limits'), FS4_FUNCTION, LIMITS)
+    assert struct.unpack_from('<BxxxI', m.read(LIMITS, 40), 0x18) == (2, FLEX), 'the knob reaches the extra value'
+    e.turn(0, 1, page=2)
+    assert paint() == (0, (2, FLEX)) and e.get(FS4_FUNCTION) == (0, (2, 11)), 'everyone else reads the stock value'
+    assert e.get(FLAG_ID) == (0, (2, 1)), 'a feature reads the flag through GET_VALUE (hxtra_setting_get)'
+    assert m.call(e.va('virt_paint_get'), 0xcc, OUT) == 0 and struct.unpack('<BxxxI', m.read(OUT, 8)) == (2, 2)
+    m.write(LIMITS, b'\xee' * 40)
+    m.call(e.va('virt_paint_limits'), 0xcd, LIMITS)
+    assert struct.unpack_from('<I', m.read(LIMITS, 40), 0x1c)[0] == 1
+
+
+def test_an_engine_without_extra_values_has_none_of_their_code(m4emu):
+    code, sym = assemble()
+    assert 'virt_paint_get' not in sym and 'virt_paint_limits' not in sym
+    e = Engine(m4emu)
+    e.get(FLAG_ID)
+    assert e.m.calls(GET_STOCK)[-1][0] == FLAG_ID, 'a flag ID with no extra value is stock\'s to refuse'
+
+
+def test_virtual_inc_lists_the_extra_values():
+    inc = pm.virtual_inc(EXTRA_VIRT, EXTRA_PACKING, {}, extras=((FS4_FUNCTION, FLEX),))
+    assert '.equ EXTRA_COUNT, 1\n' in inc and '.equ EXTRA_FLAG, 0x8000\n' in inc
+    assert '.macro VIRT_EXTRAS\n    .hword 0x62\n    .byte 12, 0\n.endm' in inc
+    assert '    .hword 0x8062\n    .byte 110, 20, 1, 1, 0, 3\n' in inc
+    assert '.equ EXTRA_COUNT, 0\n' in pm.virtual_inc(VIRT, PACKING, {})
+
+
+def test_add_virtual_refuses_an_extra_value_without_its_flag_or_off_the_stomp():
+    with pytest.raises(SystemExit, match='has no flag on 0x8062'):
+        pm.add_virtual(None, VIRT, PACKING, [(FS4_FUNCTION, FLEX)])
+    with pytest.raises(SystemExit, match='for the HX Stomp only'):
+        pm.add_virtual(types.SimpleNamespace(layout=pm.XL_MENU), EXTRA_VIRT, EXTRA_PACKING, [(FS4_FUNCTION, FLEX)])
+
+
 @pytest.mark.parametrize('engine', [True, False])
 def test_hxtra_setting_set_sends_virtual_ids_to_the_engine_and_others_to_the_stock_setter(m4emu, tmp_path, engine):
     src = tmp_path / 'set.s'
@@ -324,7 +437,7 @@ def test_hxtra_setting_set_sends_virtual_ids_to_the_engine_and_others_to_the_sto
 
 
 def test_every_feature_setting_is_virtual():
-    real = {name: pid for name, pid in setting_ids.by_name().items() if pid not in setting_ids.VIRTUAL_IDS}
+    real = {name: pid for name, pid in setting_ids.by_name().items() if pid not in setting_ids.VIRTUAL_IDS and name not in EXTRAS}
     assert real == {}, 'a feature setting takes a virtual ID (tools/setting_ids.py VIRTUAL), not a real one'
 
 
@@ -616,7 +729,7 @@ def test_built_turn_on_the_footswitches_pages(m4emu):
 
 
 @pytest.mark.firmware
-@pytest.mark.parametrize('page, slot', [(0, 0), (0, 1), (0, 2), (1, 0)])    # Stomp Select, FS3..FS5 Function
+@pytest.mark.parametrize('page, slot', [(0, 0), (0, 1)])    # Stomp Select, FS3 Function; FS4/FS5 Function have FlexBnk> (below)
 def test_built_turn_on_a_stock_footswitches_setting_is_the_stock_turn(m4emu, page, slot):
     runs = []
     for e0 in (stock_e0(), menu_entry0(stock_e0(), MODS, {'HX_LONG_PRESS': '1'})[0]):
@@ -628,6 +741,64 @@ def test_built_turn_on_a_stock_footswitches_setting_is_the_stock_turn(m4emu, pag
         runs.append(([at for at, _ in m.log], m.calls(CHANGED), m.read(RECORDS, 40 * 137), m.read(VIEW, 0x50)))
     assert runs[0] == runs[1], 'the same calls, repaints and stores (the table register left over differs: ours is a copy)'
 
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('page, slot, pid', [(0, 2, 98), (1, 0, 99)])     # FS4 and FS5 Function
+def test_built_turn_on_fs4_fs5_function_goes_past_togglexp_to_flexbnk(m4emu, page, slot, pid):
+    """With long press, the stock turn handler steps FS4/FS5 Function over the stock values as stock does, then onto FlexBnk>, whose
+    flag is set in container 110 while the stock value stays TogglEXP; the slot paint's reads and the value text show it."""
+    stores = []
+
+    def turn(delta):
+        m.call(0x28dcef50, VIEW, slot, delta)
+
+    def store(m):                           # the knob's store, whose stock body reaches far past what unicorn runs: the value alone
+        stores[-1].append((m.reg('r1'), m.read(m.reg('r2'), 8), m.reg('r3')))
+        m.write(record(m.reg('r1')) + 8, m.read(m.reg('r2'), 8))
+
+    for e0 in (stock_e0(), menu_entry0(stock_e0(), MODS, {'HX_LONG_PRESS': '1'})[0]):
+        b = Built(m4emu, e0)
+        m = b.m
+        m.stub(KNOB_SETTER, store)
+        m.write(record(pid), struct.pack('<II' + 'BxxxI' * 4, 0, pid, 2, 9, 2, 0, 2, 11, 2, 1))  # SnpshtDn; its limits, as boot sets
+        m.write(record(110) + 8, struct.pack('<BxxxI', 3, FLOAT_ONE))
+        m.write(VIEW, b'\0' * 0x50)
+        m.write(VIEW + 0xa, bytes([2, page]))
+        stores.append([])
+        turn(4)
+        turn(-4)
+    assert stores[0] == stores[1] == [(pid, struct.pack('<BxxxI', 2, 10), 1), (pid, struct.pack('<BxxxI', 2, 9), 1)], \
+        'among the stock values, the store a stock turn makes'
+    turn(4)
+    paint_get = branch_target(0x28dce764, m.read(0x28dce764, 4))
+    paint_limits = branch_target(0x28dce752, m.read(0x28dce752, 4))
+    flag = setting_ids.EXTRA_FLAG | pid
+
+    def shown():
+        m.write(OUT, b'\xee' * 8)
+        assert m.call(paint_get, pid, OUT) == 0
+        m.write(DST, b'\0' * 20)
+        m.call(pm.TEXT_FN, pid, OUT, DST, 20)
+        return struct.unpack('<BxxxI', m.read(OUT, 8))[1], m.read(DST, 9).rstrip(b'\0')
+
+    m.write(LIMITS, b'\xee' * 40)
+    m.call(0x28e20280, pid, LIMITS)
+    assert struct.unpack_from('<BxxxI', m.read(LIMITS, 40), 0x18) == (2, 11), 'stock limits: TogglEXP last (Extra.after)'
+    turn(4)
+    assert b.get(pid) == (0, (2, 11)) and shown() == (11, b'TogglEXP') and b.get(flag) == (0, (2, 0))
+    del stores[-1][:]
+    m.write(LIMITS, b'\xee' * 40)
+    m.call(paint_limits, pid, LIMITS)
+    assert struct.unpack_from('<BxxxI', m.read(LIMITS, 40), 0x18) == (2, 12), 'the slider has room for FlexBnk>'
+    turn(4)
+    assert b.get(pid) == (0, (2, 11)) and b.get(flag) == (0, (2, 1)) and shown() == (12, b'FlexBnk>')
+    assert m.calls(CHANGED)[-1][:2] == (VIEW, pid)
+    turn(400)
+    assert b.get(flag) == (0, (2, 1)), 'FlexBnk> is the last value'
+    turn(-4)
+    assert b.get(pid) == (0, (2, 11)) and b.get(flag) == (0, (2, 0)) and shown() == (11, b'TogglEXP')
+    assert stores[-1] == [], 'to FlexBnk> and back to the stock value it kept: no stock store'
 
 
 @pytest.mark.firmware

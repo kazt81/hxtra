@@ -19,6 +19,7 @@ from firmware import branch_target, built, menu_entry0, reader, stock, stock_e0
 MODS = features.load()
 SETTINGS = {f'{features.name(m)}.{s.key}': s for m in MODS for s in getattr(m, 'SETTINGS', ())}
 XL_SETTINGS = {f'{features.name(m)}.{s.key}': s for m in MODS for s in getattr(m, 'XL_SETTINGS', ())}
+EXTRAS = {f'{features.name(m)}.{x.key}': x for m in MODS for x in getattr(m, 'EXTRAS', ())}
 CLANG = pytest.mark.skipif(not os.path.exists(m4asm.CLANG), reason='no clang')
 
 
@@ -52,7 +53,7 @@ def test_no_avoided_id_is_claimed():
 
 def test_every_setting_has_an_id_and_every_claim_a_setting():
     ids = setting_ids.by_name()
-    settings = set(SETTINGS) | set(XL_SETTINGS)
+    settings = set(SETTINGS) | set(XL_SETTINGS) | set(EXTRAS)
     assert settings - set(ids) == set(), 'settings with no line in tools/setting_ids.py'
     assert set(ids) - settings == set(), 'IDs claimed by no feature setting: set them to None, keeping the note'
 
