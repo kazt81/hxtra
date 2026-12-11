@@ -310,7 +310,7 @@ def test_firmware(m4emu):
 
 MIDI_BUILT_MD5 = {
     'HX_MIDI_BLOCK': 'c4d37fc4f10ed0d50cd681b6da688bf2',
-    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': '10fe815b864a470dbb8dfc2ff8448ca8',  # beside every DSP option
+    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': '9f8eb8cf12dff0e3e659f24c46df5bbf',  # beside every DSP option
 }
 
 

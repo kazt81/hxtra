@@ -13,7 +13,7 @@ from firmware import branch_target, built
 
 MODS = features.load()
 IDS = setting_ids.by_name()
-CODE, EVENT, INFO = 0x28e60000, 0x28f40000, 0x28f50000
+CODE, EVENT, INFO, HOLD = 0x28e60000, 0x28f40000, 0x28f50000, 0x28f60000
 SCREEN = 0x28128260
 REQUEST_VIEW = 0x28d96320
 LOCK, UNLOCK, REPAINT = 0x28e249a0, 0x28e24a30, 0x28db8508
@@ -23,9 +23,9 @@ VIEW, NO_KEY = 5, 0xff
 
 
 class View:
-    def __init__(self, m4emu):
+    def __init__(self, m4emu, modules=None):
         inc = (f'.equ TAB1_BASE_PTR, {INFO:#x}\n.equ TAB1_CNT_INSN, {INFO + 4:#x}\n'
-               f'.equ TAB2_BASE_PTR, {INFO + 8:#x}\n.equ TAB2_CNT_INSN, {INFO + 12:#x}\n')
+               f'.equ TAB2_BASE_PTR, {INFO + 8:#x}\n.equ TAB2_CNT_INSN, {INFO + 12:#x}\n' + fv.holds_inc(modules or {}))
         code, self.sym = m4emu.assemble('src/m4/footswitch_view.s', MODS, IDS, inc={'footswitch_view.inc': inc})
         self.m = m4emu.M4(code, CODE)
         self.requests, self.handlers = [], []
@@ -74,6 +74,29 @@ def test_another_screen_turns_it_off(m4emu):
     v.m.u8(SCREEN, 4)
     v.m.call(CODE + v.sym['footswitch_view_post'], EVENT)
     assert v.shown() == 0
+
+
+def test_holds_the_play_views_animators_while_shown(m4emu):
+    """hold_animators writes each animator's 'not visible' state where the modules built before it keep it; the paint calls it only
+    while the screen shows."""
+    data = {path: {sym: HOLD + 0x100 * k} for k, (_, path, sym, _) in enumerate(fv.HOLDS)}
+    line, shown, sides, held = (data[path][sym] + offset for _, path, sym, offset in fv.HOLDS)
+    v = View(m4emu, data)
+    for at in (line, shown, sides, held):
+        v.m.write(at, b'\2\2\2\2')
+    v.m.u8(SCREEN, 0)
+    v.m.write(CODE + v.sym['state'], bytes([0, 0, 0, 0]))
+    v.m.call(CODE + v.sym['footswitch_view_paint'], 0)
+    assert all(v.m.read(at, 4) == b'\2\2\2\2' for at in (line, shown, sides, held)), 'not while the screen is off'
+    v.m.call(CODE + v.sym['hold_animators'])
+    assert v.m.u32(line) == 0xffffffff, 'the breathing line: past HOME_GONE_MS'
+    assert v.m.read(shown, 4) == b'\0\2\2\2', 'the BPM display: its shown byte only'
+    assert v.m.u32(sides) == 0, 'the EXP display: no sides'
+    assert v.m.u32(held) == 1, 'the GR meter: held'
+
+
+def test_holds_nothing_without_the_animators():
+    assert fv.holds_inc({}) == ''.join(f'.equ {name}, 0x0\n' for name, _, _, _ in fv.HOLDS)
 
 
 def test_paints_after_every_other_play_view_painter():
@@ -255,10 +278,11 @@ def test_a_command_tile_shows_the_preset_number_the_play_view_shows(tile, mode):
 
 
 def test_a_command_tile_shows_the_command_name_where_the_play_view_shows_an_icon(tile):
-    """A Looper, or a Snpsht on an unnamed snapshot, hides both lines for an icon: the tile takes the node's label."""
+    """A Looper, or a Snpsht on an unnamed snapshot, hides both lines for an icon: the tile takes the node's label, on the icons'
+    grey rather than the hidden line 1's colour, which stays whatever it showed before (a block's category on the unit)."""
     tile.mode = 0
     assert tile.run(2, 3, b'Looper') == 1
-    assert tile.texts == [b'Looper'] and tile.fills == [0x00ff00]
+    assert tile.texts == [b'Looper'] and tile.fills == [0x646464]
 
 
 @pytest.mark.parametrize('mode', [2, 3])
