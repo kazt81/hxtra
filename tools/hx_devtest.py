@@ -119,6 +119,7 @@ class Unit:
         self.shot = os.path.join(OUT, 'screen.png')
         self.start = None
         self.in_stomp = None                # True when the run found Stomp footswitch mode and left Home in it, False when not
+        self.ram = False                    # a RAM boot: Global Settings a case changes live in SDRAM only
 
     # -- the screen
 
@@ -907,16 +908,46 @@ def assign_bank_b(u):
     raise Skip('the preset has no block whose Bypass Assign has a MIDI In, to put on bank B')
 
 
+FS3_FUNCTIONS = ('TAP/Tunr', 'Stomp 3', 'Bank Up', 'Bank Dn', 'PresetUp', 'PresetDn', 'SnpshtUp', 'SnpshtDn', 'FS Mode>', '<FS Mode',
+                 'AllBypas', 'TogglEXP')
+
+
+@contextlib.contextmanager
+def tap_on_fs3(u):
+    """Home in Stomp footswitch mode for the with block on a unit whose footswitch modes show no TAP/TUNER label: TAP/Tunr on FS3
+    Function, so that stomp_mode finds Stomp mode by its label, and FS3 Function and the footswitch mode back after. RAM runs only,
+    as a run stopped inside the block would leave the setting changed."""
+    u.global_settings('Footswitches')
+    was = u.dial(label_knob(u, 'FS3'), FS3_FUNCTIONS[0], FS3_FUNCTIONS)
+    steps = None
+    try:
+        steps = u.stomp_mode()
+        yield
+    finally:
+        if steps is not None:
+            u.restore_mode(steps)
+        u.global_settings('Footswitches')
+        u.dial(label_knob(u, 'FS3'), was, FS3_FUNCTIONS)
+        u.home()
+
+
 @case('stomp_banks', 'Stomp banks: with Banks on 1 no bank badge shows; on 2 it shows bank A right of the preset number; with a '
                      'block of the preset put on bank B (unsaved), a hold on Bank> changes its letter, and a second hold brings bank '
                      'A back')
 def t_stomp_banks(u):
+    if u.in_stomp is not False:
+        return stomp_banks(u)
+    if not u.ram:
+        raise Skip('the run found no Stomp footswitch mode (no TAP/TUNER label), and the badge shows only in Stomp and Scroll '
+                   'modes, with a stomp switch among FS1..FS3; a RAM run (--ram) puts TAP/Tunr on FS3 Function to find it')
+    with tap_on_fs3(u):
+        stomp_banks(u)
+
+
+def stomp_banks(u):
     from features import long_press
     holds = [v.decode() for v in long_press.VALUES]
-    if u.in_stomp is False:
-        raise Skip('the run found no Stomp footswitch mode (no TAP/TUNER label), and the badge shows only in Stomp and Scroll '
-                   'modes, with a stomp switch among FS1..FS3')
-    at = u.preset()                             # loaded again after the case, which drops its bank B assignment
+    at = u.preset()                            # loaded again after the case, which drops its bank B assignment
     u.home()
     tap = u.find(TAP, TAP_LABELS)               # a hold of TAP opens the tuner, so the case holds another footswitch
     tap = int(tap.cx // (hm.W / 3)) if tap else None
@@ -1198,7 +1229,7 @@ def t_volume_off(u):
         u.home()
 
 
-def run(names=None, record=None, stop=False):
+def run(names=None, record=None, stop=False, ram=False):
     results = []
     with hm.Session(window=False, record=record, render=False) as s:
         Fail.session = s
@@ -1211,6 +1242,7 @@ def run(names=None, record=None, stop=False):
             mode = None
             os.write(1, f'WARN  {"footswitch mode":16s} {e}\n'.encode())
         u.in_stomp = mode is not None
+        u.ram = ram
         try:
             for name, what, fn in CASES:
                 if names and name not in names:
@@ -1257,6 +1289,8 @@ def main(argv=None):
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--record', help='record the run as build/recordings/<name>.mov')
     ap.add_argument('-x', '--stop', action='store_true', help='stop at the first failure')
+    ap.add_argument('--ram', action='store_true', help='the unit runs a RAM boot: a case may change a Global Setting it needs '
+                    'set up, which a stopped run would leave changed')
     args = ap.parse_args(argv)
     if args.list:
         for name, what, _ in CASES:
@@ -1267,7 +1301,7 @@ def main(argv=None):
     if unknown:
         sys.exit(f'hx_devtest: no case {", ".join(sorted(unknown))}')
     record = os.path.join(hm.RECORDINGS, args.record + '.mov') if args.record and os.sep not in args.record else args.record
-    results = run(names, record, args.stop)
+    results = run(names, record, args.stop, args.ram)
     failed = [r['case'] for r in results if r['status'] == 'FAIL']
     print(f'{len(results) - len(failed)} of {len(results)} passed or skipped' + (f'; failed: {", ".join(failed)}' if failed else ''))
     return 1 if failed else 0

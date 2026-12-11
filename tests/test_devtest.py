@@ -399,8 +399,87 @@ def test_a_run_puts_home_in_stomp_mode_for_each_case_and_back_after(tmp_path, mo
 def test_stomp_banks_skips_when_the_run_found_no_stomp_mode():
     u = unit(HOME)
     u.in_stomp = False
-    with pytest.raises(dt.Skip, match='Stomp and Scroll'):
+    with pytest.raises(dt.Skip, match=r'Stomp and Scroll.*--ram'):
         dt.t_stomp_banks(u)
+
+
+class Fs3Modes(Modes):
+    """Modes whose TAP label shows in Stomp and Scroll mode only while FS3 Function is TAP/Tunr (tap_label False: never)."""
+
+    def __init__(self, mode, fs3, tap_label=True):
+        super().__init__(mode, taps=())
+        self.fs3, self.tap_label, self.dialled = fs3, tap_label, []
+        self.in_stomp, self.ram = False, True
+
+    def read(self, img=None):
+        self.taps = (0, 1) if self.tap_label and self.fs3 == 'TAP/Tunr' else ()
+        return super().read(img)
+
+    def global_settings(self, section):
+        assert section == 'Footswitches'
+
+    def dial(self, knob, want, values, steps=None):
+        assert values == dt.FS3_FUNCTIONS and want in values
+        self.dialled.append(want)
+        was, self.fs3 = self.fs3, want
+        return was
+
+
+@pytest.fixture
+def fs3_case(monkeypatch):
+    """The knobs label_knob was asked for, and (footswitch mode, FS3 Function) each time the case's checks ran."""
+    monkeypatch.setattr(dt, 'MODE_WAIT', 0)
+    knobs, seen = [], []
+    monkeypatch.setattr(dt, 'label_knob', lambda u, label: knobs.append(label) or 1)
+    monkeypatch.setattr(dt, 'stomp_banks', lambda u: seen.append((u.mode, u.fs3)))
+    return knobs, seen
+
+
+@pytest.mark.parametrize('start', range(4))
+def test_stomp_banks_in_a_ram_run_puts_tap_on_fs3_to_find_stomp_mode_and_both_back_after(start, fs3_case):
+    knobs, seen = fs3_case
+    u = Fs3Modes(start, 'Stomp 3')
+    dt.t_stomp_banks(u)
+    assert seen == [(0, 'TAP/Tunr')], 'the checks ran in Stomp mode, found by the TAP label on FS3'
+    assert (u.mode, u.fs3) == (start, 'Stomp 3') and knobs == ['FS3', 'FS3']
+
+
+def test_stomp_banks_puts_fs3_function_and_the_mode_back_when_its_checks_fail(fs3_case, monkeypatch):
+    def fail(u):
+        u.press('page_left')
+        raise dt.Fail('the badge did not change')
+    monkeypatch.setattr(dt, 'stomp_banks', fail)
+    u = Fs3Modes(2, 'PresetUp')
+    with pytest.raises(dt.Fail, match='badge'):
+        dt.t_stomp_banks(u)
+    assert (u.mode, u.fs3) == (2, 'PresetUp')
+
+
+def test_stomp_banks_puts_fs3_function_back_when_even_tap_on_fs3_shows_no_label(fs3_case):
+    _, seen = fs3_case
+    u = Fs3Modes(1, 'Stomp 3', tap_label=False)
+    with pytest.raises(dt.Fail, match='no TAP/TUNER'):
+        dt.t_stomp_banks(u)
+    assert not seen and (u.mode, u.fs3) == (1, 'Stomp 3') and u.dialled == ['TAP/Tunr', 'Stomp 3']
+
+
+def test_stomp_banks_leaves_fs3_function_alone_when_the_run_found_stomp_mode(fs3_case):
+    knobs, seen = fs3_case
+    u = Fs3Modes(0, 'TAP/Tunr')
+    u.in_stomp = True
+    dt.t_stomp_banks(u)
+    assert seen == [(0, 'TAP/Tunr')] and not knobs and not u.dialled
+
+
+def test_the_ram_switch_reaches_the_cases(tmp_path, monkeypatch):
+    monkeypatch.setattr(dt, 'OUT', str(tmp_path))
+    monkeypatch.setattr(dt, 'MODE_WAIT', 0)
+    monkeypatch.setattr(hm, 'Session', lambda **kw: FakeSession())
+    monkeypatch.setattr(dt, 'Unit', lambda session: Modes(0, session=session))
+    rams = []
+    monkeypatch.setattr(dt, 'CASES', [('a', '', lambda u: rams.append(u.ram))])
+    assert dt.main(['--ram']) == 0 and dt.main([]) == 0
+    assert rams == [True, False]
 
 
 # Global Settings > Displays, page 1: LED Ring Brightness, then Tap LED Color in the stock Tap Tempo LED's slot (REPLACES = 26)
