@@ -864,7 +864,7 @@ def set_banks(u, knob, want=None):
 
 
 def assign_bank_b(u):
-    """Puts a block of the loaded preset on bank B's first CC, unsaved, so that Bank> has a bank to visit (it visits bank A and
+    """Puts a block of the loaded preset on bank B's first CC, unsaved, so that FlexBnk> has a bank to visit (it visits bank A and
     the banks a preset assigns anything to). Turning the block's Bypass Assign > MIDI In on in the Menu adds its MIDI CC node
     (the preset's controller list 8), and a whole-preset write moves that node to long press's BANK_CC."""
     import hx_ctl
@@ -932,7 +932,7 @@ def tap_on_fs3(u):
 
 
 @case('stomp_banks', 'Stomp banks: with Banks on 1 no bank badge shows; on 2 it shows bank A right of the preset number; with a '
-                     'block of the preset put on bank B (unsaved), a hold on Bank> changes its letter, and a second hold brings bank '
+                     'block of the preset put on bank B (unsaved), a hold on FlexBnk> changes its letter, and a second hold brings bank '
                      'A back')
 def t_stomp_banks(u):
     if u.in_stomp is not False:
@@ -953,7 +953,7 @@ def stomp_banks(u):
     tap = int(tap.cx // (hm.W / 3)) if tap else None
     fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
     u.global_settings('Footswitches')
-    hold_was = u.dial(label_knob(u, f'FS{fs[2]} Hold'), 'Bank>', holds)
+    hold_was = u.dial(label_knob(u, f'FS{fs[2]} Hold'), 'FlexBnk>', holds)
     knob = label_knob(u, 'Banks')
     banks_was = banks_box(u, knob)
     try:

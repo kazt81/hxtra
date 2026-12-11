@@ -6,7 +6,7 @@
 @ footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner. Stomp Banks 2..5 add banks B..E, which
 @ only a stomp footswitch's tap and a hold on VFS1..VFS5 see: in bank b a tap of FS k toggles FS(5b+k) and the hold VFS(5b+j), virtual
 @ footswitches on ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp; the looper, momentary and Command Center checks above
-@ are bank A's. Bank> and MIDI CC 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..10 pick
+@ are bank A's. FlexBnk> and MIDI CC 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..10 pick
 @ bank A..E in Stomp mode, and a preset load opens the bank it was saved in.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
@@ -28,7 +28,7 @@
 .equ PRESSED, 0x78                  @ the handler's object: footswitch k pressed at +0x78 + k
 .equ SWITCHES, 5                    @ footswitches 1..5, 4 and 5 the external pair
 .equ VIRTUAL, 4                     @ Hold values 4..8 are VFS1..VFS5
-.equ BANK_NEXT, 9                   @ Hold value 9, Bank>
+.equ BANK_NEXT, 9                   @ Hold value 9, FlexBnk>
 .equ VIRTUALS, 5                    @ VFS1..VFS5, virtual slots 0..4
 .equ VIRTUAL_CC, 20                 @ VFS1's MIDI CC; tools/features/long_press.py's VIRTUAL_CC
 .equ BANK_CC, 82                    @ bank B's FS6, slot 5; ten CCs a bank (FS then VFS); tools/features/long_press.py's BANK_CC
@@ -423,7 +423,7 @@ stated:
     add sp, #8
     pop {r4-r8, pc}
 
-action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (1 Tuner, 2 FS4, 3 FS5, 4..8 VFS1..VFS5, 9 Bank>), or 0 where the stock
+action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (1 Tuner, 2 FS4, 3 FS5, 4..8 VFS1..VFS5, 9 FlexBnk>), or 0 where the stock
                                     @ behaviour stays: a momentary footswitch, or one with a looper, keeps its stock press in bank A only
     push {r4, r5, lr}
     sub sp, #12                     @ GET_VALUE's out, the value at +4

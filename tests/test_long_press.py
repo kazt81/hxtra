@@ -242,7 +242,7 @@ def test_hold_settings():
     assert long_press.SETTINGS[:5] == long_press.HOLDS
     for n, s in zip((1, 2, 3, 4, 5), long_press.HOLDS):
         assert (s.key, s.label, s.default) == (f'fs{n}', f'Function\nFS{n} Hold'.encode(), n + 3), 'FS1..FS5 Hold default to VFS1..VFS5'
-        assert s.values == (b'Off', b'Tuner', b'FS4', b'FS5', b'VFS1', b'VFS2', b'VFS3', b'VFS4', b'VFS5', b'Bank>'), \
+        assert s.values == (b'Off', b'Tuner', b'FS4', b'FS5', b'VFS1', b'VFS2', b'VFS3', b'VFS4', b'VFS5', b'FlexBnk>'), \
             'values only ever added at the end: a unit keeps the number'
         assert s.max < 16, 'a 4-bit field'
         assert all(len(v) <= 8 for v in s.values)
@@ -1028,7 +1028,7 @@ def set_bank(h, b):
 
 
 def use_banks(h, *bs):
-    """The preset assigns a block's bypass to FS(5b+1) (CC 82 + 10(b - 1)) of each bank b in bs, so Bank> visits them."""
+    """The preset assigns a block's bypass to FS(5b+1) (CC 82 + 10(b - 1)) of each bank b in bs, so FlexBnk> visits them."""
     for i, b in enumerate(bs):
         h.node(10 + i, kind=2, cc=long_press.BANK_CC + 10 * (b - 1), block=20 + i)
 

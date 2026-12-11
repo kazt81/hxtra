@@ -140,7 +140,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 *Global Settings › Footswitches*
 
-- **FS1 … FS5 Hold** (Off, Tuner, FS4, FS5, VFS1 … VFS5, Bank&gt;): what holding that footswitch for a second does in Stomp mode. VFS1 … VFS5 are virtual footswitches: assign blocks to them in Bypass Assign. Bank&gt; steps to the next Stomp bank (see Stomp Banks below).
+- **FS1 … FS5 Hold** (Off, Tuner, FS4, FS5, VFS1 … VFS5, FlexBnk&gt;): what holding that footswitch for a second does in Stomp mode. VFS1 … VFS5 are virtual footswitches: assign blocks to them in Bypass Assign. FlexBnk&gt; steps to the next Stomp bank (see Stomp Banks below).
 - **VFS1 … VFS5 Function** (Tuner, Stomp V1 … V5, Bank Up, Bank Dn, PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, &lt;FS Mode, AllBypas, TogglEXP, GlobalEQ): what that virtual footswitch does, as FS3 … FS5 Function do for the real ones. Stomp Vn, the default, toggles its blocks; GlobalEQ opens Global EQ, and any footswitch press goes back to Home.
 - **Switch a virtual footswitch**: hold the footswitch whose Hold is set to that VFS. By default, holding FS1 switches VFS1, and so on up to FS5 and VFS5.
 
@@ -161,7 +161,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
   | D | FS16 … FS20: CC 102 … 106 | VFS16 … VFS20: CC 107 … 111 |
   | E | FS21 … FS25: CC 112 … 116 | VFS21 … VFS25: CC 117 … 121 |
 
-- **Change bank**: hold a footswitch whose Hold is Bank&gt;: it visits bank A and the banks the preset assigns a block or a parameter to (Bypass Assign or Controller Assign), and after the last comes A. Or send MIDI CC 71 with a value of 6 … 10 (Stomp mode in bank A … E, even one with nothing assigned) or 11 (Stomp mode in the next bank, as Bank&gt; picks it). Changing footswitch mode or opening the tuner keeps the bank, and MIDI CC 49 … 53, which press FS1 … FS5, follow it.
+- **Change bank**: hold a footswitch whose Hold is FlexBnk&gt;: it visits bank A and the banks the preset assigns a block or a parameter to (Bypass Assign or Controller Assign), and after the last comes A. Or send MIDI CC 71 with a value of 6 … 10 (Stomp mode in bank A … E, even one with nothing assigned) or 11 (Stomp mode in the next bank, as FlexBnk&gt; picks it). Changing footswitch mode or opening the tuner keeps the bank, and MIDI CC 49 … 53, which press FS1 … FS5, follow it.
 - **Each preset** opens in the bank it was saved in, or in bank A if Banks is now lower. A preset saved in bank A is saved as before.
 - **Limits**:
   - Bank B and up only latch: keep momentary blocks and loopers on bank A's footswitches (a looper's Bypass Assign has no MIDI In).
