@@ -187,7 +187,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 - **Snapshot BankSel** (Hold, Tap): Hold, the default, works as above. With Tap, press the lit snapshot footswitch again to flip between 1–3 and 4–6.
 - Once a preset has snapshots 4–6, next and previous snapshot (SnpshtUp, SnpshtDn, MIDI CC 69) step through all six: next on 3 goes to 4, and next on 6 back to 1.
 - MIDI CC 69 selects any of the six directly: values 0–2 for snapshots 1–3, 3–5 for 4–6.
-- **FlexBnk&gt;** (Snapshot BankSel on Hold): in Snapshot mode, MIDI CC 69 value 14 points the snapshot footswitches at 4–6, or back at 1–3, as holding FS1 or FS2 does: no sound changes, and your next tap selects in that bank. With Foot Switch Long Press in your build, so do holding FS4 or FS5 with its Hold set to FlexBnk&gt;, and MIDI CC 71 value 11. It goes to 4–6 only once one of them has been edited (a block turned on or off, a snapshot-controlled parameter or the tempo changed, or a snapshot copied onto it; a name or a colour alone doesn't count). With Tap it does nothing.
+- **FlexBnk&gt;** (Snapshot BankSel on Hold): in Snapshot mode, MIDI CC 69 value 14 points the snapshot footswitches at the next bank, 4–6, or back at 1–3, as holding FS2 or FS1 does: no sound changes, and your next tap selects in that bank (making 4–6 if the preset has none yet). With Foot Switch Long Press in your build, so do holding FS4 or FS5 with its Hold set to FlexBnk&gt;, and MIDI CC 71 value 11. With Tap it does nothing.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#more-snapshots"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 

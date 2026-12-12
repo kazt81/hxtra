@@ -1373,41 +1373,33 @@ def test_bank_next_then_a_tap_selects_in_bank_b(hm):
     assert hm.bank_b_live() and hm.cur() == 2
 
 
-@pytest.mark.parametrize('k', [0, 1, 2])
-def test_bank_next_takes_bank_b_with_one_edited_snapshot(hm, k):
+@pytest.mark.parametrize('bank_b', ['unedited', 'renamed'])
+def test_bank_next_goes_to_bank_b_edited_or_not(hm, bank_b):
+    """Every bank, as FS2's hold reaches it: neither an edit nor a name decides."""
     with_unedited_bank_b(hm)
-    hm.m.u8(CODE + hm.sym['snaps_shadow'] + REC * k + VALID, 1)
-    assert bank_next(hm) == (1, 1)
+    if bank_b == 'renamed':
+        for i in range(3):
+            hm.m.u8(CODE + hm.sym['snaps_shadow'] + REC * i + VALID, 0)
+            hm.m.u8(CODE + hm.sym['snaps_shadow'] + REC * i + RENAMED, 1)
+    assert bank_next(hm) == (1, 1) and hm.selects == []
 
 
-def test_bank_next_takes_a_bank_b_selected_once(hm):
-    """Bank B's records are marked when it is made (snaps_own), so 4..6 selected once count, edited or not."""
-    with_unedited_bank_b(hm)
-    assert all(hm.m.read(CODE + hm.sym['snaps_shadow'] + REC * i + VALID, 1)[0] for i in range(3))
-    assert bank_next(hm) == (1, 1)
+def test_bank_next_points_at_a_bank_b_the_preset_does_not_have_yet_and_a_tap_makes_it(hm):
+    """As FS2's hold: the footswitches point at 4..6 with nothing made; the tap that follows makes bank B and selects there."""
+    assert bank_next(hm) == (1, 1) and hm.inits == [] and hm.data(1) == 0 and hm.selects == []
+    hm.tap(1)
+    assert hm.data(1) == 1 and hm.bank_b_live() and hm.cur() == 1
 
 
-def test_bank_next_without_a_bank_b_does_nothing(hm):
-    assert bank_next(hm) == (0, 0) and hm.inits == [] and hm.data(1) == 0
-
-
-def test_bank_next_reads_a_live_bank_bs_own_records(hm):
-    """With bank B heard its records are the manager's: their marks count, and FlexBnk> from bank A's view goes to it."""
+def test_bank_next_while_bank_b_is_heard_points_at_it_and_back_with_no_select(hm):
     with_unedited_bank_b(hm)
     hm.settings[BANK_SWITCH] = TAP_SEL
     hm.press(0)
     hm.settings[BANK_SWITCH] = HOLD_SEL
     assert hm.bank_b_live()
     hm.hold_fs(0)
-    for k in range(3):
-        r = bytearray(hm.rec(k))
-        r[VALID] = 0
-        hm.m.write(record(k), r)
-    assert hm.data(VIEW) == 0 and bank_next(hm) == (0, 0), 'bank B heard, none of its records marked'
-    r = bytearray(hm.rec(2))
-    r[VALID] = 1
-    hm.m.write(record(2), r)
-    assert bank_next(hm) == (1, 1) and hm.bank_b_live()
+    hm.selects.clear()
+    assert bank_next(hm) == (1, 1) and bank_next(hm) == (1, 0) and hm.bank_b_live() and hm.selects == []
 
 
 @pytest.mark.parametrize('how', ['tap', 'stomp mode', 'preset mode'])
@@ -3164,10 +3156,9 @@ def test_the_built_cc_handler_selects_all_six_snapshots_by_cc_69(m4emu, sel):
 
 @pytest.mark.firmware
 @pytest.mark.parametrize('sel', [HOLD_SEL, TAP_SEL], ids=['hold', 'tap'])
-def test_the_built_cc_handler_points_the_footswitches_at_the_next_edited_bank_by_cc_69_14(m4emu, sel):
-    """CC 69's 14 is FlexBnk> in Snapshot mode, as Long Press sends it: on Hold it points the footswitches at bank B once one of 4..6
-    is marked (made or edited), and back at bank A, selecting nothing; on Tap it does nothing. 9 is still previous, and 10..13 and 15 up still do
-    nothing, as stock."""
+def test_the_built_cc_handler_points_the_footswitches_at_the_next_bank_by_cc_69_14(m4emu, sel):
+    """CC 69's 14 is FlexBnk> in Snapshot mode, as Long Press sends it: on Hold it points the footswitches at bank B, made or not, and
+    back at bank A, selecting nothing; on Tap it does nothing. 9 is still previous, and 10..13 and 15 up still do nothing, as stock."""
     code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
     read, on = built({'HX_MORE_SNAPSHOTS': '1'})
     module = module_of(read, sym)
@@ -3180,8 +3171,12 @@ def test_the_built_cc_handler_points_the_footswitches_at_the_next_edited_bank_by
         mgr.m.call(CC_HANDLER, 69, value)
         return mgr.cur() + 3 * mgr.bank_b_live() + 1
 
+    view = mgr.data(VIEW)
+    assert cc(14) == 1 and mgr.data(1) == 0 and mgr.selects == [], 'no bank B yet'
+    assert mgr.data(VIEW) == (1 if sel == HOLD_SEL else view)
+    assert cc(14) == 1 and mgr.data(VIEW) == view
     cc(4)
-    assert cc(1) == 2 and mgr.data(1) == 1, 'bank B made by CC 69, its records marked as it was made'
+    assert cc(1) == 2 and mgr.data(1) == 1, 'bank B made by CC 69'
     mgr.selects.clear()
     view = mgr.data(VIEW)
     assert cc(14) == 2 and mgr.selects == []

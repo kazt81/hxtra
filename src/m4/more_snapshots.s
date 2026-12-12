@@ -1140,9 +1140,9 @@ snaps_hold:                         @ (k) a 1 s hold of footswitch k in Hold mod
     b snaps_relayout
 
 snaps_bank_next:                    @ () -> r0 1 when it pointed the snapshot footswitches at the next bank (Long Press's FlexBnk> in
-    push {r4-r6, lr}                @ Snapshot mode), else 0: on Hold only, and into bank B only when one of its snapshots was edited,
-    movs r0, #FS_MODE               @ since an unedited one takes the sound left; no select; the rings and the labels from the next
-    movs r1, #SNAPSHOT_MODE         @ tick, so any task may call it; keeps r4-r11
+    push {r4-r6, lr}                @ Snapshot mode), else 0: on Hold only, the other bank whether the preset has it or not, as FS1's
+    movs r0, #FS_MODE               @ and FS2's holds point them; no select; the rings and the labels from the next tick, so any task
+    movs r1, #SNAPSHOT_MODE         @ may call it; keeps r4-r11
     movs r2, #0
     bl hxtra_setting_get
     cmp r0, #SNAPSHOT_MODE
@@ -1153,21 +1153,6 @@ snaps_bank_next:                    @ () -> r0 1 when it pointed the snapshot fo
     mov r6, r0
     adr.w r4, snaps_data
     ldrb r5, [r4, #VIEW]
-    cbnz r5, snaps_bank_next_go     @ from bank B: bank A, always
-    ldrb r0, [r4, #1]
-    cbz r0, snaps_bank_next_none
-    ldrb r0, [r4]
-    ldr r3, =MANAGER + RECS         @ bank B heard: its records are the manager's
-    cbnz r0, snaps_bank_next_edited
-    adr.w r3, snaps_shadow
-snaps_bank_next_edited:
-    ldrb.w r0, [r3, #VALID]
-    ldrb.w r1, [r3, #REC + VALID]
-    orrs r0, r1
-    ldrb.w r1, [r3, #2 * REC + VALID]
-    orrs r0, r1
-    beq snaps_bank_next_none
-snaps_bank_next_go:
     eor r5, r5, #1
     strb r5, [r4, #VIEW]
     movs r0, #1
@@ -1177,9 +1162,6 @@ snaps_bank_next_go:
     bl snaps_dsp_unlock
     movs r0, #1
     pop {r4-r6, pc}
-snaps_bank_next_none:
-    mov r0, r6
-    bl snaps_dsp_unlock
 snaps_bank_next_no:
     movs r0, #0
     pop {r4-r6, pc}
