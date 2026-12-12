@@ -249,7 +249,7 @@ def test_hold_settings():
     assert long_press.SETTINGS[:5] == long_press.HOLDS
     for n, s in zip((1, 2, 3, 4, 5), long_press.HOLDS):
         assert (s.key, s.label, s.default) == (f'fs{n}', f'Function\nFS{n} Hold'.encode(), n + 3), 'FS1..FS5 Hold default to VFS1..VFS5'
-        assert s.values == (b'Off', b'Tuner', b'FS4', b'FS5', b'VFS1', b'VFS2', b'VFS3', b'VFS4', b'VFS5', b'Bank>'), \
+        assert s.values == (b'Off', b'Tuner', b'FS4', b'FS5', b'VFS1', b'VFS2', b'VFS3', b'VFS4', b'VFS5', b'FlexBnk>'), \
             'values only ever added at the end: a unit keeps the number'
         assert s.max < 16, 'a 4-bit field'
         assert all(len(v) <= 8 for v in s.values)
@@ -1035,7 +1035,7 @@ def set_bank(h, b):
 
 
 def use_banks(h, *bs):
-    """The preset assigns a block's bypass to FS(5b+1) (CC 82 + 10(b - 1)) of each bank b in bs, so Bank> visits them."""
+    """The preset assigns a block's bypass to FS(5b+1) (CC 82 + 10(b - 1)) of each bank b in bs, so FlexBnk> visits them."""
     for i, b in enumerate(bs):
         h.node(10 + i, kind=2, cc=long_press.BANK_CC + 10 * (b - 1), block=20 + i)
 
@@ -1074,7 +1074,7 @@ def test_banks_setting():
     s = long_press.BANKS
     assert long_press.SETTINGS[10:] == (s,)
     assert (s.key, s.label, s.values, s.default) == ('banks', b'Function\nBanks', (b'1', b'2', b'3', b'4', b'5'), 0)
-    assert BANKS_ID == 0xf7 and setting_ids.packing()[0xf7] == (108, 20, 3), 'beside FS1..FS5 Hold, which a unit may have stored'
+    assert BANKS_ID == 0xfd and setting_ids.packing()[0xfd] == (108, 20, 3), 'beside FS1..FS5 Hold, which a unit may have stored'
     assert long_press.BANK_CC == 82 and long_press.BANK_CC + 10 * 4 - 1 <= 127, 'banks B..E fit the assignable CCs 82..127'
 
 
@@ -1249,6 +1249,76 @@ def test_the_same_bank_again_asks_for_nothing(h):
     banks(h, 2)
     h.m.call(CODE + h.sym['lp_loaded'])
     assert tick(h) == ([], [])
+
+
+FLEXBNK_IDS = {3: IDS['long_press.fs4_flexbnk'], 4: IDS['long_press.fs5_flexbnk']}
+
+
+def functions(h, m4emu, k, pressed):
+    """lp_functions in place of the footswitch dispatch's call of FS_STATE, as a press (pressed 1) or a release (0) of footswitch k
+    reaches it, with the dispatch's r4 k and r6 the handler's object -> the function the dispatch then reads for k."""
+    m = h.m
+    m.u8(OBJ + 0x78 + k, pressed)
+    m.log.clear()
+    m.reg('r4', k)
+    m.reg('r6', OBJ)
+    m.reg('sp', m4emu.STACK_TOP)
+    m.reg('lr', m4emu.RETURN | 1)
+    m.uc.emu_start((CODE + h.sym['lp_functions']) | 1, m4emu.RETURN, count=m4emu.STEPS)
+    assert m.reg('pc') == m4emu.RETURN and m.reg('sp') == m4emu.STACK_TOP and (m.reg('r4'), m.reg('r6')) == (k, OBJ)
+    return m.read(m.reg('r0') + 4 + 2 * k, 1)[0]
+
+
+def test_extras_put_flexbnk_after_togglexp_on_fs4_and_fs5_function():
+    assert [(x.stock, x.after + 1, x.value) for x in long_press.EXTRAS] == [(98, 12, b'FlexBnk>'), (99, 12, b'FlexBnk>')]
+    assert [IDS[f'long_press.{x.key}'] for x in long_press.EXTRAS] == [0x8062, 0x8063]
+
+
+@pytest.mark.parametrize('k', [3, 4])
+def test_a_flexbnk_tap_steps_the_bank_on_its_press_and_runs_no_function(h, m4emu, k):
+    banks(h, 3)
+    use_banks(h, 1, 2)
+    h.settings[FLEXBNK_IDS[k]] = 1
+    assert functions(h, m4emu, k, 1) == 0 and live_bank(h) == 1
+    assert ([regs[:2] for regs in h.m.calls(LED_REFRESH)], [regs[:2] for regs in h.m.calls(LAYOUT)], repaints(h)) == \
+        ([(OBJ, 0)], [(HOME, 0)], [(1, 1)]), 'at once, as a FlexBnk> hold does'
+    assert functions(h, m4emu, k, 0) == 0 and live_bank(h) == 1, 'its release: nothing'
+    functions(h, m4emu, k, 1)
+    functions(h, m4emu, k, 1)
+    assert live_bank(h) == 0 and h.cases == [] and h.m.calls(STOCK_TOGGLE) == []
+
+
+def test_only_the_footswitch_whose_flag_is_set_has_flexbnk(h, m4emu):
+    banks(h, 2)
+    use_banks(h, 1)
+    h.settings[FLEXBNK_IDS[4]] = 1
+    h.function(3, TOGGLE_EXP + 1)
+    for k in (0, 1, 2, 3):
+        assert functions(h, m4emu, k, 1) == (TOGGLE_EXP + 1 if k == 3 else 2), 'the stock functions'
+    assert live_bank(h) == 0 and [regs[0] for regs in h.m.calls(pm.GET_VALUE)] == [FLEXBNK_IDS[3]]
+    assert functions(h, m4emu, 4, 1) == 0 and live_bank(h) == 1
+
+
+@pytest.mark.parametrize('mode, steps', [(1, True), (2, False), (3, False)])
+def test_a_flexbnk_tap_steps_stomp_banks_in_stomp_and_scroll_mode_alone(h, m4emu, mode, steps):
+    banks(h, 2)
+    use_banks(h, 1)
+    h.settings[FLEXBNK_IDS[3]] = 1
+    h.settings[FS_MODE] = mode
+    assert functions(h, m4emu, 3, 1) == 0 and live_bank(h) == int(steps)
+
+
+def test_a_hold_of_a_flexbnk_tap_follows_its_hold_setting_whatever_the_stock_function(h):
+    """FlexBnk> keeps FS4's stock function (here TogglEXP, which has no hold) and its momentary state: the hold is FS4 Hold's."""
+    h.function(3, TOGGLE_EXP + 1)
+    h.momentary.add(3)
+    h.hold_action(4, TUNER)
+    assert h.run(*held(15)) == (held(15), 0), 'without FlexBnk>: stock'
+    h.settings[FLEXBNK_IDS[3]] = 1
+    assert h.run(*held(15)) == ([(15, RELEASE)], 1)
+    assert h.run(*tap(15)) == ([(15, RELEASE), (15, PRESS), (15, RELEASE)], 0), 'its tap: the press, on the click'
+    h.hold_action(4, 0)
+    assert h.run(*held(15)) == (held(15), 0), 'FS4 Hold Off: every event to stock, whose press is the FlexBnk> step'
 
 
 def test_a_preset_load_goes_back_to_bank_a(h):

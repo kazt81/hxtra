@@ -1,10 +1,12 @@
-// phones_send.asm - the Phones block's kernel: its input, at Level, added to both channels of the Phones bus (phones_block.asm), and its
-// input at Dry Thru to its output. A primitive called once per 16-sample block with I0 the instance's DM block, I1 the input and
-// I2 the output (the mono FX host). Knobs (the generic store puts pid p in DM(p, I0)): DM(5) Level dB, DM(6) Dry Thru dB; at
-// their bottom (-60 dB) each is off. @PH_BUS@ is phones_block.asm's bus, filled in by tools/patch_phones.py.
+// phones_send.asm - the Phones block's kernel: its input, at Level, added to both channels of the Phones bus (phones_block.asm)
+// while Phones Monitor is HP Block, and its input at Dry Thru to its output. A primitive called once per 16-sample block with I0 the
+// instance's DM block, I1 the input and I2 the output (the mono FX host). Knobs (the generic store puts pid p in DM(p, I0)): DM(5)
+// Level dB, DM(6) Dry Thru dB; at their bottom (-60 dB) each is off. @PH_BUS@ and @PH_MODE@ are phones_block.asm's bus and mode,
+// filled in by tools/patch_phones.py.
 .equ PEYEN,    0x200000
 .equ BDCST9,   0x400000
 .equ BUS,      @PH_BUS@
+.equ MODE,     @PH_MODE@
 .equ C_SAVE,   100
 
 .section pm KIT_PM_BASE
@@ -39,6 +41,9 @@ CUSTOM_AMP_ENTRY:
     F8 = DM(6, I0);
     CALL p_gain;                        // F6 the dry thru
 
+    R0 = DM(MODE);
+    R0 = R0 - 1;                        // Dry and Input fill the bus before the path runs: a send there would play over them
+    IF NE JUMP p_thru;
     I4 = I1;
     I5 = BUS;
     LCNTR = 16, DO p_l UNTIL LCE;
@@ -55,6 +60,7 @@ p_l:  DM(I5, 1) = F1;
       F1 = DM(0, I5);
       F1 = F1 + F0;
 p_r:  DM(I5, 1) = F1;
+p_thru:
     I4 = I1;
     I5 = I2;
     LCNTR = 16, DO p_o UNTIL LCE;

@@ -52,7 +52,11 @@ VIRTUAL_ADDRESSES = {
     'CLASS_ABOVE': 0x28e20255, 'CLASS_BELOW': 0x28e20261,
     'TURN_STUB': 0x28dcef97, 'TURN_EXIT': 0x28dcef8f,
     'CLICK_STUB': 0x28dcee7b, 'CLICK_DONE': 0x28dceeab,
+    'KNOB_SETTER': 0x28e1f459,      # (context, ID, {type, value}, 1): the store a stock knob turn ends in (the step 0x28e20158)
 }
+# The paint of a Global Settings slot (0x28dce6e0) reads a setting other than IDs 14 and 15 here, its limits then its value: an extra
+# value's flag shows through them (features.Extra). (site, the stock function it calls, the engine's handler)
+PAINT_CALLS = ((0x28dce752, 0x28e20280, 'virt_paint_limits'), (0x28dce764, GET_VALUE, 'virt_paint_get'))
 VIRTUAL_ADDRESSES_XL = {
     'RECORDS': 0x28461654, 'STORE_LOCK': 0x28461640, 'DIRTY': 0x2846164d,
     'MUTEX_LOCK': 0x28e2ae81, 'MUTEX_UNLOCK': 0x28e2aef9, 'MEMCPY': 0x28e2af79,
@@ -197,6 +201,7 @@ class MenuLayout:
     context: int
     virtual_hooks: dict
     virtual_addresses: dict
+    paint_calls: tuple
     preset_calls: tuple
     preset_get: int
     preset_flag: int
@@ -217,7 +222,7 @@ STOMP_MENU = MenuLayout(
     base=STOCK_BASE, names_long=NAMES_LONG, names_short=NAMES_SHORT, limits_low=LIMITS_TAB_LOW,
     limits_high=LIMITS_TAB_HIGH, enum01=ENUM01_TARGET, limits_tail=LIMITS_TAIL, text_fn=TEXT_FN,
     text_cont=TEXT_FN_CONT, strcpy=STRCPY, get=GET_VALUE, setter=SETTER, context=SETTER_CONTEXT,
-    virtual_hooks=VIRTUAL_HOOKS, virtual_addresses=VIRTUAL_ADDRESSES, preset_calls=PRESET_FILE_CALLS,
+    virtual_hooks=VIRTUAL_HOOKS, virtual_addresses=VIRTUAL_ADDRESSES, paint_calls=PAINT_CALLS, preset_calls=PRESET_FILE_CALLS,
     preset_get=0x28d92a98, preset_flag=0x28e026f0, nav_cmp=NAV_CMP, nav_wrap=NAV_WRAP,
     arrays=ARRAYS, strip_dim=STRIP_DIM, strip_lit=STRIP_LIT, strip_x=STRIP_X, strip_image=0x28e24c19,
     strip_pos=0x28e24c69, strip_loops=STRIP_LOOPS, categories=STOCK_CATEGORIES, sites=SITES)
@@ -234,7 +239,7 @@ XL_MENU = replace(
     text_fn=0x28d9a44c, text_cont=0x28d9a450, strcpy=0x28e2af78, get=0x28e25c70,
     setter=0x28e25d20, context=0x28e0690c,
     virtual_hooks={name: (fn + (0x2cf0 if name == 'label' else 0x642c), stock) for name, (fn, stock) in VIRTUAL_HOOKS.items()},
-    virtual_addresses=VIRTUAL_ADDRESSES_XL,
+    virtual_addresses=VIRTUAL_ADDRESSES_XL, paint_calls=(),
     preset_calls=((0x28df820a, 0x28df0d34, 'pk_serialize'), (0x28df8222, 0x28df0c1c, 'pk_toc'),
                   (0x28df157c, 0x28df59e0, 'pk_section')),
     preset_get=0x28d95248, preset_flag=0x28e08810, nav_cmp=NAV_CMP + XL_MENU_SHIFT, nav_wrap=NAV_WRAP + XL_MENU_SHIFT,
@@ -279,8 +284,9 @@ def dispatch_cave(at, site, tables, stub=None):
     return a.bytes()
 
 
-def text_cave(at, tables, layout=STOMP_MENU):
-    """Runs the two instructions the hook replaced, then answers our IDs (ID -> (strings, max, default)) and leaves others to stock."""
+def text_cave(at, tables, layout=STOMP_MENU, extras=None):
+    """Runs the two instructions the hook replaced, then answers our IDs (ID -> (strings, max, default)) and the extra values of
+    stock IDs (ID -> (string, value)), and leaves others to stock."""
     a = Asm(at)
     a.raw(bytes.fromhex('30b5 85b0'))       # push {r4,r5,lr}; sub sp,#0x14
     for pid, (table, max_, default) in tables.items():    # each ID's test next to its case, as a 16-bit bne reaches only 254 bytes
@@ -293,6 +299,16 @@ def text_cave(at, tables, layout=STOMP_MENU):
         a.movw_movt(1, table)
         a.bw('common')
         a.label(f'not{pid}')
+    for pid, (string, value) in (extras or {}).items():    # last, near the stock case their other values go to
+        a.h(cmp_imm(0, pid))
+        a.b16('ne', f'notx{pid}')
+        a.h(0x684c, cmp_imm(4, value))      # ldr r4,[r1,#4]: the value; cmp r4,#value
+        a.b16('ne', 'stock')
+        a.movw_movt(1, string)
+        a.h(0x2400)                         # movs r4,#0
+        a.bw('common')
+        a.label(f'notx{pid}')
+    a.label('stock')
     a.bw(layout.text_cont)
     a.label('common')
     a.h(0x4610, 0x461a)                     # mov r0,r2 (dst); mov r2,r3 (len)
@@ -437,6 +453,10 @@ def feature_settings(feature, layout=STOMP_MENU):
     return getattr(feature, 'XL_SETTINGS', settings) if layout.base == XL_MENU.base else settings
 
 
+def feature_extras(feature, layout=STOMP_MENU):
+    return () if layout.base == XL_MENU.base else getattr(feature, 'EXTRAS', ())
+
+
 def hxtra_inc(mods, ids, virt_set=None, layout=STOMP_MENU):
     """The text of hxtra.inc: every setting's ID, max and default, and the HXTRA_SETTING_GET and HXTRA_SETTING_SET macros;
     virt_set, the virtual settings engine's store, when the build has one."""
@@ -447,6 +467,11 @@ def hxtra_inc(mods, ids, virt_set=None, layout=STOMP_MENU):
             if name in ids:
                 sym = 'SETTING_' + name.replace('.', '_').upper()
                 lines += [f'.equ {sym}, {ids[name]}', f'.equ {sym}_MAX, {s.max}', f'.equ {sym}_DEFAULT, {s.default}']
+        for x in feature_extras(m, layout):
+            name = f'{features.name(m)}.{x.key}'
+            if name in ids:
+                sym = 'SETTING_' + name.replace('.', '_').upper()
+                lines += [f'.equ {sym}, {ids[name]:#x}', f'.equ {sym}_MAX, 1', f'.equ {sym}_DEFAULT, 0']
     get = layout.get | 1
     lines += [
         '.macro HXTRA_SETTING_GET',
@@ -942,12 +967,19 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
     extra = {}                  # stock category -> (ID, setting) on its pages after its own
     swaps = {}                  # stock category -> {stock ID: the ID that takes its slot}
     besides = {}                # stock category -> {stock ID: [the IDs in that setting's page's empty slots]}
+    extras = {}                 # stock ID -> (the extra value, its text, its flag's (ID, setting))
     for m in on:
         mine = []
         for s in feature_settings(m, layout):
             check_setting(features.name(m), s)
             mine.append((p.id(f'{features.name(m)}.{s.key}'), s))
         stored += mine
+        for x in feature_extras(m, layout):
+            fid = p.id(f'{features.name(m)}.{x.key}')
+            if fid != setting_ids.EXTRA_FLAG | x.stock or x.stock in extras or len(x.value) >= VALUE_LEN:
+                raise SystemExit(f'patch-menu: {features.name(m)}.{x.key}: its flag is on {setting_ids.EXTRA_FLAG:#x} | {x.stock}, '
+                                 f'one extra a stock setting, its text at most {VALUE_LEN - 1} bytes')
+            extras[x.stock] = (x.after + 1, x.value, (fid, features.Setting(x.key, b'', (b'Off', b'On'))))
         menu = getattr(m, 'MENU', True)
         if isinstance(menu, str) and menu not in layout.categories:
             raise SystemExit(f'patch-menu: {features.name(m)}: MENU is True, False or one of {", ".join(STOCK_CATEGORIES)}')
@@ -980,9 +1012,11 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
     for pid, s in stored:
         if pid not in packing:
             set_limits(p, pid, s)
-    virt = add_virtual(p, [(pid, s) for pid, s in stored if pid in packing], packing)
-    if sections or extra:       # no feature with a page: stock categories as they are
-        add_category(p, sections, virt, extra, swaps, besides)
+    flags = [flag for _, _, flag in extras.values()]
+    virt = add_virtual(p, [(pid, s) for pid, s in stored + flags if pid in packing], packing,
+                       [(pid, value) for pid, (value, _, _) in extras.items()])
+    if sections or extra or extras:     # no feature with a page: stock categories as they are
+        add_category(p, sections, virt, extra, swaps, besides, {pid: (value, text) for pid, (value, text, _) in extras.items()})
 
     for m in on:
         if hasattr(m, 'apply'):
@@ -1001,11 +1035,13 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
     return p.output(), on
 
 
-def virtual_inc(virt, packing, stocks, addresses=VIRTUAL_ADDRESSES):
-    """The text of virtual.inc for src/m4/virtual_settings.s: the virtual settings' table and labels, and the stock functions."""
+def virtual_inc(virt, packing, stocks, addresses=VIRTUAL_ADDRESSES, extras=()):
+    """The text of virtual.inc for src/m4/virtual_settings.s: the virtual settings' table and labels, the stock functions, and the
+    extra values on stock settings' knobs ((stock ID, the extra value), each with its flag in virt on EXTRA_FLAG | the stock ID)."""
     lines = ['@ virtual.inc - generated by tools/patch_menu.py from tools/setting_ids.py VIRTUAL',
              f'.equ VIRT_FIRST, {setting_ids.VIRTUAL_IDS.start:#x}', f'.equ VIRT_LAST, {setting_ids.VIRTUAL_IDS.stop - 1:#x}',
-             f'.equ VIRT_COUNT, {len(virt)}', f'.equ LABEL_LEN, {VIRTUAL_LABEL_LEN}']
+             f'.equ VIRT_COUNT, {len(virt)}', f'.equ LABEL_LEN, {VIRTUAL_LABEL_LEN}',
+             f'.equ EXTRA_COUNT, {len(extras)}', f'.equ EXTRA_FLAG, {setting_ids.EXTRA_FLAG:#x}']
     lines += [f'.equ {name}, {address:#x}' for name, address in addresses.items()]
     lines += [f'.equ {name.upper()}_STOCK, {va | 1:#x}' for name, va in stocks.items()]
     lines.append('.macro VIRT_TABLE')
@@ -1014,15 +1050,25 @@ def virtual_inc(virt, packing, stocks, addresses=VIRTUAL_ADDRESSES):
         lines += [f'    .hword {vid:#x}', f'    .byte {cid}, {bit}, {bits}, {s.max}, {s.default}, {i}']
     lines += ['.endm', '.macro VIRT_LABELS']
     lines += ['    .byte ' + ', '.join(str(b) for b in s.label.ljust(VIRTUAL_LABEL_LEN, b'\0')) for _, s in virt]
+    lines += ['.endm', '.macro VIRT_EXTRAS']
+    lines += [f'    .hword {pid:#x}\n    .byte {value}, 0' for pid, value in extras]
     lines.append('.endm')
     return '\n'.join(lines) + '\n'
 
 
-def add_virtual(p, virt, packing):
+def add_virtual(p, virt, packing, extras=()):
     """The engine that serves the virtual settings ((ID, setting)), when there are any: the four settings functions the menu calls,
-    owned by HXtra (an exclusive site no feature may chain or own), sent to src/m4/virtual_settings.s. Returns the module."""
+    owned by HXtra (an exclusive site no feature may chain or own), sent to src/m4/virtual_settings.s, and with extras ((stock ID,
+    the extra value)), whose flags are among virt, the paint's reads of a slot's limits and value too. Returns the module."""
     if not virt:
         return None
+    layout = getattr(p, 'layout', STOMP_MENU)
+    flags = {vid for vid, _ in virt}
+    for pid, _ in extras:
+        if setting_ids.EXTRA_FLAG | pid not in flags:
+            raise SystemExit(f'patch-menu: the extra value of setting ID {pid} has no flag on {setting_ids.EXTRA_FLAG | pid:#x}')
+    if extras and not (layout.paint_calls and 'KNOB_SETTER' in layout.virtual_addresses):
+        raise SystemExit('patch-menu: extra values on stock settings are for the HX Stomp only')
     for vid, s in virt:
         cid, bit, bits = packing[vid]
         if s.max >= 1 << bits:
@@ -1033,12 +1079,13 @@ def add_virtual(p, virt, packing):
     if problems:
         raise SystemExit('patch-menu: virtual settings: ' + '; '.join(problems))
     owner, p.owner = p.owner, 'HXtra'
-    layout = getattr(p, 'layout', STOMP_MENU)
     hooks = {name: p.own_entry(fn, stock, f'the virtual settings ({name})') for name, (fn, stock) in layout.virtual_hooks.items()}
     m = p.module('src/m4/virtual_settings.s', inc={'virtual.inc': virtual_inc(virt, packing, {
-        name: hooks[name].stock for name in ('get', 'limits', 'label')}, layout.virtual_addresses)})
+        name: hooks[name].stock for name in ('get', 'limits', 'label')}, layout.virtual_addresses, extras)})
     for name in layout.virtual_hooks:
         hooks[name].to(m[f'virt_{name}'])
+    for site, stock, handler in layout.paint_calls if extras else ():
+        p.own_call(site, stock, f'the virtual settings ({handler})', m[handler])
     p.virt_set = m['virt_set']
     p.owner = owner
     return m
@@ -1079,14 +1126,14 @@ def add_preset_keys(p):
     return m
 
 
-def add_category(p, sections, virt=None, extra=None, swaps=None, besides=None):
+def add_category(p, sections, virt=None, extra=None, swaps=None, besides=None, extras=None):
     """A Global Settings category from 6 on for each of sections ((title, icon image index, [(ID, setting)] in page order, three to a
     page)), the settings extra ({stock category: [(ID, setting)]}) adds to a stock category from its first trailing empty slot on,
     but for those swaps ({stock category: {stock ID: ID}}) puts in a stock setting's slot, which leaves the menu, the others then
     starting on the next page as they did beside it, and those besides ({stock category: {stock ID: [ID]}}) puts in the empty slots of
-    that stock setting's page (or of the one in its slot); and their value text; virt, the virtual settings' module, takes the turn and
-    the click first."""
-    extra, swaps, besides = extra or {}, swaps or {}, besides or {}
+    that stock setting's page (or of the one in its slot); and their value text, and that of extras ({stock ID: (the extra value,
+    its text)}), on stock settings of a category extra grows; virt, the virtual settings' module, takes the turn and the click first."""
+    extra, swaps, besides, extras = extra or {}, swaps or {}, besides or {}, extras or {}
     layout = getattr(p, 'layout', STOMP_MENU)
     p.expect(layout.text_fn, TEXT_FN_STOCK, 'the value-text function')
     p.expect(layout.nav_cmp, NAV_CMP_STOCK, 'the category navigation')
@@ -1143,6 +1190,11 @@ def add_category(p, sections, virt=None, extra=None, swaps=None, besides=None):
         tables[cat] = p.add(b''.join(struct.pack('<H', pid) for pid in ids))
     every = [x for _, _, mine in sections for x in mine] + [x for mine in extra.values() for x in mine]
     values = {pid: (p.add(b''.join(padded(v) for v in s.values)), s.max, s.default) for pid, s in every if s is not None}
+    for pid in extras:
+        if not (virt and any(pid in ids for ids in grown.values())):
+            raise SystemExit(f'patch-menu: setting ID {pid} is in no stock category a feature adds settings to, so the virtual '
+                             'settings engine never gets its knob: its extra value cannot be chosen')
+    texts = {pid: (p.add(padded(text)), value) for pid, (value, text) in extras.items()}
 
     if sections:
         last = 5 + len(sections)
@@ -1152,7 +1204,7 @@ def add_category(p, sections, virt=None, extra=None, swaps=None, besides=None):
     for name, site in layout.sites.items():
         stub = virt[f'virt_{name}'] if virt and name in ('turn', 'click') else None
         p.put(site[0], thumb_bw(site[0], p.add(dispatch_cave(p.next(), site, tables, stub))), f'the category dispatch {name}')
-    p.put(layout.text_fn, thumb_bw(layout.text_fn, p.add(text_cave(p.next(), values, layout))), 'the value-text function')
+    p.put(layout.text_fn, thumb_bw(layout.text_fn, p.add(text_cave(p.next(), values, layout, texts))), 'the value-text function')
 
 
 def patch_menu(l6ia_bytes, log=print, cwd=None, layout=STOMP_MENU):

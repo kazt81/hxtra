@@ -6,9 +6,9 @@
 @ footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner. Stomp Banks 2..5 add banks B..E, which
 @ only a stomp footswitch's tap and a hold on VFS1..VFS5 see: in bank b a tap of FS k toggles FS(5b+k) and the hold VFS(5b+j), virtual
 @ footswitches on ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp; the looper, momentary and Command Center checks above
-@ are bank A's. Bank> and MIDI CC 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..10 pick
+@ are bank A's. FlexBnk> and MIDI CC 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..10 pick
 @ bank A..E in Stomp mode, and a preset load opens the bank it was saved in. With More snapshots built (SNAP_BANKS), in Snapshot mode
-@ FS4/FS5's Hold = Bank> and CC 71's 11 hand the stock MIDI CC handler CC 69's SNAP_NEXT, which More snapshots takes as its next bank.
+@ FS4/FS5's Hold = FlexBnk> and CC 71's 11 hand the stock MIDI CC handler CC 69's SNAP_NEXT, which More snapshots takes as its next bank.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
@@ -30,7 +30,7 @@
 .equ PRESSED, 0x78                  @ the handler's object: footswitch k pressed at +0x78 + k
 .equ SWITCHES, 5                    @ footswitches 1..5, 4 and 5 the external pair
 .equ VIRTUAL, 4                     @ Hold values 4..8 are VFS1..VFS5
-.equ BANK_NEXT, 9                   @ Hold value 9, Bank>
+.equ BANK_NEXT, 9                   @ Hold value 9, FlexBnk>
 .equ VIRTUALS, 5                    @ VFS1..VFS5, virtual slots 0..4
 .equ VIRTUAL_CC, 20                 @ VFS1's MIDI CC; tools/features/long_press.py's VIRTUAL_CC
 .equ BANK_CC, 82                    @ bank B's FS6, slot 5; ten CCs a bank (FS then VFS); tools/features/long_press.py's BANK_CC
@@ -39,6 +39,7 @@
 .equ HOME_GET, 0x28d960f5           @ () -> the Home view
 .equ LAYOUT, 0x28dc87cd             @ (Home, 0): its labels for the Footswitch Mode, as the stomp toggle lays them out from the key task
 .equ FS_FUNCTIONS, 0x28128a74       @ footswitch k's function, two bytes apart
+.equ FS_STATE, 0x28d9607d           @ () -> the footswitches' state, k's function at +4 + 2k; long_press.py's FS_STATE
 .equ FILL, 0x100017e9               @ (fb, x, y, w, h, colour, anchor): framebuffer y counts up from the bottom
 .equ TEXT, 0x28db7aa5               @ (fb, text, length, x, y, font, colour, anchor, mode): mode 1 draws only the glyphs' pixels
 .equ REDRAW, 0x28db8509             @ (full, partial): the UI repaints
@@ -432,7 +433,7 @@ stated:
     add sp, #8
     pop {r4-r8, pc}
 
-action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (1 Tuner, 2 FS4, 3 FS5, 4..8 VFS1..VFS5, 9 Bank>), or 0 where the stock
+action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (1 Tuner, 2 FS4, 3 FS5, 4..8 VFS1..VFS5, 9 FlexBnk>), or 0 where the stock
                                     @ behaviour stays: a momentary footswitch, or one with a looper, keeps its stock press in bank A only
     push {r4, r5, lr}
     sub sp, #12                     @ GET_VALUE's out, the value at +4
@@ -456,7 +457,7 @@ action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (
     cmp r0, #1
     bhi mode_ok
 .if SNAP_BANKS
-    bne none                        @ Preset mode; in Snapshot mode only FS4/FS5's Bank>, whatever their function (they act on release)
+    bne none                        @ Preset mode; in Snapshot mode only FS4/FS5's FlexBnk>, whatever their function (they act on release)
     cmp r4, #3
     blo none
     cmp r5, #BANK_NEXT
@@ -466,6 +467,9 @@ action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (
     b none
 .endif
 mode_ok:
+    mov r0, r4
+    bl flexbnk_tap                  @ FS4/FS5 on FlexBnk>: their press steps the bank, so a hold is theirs whatever the stock function
+    cbnz r0, action_ok
     ldr r3, =FS_FUNCTIONS
     ldrb.w r0, [r3, r4, lsl #1]
     cmp r0, #STOMP
@@ -496,6 +500,21 @@ none:
 action_out:
     add sp, #12
     pop {r4, r5, pc}
+
+flexbnk_tap:                        @ r0 footswitch 0..4 -> r0 1 when it is FS4 or FS5 with FlexBnk> on its Function
+    subs r0, #3
+    cmp r0, #1
+    itt hi
+    movhi r0, #0
+    bxhi lr
+    movw r1, #SETTING_LONG_PRESS_FS4_FLEXBNK
+    add r0, r1
+    movs r1, #SETTING_LONG_PRESS_FS4_FLEXBNK_MAX
+    movs r2, #SETTING_LONG_PRESS_FS4_FLEXBNK_DEFAULT
+    b hxtra_setting_get
+.if SETTING_LONG_PRESS_FS5_FLEXBNK - SETTING_LONG_PRESS_FS4_FLEXBNK - 1
+.err                                @ flexbnk_tap finds FS5's flag after FS4's
+.endif
 
 command_keeps_stock:                @ r0 footswitch 0..4 -> r0 1 when its Command Center command is Snpsht or Looper on Prs/Hld, whose
     push {r4, r5, r6, lr}           @ hold is stock's own, or Tap, which taps on the press as TAP does
@@ -611,6 +630,42 @@ stomp_stock:
     mov r1, r5
     pop.w {r4-r6, lr}
     ldr r3, =STOMP_TOGGLE
+    bx r3
+
+.thumb_func
+lp_functions:                       @ in place of the footswitch dispatch's call of FS_STATE (its r4 footswitch k, r6 the handler's
+    push {r4-r6, lr}                @ object) -> r0 the state: FS4/FS5 on FlexBnk> get function 0, which the dispatch ignores, and
+    sub sp, #8                      @ their press moves to the next bank in Stomp and Scroll mode, as the hold does
+    mov r0, r4
+    bl flexbnk_tap
+    cbz r0, functions_stock
+    add r3, r6, r4
+    ldrb r3, [r3, #PRESSED]
+    cbz r3, functions_none          @ the release
+    movs r0, #21                    @ Footswitch Mode: 2 and 3 are the preset and snapshot modes
+    mov r1, sp
+    ldr r3, =0x28e1f845
+    blx r3
+    cmp r0, #0
+    blt functions_bank
+    ldr r0, [sp, #4]
+    subs r0, #2
+    cmp r0, #1
+    bls functions_none
+functions_bank:
+    bl bank_next
+    mov r0, r6
+    bl redo_now
+functions_none:
+    adr.w r0, no_function
+    subs r0, #4
+    sub.w r0, r0, r4, lsl #1
+    add sp, #8
+    pop {r4-r6, pc}
+functions_stock:
+    add sp, #8
+    pop.w {r4-r6, lr}
+    ldr r3, =FS_STATE
     bx r3
 
 bank_count:                         @ -> r0 Stomp Banks, 1..5
@@ -1262,5 +1317,8 @@ file_bank:                          @ the bank the file being read was saved in 
     .byte 0, 0, 0, 0
 bank_key:                           @ key BANK_KEY: a positive fixint, then bin8 of 5 bytes, "HXSB" and the bank (lp_key_write)
     .byte BANK_KEY, 0xc4, 5, 'H', 'X', 'S', 'B', 0
+no_function:                        @ lp_functions' function for FS4/FS5 on FlexBnk>
+    .byte 0
+.balign 4
 
 HXTRA_SETTING_GET

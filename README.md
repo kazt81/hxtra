@@ -140,7 +140,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 *Global Settings › Footswitches*
 
-- **FS1 … FS5 Hold** (Off, Tuner, FS4, FS5, VFS1 … VFS5, Bank&gt;): what holding that footswitch for a second does in Stomp mode. VFS1 … VFS5 are virtual footswitches: assign blocks to them in Bypass Assign. Bank&gt; steps to the next Stomp bank (see Stomp Banks below). With More Snapshots in your build, Bank&gt; on FS4 or FS5 also works in Snapshot mode, on the snapshot banks (see More Snapshots below).
+- **FS1 … FS5 Hold** (Off, Tuner, FS4, FS5, VFS1 … VFS5, FlexBnk&gt;): what holding that footswitch for a second does in Stomp mode. VFS1 … VFS5 are virtual footswitches: assign blocks to them in Bypass Assign. FlexBnk&gt; steps to the next Stomp bank (see Stomp Banks below). With More Snapshots in your build, FlexBnk&gt; on FS4 or FS5 also works in Snapshot mode, on the snapshot banks (see More Snapshots below).
 - **VFS1 … VFS5 Function** (Tuner, Stomp V1 … V5, Bank Up, Bank Dn, PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, &lt;FS Mode, AllBypas, TogglEXP, GlobalEQ): what that virtual footswitch does, as FS3 … FS5 Function do for the real ones. Stomp Vn, the default, toggles its blocks; GlobalEQ opens Global EQ, and any footswitch press goes back to Home.
 - **Switch a virtual footswitch**: hold the footswitch whose Hold is set to that VFS. By default, holding FS1 switches VFS1, and so on up to FS5 and VFS5.
 
@@ -161,13 +161,14 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
   | D | FS16 … FS20: CC 102 … 106 | VFS16 … VFS20: CC 107 … 111 |
   | E | FS21 … FS25: CC 112 … 116 | VFS21 … VFS25: CC 117 … 121 |
 
-- **Change bank**: hold a footswitch whose Hold is Bank&gt;: it visits bank A and the banks the preset assigns a block or a parameter to (Bypass Assign or Controller Assign), and after the last comes A. Or send MIDI CC 71 with a value of 6 … 10 (Stomp mode in bank A … E, even one with nothing assigned) or 11 (Stomp mode in the next bank, as Bank&gt; picks it). With More Snapshots in your build, CC 71's 11 in Snapshot mode does what Bank&gt; does there instead, and Snapshot mode stays (see More Snapshots below). Changing footswitch mode or opening the tuner keeps the bank, and MIDI CC 49 … 53, which press FS1 … FS5, follow it.
+- **Change bank**: hold a footswitch whose Hold is FlexBnk&gt;, or press an external FS4 or FS5 whose Function is FlexBnk&gt; (after TogglEXP): it visits bank A and the banks the preset assigns a block or a parameter to (Bypass Assign or Controller Assign), and after the last comes A. FS4 and FS5 on FlexBnk&gt; step the bank in Stomp and Scroll mode and do nothing in Preset and Snapshot mode; their hold is still their FS4 / FS5 Hold, and underneath they keep the function they had before, which HX Edit shows and a firmware without HXtra uses. Or send MIDI CC 71 with a value of 6 … 10 (Stomp mode in bank A … E, even one with nothing assigned) or 11 (Stomp mode in the next bank, as FlexBnk&gt; picks it). With More Snapshots in your build, CC 71's 11 in Snapshot mode does what a FlexBnk&gt; hold does there instead, and Snapshot mode stays (see More Snapshots below). Changing footswitch mode or opening the tuner keeps the bank, and MIDI CC 49 … 53, which press FS1 … FS5, follow it.
 - **Each preset** opens in the bank it was saved in, or in bank A if Banks is now lower. A preset saved in bank A is saved as before.
 - **Limits**:
   - Bank B and up only latch: keep momentary blocks and loopers on bank A's footswitches (a looper's Bypass Assign has no MIDI In).
-  - In bank A, a momentary footswitch, or one with a looper on it, has no hold, as with Long Press. In bank B and up the same footswitch presses that bank's switches, so it holds as the others do.
+  - In bank A, a momentary footswitch, one with a looper on it, or one whose Command Center command is Tap, or Snpsht or Looper on Prs/Hld, has no hold, as with Long Press. In bank B and up the same footswitch presses that bank's switches, so it holds as the others do.
   - In bank B and up, a tap doesn't send FS1 … FS5's Command Center commands, and a Tap command doesn't blink the ring.
   - A footswitch set to TAP stays TAP in every bank.
+  - An external FS4 or FS5 on FlexBnk&gt; doesn't send its Command Center commands.
   - When HX Edit writes a whole preset to the HX Stomp, as importing one or restoring a backup does, the preset opens in bank A.
   - HX Stomp only: the XL has no Stomp banks.
 
@@ -186,7 +187,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 - **Snapshot BankSel** (Hold, Tap): Hold, the default, works as above. With Tap, press the lit snapshot footswitch again to flip between 1–3 and 4–6.
 - Once a preset has snapshots 4–6, next and previous snapshot (SnpshtUp, SnpshtDn, MIDI CC 69) step through all six: next on 3 goes to 4, and next on 6 back to 1.
 - MIDI CC 69 selects any of the six directly: values 0–2 for snapshots 1–3, 3–5 for 4–6.
-- **Bank&gt;** (Snapshot BankSel on Hold): in Snapshot mode, MIDI CC 69 value 14 points the snapshot footswitches at 4–6, or back at 1–3, as holding FS1 or FS2 does: no sound changes, and your next tap selects in that bank. With Foot Switch Long Press in your build, so do holding FS4 or FS5 with its Hold set to Bank&gt;, and MIDI CC 71 value 11. It goes to 4–6 only once one of them has been edited (a block turned on or off, a snapshot-controlled parameter or the tempo changed, or a snapshot copied onto it; a name or a colour alone doesn't count). With Tap it does nothing.
+- **FlexBnk&gt;** (Snapshot BankSel on Hold): in Snapshot mode, MIDI CC 69 value 14 points the snapshot footswitches at 4–6, or back at 1–3, as holding FS1 or FS2 does: no sound changes, and your next tap selects in that bank. With Foot Switch Long Press in your build, so do holding FS4 or FS5 with its Hold set to FlexBnk&gt;, and MIDI CC 71 value 11. It goes to 4–6 only once one of them has been edited (a block turned on or off, a snapshot-controlled parameter or the tempo changed, or a snapshot copied onto it; a name or a colour alone doesn't count). With Tap it does nothing.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#more-snapshots"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
@@ -241,7 +242,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 *The VIEW button*
 
-- **VIEW** steps Play › Edit › Footswitches › Play. The Footswitches screen shows your switches as the HX Stomp XL does: VFS1, VFS2 and VFS3 on top, FS1, FS2 and FS3 below, each with its block's name, lit in the block's colour when it's on and dimmed when it's off.
+- **VIEW** steps Play › Edit › Footswitches › Play. The Footswitches screen shows your switches as the HX Stomp XL does: VFS1, VFS2 and VFS3 on top, FS1, FS2 and FS3 below, each with its block's name, lit in the block's colour when it's on and dimmed when it's off. A Command Center command shows its name, or the preset number a Preset command selects.
 - **VFS1 … VFS3** are the virtual footswitches: they show the blocks whose Bypass Assign has MIDI In set to VFS1 … VFS3 (MIDI CC 20 … 22). With Stomp Banks, the top row is the live bank's (VFS6 … VFS8 in bank B), and the bank's letter shows beside the preset number.
 - The footswitches and knobs work as in Play while the screen is up. Leaving it any other way (the tuner, the Menu) turns it off, so you come back to Play.
 

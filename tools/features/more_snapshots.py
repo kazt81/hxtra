@@ -38,7 +38,7 @@ CC_WRAP_CALLS, MANAGER_GET, CC_SELECT = (0x28d9b676, 0x28d9b6d8), 0x28d960a4, 0x
 # getter at CC_VALUE_CALL, as next and previous within a bank select 0..2 through the same tail call
 CC_RANGE, CC_RANGE_STOCK, CC_RANGE_SIX, CC_VALUE_CALL = 0x28d9b5a2, bytes.fromhex('0229'), bytes.fromhex('0529'), 0x28d9b63a
 # CC 69's test for previous and its way out for any other value (cmp r1, #9; bne.w 0x28d9b224): a bl to snaps_cc_more and a nop,
-# which keeps 9 and takes 14 as Bank> in Snapshot mode
+# which keeps 9 and takes 14 as FlexBnk> in Snapshot mode
 CC_MORE, CC_MORE_STOCK = 0x28d9b5aa, bytes.fromhex('0929 7ff4 3aae')
 PARSE, PARSE_STOCK = 0x28de42c4, bytes.fromhex('2de9 f04f')     # the preset's snapshots into the manager; push.w {r4-r11,lr}
 # The preset serializers: each copies the blocks, with their live values, then calls the snapshot writer 0x28de3c9c; a load takes the
@@ -174,6 +174,14 @@ def xl_play_tiles(e7, e8):
 
 
 
+# Stock's removal of a Command Center slot's footswitch entries from the manager's three records (manager, slot), which a new type
+# (0x28de67e4), a slot's copy (0x28de4fc0) and a restore (0x28de6c00) call before they add the slot's new entries
+REMOVE, REMOVE_STOCK = 0x28de2ba4, bytes.fromhex('2de9 f04f')     # push.w {r4-r11,lr}
+# Select's Command Center sends, for a slot whose values or state differ in the new snapshot: Instant (0x28de62dc), Hotkey
+# (0x28de58f4), NoteOn through the fire function (0x28de5cd4) and CC Togl's CC (0x28de5868); each is followed by the loop's b
+SENDS = ((0x28de359e, 0x28de62dc, 'snaps_send_instant'), (0x28de3672, 0x28de58f4, 'snaps_send_hotkey'),
+         (0x28de36b6, 0x28de5cd4, 'snaps_send_fire'), (0x28de36ca, 0x28de5868, 'snaps_send_toggle'))
+
 def apply_xl(p):
     e7, e8 = p.entry(7), p.entry(8)
     items, records, play_originals, _ = xl_play_tiles(e7.data, e8.data)
@@ -221,12 +229,15 @@ def apply(p):
     p.expect(CC_RANGE, CC_RANGE_STOCK, "MIDI CC 69's range of snapshot values")
     p.put(CC_RANGE, CC_RANGE_SIX, "MIDI CC 69's values 3..5, snapshots 4..6")
     p.expect(CC_MORE, CC_MORE_STOCK, "MIDI CC 69's test for previous and its way out")
-    p.put(CC_MORE, pm.bl(CC_MORE, m['snaps_cc_more']) + bytes.fromhex('00bf'), "MIDI CC 69's value 14, Bank>")
+    p.put(CC_MORE, pm.bl(CC_MORE, m['snaps_cc_more']) + bytes.fromhex('00bf'), "MIDI CC 69's value 14, FlexBnk>")
     p.chain_entry(SELECT, SELECT_STOCK, before=m['snaps_selecting'])
     p.chain_entry(PARSE, PARSE_STOCK, before=m['snaps_loaded'])
     p.preset_key(FILE_KEY, m['snaps_key_write'], m['snaps_key_found'])
     for fn, stock in SERIALIZERS:
         p.chain_entry(fn, stock, before=m['snaps_saving'], after=m['snaps_saved'])
+    p.chain_entry(REMOVE, REMOVE_STOCK, before=m['snaps_removing'])
+    for site, stock, handler in SENDS:
+        p.own_call(site, stock, f"select's Command Center send at {site:#x}", m[handler])
     p.chain_ptr(TOP_PAINT_LIT, TOP_PAINT, after=m['snaps_paint'])
     p.chain_ptr(HOME_PAINT_LIT, HOME_PAINT, after=m['snaps_home_paint'])
     p.own_call(EVENT_CALL, SELECTED_BLOCK, "the footswitch event handler's call of the selected block's getter", m['snaps_event'])

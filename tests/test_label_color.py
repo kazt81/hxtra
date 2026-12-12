@@ -103,7 +103,7 @@ def test_each_value_is_its_palette_colour_and_white_the_stock_labels_white():
     assert lc.COLOURS[0] == TEAL and GRAY not in lc.COLOURS
 
 
-@pytest.mark.parametrize('pid', (0xcc, 0xdf, 0xf9))
+@pytest.mark.parametrize('pid', (0xcc, 0xdf, 0xf9, 0xff))
 def test_an_hxtra_setting_is_teal_by_default(label, pid):
     assert label.colour(1, pid) == TEAL
 
@@ -126,7 +126,7 @@ def test_every_value_leaves_a_stock_setting_white(label, value):
     assert label.colour(1, 25) == WHITE
 
 
-@pytest.mark.parametrize('pid', (0, 25, 26, 0xcb, 0xfa, 0x17e))
+@pytest.mark.parametrize('pid', (0, 25, 26, 0xcb, 0x100, 0x17e))
 def test_a_stock_setting_stays_white(label, pid):
     assert label.colour(1, pid) == WHITE
 
