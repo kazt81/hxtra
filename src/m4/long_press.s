@@ -4,6 +4,7 @@
 @ FS6..FS10 Function: as Stomp it toggles the blocks assigned to MIDI CC 20..24
 @ (Bypass Assign > MIDI In, where they read FS6..FS10 under the label FootswIn), GlobalEQ opens Global EQ, and any other function
 @ runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner.
+@ In a build with the looper mode (src/m4/looper_mode.s), each footswitch event goes to it first, and Hold = Looper enters it.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
@@ -48,6 +49,7 @@
 .equ COMMAND_SNAPSHOT, 15
 .equ COMMAND_LOOPER, 16
 .equ PRESS_HOLD, 1                  @ Behavior Prs/Hld: the stock hold (0x28dd1e18) runs the slot's Release side
+.equ SIX_SWITCH_LOOPER, 152         @ the 6 Switch Looper's preset IDs, 152/153: in a build with the looper mode its press enters the mode
 
 .thumb_func
 lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the handler's object, r2 the stock handler
@@ -68,6 +70,15 @@ lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the
     bl global_eq_exit
     cmp r0, #0
     bne out
+.if LM_EVENT
+    mov r0, r4                      @ the looper mode takes FS1..FS3 while it is on, and the rest of the presses it took
+    mov r1, r5
+    mov r2, r7
+    ldr r3, =LM_EVENT
+    blx r3
+    cmp r0, #0
+    bne out
+.endif
     ldr r0, [r4, #4]
     cmp r0, #PRESS
     beq press
@@ -88,6 +99,10 @@ lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the
     bl action_of
     cmp r0, #1
     beq tuner
+.if LM_HOLD
+    cmp r0, #LOOPER_VALUE
+    beq looper_switch
+.endif
     cmp r0, #VIRTUAL
     bhs virtual_switch
     cmp r0, #1
@@ -103,6 +118,14 @@ virtual_switch:
     subs r0, #VIRTUAL
     bl virtual_press
     b out
+.if LM_HOLD
+looper_switch:                      @ Hold = Looper: the looper mode enters after this event
+    mov r0, r7
+    mov r1, r5
+    ldr r3, =LM_HOLD
+    blx r3
+    b out
+.endif
 tuner:
     bl open_tuner
     b out
@@ -129,6 +152,14 @@ touch:                              @ the touch hold of a footswitch held for an
     adds r7, #FS1_CODE - 9
     cmp r7, #TOUCHES
     bhs pass
+.if LM_TOUCH
+    mov r0, r7                      @ in the looper mode every touch on FS1..FS3 is taken
+    mov r1, r4
+    ldr r3, =LM_TOUCH
+    blx r3
+    cmp r0, #0
+    bne out
+.endif
     ldr r0, [r4, #4]
     cmp r0, #HOLD
     bne pass
@@ -145,6 +176,11 @@ pass:
     mov r1, r5
     blx r6
 out:
+.if LM_SETTLE
+    mov r0, r5                      @ an entry the event asked for: the looper mode enters after the stock handler returned
+    ldr r3, =LM_SETTLE
+    blx r3
+.endif
     add sp, #8
     pop {r4-r8, pc}
 
@@ -376,10 +412,32 @@ action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (
     bl hxtra_setting_get
     movs r5, r0
     beq none
+.if LM_HAS_SIX && LOOPER_FILLER
+    cmp r5, #LOOPER_FILLER          @ the values between FS10 and Looper: Off
+    blo not_filler
+    cmp r5, #LOOPER_VALUE
+    blo none
+not_filler:
+.endif
     movs r0, #21                    @ Footswitch Mode: 2 and 3 are the preset and snapshot modes
     mov r1, sp
     ldr r3, =0x28e1f845
     blx r3
+.if LM_HAS_SIX
+    cmp r5, #LOOPER_VALUE
+    bne mode_check
+    cmp r0, #0                      @ Looper: in Stomp mode with a 6 Switch Looper in the preset, else as Off
+    blt none
+    ldr r0, [sp, #4]
+    cmp r0, #0
+    bne none
+    ldr r3, =LM_HAS_SIX
+    blx r3
+    cmp r0, #0
+    beq none
+    b mode_ok
+mode_check:
+.endif
     cmp r0, #0
     blt mode_ok
     ldr r0, [sp, #4]
@@ -483,8 +541,16 @@ walk:
     ldrh.w r0, [sp, #1]
     ldr r3, =IS_SHUFFLING_LOOPER
     blx r3
+.if LM_EVENT
+    cbnz r0, found
+    ldrh.w r0, [sp, #1]
+    subs r0, #SIX_SWITCH_LOOPER
+    cmp r0, #1
+    bhi walk
+.else
     cmp r0, #0
     beq walk
+.endif
 found:
     movs r7, #1
 walked:

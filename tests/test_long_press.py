@@ -1,6 +1,7 @@
 """tools/features/long_press.py and src/m4/long_press.s: the Hold settings, the event handler run in unicorn against a fake stock
 handler (held-back presses, clicks, holds, the tuner and FS4/FS5, and where the stock behaviour stays), and the firmware it builds."""
 import os
+import re
 import struct
 
 import pytest
@@ -50,7 +51,7 @@ class Handler:
     """lp_event in unicorn: what reaches the stock handler, and the tuner requests."""
 
     def __init__(self, m4emu):
-        code, self.sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc={'long_press.inc': long_press.long_press_inc()})
+        code, self.sym = self.assemble(m4emu)
         self.m = m4emu.M4(code, CODE)
         self.settings = {FS_MODE: 0, **{pid: 0 for pid in HOLD_IDS}}     # Off unless a test sets an action
         self.momentary, self.view, self.seen = set(), HOME_VIEW, []
@@ -89,6 +90,10 @@ class Handler:
         self.m.stub(COMMAND_CENTER, lambda m: m.reg('r0', CC))
         self.m.stub(COMMAND_TYPE, lambda m: m.reg('r0', m.read(m.reg('r0') + m.reg('r1') + 0x74, 1)[0]))
         self.m.stub(COMMAND_PARAM, lambda m: m.reg('r0', m.read(m.reg('r0') + 7 * m.reg('r1') + m.reg('r2') + 0x81, 1)[0]))
+
+    def assemble(self, m4emu):
+        """(code, symbols) of long_press.s, as a build without the looper mode assembles it."""
+        return m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc={'long_press.inc': long_press.long_press_inc()})
 
     def command(self, k, kind, *params):
         """Footswitch k's Command Center slot (k + 6): its type, and its parameters from p 1 (Behavior for Snpsht and Looper)."""
@@ -226,6 +231,31 @@ def test_function_settings():
     assert FUNCTION_IDS == [0xda, 0xdb, 0xdc, 0xdd, 0xde], 'a unit keeps a setting\'s value by ID: never move it once a build has used it'
 
 
+def test_looper_is_a_hold_value_only_in_a_build_with_the_looper_mode():
+    """Looper is Hold value 10 with the looper mode built, after an Off at 9 that acts as Off; without the mode the values, their max
+    and so the module stay as they were. FS6..FS10 Function do not change."""
+    assert long_press.settings_with(('long_press',)) == long_press.SETTINGS
+    holds = long_press.settings_with(('long_press', 'looper_mode'))
+    assert holds[5:] == long_press.FUNCTIONS
+    for setting, stock in zip(holds[:5], long_press.HOLDS):
+        assert setting.values == long_press.VALUES + (b'Off', b'Looper') and setting.values[long_press.LOOPER_VALUE] == b'Looper'
+        assert (setting.key, setting.label, setting.default) == (stock.key, stock.label, stock.default)
+    assert '.equ SETTING_LONG_PRESS_FS1_MAX, 8\n' in pm.hxtra_inc(MODS, IDS)
+    assert '.equ SETTING_LONG_PRESS_FS1_MAX, 10\n' in pm.hxtra_inc(MODS, IDS, on=('long_press', 'looper_mode'))
+    assert pm.feature_settings(long_press, pm.XL_MENU, ('looper_mode',)) == long_press.XL_SETTINGS
+    inc = long_press.long_press_inc()
+    assert '.equ LOOPER_VALUE, 10\n' in inc and '.equ LOOPER_FILLER, 9\n' in inc
+    assert all(f'.equ {name}, 0x0\n' in inc for name in long_press.LOOPER_CALLS)
+
+
+def test_looper_stays_value_10_when_a_tenth_value_takes_the_filler(monkeypatch):
+    """A value added after FS10 takes index 9, the filler's place; Looper stays at 10, and no value reads Off but Off itself."""
+    monkeypatch.setattr(long_press, 'VALUES', long_press.VALUES + (b'Next',))
+    values = long_press.settings_with(('looper_mode',))[0].values
+    assert values[9:] == (b'Next', b'Looper')
+    assert '.equ LOOPER_FILLER, 0\n' in long_press.long_press_inc()
+
+
 def test_xl_hold_settings_cover_eight_switches_and_five_virtual_functions():
     expected_ids = [0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xed, 0xee, 0xef]
     keys = [f'long_press.fs{n}' if n <= 5 else f'long_press.fs{n}_hold' for n in range(1, 9)]
@@ -238,7 +268,7 @@ def test_xl_hold_settings_cover_eight_switches_and_five_virtual_functions():
     assert not setting_ids.virtual_problems()
     include = pm.hxtra_inc(MODS, IDS, layout=pm.XL_MENU)
     assert '.equ SETTING_LONG_PRESS_FS8_HOLD, 239\n' in include
-    assert '.equ VIRTUAL_FIRST, 9\n' == long_press.long_press_inc(pm.XL_MENU)
+    assert long_press.long_press_inc(pm.XL_MENU).startswith('.equ VIRTUAL_FIRST, 9\n')
 
 
 @pytest.mark.firmware
@@ -576,6 +606,30 @@ def test_a_looper_footswitch_stays_stock(h, model):
     assert not h.m.calls(CONTROL)
 
 
+@pytest.mark.parametrize('model', [152, 153])
+def test_a_6_switch_looper_footswitch_is_held_back_without_the_looper_mode(h, model):
+    """A build without the looper mode leaves the 6 Switch Looper's press as stock (it toggles nothing), so it gets its Hold action."""
+    h.hold_action(1, FS6)
+    h.blocks(0, (1, 7))
+    h.models[7] = model
+    assert h.run(*held(12)) == ([(12, RELEASE)], 0)
+    assert h.m.calls(CONTROL)
+
+
+def test_without_the_looper_mode_the_code_is_the_source_without_its_blocks(m4emu, tmp_path):
+    """The LM_* entry points 0 leave out all the looper mode adds: the code and symbols of the source without its .if LM_ blocks
+    (an .else part kept)."""
+    with open(os.path.join(pm.ROOT, 'src/m4/long_press.s')) as f:
+        source = f.read()
+    stripped, n = re.subn(r'\n\.if LM_[^\n]*\n(.*?)\n\.endif', lambda m: '\n' + m.group(1).partition('\n.else\n')[2], source,
+                          flags=re.S)
+    assert n == 8 and 'LM_' not in stripped and 'LOOPER_' not in stripped
+    (tmp_path / 'long_press.s').write_text(stripped)
+    inc = {'long_press.inc': long_press.long_press_inc()}
+    assert m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc=inc) == \
+        m4emu.assemble(str(tmp_path / 'long_press.s'), MODS, IDS, inc=inc)
+
+
 def test_a_looper_anywhere_in_the_list_counts(h):
     h.hold_action(3, TUNER)
     h.blocks(2, (1, 4), (2, 0), (1, 9))
@@ -766,6 +820,13 @@ def test_with_no_block_to_read_the_virtual_footswitch_alternates(h):
 def test_a_stored_value_out_of_range_reads_the_default(h, n, code):
     h.hold_action(n, 100)               # a value another build stored
     assert h.hold(code) == [('control', CONTROLLERS, 8, 20 + n - 1, ON)]
+
+
+@pytest.mark.parametrize('value', [9, 10])
+def test_a_stored_looper_value_reads_the_default_without_the_looper_mode(h, value):
+    """A value a build with the looper mode stored (its filler, or Looper) is out of range here, so FS1 Hold reads FS6."""
+    h.hold_action(1, value)
+    assert h.hold(12) == [('control', CONTROLLERS, 8, 20, ON)]
 
 
 def test_an_unset_hold_reads_its_default(h):

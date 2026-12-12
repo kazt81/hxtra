@@ -7,7 +7,7 @@
 .thumb
 .include "hxtra.inc"
 .include "tap.inc"                  @ TAP_NOW: Tap LED Color's shown colour, or 0 in a build without it
-.include "bpm.inc"
+.include "bpm.inc"                  @ the profile's addresses; LM_ON the looper mode's ON byte, or 0 in a build without it
 .equ BPM_DOT_TOP, 237               @ the dots' top (y counts up from the bottom)
 .equ BPM_TEMPO, 9                   @ Color Tempo: the TAP footswitch's colour
 .equ SHOW_MS, 1000                  @ after the first Home paint; the breathing line starts a second later, as both at once glitch at boot
@@ -51,6 +51,11 @@ bpm_ledsend:                        @ the LED send's first two instructions, mov
     cbz r2, bpm_sent
 .else
     strb r2, [r3, r0]
+.if LM_ON
+    ldr r3, =LM_ON
+    ldrb r3, [r3]
+    cbnz r3, bpm_sent               @ in the looper mode the ring is the looper's, whatever FS3's function
+.endif
     cbz r2, bpm_sent
     ldr r3, =BPM_FS_FUNCTIONS
     ldrb.w r2, [r3, r0, lsl #1]
@@ -97,6 +102,11 @@ bpm_booted:
 .else
     ldr r1, =BPM_FS_FUNCTIONS
     movs r2, #0
+.if LM_ON
+    ldr r0, =LM_ON
+    ldrb r0, [r0]
+    cbnz r0, bpm_notap              @ in the looper mode the TAP ring does not beat
+.endif
 bpm_findtap:
     ldrb.w r0, [r1, r2, lsl #1]
     cmp r0, #1
@@ -105,6 +115,7 @@ bpm_findtap:
     cmp r2, #3
     bne bpm_findtap
 .endif
+bpm_notap:
     ldr r0, [r4, #16]               @ no TAP footswitch (Preset, Snapshot modes): the stock beat stops, so the dot keeps it itself
     cbz r0, bpm_ticked
     ldr r3, =BPM_CLOCK              @ the µs clock the stock beat runs on

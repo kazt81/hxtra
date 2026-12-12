@@ -3,7 +3,7 @@ footswitch FS6..FS10; a tap still toggles its blocks, on release (src/m4/long_pr
 footswitch a stock footswitch function; as Stomp it toggles the blocks assigned to MIDI CC 20..24, and GlobalEQ opens Global EQ."""
 from dataclasses import replace
 
-from features import Setting, more_snapshots
+from features import Setting, looper_mode, more_snapshots
 import patch_menu as pm
 
 FLAG = 'HX_LONG_PRESS'
@@ -22,6 +22,8 @@ FUNCTIONS = tuple(Setting(f'fs{n}_function', f'Function\nFS{n}'.encode(),
                           (b'Tuner', f'Stomp {n}'.encode(), b'Bank Up', b'Bank Dn', b'PresetUp', b'PresetDn', b'SnpshtUp', b'SnpshtDn',
                            b'FS Mode>', b'<FS Mode', b'AllBypas', b'TogglEXP', b'GlobalEQ'), default=1) for n in (6, 7, 8, 9, 10))
 SETTINGS = HOLDS + FUNCTIONS
+# Hold = Looper enters the looper mode (src/m4/looper_mode.s), a value only in builds with it; the values between FS10 and it read Off.
+LOOPER_VALUE = 10
 XL_HOLD_VALUES = (b'Off', b'Tuner', b'FS9', b'FS10', b'FS11', b'FS12', b'FS13', b'FS4', b'FS5')
 XL_FUNCTION_VALUES = (b'Tuner', b'Stomp', b'SnpshtUp', b'SnpshtDn', b'GlobalEQ', b'PresetUp', b'PresetDn', b'Bank Up',
                       b'Bank Dn', b'AllBypas', b'TogglEXP', b'FS Mode>', b'<FS Mode')
@@ -71,9 +73,26 @@ XL_STOCK_CHECKS = (
 )
 
 
-def long_press_inc(layout=pm.STOMP_MENU):
+def settings_with(names):
+    """SETTINGS, the Hold values ending in Looper (LOOPER_VALUE) in a build with the looper mode (names: the features built)."""
+    if 'looper_mode' not in names:
+        return SETTINGS
+    values = VALUES + (b'Off',) * (LOOPER_VALUE - len(VALUES)) + (b'Looper',)
+    return tuple(replace(setting, values=values) for setting in HOLDS) + FUNCTIONS
+
+
+# The looper mode's entry points long_press.s calls, by its .equ name; each 0 in a build without the mode.
+LOOPER_CALLS = {'LM_EVENT': 'lm_event', 'LM_TOUCH': 'lm_touch', 'LM_SETTLE': 'lm_settle', 'LM_HOLD': 'lm_hold',
+                'LM_HAS_SIX': 'lm_has_six'}
+
+
+def long_press_inc(layout=pm.STOMP_MENU, looper=None):
+    """long_press.inc: the first virtual footswitch's number, and the looper mode's entry points (looper: its Module, or None)."""
     first = 9 if layout.base == pm.XL_MENU.base else 6
-    return f'.equ VIRTUAL_FIRST, {first}\n'
+    lines = [f'.equ VIRTUAL_FIRST, {first}', f'.equ LOOPER_VALUE, {LOOPER_VALUE}',
+             f'.equ LOOPER_FILLER, {len(VALUES) if len(VALUES) < LOOPER_VALUE else 0}']
+    lines += [f'.equ {name}, {(looper[symbol] | 1) if looper else 0:#x}' for name, symbol in LOOPER_CALLS.items()]
+    return ''.join(f'{line}\n' for line in lines)
 
 
 def xl_long_press_inc(snapshot_cc69=0):
@@ -102,7 +121,8 @@ def apply(p):
     if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base:
         return apply_xl(p)
     hook = p.own_entry(HANDLER, HANDLER_STOCK, 'the footswitch event handler')
-    m = p.module(MODULE, inc={'long_press.inc': long_press_inc(getattr(p, 'layout', pm.STOMP_MENU))})
+    m = p.module(MODULE, inc={'long_press.inc': long_press_inc(getattr(p, 'layout', pm.STOMP_MENU),
+                                                               p.modules.get(looper_mode.MODULE))})
     p.expect(SWITCH, SWITCH_STOCK, 'the footswitch dispatch\'s switch on the function')
     p.expect(TOGGLE_EXP, TOGGLE_EXP_STOCK, 'the footswitch dispatch\'s TogglEXP')
     p.expect(MIDI_IN_FIRST, MIDI_IN_FIRST_STOCK, 'the MIDI In knob\'s first CC')

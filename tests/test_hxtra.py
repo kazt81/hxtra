@@ -175,6 +175,19 @@ def test_put_refuses_overlapping_writes():
         p.put(BASE + 0x102, b'\0' * 2, 'the Home paint')
 
 
+def test_a_later_feature_reads_what_an_earlier_one_added_to_the_cave_but_never_writes_it():
+    p = patch()
+    p.owner = 'looper_mode'
+    at = p.add(b'\1\2\3\4\5\6\7\x08')
+    p.owner = 'real_names'
+    assert p.read(at + 2, 4) == b'\3\4\5\6' and p.u32(at) == 0x04030201
+    with pytest.raises(SystemExit, match='not mapped'):
+        p.read(at + 6, 4)
+    with pytest.raises(SystemExit, match='not mapped'):
+        p.put(at + 4, b'\0\0', 'a browser item')
+    assert bytes(p.cave.buf) == b'\1\2\3\4\5\6\7\x08' and p.e0 == bytearray(0x10000)
+
+
 def test_chains_share_a_site_in_feature_order():
     p = patch()
     lit, fn = BASE + 0x200, 0x10001095
@@ -215,6 +228,17 @@ def test_entry_chain_moves_the_prologue():
     tramp = BASE + 0x8000
     assert p.cave.buf[:8] == stock + pm.thumb_bw(tramp + 4, fn + 4)
     assert p.read(fn, 4) == pm.thumb_bw(fn, tramp + 8)
+
+
+def test_settings_depend_on_the_features_built_only_through_settings_with():
+    every = tuple(features.name(m) for m in MODS)
+    for m in MODS:
+        if hasattr(m, 'settings_with'):
+            assert pm.feature_settings(m, pm.STOMP_MENU, every) == m.settings_with(every)
+            assert pm.feature_settings(m, pm.STOMP_MENU) == m.settings_with(())
+        else:
+            assert pm.feature_settings(m, pm.STOMP_MENU, every) == getattr(m, 'SETTINGS', ()), features.name(m)
+        assert pm.feature_settings(m, pm.XL_MENU, every) == getattr(m, 'XL_SETTINGS', getattr(m, 'SETTINGS', ()))
 
 
 def test_hxtra_inc_lists_every_setting():

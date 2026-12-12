@@ -37,8 +37,10 @@ STOMP_FEATURE_ENTRY0_MD5 = {
     "HX_LONG_PRESS": "c75b61ba487c5a3d7eaf4c0887cf716f",
     "HX_MORE_SNAPSHOTS": "43712408d407191b1b08cb76161aaf3b",
     "HX_CC_TAP": "8db5c0aa70e85750833c1305a73a56ac",
-    "all": "8b3cf9b39e90ca2a91e89c08af873449",
+    "HX_LOOPER_MODE": "2626b86b8f051d0efdab6affc7b51c15",
+    "all": "9445cf7e220c164b2e8d445ad46f8bc7",
 }
+NEEDS = {"HX_LOOPER_MODE": ("HX_LONG_PRESS",)}    # a feature pinned with the features it cannot build without
 
 
 def test_stomp_xl_shares_dsp_entries():
@@ -61,7 +63,8 @@ def test_xl_features_preserve_stomp_entry0():
     load = lambda index: pa.get_entry_swapped(archive, index)
     mods, ids = features.load(), setting_ids.by_name()
     for flag, expected in STOMP_FEATURE_ENTRY0_MD5.items():
-        flags = {name: "1" for name in STOMP_FEATURE_ENTRY0_MD5 if name != "all"} if flag == "all" else {flag: "1"}
+        flags = {name: "1" for name in STOMP_FEATURE_ENTRY0_MD5 if name != "all"} if flag == "all" else {
+            name: "1" for name in (flag, *NEEDS.get(flag, ()))}
         entry0, _ = pm.menu_entry0(load(0), mods, flags, ids, others=load)
         assert hashlib.md5(entry0).hexdigest() == expected, f"Stomp Entry 0 changed with {flag}"
 

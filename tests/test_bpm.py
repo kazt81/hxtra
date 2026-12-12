@@ -1,5 +1,6 @@
 """tools/features/bpm.py and src/m4/bpm.s: the BPM's settings, its hooks on the firmware, and its handlers run in tests/m4emu.py."""
 import os
+import re
 import struct
 import types
 
@@ -17,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS = (4, 5, 2, 1)                # Font's values as font numbers: XL 35 Bold, L 41 Lite, M 28 Bold, S 21 Reg; then Off
 COLOURS = (0xffffff, 0xb1b1b1, 0xff0000, 0xff7f00, 0xffff00, 0x00ff00, 0x00ffff, 0x0080ff, 0xb000ff, 0xff0000)   # Tempo: TAP red
 TAP_NOW = 0x28e70000                # Tap LED Color's shown colour, in a build with it
+LM_ON = 0x28e70100                  # the looper mode's ON byte, in a build with it
 CLANG = pytest.mark.skipif(not os.path.exists(m4asm.CLANG), reason='no clang')
 
 
@@ -220,6 +222,15 @@ def m4_tap(m4emu):
                                           inc={'tap.inc': f'.equ TAP_NOW, {TAP_NOW:#x}\n',
                                                'bpm.inc': bpm.bpm_inc(bpm.STOMP)})
     return Bpm(m4emu, *_code['bpm_tap'])
+
+
+@pytest.fixture
+def m4_looper(m4emu):
+    """bpm.s built with the looper mode, whose ON byte is at LM_ON."""
+    if 'bpm_looper' not in _code:
+        _code['bpm_looper'] = m4emu.assemble('src/m4/bpm.s', features.load(), setting_ids.by_name(),
+                                             inc={'tap.inc': '.equ TAP_NOW, 0\n', 'bpm.inc': bpm.bpm_inc(bpm.STOMP, LM_ON)})
+    return Bpm(m4emu, *_code['bpm_looper'])
 
 
 def test_xl_transition_acquires_view_lock_before_widget_lock(m4emu):
@@ -672,6 +683,62 @@ def test_a_build_with_tap_led_color_hands_bpm_its_shown_colour(monkeypatch):
     seen.clear()
     menu_entry0(stock_e0(), None, {'HX_BPM': '1'})
     assert seen['src/m4/bpm.s'][1]['tap.inc'] == '.equ TAP_NOW, 0x0\n'
+
+
+@pytest.mark.parametrize('on', [0, 1])
+def test_the_tap_ring_keeps_its_colour_in_the_looper_mode_with_tap_tempo_led_off(m4_looper, on):
+    """In the looper mode FS3's ring is the looper's, whatever its function: it is not the TAP ring to darken."""
+    fs_functions(m4_looper, [7, 7, 1])
+    m4_looper.set_data(6, [0])
+    m4_looper.m.u8(LM_ON, on)
+    m4_looper.call('bpm_ledsend', 2, 0x0300ff)
+    assert m4_looper.called(LED_SEND_REST)[0][:2] == (2, 0x0300ff if on else 0)
+    assert m4_looper.m.read(m4_looper.at('bpm_rings') + 2, 1)[0] == 1
+
+
+def test_the_dot_keeps_its_own_clock_in_the_looper_mode(m4_looper):
+    painted(m4_looper)
+    fs_functions(m4_looper, [7, 7, 1])
+    m4_looper.m.u8(LM_ON, 1)
+    rings(m4_looper, [0, 0, 1])
+    beat(m4_looper, 500, 1_000_000)
+    assert tick_at(m4_looper, 1_250_999) == (0, 0), 'not the lit looper ring'
+    assert tick_at(m4_looper, 1_251_000) == (1, 1), 'half a period after the last turn'
+    m4_looper.m.u8(LM_ON, 0)
+    rings(m4_looper, [0, 0, 0])
+    assert tick_at(m4_looper, 1_260_000) == (0, 1), 'after the mode the TAP ring again'
+
+
+@pytest.mark.parametrize('profile, layout', [(bpm.STOMP, pm.STOMP_MENU), (bpm.XL, pm.XL_MENU)], ids=['stomp', 'xl'])
+def test_bpm_without_the_looper_mode_assembles_the_same_bytes(m4emu, tmp_path, profile, layout):
+    """LM_ON 0 leaves out all the looper mode adds: the code and symbols of the source without its blocks."""
+    with open(os.path.join(ROOT, 'src/m4/bpm.s')) as f:
+        source = f.read()
+    stripped, n = re.subn(r'\n\.if LM_ON\n.*?\n\.endif', '', source, flags=re.S)
+    assert n == 2
+    (tmp_path / 'bpm.s').write_text(stripped)
+    mods, ids = features.load(), setting_ids.by_name()
+    inc = {'tap.inc': '.equ TAP_NOW, 0\n', 'bpm.inc': bpm.bpm_inc(profile)}
+    assert m4emu.assemble('src/m4/bpm.s', mods, ids, inc=inc, layout=layout) == \
+        m4emu.assemble(str(tmp_path / 'bpm.s'), mods, ids, inc=inc, layout=layout)
+
+
+@pytest.mark.firmware
+def test_a_build_with_the_looper_mode_hands_bpm_its_on_byte(monkeypatch):
+    """The looper mode is built first (ORDER), so BPM gets the address of its lm_data, whose first byte is ON; without it, 0."""
+    from features import looper_mode
+    assert looper_mode.ORDER < bpm.ORDER
+    seen, real = {}, pm.Patch.module
+
+    def module(self, path, inc=None):
+        seen[path] = (real(self, path, inc), inc)
+        return seen[path][0]
+    monkeypatch.setattr(pm.Patch, 'module', module)
+    menu_entry0(stock_e0(), None, {'HX_BPM': '1', 'HX_LOOPER_MODE': '1', 'HX_LONG_PRESS': '1'})
+    assert f'.equ LM_ON, {seen[looper_mode.MODULE][0]["lm_data"]:#x}\n' in seen['src/m4/bpm.s'][1]['bpm.inc']
+    seen.clear()
+    menu_entry0(stock_e0(), None, {'HX_BPM': '1'})
+    assert '.equ LM_ON, 0x0\n' in seen['src/m4/bpm.s'][1]['bpm.inc']
 
 
 @pytest.mark.parametrize('value, xs', [(0, range(69, 99)), (1, range(221, 251)), (2, [*range(69, 99), *range(221, 251)]),
