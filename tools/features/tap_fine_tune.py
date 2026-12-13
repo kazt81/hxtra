@@ -1,5 +1,5 @@
 """Tap Fine Tune: after a tap, FS1 and FS2 move the tempo to the next whole BPM down and up for a few seconds, so a tapped 99.6
-becomes 100 in one press (src/m4/tap_fine_tune.s). Global Settings > MIDI/Tempo > FineTune (Off, 2 s, 4 s, 8 s, FS3).
+becomes 100 in one press (src/m4/tap_fine_tune.s). Global Settings > MIDI/Tempo > Tempo FineTune (Off, 2 s, 4 s, 8 s, FS3).
 
 A tap starts it: the TAP footswitch (FS3..FS5), MIDI CC 64, the first tap after a pause too (which stock does not write), while
 the Play view shows and no external MIDI clock runs; not a Tap command's, whose footswitch release would close the panel at once.
@@ -19,7 +19,6 @@ one MIDI CC 49..51 stands in for, stays stock."""
 from features import Setting, tap_command
 
 FLAG = 'HX_TAP_FINE_TUNE'
-WEB = False
 MENU = 'MIDI/Tempo'
 ORDER = 150                         # after tap_command (its tc_active), between screen_mirror and footswitch_view on the post
 SETTINGS = (Setting('timeout', b'FineTune\nTempo', (b'Off', b'2 s', b'4 s', b'8 s', b'FS3')),)

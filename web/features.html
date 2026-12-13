@@ -229,6 +229,12 @@
     <td>-</td>
     </tr>
     <tr>
+    <td><a href="#tap-fine-tune" data-i18n="tap-fine-tune.name">Tap Fine Tune</a></td>
+    <td data-i18n="tap-fine-tune.desc">After a tap, FS1 and FS2 step the tempo to the next whole BPM down and up, so a tapped 99.6 becomes 100 in one press; held, they jump to the next multiple of ten.</td>
+    <td data-i18n="tap-fine-tune.floc">FS1–FS3 and the tempo panel, for a few seconds after a tap</td>
+    <td data-i18n="tap-fine-tune.where">Global Settings &gt; MIDI/Tempo, page 4</td>
+    </tr>
+    <tr>
     <td><a href="#tap-led-color" data-i18n="tap-led-color.name">TAP LED Color</a></td>
     <td data-i18n="tap-led-color.desc">The colour of the TAP footswitch's blinking LED ring, and of TAP/TUNER's icon and label on the Home screen. Rainbow steps through the rainbow on each beat; Random picks a new colour at each beat.</td>
     <td data-i18n="tap-led-color.floc">The TAP footswitch, and its icon and label on the Home screen</td>
@@ -974,6 +980,38 @@
       </div>
     </section>
 
+    <section class="card feat" id="tap-fine-tune">
+      <h2><img class="ico" src="../docs/assets/icons/tap-fine-tune.svg" width="28" height="28" alt=""><span data-i18n="tap-fine-tune.name">Tap Fine Tune</span></h2>
+      <p data-i18n="tap-fine-tune.p1">Tap tempo gets you close, but seldom onto a whole number: tap 100 and the HX Stomp may show 99.6. Set <strong>Tempo FineTune</strong> (Global Settings &gt; MIDI/Tempo, page 4) to a time, and after a tap FS1 and FS2 step the tempo instead of selecting snapshots or switching blocks. The stock tempo panel (Tempo, and the BPM to a tenth) stays up in place of the footswitch labels for as long as it lasts.</p>
+  <ul>
+  <li data-i18n="tap-fine-tune.li1"><strong>FS1</strong> steps down and <strong>FS2</strong> up to the next whole BPM, from the BPM the panel shows: 99.6 goes to 99 or 100, and 100.0 to 99 or 101. Held for half a second, they jump to the next multiple of ten, then again every 0.4 s, within 20–240.</li>
+  <li data-i18n="tap-fine-tune.li2"><strong>FS3 ends it</strong>, without selecting a snapshot or switching a block. It also ends when the time runs out, 2, 4 or 8 s after the last tap or step (FS3: never); a press of FS3 within 0.4 s after that is dropped, so a late one doesn't select snapshot 3. The tuner, the Menu, VIEW and a turn of the Upper or Lower Knob end it too, as they close the stock panel.</li>
+  <li data-i18n="tap-fine-tune.li3"><strong>The taps that start it</strong> are the TAP footswitch's (FS3, or FS4 or FS5 set to TAP) and MIDI CC 64's, on the Home screen and with no external MIDI clock. A TAP footswitch keeps tapping; when FS3 is TAP, hold it for a second to end Fine Tune (that hold doesn't open the tuner). A Tap command's footswitch doesn't start it.</li>
+  <li data-i18n="tap-fine-tune.li4"><strong>A step sets the tempo as a tap does:</strong> BPM Display, the TAP ring, tempo-synced delays and the Metronome follow it, and with Tempo Select on Snapsht and Snapshot Edits on Recall the snapshot keeps it. The next tap starts a new measure.</li>
+  <li data-i18n="tap-fine-tune.li5"><strong>BPM Display</strong> on the Home screen shows the tempo from before until Fine Tune ends, as it does under the stock tempo panel. MIDI CC 49–51, standing in for FS1–FS3, work as in stock throughout.</li>
+  </ul>
+      <div class="settings">
+        <h3 data-i18n="settings">Settings</h3>
+        <p class="where" data-i18n="tap-fine-tune.where">Global Settings &gt; MIDI/Tempo, page 4</p>
+        <div class="tbl"><table>
+        <thead>
+        <tr>
+        <th data-i18n="th.setting">Setting</th>
+        <th data-i18n="th.values">Values</th>
+        <th data-i18n="th.what">What it does</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+        <td><strong>Tempo FineTune</strong></td>
+        <td><strong>Off</strong>, 2 s, 4 s, 8 s, FS3</td>
+        <td data-i18n="tap-fine-tune.what1">How long FS1 and FS2 step the tempo after a tap or a step: 2, 4 or 8 s, or until FS3 ends it (FS3). Off leaves the footswitches as in stock.</td>
+        </tr>
+        </tbody>
+        </table></div>
+      </div>
+    </section>
+
     <section class="card feat" id="tap-led-color">
       <h2><img class="ico" src="../docs/assets/icons/tap-color.svg" width="28" height="28" alt=""><span data-i18n="tap-led-color.name">TAP LED Color</span></h2>
       <!-- demo: tap-color -->
@@ -1484,6 +1522,17 @@ var LANGS = {
     "tap-command.li5": "<strong>La etiqueta de la pantalla de inicio</strong> muestra Tap, igual que un footswitch con otro comando muestra el nombre de ese comando; Customize en el Command Center le cambia el nombre.",
     "tap-command.li6": "<strong>Con el firmware original</strong> un preset con un comando Tap se abre como siempre, y el footswitch no marca el tempo.",
     "tap-command.where": "Sin ajustes: el comando está en Menu &gt; Command Center",
+    "tap-fine-tune.name": "Tap Fine Tune",
+    "tap-fine-tune.desc": "Después de marcar el tempo, FS1 y FS2 lo llevan al BPM entero siguiente, hacia abajo y hacia arriba, así que un 99.6 marcado pasa a 100 con una pulsación; mantenidos, saltan al siguiente múltiplo de diez.",
+    "tap-fine-tune.floc": "FS1–FS3 y el panel de tempo, unos segundos después de marcar el tempo",
+    "tap-fine-tune.where": "Global Settings &gt; MIDI/Tempo, página 4",
+    "tap-fine-tune.p1": "El tap tempo te deja cerca, pero rara vez en un número entero: marca 100 y el HX Stomp puede mostrar 99.6. Pon <strong>Tempo FineTune</strong> (Global Settings &gt; MIDI/Tempo, página 4) en un tiempo y, después de marcar el tempo, FS1 y FS2 lo ajustan en vez de seleccionar snapshots o activar bloques. El panel de tempo de fábrica (Tempo, y el BPM con un decimal) se queda en lugar de las etiquetas de los footswitches mientras dura.",
+    "tap-fine-tune.li1": "<strong>FS1</strong> baja y <strong>FS2</strong> sube al BPM entero siguiente, a partir del BPM que muestra el panel: 99.6 pasa a 99 o a 100, y 100.0 a 99 o a 101. Mantenidos medio segundo, saltan al siguiente múltiplo de diez, y luego otra vez cada 0,4 s, entre 20 y 240.",
+    "tap-fine-tune.li2": "<strong>FS3 lo termina</strong>, sin seleccionar un snapshot ni activar un bloque. También termina cuando se acaba el tiempo, 2, 4 u 8 s después de la última pulsación o del último paso (FS3: nunca); una pulsación de FS3 en los 0,4 s siguientes se descarta, para que una tardía no seleccione el snapshot 3. El afinador, el Menu, VIEW y un giro del Upper o del Lower Knob también lo terminan, igual que cierran el panel de fábrica.",
+    "tap-fine-tune.li3": "<strong>Lo inician</strong> el footswitch TAP (FS3, o FS4 o FS5 configurados como TAP) y el MIDI CC 64, en la pantalla de inicio y sin reloj MIDI externo. Un footswitch TAP sigue marcando el tempo; cuando FS3 es TAP, mantenlo un segundo para terminar Fine Tune (ese mantenimiento no abre el afinador). El footswitch de un comando Tap no lo inicia.",
+    "tap-fine-tune.li4": "<strong>Un paso fija el tempo igual que una pulsación de tap:</strong> BPM Display, el anillo de TAP, los delays sincronizados al tempo y el Metronome lo siguen, y con Tempo Select en Snapsht y Snapshot Edits en Recall el snapshot lo conserva. La siguiente pulsación empieza una medición nueva.",
+    "tap-fine-tune.li5": "<strong>BPM Display</strong> en la pantalla de inicio muestra el tempo anterior hasta que termina Fine Tune, igual que bajo el panel de tempo de fábrica. Los MIDI CC 49–51, que sustituyen a FS1–FS3, funcionan como de fábrica en todo momento.",
+    "tap-fine-tune.what1": "Cuánto tiempo ajustan FS1 y FS2 el tempo después de marcarlo o de un paso: 2, 4 u 8 s, o hasta que FS3 lo termina (FS3). Off deja los footswitches como de fábrica.",
     "tap-led-color.alt1": "Rainbow a 225 BPM: el anillo, el tempo y su punto recorren la rueda de color con cada pulso",
     "tap-led-color.p1": "El anillo del footswitch TAP parpadea en rojo con el tempo, y su icono y su etiqueta en la pantalla de inicio son rojos. Tap LED Color (Global Settings &gt; Displays, en el lugar de Tap Tempo LED) elige otro color para los tres, de entre los colores que el HX Stomp da a sus otros footswitches.",
     "tap-led-color.li1": "<strong>Los colores</strong> son la paleta original de los footswitches: cada color de anillo es el que el HX Stomp enciende para un bloque de ese color, y cada icono es el icono de interruptor original de ese color.",
@@ -1809,6 +1858,17 @@ var LANGS = {
     "tap-command.li5": "<strong>O rótulo da tela inicial</strong> mostra Tap, assim como um footswitch com outro comando mostra o nome desse comando; Customize no Command Center muda o nome.",
     "tap-command.li6": "<strong>No firmware original</strong> um preset com um comando Tap abre normalmente, e o footswitch não marca o andamento.",
     "tap-command.where": "Sem ajustes: o comando fica em Menu &gt; Command Center",
+    "tap-fine-tune.name": "Tap Fine Tune",
+    "tap-fine-tune.desc": "Depois de marcar o andamento, FS1 e FS2 o levam ao BPM inteiro seguinte, para baixo e para cima, então um 99.6 marcado vira 100 com um toque; segurados, saltam para o próximo múltiplo de dez.",
+    "tap-fine-tune.floc": "FS1–FS3 e o painel de andamento, por alguns segundos depois de marcar o andamento",
+    "tap-fine-tune.where": "Global Settings &gt; MIDI/Tempo, página 4",
+    "tap-fine-tune.p1": "O tap tempo chega perto, mas raramente num número inteiro: marque 100 e o HX Stomp pode mostrar 99.6. Coloque o <strong>Tempo FineTune</strong> (Global Settings &gt; MIDI/Tempo, página 4) num tempo e, depois de marcar o andamento, FS1 e FS2 o ajustam em vez de selecionar snapshots ou ligar blocos. O painel de andamento original (Tempo, e o BPM com uma casa decimal) fica no lugar dos rótulos dos footswitches enquanto durar.",
+    "tap-fine-tune.li1": "<strong>FS1</strong> desce e <strong>FS2</strong> sobe para o BPM inteiro seguinte, a partir do BPM que o painel mostra: 99.6 vai para 99 ou 100, e 100.0 para 99 ou 101. Segurados por meio segundo, saltam para o próximo múltiplo de dez, e depois de novo a cada 0,4 s, entre 20 e 240.",
+    "tap-fine-tune.li2": "<strong>O FS3 encerra</strong>, sem selecionar um snapshot nem ligar um bloco. Também encerra quando o tempo acaba, 2, 4 ou 8 s depois da última batida ou do último passo (FS3: nunca); um toque no FS3 nos 0,4 s seguintes é descartado, para que um atrasado não selecione o snapshot 3. O afinador, o Menu, o VIEW e um giro do Upper ou do Lower Knob também encerram, assim como fecham o painel original.",
+    "tap-fine-tune.li3": "<strong>Quem inicia</strong> são o footswitch TAP (FS3, ou FS4 ou FS5 configurados como TAP) e o MIDI CC 64, na tela inicial e sem clock MIDI externo. Um footswitch TAP continua marcando o andamento; quando o FS3 é TAP, segure-o por um segundo para encerrar o Fine Tune (esse toque longo não abre o afinador). O footswitch de um comando Tap não inicia.",
+    "tap-fine-tune.li4": "<strong>Um passo define o andamento como uma batida:</strong> o BPM Display, o anel do TAP, os delays sincronizados ao andamento e o Metronome acompanham, e com Tempo Select em Snapsht e Snapshot Edits em Recall o snapshot o guarda. A próxima batida começa uma nova medição.",
+    "tap-fine-tune.li5": "<strong>O BPM Display</strong> na tela inicial mostra o andamento anterior até o Fine Tune acabar, como sob o painel de andamento original. Os MIDI CC 49–51, que substituem FS1–FS3, funcionam como no original o tempo todo.",
+    "tap-fine-tune.what1": "Por quanto tempo FS1 e FS2 ajustam o andamento depois de uma batida ou de um passo: 2, 4 ou 8 s, ou até o FS3 encerrar (FS3). Off deixa os footswitches como no original.",
     "tap-led-color.alt1": "Rainbow a 225 BPM: o anel, o andamento e o seu ponto percorrem o círculo cromático a cada batida",
     "tap-led-color.p1": "O anel do footswitch TAP pisca em vermelho no andamento, e o ícone e o rótulo dele na tela inicial são vermelhos. Tap LED Color (Global Settings &gt; Displays, no lugar de Tap Tempo LED) escolhe outra cor para os três, entre as cores que o HX Stomp dá aos outros footswitches.",
     "tap-led-color.li1": "<strong>As cores</strong> são a paleta original dos footswitches: cada cor de anel é a que o HX Stomp acende para um bloco daquela cor, e cada ícone é o ícone de footswitch original daquela cor.",
@@ -2134,6 +2194,17 @@ var LANGS = {
     "tap-command.li5": "<strong>L'étiquette de l'écran d'accueil</strong> affiche Tap, comme un footswitch avec une autre commande affiche le nom de cette commande ; Customize dans le Command Center la renomme.",
     "tap-command.li6": "<strong>Sur le firmware d'origine</strong>, un preset avec une commande Tap s'ouvre normalement, et le footswitch ne tape pas le tempo.",
     "tap-command.where": "Aucun réglage : la commande est dans Menu &gt; Command Center",
+    "tap-fine-tune.name": "Tap Fine Tune",
+    "tap-fine-tune.desc": "Après un tap, FS1 et FS2 amènent le tempo au BPM entier suivant, vers le bas et vers le haut : un 99.6 tapé devient 100 en un appui ; maintenus, ils sautent au multiple de dix suivant.",
+    "tap-fine-tune.floc": "FS1–FS3 et le panneau du tempo, quelques secondes après un tap",
+    "tap-fine-tune.where": "Global Settings &gt; MIDI/Tempo, page 4",
+    "tap-fine-tune.p1": "Le tap tempo vous amène près du tempo voulu, mais rarement sur un nombre entier : tapez 100 et le HX Stomp peut afficher 99.6. Réglez <strong>Tempo FineTune</strong> (Global Settings &gt; MIDI/Tempo, page 4) sur une durée et, après un tap, FS1 et FS2 ajustent le tempo au lieu de sélectionner des snapshots ou d'activer des blocs. Le panneau du tempo d'origine (Tempo, et le BPM au dixième) reste affiché à la place des étiquettes des footswitchs tant que cela dure.",
+    "tap-fine-tune.li1": "<strong>FS1</strong> descend et <strong>FS2</strong> monte au BPM entier suivant, à partir du BPM affiché par le panneau : 99.6 passe à 99 ou à 100, et 100.0 à 99 ou à 101. Maintenus une demi-seconde, ils sautent au multiple de dix suivant, puis de nouveau toutes les 0,4 s, entre 20 et 240.",
+    "tap-fine-tune.li2": "<strong>FS3 y met fin</strong>, sans sélectionner de snapshot ni activer de bloc. Cela s'arrête aussi quand le temps est écoulé, 2, 4 ou 8 s après le dernier tap ou le dernier pas (FS3 : jamais) ; un appui sur FS3 dans les 0,4 s qui suivent est ignoré, pour qu'un appui tardif ne sélectionne pas le snapshot 3. L'accordeur, le Menu, VIEW et un tour de l'Upper ou du Lower Knob y mettent fin aussi, comme ils ferment le panneau d'origine.",
+    "tap-fine-tune.li3": "<strong>Ce qui le lance</strong> : les taps du footswitch TAP (FS3, ou FS4 ou FS5 réglés sur TAP) et le MIDI CC 64, sur l'écran d'accueil et sans horloge MIDI externe. Un footswitch TAP continue de taper le tempo ; quand FS3 est TAP, maintenez-le une seconde pour quitter Fine Tune (ce maintien n'ouvre pas l'accordeur). Le footswitch d'une commande Tap ne le lance pas.",
+    "tap-fine-tune.li4": "<strong>Un pas règle le tempo comme un tap :</strong> BPM Display, l'anneau de TAP, les delays synchronisés au tempo et le Metronome le suivent, et avec Tempo Select sur Snapsht et Snapshot Edits sur Recall, le snapshot le garde. Le tap suivant commence une nouvelle mesure.",
+    "tap-fine-tune.li5": "<strong>BPM Display</strong> sur l'écran d'accueil garde le tempo d'avant jusqu'à la fin de Fine Tune, comme sous le panneau du tempo d'origine. Les MIDI CC 49–51, qui remplacent FS1–FS3, fonctionnent comme d'origine en toutes circonstances.",
+    "tap-fine-tune.what1": "Combien de temps FS1 et FS2 ajustent le tempo après un tap ou un pas : 2, 4 ou 8 s, ou jusqu'à ce que FS3 y mette fin (FS3). Off laisse les footswitchs comme d'origine.",
     "tap-led-color.alt1": "Rainbow à 225 BPM : l'anneau, le tempo et son point parcourent la roue chromatique à chaque temps",
     "tap-led-color.p1": "L'anneau du footswitch TAP clignote en rouge avec le tempo, et son icône et son étiquette sur l'écran d'accueil sont rouges. Tap LED Color (Global Settings &gt; Displays, à la place de Tap Tempo LED) choisit une autre couleur pour les trois, parmi celles que le HX Stomp donne à ses autres footswitchs.",
     "tap-led-color.li1": "<strong>Les couleurs</strong> sont la palette d'origine des footswitchs : chaque couleur d'anneau est celle que le HX Stomp allume pour un bloc de cette couleur, et chaque icône est l'icône de footswitch d'origine de cette couleur.",
@@ -2459,6 +2530,17 @@ var LANGS = {
     "tap-command.li5": "<strong>Die Beschriftung auf dem Home-Bildschirm</strong> lautet Tap, so wie ein Fußschalter mit einem anderen Befehl dessen Namen zeigt; Customize im Command Center benennt sie um.",
     "tap-command.li6": "<strong>Mit Original-Firmware</strong> öffnet sich ein Preset mit einem Tap-Befehl wie gewohnt, und der Fußschalter tappt nicht.",
     "tap-command.where": "Keine Einstellungen: Der Befehl ist in Menu &gt; Command Center",
+    "tap-fine-tune.name": "Tap Fine Tune",
+    "tap-fine-tune.desc": "Nach einem Tap stellen FS1 und FS2 das Tempo auf den nächsten ganzen BPM-Wert nach unten und oben: Ein getapptes 99.6 wird mit einem Druck zu 100; gehalten springen sie zum nächsten Vielfachen von zehn.",
+    "tap-fine-tune.floc": "FS1–FS3 und das Tempo-Panel, einige Sekunden nach einem Tap",
+    "tap-fine-tune.where": "Global Settings &gt; MIDI/Tempo, Seite 4",
+    "tap-fine-tune.p1": "Tap Tempo bringt dich nah ans Ziel, aber selten auf eine ganze Zahl: Tappe 100, und der HX Stomp zeigt vielleicht 99.6. Stelle <strong>Tempo FineTune</strong> (Global Settings &gt; MIDI/Tempo, Seite 4) auf eine Zeit, und nach einem Tap stellen FS1 und FS2 das Tempo nach, statt Snapshots zu wählen oder Blöcke zu schalten. Das Tempo-Panel ab Werk (Tempo und BPM auf eine Nachkommastelle) bleibt so lange anstelle der Fußschalter-Beschriftungen stehen.",
+    "tap-fine-tune.li1": "<strong>FS1</strong> geht nach unten und <strong>FS2</strong> nach oben auf den nächsten ganzen BPM-Wert, ausgehend vom BPM im Panel: Aus 99.6 wird 99 oder 100, aus 100.0 wird 99 oder 101. Eine halbe Sekunde gehalten, springen sie zum nächsten Vielfachen von zehn und danach alle 0,4 s erneut, innerhalb von 20–240.",
+    "tap-fine-tune.li2": "<strong>FS3 beendet es</strong>, ohne einen Snapshot zu wählen oder einen Block zu schalten. Es endet auch, wenn die Zeit abläuft, 2, 4 oder 8 s nach dem letzten Tap oder Schritt (FS3: nie); ein Druck auf FS3 in den 0,4 s danach wird verworfen, damit ein verspäteter nicht Snapshot 3 wählt. Der Tuner, das Menu, VIEW und ein Dreh am Upper oder Lower Knob beenden es ebenfalls, so wie sie das Panel ab Werk schließen.",
+    "tap-fine-tune.li3": "<strong>Gestartet wird es</strong> durch Taps des TAP-Fußschalters (FS3, oder FS4 oder FS5 auf TAP gestellt) und MIDI CC 64, auf dem Home-Bildschirm und ohne externe MIDI-Clock. Ein TAP-Fußschalter tappt weiter; ist FS3 TAP, halte ihn eine Sekunde, um Fine Tune zu beenden (dieses Halten öffnet keinen Tuner). Der Fußschalter eines Tap-Befehls startet es nicht.",
+    "tap-fine-tune.li4": "<strong>Ein Schritt setzt das Tempo wie ein Tap:</strong> BPM Display, der TAP-Ring, tempo-synchronisierte Delays und das Metronome folgen ihm, und mit Tempo Select auf Snapsht und Snapshot Edits auf Recall behält der Snapshot es. Der nächste Tap beginnt eine neue Messung.",
+    "tap-fine-tune.li5": "<strong>BPM Display</strong> auf dem Home-Bildschirm zeigt bis zum Ende von Fine Tune das vorherige Tempo, wie unter dem Tempo-Panel ab Werk. MIDI CC 49–51, die FS1–FS3 vertreten, funktionieren durchgehend wie ab Werk.",
+    "tap-fine-tune.what1": "Wie lange FS1 und FS2 das Tempo nach einem Tap oder Schritt nachstellen: 2, 4 oder 8 s, oder bis FS3 es beendet (FS3). Off lässt die Fußschalter wie ab Werk.",
     "tap-led-color.alt1": "Rainbow bei 225 BPM: Ring, Tempo und Punkt wandern mit jedem Schlag über das Farbrad",
     "tap-led-color.p1": "Der Ring des TAP-Fußschalters blinkt rot im Tempo, und sein Symbol und seine Beschriftung auf dem Home-Bildschirm sind rot. Tap LED Color (Global Settings &gt; Displays, an der Stelle von Tap Tempo LED) wählt eine andere Farbe für alle drei, aus den Farben, die der HX Stomp seinen anderen Fußschaltern gibt.",
     "tap-led-color.li1": "<strong>Die Farben</strong> sind die originale Fußschalter-Palette: Jede Ringfarbe ist die, in der der HX Stomp den Ring für einen Block dieser Farbe leuchten lässt, und jedes Symbol das originale Schaltersymbol dieser Farbe.",
@@ -2784,6 +2866,17 @@ var LANGS = {
     "tap-command.li5": "<strong>L'etichetta nella schermata Home</strong> mostra Tap, come un footswitch con un altro comando mostra il nome di quel comando; Customize nel Command Center la rinomina.",
     "tap-command.li6": "<strong>Sul firmware originale</strong> un preset con un comando Tap si apre come al solito, e il footswitch non batte il tempo.",
     "tap-command.where": "Nessuna impostazione: il comando è in Menu &gt; Command Center",
+    "tap-fine-tune.name": "Tap Fine Tune",
+    "tap-fine-tune.desc": "Dopo un tap, FS1 e FS2 portano il tempo al BPM intero successivo, in giù e in su, così un 99.6 battuto diventa 100 con una pressione; tenuti premuti, saltano al multiplo di dieci successivo.",
+    "tap-fine-tune.floc": "FS1–FS3 e il pannello del tempo, per qualche secondo dopo un tap",
+    "tap-fine-tune.where": "Global Settings &gt; MIDI/Tempo, pagina 4",
+    "tap-fine-tune.p1": "Il tap tempo ti porta vicino, ma di rado su un numero intero: batti 100 e l'HX Stomp può mostrare 99.6. Imposta <strong>Tempo FineTune</strong> (Global Settings &gt; MIDI/Tempo, pagina 4) su un tempo e, dopo un tap, FS1 e FS2 regolano il tempo invece di selezionare snapshot o attivare blocchi. Il pannello del tempo di fabbrica (Tempo, e il BPM al decimo) resta al posto delle etichette dei footswitch finché dura.",
+    "tap-fine-tune.li1": "<strong>FS1</strong> scende e <strong>FS2</strong> sale al BPM intero successivo, a partire dal BPM mostrato dal pannello: 99.6 passa a 99 o a 100, e 100.0 a 99 o a 101. Tenuti premuti mezzo secondo, saltano al multiplo di dieci successivo, poi di nuovo ogni 0,4 s, tra 20 e 240.",
+    "tap-fine-tune.li2": "<strong>FS3 lo termina</strong>, senza selezionare uno snapshot né attivare un blocco. Termina anche quando il tempo scade, 2, 4 o 8 s dopo l'ultimo tap o l'ultimo passo (FS3: mai); una pressione di FS3 nei 0,4 s successivi viene scartata, così una tardiva non seleziona lo snapshot 3. L'accordatore, il Menu, VIEW e un giro dell'Upper o del Lower Knob lo terminano anch'essi, come chiudono il pannello di fabbrica.",
+    "tap-fine-tune.li3": "<strong>Lo avviano</strong> i tap del footswitch TAP (FS3, oppure FS4 o FS5 impostati su TAP) e il MIDI CC 64, nella schermata Home e senza clock MIDI esterno. Un footswitch TAP continua a battere il tempo; quando FS3 è TAP, tienilo premuto un secondo per terminare Fine Tune (quella pressione lunga non apre l'accordatore). Il footswitch di un comando Tap non lo avvia.",
+    "tap-fine-tune.li4": "<strong>Un passo imposta il tempo come un tap:</strong> BPM Display, l'anello del TAP, i delay sincronizzati al tempo e il Metronome lo seguono, e con Tempo Select su Snapsht e Snapshot Edits su Recall lo snapshot lo conserva. Il tap successivo inizia una nuova misura.",
+    "tap-fine-tune.li5": "<strong>BPM Display</strong> nella schermata Home mostra il tempo di prima finché Fine Tune non termina, come sotto il pannello del tempo di fabbrica. I MIDI CC 49–51, che sostituiscono FS1–FS3, funzionano come di fabbrica in ogni momento.",
+    "tap-fine-tune.what1": "Per quanto tempo FS1 e FS2 regolano il tempo dopo un tap o un passo: 2, 4 o 8 s, oppure finché FS3 non lo termina (FS3). Off lascia i footswitch come di fabbrica.",
     "tap-led-color.alt1": "Rainbow a 225 BPM: l'anello, il tempo e il suo punto percorrono la ruota dei colori a ogni battuta",
     "tap-led-color.p1": "L'anello del footswitch TAP lampeggia in rosso a tempo, e la sua icona e la sua etichetta nella schermata Home sono rosse. Tap LED Color (Global Settings &gt; Displays, al posto di Tap Tempo LED) sceglie un altro colore per tutti e tre, tra i colori che l'HX Stomp dà agli altri footswitch.",
     "tap-led-color.li1": "<strong>I colori</strong> sono quelli della tavolozza originale dei footswitch: ogni colore dell'anello è quello che l'HX Stomp accende per un blocco di quel colore, e ogni icona è l'icona originale dell'interruttore di quel colore.",
@@ -3109,6 +3202,17 @@ var LANGS = {
     "tap-command.li5": "<strong>ホーム画面のラベル</strong>は Tap と表示されます。ほかのコマンドのフットスイッチがそのコマンド名を表示するのと同じです。Command Center の Customize で名前を変えられます。",
     "tap-command.li6": "<strong>純正ファームウェアでは</strong> Tap コマンドのあるプリセットも通常どおり開けますが、フットスイッチはタップしません。",
     "tap-command.where": "設定なし：コマンドは Menu &gt; Command Center にあります",
+    "tap-fine-tune.name": "Tap Fine Tune",
+    "tap-fine-tune.desc": "タップの後、FS1 と FS2 でテンポを 1 つ下・1 つ上の整数の BPM に合わせられます。タップで 99.6 になっても、1 回踏めば 100 です。踏み続けると 10 の倍数へ跳びます。",
+    "tap-fine-tune.floc": "FS1–FS3 とテンポパネル（タップの後の数秒間）",
+    "tap-fine-tune.where": "Global Settings &gt; MIDI/Tempo、4 ページ目",
+    "tap-fine-tune.p1": "タップテンポでは狙ったテンポの近くまでは行けますが、整数ぴったりにはなかなかなりません。100 のつもりでタップしても、HX Stomp には 99.6 と出たりします。<strong>Tempo FineTune</strong>（Global Settings &gt; MIDI/Tempo の 4 ページ目）を時間に設定すると、タップの後しばらく、FS1 と FS2 はスナップショットの選択やブロックの切り替えの代わりにテンポを合わせます。その間、フットスイッチのラベルの代わりに純正のテンポパネル（Tempo と、小数 1 桁の BPM）が出たままになります。",
+    "tap-fine-tune.li1": "<strong>FS1</strong> で 1 つ下、<strong>FS2</strong> で 1 つ上の整数の BPM になります。基準はパネルに出ている BPM で、99.6 なら 99 か 100、100.0 なら 99 か 101 です。0.5 秒踏み続けると次の 10 の倍数へ跳び、その後も 0.4 秒ごとに跳びます。範囲は 20–240 です。",
+    "tap-fine-tune.li2": "<strong>FS3 で終わります</strong>。このときスナップショットは選ばれず、ブロックも切り替わりません。最後にタップするか FS1/FS2 で合わせてから 2、4、8 秒たっても終わります（FS3 の値では時間切れはありません）。時間切れの直後 0.4 秒以内に踏んだ FS3 は捨てるので、終わらせるつもりで少し遅れて踏んでもスナップショット 3 は選ばれません。チューナー、Menu、VIEW、Upper Knob や Lower Knob を回したときも、純正のパネルが閉じるのと同じように終わります。",
+    "tap-fine-tune.li3": "<strong>始まるのは</strong>、TAP フットスイッチ（FS3、または TAP に設定した FS4 か FS5）か MIDI CC 64 でタップしたときです。ホーム画面を表示していて、外部 MIDI クロックが無いときに限ります。TAP フットスイッチはタップのまま使えます。FS3 が TAP のときは、1 秒長押しすると Fine Tune が終わります（この長押しではチューナーは開きません）。Tap コマンドのフットスイッチでは始まりません。",
+    "tap-fine-tune.li4": "<strong>合わせたテンポは、タップと同じ方法で書き込まれます</strong>。BPM Display、TAP のリング、テンポ同期のディレイ、Metronome が追従し、Tempo Select が Snapsht で Snapshot Edits が Recall なら、そのスナップショットに残ります。次のタップからは新しく計り直します。",
+    "tap-fine-tune.li5": "<strong>BPM Display</strong> のホーム画面の表示は、Fine Tune が終わるまで前のテンポのままです。純正のテンポパネルが出ているときと同じです。FS1–FS3 の代わりになる MIDI CC 49–51 は、いつも純正どおりに動きます。",
+    "tap-fine-tune.what1": "タップするか FS1/FS2 で合わせた後、FS1 と FS2 がテンポを合わせる時間：2、4、8 秒、または FS3 で終えるまで（FS3）。Off ではフットスイッチは純正どおりです。",
     "tap-led-color.alt1": "225 BPM の Rainbow：リング、テンポ、そのドットが拍ごとに色相環を進みます",
     "tap-led-color.p1": "TAP フットスイッチのリングはテンポに合わせて赤く点滅し、ホーム画面のアイコンとラベルも赤です。Tap LED Color（Global Settings &gt; Displays、Tap Tempo LED があった位置）で、HX Stomp がほかのフットスイッチに使う色の中から、この 3 つの色を変えられます。",
     "tap-led-color.li1": "<strong>色</strong>は純正のフットスイッチ・パレットです。リングの各色はその色のブロックに HX Stomp が点灯させる色、アイコンの各色はその色の純正スイッチ・アイコンです。",
@@ -3434,6 +3538,17 @@ var LANGS = {
     "tap-command.li5": "<strong>主屏幕上的标签</strong>显示 Tap，就像带其他命令的脚踏开关显示该命令的名称；可在 Command Center 中用 Customize 改名。",
     "tap-command.li6": "<strong>在原厂固件上</strong>，带 Tap 命令的预设照常打开，但脚踏开关不会拍速度。",
     "tap-command.where": "无设置：该命令在 Menu &gt; Command Center 中",
+    "tap-fine-tune.name": "Tap Fine Tune",
+    "tap-fine-tune.desc": "拍速之后，FS1 和 FS2 把速度调到下一个整数 BPM（向下或向上），拍出的 99.6 踩一下就是 100；按住则跳到下一个 10 的倍数。",
+    "tap-fine-tune.floc": "FS1–FS3 和速度面板，拍速后的几秒内",
+    "tap-fine-tune.where": "Global Settings &gt; MIDI/Tempo，第 4 页",
+    "tap-fine-tune.p1": "拍速能让你接近想要的速度，却很少正好落在整数上：拍 100，HX Stomp 可能显示 99.6。把 <strong>Tempo FineTune</strong>（Global Settings &gt; MIDI/Tempo，第 4 页）设为一个时间，拍速之后 FS1 和 FS2 就用来微调速度，而不是选择快照或开关效果块。在此期间，原厂的速度面板（Tempo，以及精确到小数点后一位的 BPM）一直显示在脚踏开关标签的位置。",
+    "tap-fine-tune.li1": "<strong>FS1</strong> 向下、<strong>FS2</strong> 向上调到下一个整数 BPM，以面板显示的 BPM 为准：99.6 变为 99 或 100，100.0 变为 99 或 101。按住半秒会跳到下一个 10 的倍数，之后每 0.4 s 再跳一次，范围为 20–240。",
+    "tap-fine-tune.li2": "<strong>FS3 结束微调</strong>，不会选择快照，也不会开关效果块。时间到也会结束：最后一次拍速或微调后 2、4 或 8 s（FS3：不限时）；之后 0.4 s 内按下的 FS3 会被丢弃，以免晚按的一下选中快照 3。调音器、Menu、VIEW，以及转动 Upper 或 Lower Knob，也会像关闭原厂面板一样结束它。",
+    "tap-fine-tune.li3": "<strong>启动它的</strong>是 TAP 脚踏开关（FS3，或设为 TAP 的 FS4、FS5）和 MIDI CC 64 的拍速，须在主屏幕上且没有外部 MIDI 时钟。TAP 脚踏开关照常拍速；FS3 为 TAP 时，按住 1 秒即可结束 Fine Tune（这次按住不会打开调音器）。Tap 命令的脚踏开关不会启动它。",
+    "tap-fine-tune.li4": "<strong>微调写入速度的方式与拍速相同：</strong>BPM Display、TAP 灯环、与速度同步的延迟和 Metronome 都会跟随；Tempo Select 为 Snapsht 且 Snapshot Edits 为 Recall 时，快照会保留它。下一次拍速会重新开始计算。",
+    "tap-fine-tune.li5": "<strong>BPM Display</strong> 在主屏幕上一直显示之前的速度，直到 Fine Tune 结束，与原厂速度面板显示时一样。代替 FS1–FS3 的 MIDI CC 49–51 始终按原厂方式工作。",
+    "tap-fine-tune.what1": "拍速或微调之后，FS1 和 FS2 调整速度的时长：2、4 或 8 s，或直到 FS3 结束（FS3）。Off 时脚踏开关保持原厂行为。",
     "tap-led-color.alt1": "225 BPM 的 Rainbow：光环、速度和节拍点每拍沿色轮前进一步",
     "tap-led-color.p1": "TAP 脚踏开关的灯环随速度闪红光，主屏幕上它的图标和标签也是红色。Tap LED Color（Global Settings &gt; Displays，原 Tap Tempo LED 的位置）可从 HX Stomp 用于其他脚踏开关的颜色中，为这三者另选一种颜色。",
     "tap-led-color.li1": "<strong>颜色</strong>取自原厂脚踏开关调色板：每种灯环颜色都是 HX Stomp 为该颜色的模块点亮的颜色，每个图标都是该颜色的原厂开关图标。",
@@ -3759,6 +3874,17 @@ var LANGS = {
     "tap-command.li5": "<strong>홈 화면 라벨</strong>은 Tap으로 표시됩니다. 다른 명령의 풋스위치가 그 명령 이름을 표시하는 것과 같으며, Command Center의 Customize로 이름을 바꿀 수 있습니다.",
     "tap-command.li6": "<strong>순정 펌웨어에서는</strong> Tap 명령이 있는 프리셋도 평소처럼 열리지만, 풋스위치는 탭하지 않습니다.",
     "tap-command.where": "설정 없음: 명령은 Menu &gt; Command Center에 있습니다",
+    "tap-fine-tune.name": "Tap Fine Tune",
+    "tap-fine-tune.desc": "탭한 뒤 FS1과 FS2로 템포를 한 단계 아래·위의 정수 BPM으로 맞춥니다. 탭으로 99.6이 나와도 한 번 밟으면 100이 됩니다. 계속 누르면 다음 10의 배수로 뜁니다.",
+    "tap-fine-tune.floc": "FS1–FS3와 템포 패널(탭한 뒤 몇 초 동안)",
+    "tap-fine-tune.where": "Global Settings &gt; MIDI/Tempo, 4페이지",
+    "tap-fine-tune.p1": "탭 템포로는 원하는 템포 근처까지는 가도 딱 정수가 되기는 어렵습니다. 100으로 탭해도 HX Stomp에는 99.6으로 나올 수 있습니다. <strong>Tempo FineTune</strong>(Global Settings &gt; MIDI/Tempo, 4페이지)을 시간으로 설정하면, 탭한 뒤 FS1과 FS2가 스냅샷 선택이나 블록 전환 대신 템포를 맞춥니다. 그동안 풋스위치 라벨 자리에 순정 템포 패널(Tempo와 소수점 한 자리 BPM)이 계속 표시됩니다.",
+    "tap-fine-tune.li1": "<strong>FS1</strong>은 아래로, <strong>FS2</strong>는 위로 다음 정수 BPM이 됩니다. 기준은 패널에 표시된 BPM으로, 99.6은 99 또는 100이, 100.0은 99 또는 101이 됩니다. 0.5 s 동안 계속 누르면 다음 10의 배수로 뛰고, 그 뒤로도 0.4 s마다 뜁니다. 범위는 20–240입니다.",
+    "tap-fine-tune.li2": "<strong>FS3으로 끝납니다</strong>. 이때 스냅샷은 선택되지 않고 블록도 전환되지 않습니다. 마지막으로 탭하거나 맞춘 뒤 2, 4, 8 s가 지나도 끝납니다(FS3 값에서는 시간 제한이 없습니다). 시간이 다 된 직후 0.4 s 안에 누른 FS3은 무시되므로, 끝내려고 조금 늦게 밟아도 스냅샷 3이 선택되지 않습니다. 튜너, Menu, VIEW, Upper Knob이나 Lower Knob을 돌리는 것도 순정 패널이 닫힐 때처럼 끝냅니다.",
+    "tap-fine-tune.li3": "<strong>시작은</strong> TAP 풋스위치(FS3, 또는 TAP으로 설정한 FS4나 FS5)나 MIDI CC 64로 탭했을 때입니다. 홈 화면에서, 외부 MIDI 클럭이 없을 때만 시작합니다. TAP 풋스위치는 계속 탭할 수 있습니다. FS3이 TAP이면 1 s 동안 길게 눌러 Fine Tune을 끝냅니다(이렇게 길게 눌러도 튜너는 열리지 않습니다). Tap 명령의 풋스위치로는 시작하지 않습니다.",
+    "tap-fine-tune.li4": "<strong>맞춘 템포는 탭과 같은 방식으로 기록됩니다:</strong> BPM Display, TAP 링, 템포 동기 딜레이와 Metronome이 따라가고, Tempo Select가 Snapsht이고 Snapshot Edits가 Recall이면 그 스냅샷에 남습니다. 다음 탭은 새로 측정을 시작합니다.",
+    "tap-fine-tune.li5": "<strong>BPM Display</strong>는 Fine Tune이 끝날 때까지 홈 화면에 이전 템포를 표시합니다. 순정 템포 패널이 떠 있을 때와 같습니다. FS1–FS3을 대신하는 MIDI CC 49–51은 언제나 순정대로 동작합니다.",
+    "tap-fine-tune.what1": "탭하거나 맞춘 뒤 FS1과 FS2가 템포를 맞추는 시간: 2, 4, 8 s, 또는 FS3으로 끝낼 때까지(FS3). Off이면 풋스위치는 순정대로입니다.",
     "tap-led-color.alt1": "225 BPM의 Rainbow: 링, 템포, 비트 점이 박마다 색상환을 따라 이동합니다",
     "tap-led-color.p1": "TAP 풋스위치의 링은 템포에 맞춰 빨간색으로 깜박이고, 홈 화면의 아이콘과 라벨도 빨간색입니다. Tap LED Color(Global Settings &gt; Displays, Tap Tempo LED 자리)로 HX Stomp가 다른 풋스위치에 쓰는 색 중에서 세 곳 모두의 색을 고를 수 있습니다.",
     "tap-led-color.li1": "<strong>색</strong>은 순정 풋스위치 팔레트입니다. 링의 각 색은 HX Stomp가 그 색의 블록에 켜는 색이고, 아이콘은 그 색의 순정 스위치 아이콘입니다.",
@@ -4084,6 +4210,17 @@ var LANGS = {
     "tap-command.li5": "<strong>Подпись на главном экране</strong> — Tap, так же как футсвич с другой командой показывает название этой команды; Customize в Command Center её переименовывает.",
     "tap-command.li6": "<strong>На стоковой прошивке</strong> пресет с командой Tap открывается как обычно, а футсвич темп не задаёт.",
     "tap-command.where": "Нет настроек: команда находится в Menu &gt; Command Center",
+    "tap-fine-tune.name": "Tap Fine Tune",
+    "tap-fine-tune.desc": "После тапа FS1 и FS2 переводят темп на ближайшее целое BPM вниз и вверх: натапанные 99.6 становятся 100 одним нажатием; при удержании они прыгают к следующему числу, кратному десяти.",
+    "tap-fine-tune.floc": "FS1–FS3 и панель темпа, несколько секунд после тапа",
+    "tap-fine-tune.where": "Global Settings &gt; MIDI/Tempo, страница 4",
+    "tap-fine-tune.p1": "Тап-темп подводит близко к нужному темпу, но редко точно к целому числу: натапайте 100, и HX Stomp может показать 99.6. Установите <strong>Tempo FineTune</strong> (Global Settings &gt; MIDI/Tempo, страница 4) на время, и после тапа FS1 и FS2 подстраивают темп вместо выбора снапшотов или переключения блоков. Пока это длится, заводская панель темпа (Tempo и BPM с одним знаком после запятой) остаётся на месте подписей футсвичей.",
+    "tap-fine-tune.li1": "<strong>FS1</strong> опускает, а <strong>FS2</strong> поднимает темп до следующего целого BPM, начиная с BPM на панели: 99.6 становится 99 или 100, а 100.0 — 99 или 101. При удержании полсекунды они прыгают к следующему числу, кратному десяти, и затем снова каждые 0.4 s, в пределах 20–240.",
+    "tap-fine-tune.li2": "<strong>FS3 завершает режим</strong>, не выбирая снапшот и не переключая блок. Режим также завершается, когда выходит время: через 2, 4 или 8 s после последнего тапа или шага (FS3: никогда); нажатие FS3 в течение 0.4 s после этого игнорируется, чтобы запоздалое нажатие не выбрало снапшот 3. Тюнер, Menu, VIEW и поворот Upper или Lower Knob тоже завершают его, так же как закрывают заводскую панель.",
+    "tap-fine-tune.li3": "<strong>Запускают его</strong> тапы футсвича TAP (FS3 или FS4/FS5, назначенных на TAP) и MIDI CC 64, на главном экране и без внешнего MIDI-клока. Футсвич TAP продолжает задавать темп; когда FS3 — TAP, удерживайте его секунду, чтобы выйти из Fine Tune (это удержание не открывает тюнер). Футсвич команды Tap его не запускает.",
+    "tap-fine-tune.li4": "<strong>Шаг задаёт темп так же, как тап:</strong> BPM Display, кольцо TAP, синхронизированные с темпом дилеи и Metronome следуют за ним, а при Tempo Select на Snapsht и Snapshot Edits на Recall снапшот его сохраняет. Следующий тап начинает новый отсчёт.",
+    "tap-fine-tune.li5": "<strong>BPM Display</strong> на главном экране показывает прежний темп до конца Fine Tune, как и под заводской панелью темпа. MIDI CC 49–51, заменяющие FS1–FS3, всё время работают как заводские.",
+    "tap-fine-tune.what1": "Сколько FS1 и FS2 подстраивают темп после тапа или шага: 2, 4 или 8 s, либо пока FS3 не завершит режим (FS3). Off оставляет футсвичи заводскими.",
     "tap-led-color.alt1": "Rainbow на 225 BPM: кольцо, темп и его точка с каждой долей идут по цветовому кругу",
     "tap-led-color.p1": "Кольцо футсвича TAP мигает красным в темп, а его иконка и подпись на главном экране красные. Tap LED Color (Global Settings &gt; Displays, на месте Tap Tempo LED) выбирает для всех трёх другой цвет из тех, что HX Stomp даёт другим футсвичам.",
     "tap-led-color.li1": "<strong>Цвета</strong> — стоковая палитра футсвичей: каждый цвет кольца — тот, которым HX Stomp подсвечивает блок этого цвета, а каждая иконка — стоковая иконка кнопки этого цвета.",

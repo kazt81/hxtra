@@ -176,6 +176,12 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#tap-command"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
+### <img src="docs/assets/icons/tap-fine-tune.svg" width="28" height="28" align="top" alt=""> Tap Fine Tune
+
+*Global Settings › MIDI/Tempo, page 4*
+
+- **Tempo FineTune** (Off, 2 s, 4 s, 8 s, FS3): after a tap, FS1 steps the tempo down and FS2 up to the next whole BPM, so a tapped 99.6 becomes 100 in one press. Held, they jump to the next multiple of ten. The stock tempo panel stays up in place of the footswitch labels until FS3 ends it or the time runs out (2, 4 or 8 s after the last tap or step; FS3: no time limit). Off leaves the footswitches as in stock.
+
 ### <img src="docs/assets/icons/tap-color.svg" width="28" height="28" align="top" alt=""> TAP LED Color
 
 *Global Settings › Displays*
