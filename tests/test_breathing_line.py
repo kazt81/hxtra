@@ -11,7 +11,7 @@ import features
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import breathing_line as bl, gr
+from features import breathing_line as bl, footswitch_view, gr
 from firmware import assert_virtual, branch_target, menu_entry0, reader, stock_e0
 
 RATES = [round(2 ** 32 / (ms * 1000)) for ms in (8000, 6000, 4800, 4000, 3200, 2500, 2000, 1500, 1100, 800)]
@@ -21,6 +21,7 @@ SCHEMES = [(c, c, c) for c in (0xffffff, 0xff0000, 0x00ff00, 0x0060ff)] + [
     (0x0018ff, 0x0090ff, 0x00ffd0), (0x00ff70, 0x00b0ff, 0x9a00ff), (0xff00d0, 0x5000ff, 0x00f0ff)]     # Ocean, Aurora, Neon
 BEATS = [1, 4, 2, 2, 2, 1, 8]       # Speed Tempo: beats a cycle for each Type
 TEMPO = 10                          # Speed's Tempo value
+FSV_HOLD = {sym: off for _, _, sym, off in footswitch_view.HOLDS}['bl_data']    # Footswitch View's hold: ms since a Home paint
 SINE = [round(127.5 + 127.5 * math.sin(2 * math.pi * a / 256)) for a in range(256)]
 
 
@@ -772,6 +773,17 @@ def test_line_starts_2_s_after_the_first_home_paint(line):
 def test_tick_stops_once_the_home_view_stops_painting(line):
     line.paint(motion=3)
     assert ticks(line, 2000) == 40, 'a second of frames, then the Home view is taken to be gone'
+    line.paint(motion=3)
+    assert ticks(line, 50) == 2
+
+
+def test_tick_holds_while_the_footswitches_screen_shows(line):
+    """Footswitch View writes its hold into the ms since the last Home paint after each paint under its screen (footswitch_view.py
+    HOLDS): the Home paint goes on under the screen, yet no repaint is asked for until the next Home paint after it is left."""
+    line.paint(motion=3)
+    assert ticks(line, 50) == 2
+    line.set_data(FSV_HOLD // 4, 0xffffffff)
+    assert ticks(line, 2000) == 0
     line.paint(motion=3)
     assert ticks(line, 50) == 2
 

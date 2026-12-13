@@ -9,6 +9,7 @@ TITLE = 'BPM Display'
 ICON = 'Icon_Tempo'
 ORDER = 20
 XL_PORTED = True
+MODULE = 'src/m4/bpm.s'
 SETTINGS = (     # 'Position\nDot' reads Dot over Position: the line after the newline is the top one
     Setting('font', b'Size\nFont', (b'XL', b'L', b'M', b'S', b'Off'), default=1),
     Setting('color', b'Color', (b'White', b'Gray', b'Red', b'Orange', b'Yellow', b'Green', b'Cyan', b'Blue', b'Purple',
@@ -80,7 +81,7 @@ def apply(p):
     tap = p.modules.get(tap_color.MODULE)     # Color Tempo takes the TAP footswitch's colour, stock red without Tap LED Color
     now = tap[tap_color.NOW] if tap else 0
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
-    m = p.module('src/m4/bpm.s', inc={'tap.inc': f'.equ TAP_NOW, {now:#x}\n', 'bpm.inc': bpm_inc(profile)})
+    m = p.module(MODULE, inc={'tap.inc': f'.equ TAP_NOW, {now:#x}\n', 'bpm.inc': bpm_inc(profile)})
     if profile is XL:
         p.chain_ptr(profile.home_paint_lit, profile.home_paint, before=m['bpm_before_xl'], after=m['bpm_after_xl'])
         p.chain_bl(profile.tick_call, profile.sleep, after=m['bpm_tick_xl'])

@@ -22,6 +22,7 @@ ORDER = 90                          # before the breathing line and EXP display,
 MODULE = 'src/m4/gr.s'
 SHOWN = 20                          # data + 20 in the module: nonzero while the meter shows
 LAYOUT = 40                         # data + 40, while SHOWN: Position (POSITIONS) in bits 8..15, Mtr Size in px in bits 24..30
+HELD = 64                           # data + 64 (HX Stomp): nonzero while Footswitch View's screen shows; the repaint waits
 POSITIONS = ('Middle', 'Top', 'Left', 'Bottom', 'Right')
 SIZES = (5, 10, 15, 20)             # Mtr Size S, M, L and XL in px
 

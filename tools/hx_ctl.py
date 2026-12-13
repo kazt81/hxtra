@@ -705,14 +705,15 @@ def _print_summary(sec, cur=None):
 
 
 def preset_names(lst):
-    """Librarian cmd 0x01 result [{index: {0x6d: name, 0x7b, 0x7c, 0x7d}}, ...] -> [(index, name)]."""
+    """Librarian cmd 0x01 result [{key: {0x6d: name, 0x7b, 0x7c, 0x7d}}, ...], in preset order -> [(preset, name)].
+    An entry's key is not its preset number (#239)."""
     out = []
-    for e in lst or []:
+    for preset, e in enumerate(lst or []):
         if isinstance(e, dict):
-            for idx, info in e.items():
+            for info in e.values():
                 name = clean_name(info.get(K_NAME)) if isinstance(info, dict) else None
-                out.append((idx, name))
-    return sorted(out)
+                out.append((preset, name))
+    return out
 
 
 def parse_params(text):
