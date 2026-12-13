@@ -39,10 +39,10 @@ class Handlers:
     on); a handle not in it is unknown, as stock BLOCK_INFO and BYPASSED leave their output unwritten for one (info_fails:
     BLOCK_INFO returns -1 instead). Each lookup records whether its output was clear when it was called."""
 
-    def __init__(self, m4emu, ids):
-        if ids not in _code:
-            _code[ids] = m4emu.assemble(feature.MODULE, MODS, IDS, inc={'blocks_off.inc': feature.inc(list(ids))})
-        code, self.sym = _code[ids]
+    def __init__(self, m4emu, ids, skips=0):
+        if (ids, skips) not in _code:
+            _code[ids, skips] = m4emu.assemble(feature.MODULE, MODS, IDS, inc={'blocks_off.inc': feature.inc(list(ids), skips)})
+        code, self.sym = _code[ids, skips]
         self.m = m = m4emu.M4(code, MOD)
         self.ids = ids
         self.blocks, self.info_fails, self.bypassed_fails = {HANDLE: (ids[0], False)}, False, False
@@ -115,8 +115,10 @@ def test_the_ids_are_the_blocks_own():
     assert feature.FLAG == tuple(feature.PRESET_IDS) and not hasattr(feature, 'WEB')
 
 
-def test_the_inc_lists_the_ids():
-    assert feature.inc([CLICK, HOLD]) == '.equ BLOCKS_OFF_COUNT, 2\n.macro BLOCKS_OFF_IDS\n    .word 181, 382\n.endm\n'
+def test_the_inc_lists_the_ids_and_the_looper_modes_select_test():
+    ids = '.equ BLOCKS_OFF_COUNT, 2\n.macro BLOCKS_OFF_IDS\n    .word 181, 382\n.endm\n'
+    assert feature.inc([CLICK, HOLD]) == ids + '.equ LM_SELECT_SKIPS, 0x0\n'
+    assert feature.inc([CLICK, HOLD], 0x28e80040) == ids + '.equ LM_SELECT_SKIPS, 0x28e80041\n'
     with pytest.raises(SystemExit, match='no block'):
         feature.inc([])
 
@@ -209,6 +211,24 @@ def test_select_leaves_a_listed_block_alone(bo):
 def test_select_sets_any_other_block_with_its_arguments_and_result(bo, result):
     for bo.blocks, bo.info_fails in other_blocks(bo.ids):
         assert select(bo, result) == (result, [(GRAPH_OBJ, HANDLE, 1, 4)])
+
+
+SKIPS = 0x28e80040
+
+
+@pytest.mark.parametrize('flags', SETS)
+@pytest.mark.parametrize('skips', [0, 1], ids=['passes', 'skips'])
+def test_with_the_looper_mode_select_asks_it_first(m4emu, flags, skips):
+    """Built with the looper mode, select asks its lm_select_skips (graph, block) first: 1 leaves the block as it is, 0 goes on
+    as without it."""
+    bo = Handlers(m4emu, SETS[flags], SKIPS)
+    bo.m.stub(SKIPS, lambda m: m.reg('r0', skips))
+    for bo.blocks, bo.info_fails in other_blocks(bo.ids) + [({HANDLE: (pid, on)}, False) for pid in bo.ids for on in (0, 1)]:
+        listed = HANDLE in bo.blocks and bo.blocks[HANDLE][0] in bo.ids and not bo.info_fails
+        r0, sets = select(bo)
+        assert [r[:2] for r in bo.m.calls(SKIPS)] == [(GRAPH_OBJ, HANDLE)]
+        assert (r0, sets) == ((0, []) if skips or listed else (0x77, [(GRAPH_OBJ, HANDLE, 1, 4)]))
+        assert bool(bo.m.calls(BLOCK_INFO)) == (not skips), 'its own test only when the looper mode lets the call through'
 
 
 # ---- the Snapshot Bypass item

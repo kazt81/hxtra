@@ -37,8 +37,8 @@ STOMP_FEATURE_ENTRY0_MD5 = {
     "HX_LONG_PRESS": "c75b61ba487c5a3d7eaf4c0887cf716f",
     "HX_MORE_SNAPSHOTS": "43712408d407191b1b08cb76161aaf3b",
     "HX_CC_TAP": "8db5c0aa70e85750833c1305a73a56ac",
-    "HX_LOOPER_MODE": "2626b86b8f051d0efdab6affc7b51c15",
-    "all": "9445cf7e220c164b2e8d445ad46f8bc7",
+    "HX_LOOPER_MODE": "7d80e9dc90f27797f623224e5b48a67a",
+    "all": "b3c47530bd8622a80c629c953dbec16b",
 }
 NEEDS = {"HX_LOOPER_MODE": ("HX_LONG_PRESS",)}    # a feature pinned with the features it cannot build without
 

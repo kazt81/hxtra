@@ -7,10 +7,13 @@
 @ the class the looper was in at the press says, and only when nothing changed the looper since (the guards).
 @ The display (lm_relabel, lm_label, lm_rings) gives FS1..FS3 the mode's Home labels and rings while it is on, and REC ON or DUB ON
 @ after it while the take or overdub goes on; the beat of a TAP ring stops in the mode and starts again after it.
+@ A 6 Switch Looper's ring is lit while its loop runs, as its stock label is, and no snapshot select turns it on or off. A preset
+@ change in the mode to another preset with one turns it on, as entry does.
 @ tools/features/looper_mode.py sends the stomp walk's Shuffling Looper test to lm_walk_test, the footswitch tick's listener to
 @ lm_tick after the stock one, the LED refresh's looper test to lm_led_looper, the label builder's end to lm_label, the LED
-@ refresh's end to lm_led_after, the beat loop's test to lm_beat_gate, and the TAP ring's set-up and the beat's start to lm_tap_led
-@ and lm_beat_on.
+@ refresh's end to lm_led_after, the footswitch handler's call after a preset load to lm_loaded, snapshot select's on/off of a
+@ block to lm_select (or blocks_off.s asks lm_select_skips), the beat loop's test to lm_beat_gate, and the TAP ring's set-up and
+@ the beat's start to lm_tap_led and lm_beat_on.
 .syntax unified
 .thumb
 .equ PRESS, 1
@@ -38,7 +41,7 @@
 .equ GET_BYPASS, 0x28e04515         @ (tone, block, &bypassed): leaves it alone when the DSP is not ready
 .equ BLOCK_COLOUR, 0x28e0f0ed       @ (tone, block, 1, &colour)
 .equ RING_RGB, 0x28db7e1d           @ (colour, lit) -> its RGB, a halfword and a byte, as a bypass node keeps them at +0x21
-.equ SET_BYPASS, 0x28e0f885         @ (tone, block, bypassed, 1)
+.equ SET_BYPASS, 0x28e0f885         @ (tone, block, bypassed, source)
 .equ PRESET_LOOPER, 0x28e04495      @ (tone, &ref, info) -> r0 < 0 while the DSP or the model is not ready; takes the model lock
 .equ REFRESH, 0x28dd0b3d            @ (object, 1): the footswitch LEDs
 .equ LISTS, 0x28d96085              @ () -> the bypass assignment lists; footswitch k's head at +0x20 (k + 1)
@@ -48,6 +51,7 @@
 .equ SLEEP, 0x28e24c59              @ (microseconds)
 .equ IS_SHUFFLING_LOOPER, 0x28de779d    @ (preset ID) -> 1 for the Shuffling Looper
 .equ LED_LOOPER, 0x28dd7271         @ (lists, k) -> 1 when footswitch k's first node is the preset's looper
+.equ FS_FUNCTIONS, 0x28dd24dd       @ (object, Footswitch Mode): the footswitch functions of that mode
 .equ DSP, 0x2843ebb0                @ +8: 2 when the DSP is ready
 .equ EVENT_GATE, 0x281f71f4         @ the listener post drops key events while it is set
 .equ REC, 0x28de77b9                @ the looper verbs: (looper), as the 1 Switch Looper's footswitch calls them
@@ -66,6 +70,7 @@
 .equ DEFERRED, 0x6c                 @ the countdown of a deferred overdub, which the looper's tick posts at 0
 .equ REDO, 0x6d                     @ 1: the next undo undoes, 0: it redoes
 .equ MODEL, 0x7a                    @ halfword: the preset looper's model ID
+.equ LOOPER_COLOUR, 0x17            @ the colour the lists' handler lights the preset looper's ring in (0x28dd97fa)
 .equ HOME, 0x28d960f5               @ () -> the Home view
 .equ HOME_VIEW, 0                   @ VIEW_IS's Home
 .equ LABELS, 0x28dc853d             @ (home): FS1..FS3's labels built again (0x28dc7e80 for each) under the widget lock, as the Home
@@ -121,6 +126,7 @@
 .equ SEQ, 57                        @ counts the engine's verbs and every other change of the state or LOOP
 .equ SEQ_K, 58                      @ per footswitch 0..2: SEQ right after its press's action
 .equ ONCE_ARMED, 61                 @ T_ONCE_END holds
+.equ LOADED, 62                     @ a preset change loaded in the mode: the tick turns its 6 Switch Looper on
 .equ GATE_SEEN, 63                  @ EVENT_GATE at the last tick
 .equ T_REC, 64                      @ when the take started
 .equ T_ONCE_END, 68                 @ when play once ended by itself
@@ -129,7 +135,9 @@
 .equ RING_KEY, 80                   @ the rings: the ring key last written; 0xff for none
 .equ RESEND, 81                     @ the rings: write them again at the next tick
 .equ BEAT_SEEN, 82                  @ the rings: ON as the beat task last saw it
-.equ DATA_SIZE, 84
+.equ RUN_SEEN, 83                   @ 1 while a 6 Switch Looper's loop ran at the last tick that saw one; 0 at boot
+.equ T_LOADED, 84                   @ when LOADED was set
+.equ DATA_SIZE, 88
 
 .equ FREE, 0                        @ OWN: the press is not the mode's
 .equ DOWN, 1                        @ the mode took the press
@@ -174,6 +182,7 @@
 .equ GAP_US, 5000
 .equ MISSING_US, 500000
 .equ REQ_US, 500000                 @ Hold = Looper waits this long for the preset's looper
+.equ LOADED_US, 500000              @ after a preset change the tick asks this long for its looper
 .equ HOLD2_US, 2000000
 .equ LEFT_US, 2000000
 .equ UNDO_US, 3000000
@@ -529,6 +538,7 @@ enter_on:
     strb r0, [r4, #LEFT]
     strb r0, [r4, #MISSING]
     strb r0, [r4, #WATCH]
+    strb r0, [r4, #LOADED]
     strb r6, [r4, #ENTRY_K]
     strb r0, [r5, #TAP_TOUCHED]
     strb r0, [r5, #TOUCHED]
@@ -665,6 +675,10 @@ exited:
 
 .thumb_func
 lm_tick:                            @ r0 the tick event, r1 the handler's object: after the stock footswitch tick, about every 10 ms
+    push {r1, lr}
+    mov r0, r1
+    bl six_ring
+    pop {r1, lr}
     adr.w r2, lm_data
     ldrh r3, [r2, #ON]              @ ON and REQ
     cbnz r3, tick_busy
@@ -711,9 +725,15 @@ tick_exit:
     movs r1, #1
     bl exit_test
     cmp r0, #0
-    beq tick_holds
+    beq tick_loaded
     bl lm_exit
     b tick_label
+tick_loaded:
+    ldrb r0, [r4, #LOADED]
+    cbz r0, tick_holds
+    mov r0, r5
+    mov r1, r8
+    bl loaded_on
 tick_holds:                         @ the 2 s holds: a press still down that had its 1 s hold
     movs r6, #0
 tick_hold:
@@ -778,6 +798,35 @@ tick_label:
 tick_out:
     pop {r4-r8, pc}
 
+six_ring:                           @ r0 the handler's object: one LED refresh when a 6 Switch Looper's loop starts or stops, which
+    push {r4, lr}                   @ no stock refresh follows outside a select, a load or a footswitch event (MIDI, play once)
+    mov r4, r0
+    ldr r3, =LOOPER
+    blx r3
+    ldrh r1, [r0, #MODEL]
+    subs r1, #SIX_SWITCH_LOOPER
+    cmp r1, #1
+    bhi six_ring_out
+    ldrb r1, [r0, #STATE]
+    cmp r1, #0
+    it ne
+    movne r1, #1
+    adr.w r2, lm_data
+    ldrb r3, [r2, #RUN_SEEN]
+    cmp r1, r3
+    beq six_ring_out
+    push {r1, r2}
+    bl tuner_shown
+    pop {r1, r2}
+    cbnz r0, six_ring_out           @ seen again after the tuner closes
+    strb r1, [r2, #RUN_SEEN]
+    mov r0, r4
+    movs r1, #0
+    ldr r3, =REFRESH
+    blx r3
+six_ring_out:
+    pop {r4, pc}
+
 exit_test:                          @ r0 now, r1 1 from the tick -> r0 why the mode ends now, or 0
     push {r4-r7, lr}
     sub sp, #12                     @ the ref lm_confirm writes
@@ -837,6 +886,47 @@ exit_no_six:
 exit_none:
     movs r0, #0
 exit_out:
+    add sp, #12
+    pop {r4-r7, pc}
+
+loaded_on:                          @ r0 the handler's object, r1 now: after a preset change in the mode, its 6 Switch Looper on as
+    push {r4-r7, lr}                @ entry turns it on; asked again while the lookup is unknown, up to LOADED_US
+    sub sp, #12                     @ the ref lm_confirm writes, the bypass byte at +4
+    adr.w r4, lm_data
+    mov r5, r0
+    mov r6, r1
+    mov r0, sp
+    bl lm_confirm
+    cmp r0, #0
+    blt loaded_wait
+    mov r7, r0
+    movs r0, #0
+    strb r0, [r4, #LOADED]
+    cbz r7, loaded_out              @ no 6 Switch Looper: the exit test leaves the mode
+    movs r0, #0xff
+    strb r0, [sp, #4]
+    ldr r3, =TONE
+    blx r3
+    ldr r1, [sp]
+    add r2, sp, #4
+    ldr r3, =GET_BYPASS
+    blx r3
+    ldrb r0, [sp, #4]
+    cmp r0, #1
+    bne loaded_out
+    mov r0, r5
+    ldr r1, [sp]
+    bl lm_turn_on
+    b loaded_out
+loaded_wait:
+    ldr r0, [r4, #T_LOADED]
+    subs r0, r6, r0
+    ldr r1, =LOADED_US
+    cmp r0, r1
+    blo loaded_out
+    movs r0, #0
+    strb r0, [r4, #LOADED]
+loaded_out:
     add sp, #12
     pop {r4-r7, pc}
 
@@ -1395,20 +1485,99 @@ lm_data:                            @ zero at boot: the mode off, no press taken
 
 .thumb_func
 lm_led_looper:                      @ in place of the LED refresh's 0x28dd7270(lists, k): a 6 Switch Looper's ring is a stomp's,
-    push {r4, lr}                   @ its block's colour, lit while it is on
+    push {r4, r5, r6, lr}           @ lit while the loop runs in the looper colour, as the lists' handler sets the preset looper's
+    mov r4, r0                      @ node after a select or a load (0x28dd9774); here at every refresh
+    mov r5, r1
     ldr r3, =LED_LOOPER
     blx r3
     cmp r0, #1
     bne led_out
     ldr r3, =LOOPER
     blx r3
-    ldrh r0, [r0, #MODEL]
+    ldrh r1, [r0, #MODEL]
+    subs r1, #SIX_SWITCH_LOOPER
+    cmp r1, #1
+    bhi led_looper
+    ldrb r1, [r0, #STATE]
+    cmp r1, #0
+    it ne
+    movne r1, #1
+    add.w r4, r4, r5, lsl #5
+    ldr r4, [r4, #0x20]             @ footswitch k's first node, the 6 Switch Looper's
+    strb r1, [r4, #0x20]
+    movs r0, #LOOPER_COLOUR
+    ldr r3, =RING_RGB
+    blx r3
+    ldrh r1, [r0]
+    ldrb r2, [r0, #2]
+    strh.w r1, [r4, #0x21]
+    strb r2, [r4, #0x23]
+    movs r0, #0
+    b led_out
+led_looper:
+    movs r0, #1
+led_out:
+    pop {r4, r5, r6, pc}
+
+.thumb_func
+lm_loaded:                          @ in place of the footswitch handler's 0x28dd24dc(object, mode) once a preset change has loaded
+    adr.w r2, lm_data               @ ({1, 6}, 0x28dd2658): in the mode the next tick turns the preset's 6 Switch Looper on
+    ldrb r3, [r2, #ON]
+    cbz r3, loaded_stock
+    push {r0, r1, r4, lr}
+    mov r4, r2
+    movs r0, #1
+    strb r0, [r4, #LOADED]
+    bl now
+    str r0, [r4, #T_LOADED]
+    pop {r0, r1, r4, lr}
+loaded_stock:
+    ldr.w r12, =FS_FUNCTIONS
+    bx r12
+
+.thumb_func
+lm_select_skips:                    @ r1 the slot, as snapshot select calls 0x28e0f884(tone, slot, bypassed, 4) at 0x28de30ac
+    push {r4, lr}                   @ -> r0 1 when the call must not run: no select turns a 6 Switch Looper on or off
+    sub sp, #INFO_SIZE
+    mov r4, r1
+    mov r0, sp
+    movs r1, #0
+    movs r2, #INFO_SIZE
+    ldr r3, =MEMSET
+    blx r3
+    ldr r3, =TONE
+    blx r3
+    mov r1, r4
+    mov r2, sp
+    ldr r3, =BLOCK_INFO
+    blx r3
+    cmp r0, #0
+    blt skips_none
+    ldrh.w r0, [sp, #1]
     subs r0, #SIX_SWITCH_LOOPER
     cmp r0, #1
     ite ls
-    movls r0, #0
-    movhi r0, #1
-led_out:
+    movls r0, #1
+    movhi r0, #0
+    b skips_out
+skips_none:
+    movs r0, #0
+skips_out:
+    add sp, #INFO_SIZE
+    pop {r4, pc}
+
+.thumb_func
+lm_select:                          @ in place of snapshot select's 0x28e0f884(tone, slot, bypassed, 4) at 0x28de30ac in a build
+    push {r0-r4, lr}                @ without blocks_off, which asks lm_select_skips itself
+    bl lm_select_skips
+    mov r4, r0
+    pop {r0-r3}
+    cbnz r4, select_kept
+    pop {r4, lr}
+    ldr.w r12, =SET_BYPASS
+    bx r12
+select_kept:
+    movs r0, #0                     @ done: select goes on to the next slot
     pop {r4, pc}
 
 .thumb_func

@@ -10,7 +10,7 @@ slot's Snapshot Bypass flag says, and the block's menu (ACTION, page 2) has no S
 has none. Each block's own code makes it start off when added (tools/features/metronome.py, tools/patch_hold_sustain.py).
 
 HX Stomp only: an HX Stomp XL build leaves it out (STOMP_ONLY), and its Metronome starts on and follows snapshots."""
-from features import hold_sustain
+from features import hold_sustain, looper_mode
 
 FLAG = ('HX_CLICK', 'HX_HOLD_SUSTAIN')
 MODULE = 'src/m4/blocks_off.s'
@@ -26,15 +26,19 @@ SELECT_SITE, SET_BYPASS = 0x28de30ac, 0x28e0f884    # snapshot select (0x28de2f9
 HIDE_SITES, IS_OUTPUT = (0x28dbf3c2, 0x28dc0178), 0x28e0f9bc
 
 
-def inc(ids):
-    """blocks_off.inc: BLOCKS_OFF_COUNT and the macro BLOCKS_OFF_IDS, the preset model IDs ids as words."""
+def inc(ids, skips=0):
+    """blocks_off.inc: BLOCKS_OFF_COUNT and the macro BLOCKS_OFF_IDS, the preset model IDs ids as words, and LM_SELECT_SKIPS, the
+    looper mode's lm_select_skips (skips), or 0 in a build without it."""
     if not ids:
         raise SystemExit('blocks_off: no block to keep off')
-    return f'.equ BLOCKS_OFF_COUNT, {len(ids)}\n.macro BLOCKS_OFF_IDS\n    .word {", ".join(map(str, ids))}\n.endm\n'
+    return (f'.equ BLOCKS_OFF_COUNT, {len(ids)}\n.macro BLOCKS_OFF_IDS\n    .word {", ".join(map(str, ids))}\n.endm\n'
+            f'.equ LM_SELECT_SKIPS, {(skips | 1) if skips else 0:#x}\n')
 
 
 def apply(p):
-    m = p.module(MODULE, inc={'blocks_off.inc': inc([pid for flag, pid in PRESET_IDS.items() if p.input(flag)])})
+    looper = p.modules.get(looper_mode.MODULE)     # with the looper mode no select sets a 6 Switch Looper
+    m = p.module(MODULE, inc={'blocks_off.inc': inc([pid for flag, pid in PRESET_IDS.items() if p.input(flag)],
+                                                    looper['lm_select_skips'] if looper else 0)})
     p.chain_bl(APPLY_SITE, APPLY_RECORD, before=m['blocks_off_rec_off'])
     p.chain_bl(FS_ADD_SITE, LIST_ADD, before=m['blocks_off_fs_unlit'])
     p.own_call(SELECT_SITE, SET_BYPASS, "snapshot select's on/off of a block", m['blocks_off_select'])

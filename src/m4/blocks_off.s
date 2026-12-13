@@ -4,6 +4,7 @@
 .syntax unified
 .thumb
 .include "blocks_off.inc"           @ BLOCKS_OFF_COUNT and BLOCKS_OFF_IDS: the blocks' preset model IDs (tools/features/blocks_off.py)
+                                    @ and LM_SELECT_SKIPS, the looper mode's lm_select_skips, or 0 in a build without it
 .equ GRAPH, 0x28d92a99              @ () -> the block graph, as the footswitch toggle passes it
 .equ MEMSET, 0x28e24b79             @ (p, value, n)
 .equ BLOCK_INFO, 0x28e0fe95         @ (graph, block, &info[0x34]): the preset model ID at info + 1; an unknown block leaves it
@@ -85,10 +86,17 @@ blocks_off_fs_unlit:                @ before a preset load puts a footswitch nod
 .thumb_func
 blocks_off_select:                  @ in place of snapshot select's call of SET_BYPASS (graph, block, bypassed, source)
     push {r0-r4, lr}
+.if LM_SELECT_SKIPS
+    ldr r3, =LM_SELECT_SKIPS        @ (graph, block) -> 1 for a block no select sets: a 6 Switch Looper
+    blx r3
+    mov r4, r0
+    ldm sp, {r0-r3}
+    cbnz r4, 2f
+.endif
     mov r0, r1
     bl listed_block
     mov r4, r0
-    pop {r0-r3}
+2:  pop {r0-r3}
     cbnz r4, 1f
     pop {r4, lr}
     ldr pc, =SET_BYPASS

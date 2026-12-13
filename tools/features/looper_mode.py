@@ -26,8 +26,15 @@ WALK_TEST, SHUFFLING_TEST = 0x28dd13c2, 0x28de779c
 # The footswitch tick listener (class 3, one per key scan pass, about every 10 ms), shared with more_snapshots.
 TICK_LIT, TICK = 0x28dd2944, 0x28dd1015
 # The LED refresh's looper test (lists, k) -> 1 when footswitch k's first node is the preset's looper, whose ring the refresh draws
-# only for the 1 Switch and Shuffling Loopers: a 6 Switch Looper's ring is drawn as a stomp's instead.
+# only for the 1 Switch and Shuffling Loopers: a 6 Switch Looper's ring is drawn as a stomp's instead, its node lit while the loop
+# runs.
 LED_CALL, LED_LOOPER = 0x28dd0ca0, 0x28dd7270
+# The footswitch handler's call once a preset change has loaded ({1, 6}): in the mode the next tick turns the new preset's 6 Switch
+# Looper on.
+LOAD_CALL, FS_FUNCTIONS = 0x28dd2658, 0x28dd24dc
+# Snapshot select's on/off of a block (tone, slot, bypassed, 4): lm_select leaves a 6 Switch Looper as it is. blocks_off owns the
+# call when it is built, and asks lm_select_skips first.
+SELECT_SITE, SET_BYPASS = 0x28de30ac, 0x28e0f884
 # The Home label builder (home, k), under the widget lock: in the mode lm_label writes FS1..FS3's labels over what it built.
 LABEL_BUILDER, LABEL_BUILDER_STOCK = 0x28dc7e80, bytes.fromhex('2de9 f047')    # push.w {r4-r10,lr}
 # The footswitch LED refresh (object, flag): in the mode lm_led_after writes FS1..FS3's rings over what it wrote.
@@ -62,6 +69,7 @@ STOCK_CHECKS = (
     (0x28e0f884, '2de9f043', 'the block bypass setter'),
     (0x28e04494, 'f0b597b0', 'the preset looper lookup'),
     (0x28e04510, 'b0eb4328', 'the preset looper lookup\'s DSP state'),
+    (0x28dd24dc, '30b585b0', 'the footswitch functions of a Footswitch Mode'),
     (0x28dd0b3c, '2de9f04f', 'the footswitch LED refresh'),
     (0x28dc853c, '10b50446', 'the Home label layout'),
     (0x28db8508, '70b50e4e', 'the repaint request'),
@@ -143,6 +151,9 @@ def apply(p):
     p.own_call(WALK_TEST, SHUFFLING_TEST, 'the stomp walk\'s Shuffling Looper test', m['lm_walk_test'])
     p.chain_ptr(TICK_LIT, TICK, after=m['lm_tick'])
     p.own_call(LED_CALL, LED_LOOPER, 'the LED refresh\'s looper test', m['lm_led_looper'])
+    p.own_call(LOAD_CALL, FS_FUNCTIONS, 'the footswitch handler\'s call after a preset load', m['lm_loaded'])
+    if 'blocks_off' not in p.values:
+        p.own_call(SELECT_SITE, SET_BYPASS, "snapshot select's on/off of a block", m['lm_select'])
     p.chain_entry(LABEL_BUILDER, LABEL_BUILDER_STOCK, after=m['lm_label'])
     p.chain_entry(LED_REFRESH, LED_REFRESH_STOCK, after=m['lm_led_after'])
     p.own_call(BEAT_CALL, BEAT_TEST, 'the beat loop\'s test before a turn', m['lm_beat_gate'])

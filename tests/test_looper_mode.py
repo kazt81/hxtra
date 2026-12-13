@@ -13,10 +13,10 @@ import image_store
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import long_press, looper_mode
+from features import blocks_off, long_press, looper_mode
 from firmware import assert_virtual, branch_target, built, built_e0, reader, stock_e0, stock_entry
-from test_long_press import (CLICK, EVENT, FS_MODE, GUARD, HOLD, HOME_VIEW, NODES, OBJ, PRESS, RELEASE, STOCK, TONE, TONE_OF,
-                             TOUCHED, TUNER_VIEW, Handler)
+from test_long_press import (CLICK, EVENT, FS_MODE, GUARD, HOLD, HOME_VIEW, LISTS, NODES, OBJ, PRESS, RELEASE, STOCK, TONE,
+                             TONE_OF, TOUCHED, TUNER_VIEW, Handler)
 
 MODS = features.load()
 IDS = setting_ids.by_name()
@@ -27,7 +27,7 @@ L = 0x281298dc                      # the looper object
 DSP_STATE, GATE = 0x2843ebb0 + 8, 0x281f71f4
 LOOPER_OF, US, OBJECT_OF, SLEEP = 0x28d9609c, 0x28da6458, 0x28d96114, 0x28e24c58
 PRESET_LOOPER, BLOCK_COLOUR, RING_RGB, SET_BYPASS = 0x28e04494, 0x28e0f0ec, 0x28db7e1c, 0x28e0f884
-REFRESH, LED_LOOPER = 0x28dd0b3c, 0x28dd7270
+REFRESH, LED_LOOPER, FS_FUNCTIONS = 0x28dd0b3c, 0x28dd7270, 0x28dd24dc
 RGB = 0x28650000
 VERBS = {0x28de77b8: 'rec', 0x28de7b24: 'overdub', 0x28de7c34: 'play', 0x28de7cf0: 'stop', 0x28de7da0: 'once',
          0x28de7e44: 'undo', 0x28de7f14: 'speed'}
@@ -43,7 +43,7 @@ NEXT, TESTED = 6, 10
 # lm_data
 D_ON, D_REQ, D_OWN, D_LEFT, D_REQ_BLOCK, D_EXIT_REASON, D_T_REQ, D_UNDO_ST, D_WATCH, D_WATCH_K, D_ENTRY_K, D_SEQ = (
     0, 1, 2, 7, 8, 35, 40, 46, 47, 48, 49, 57)
-D_LAST_KEY, D_RING_KEY, D_RESEND, D_BEAT_SEEN = 76, 80, 81, 82
+D_LAST_KEY, D_RING_KEY, D_RESEND, D_BEAT_SEEN, D_RUN_SEEN, D_LOADED = 76, 80, 81, 82, 83, 62
 # the display: the Home view and its label widgets, the setters, the rings
 HOME_OF, HOME = 0x28d960f4, 0x2812a0c8
 LABELS, MODE_LAYOUT, REPAINT, BUILDER = 0x28dc853c, 0x28dc87cc, 0x28db8508, 0x28dc7e80
@@ -97,9 +97,12 @@ class Mode(Handler):
         self.m.stub(BLOCK_COLOUR, lambda m: m.u8(m.reg('r3'), 9))
         self.m.write(RGB, bytes([0x11, 0x22, 0x33]))
         self.m.stub(RING_RGB, lambda m: (self.order.append(('rgb', m.reg('r0'), m.reg('r1'))), m.reg('r0', RGB)))
-        self.m.stub(SET_BYPASS, lambda m: self.order.append(('set', m.reg('r1'), m.reg('r2'), m.reg('r3'))))
+        self.set_result = 0
+        self.m.stub(SET_BYPASS, lambda m: (self.order.append(('set', m.reg('r1'), m.reg('r2'), m.reg('r3'))),
+                                           m.reg('r0', self.set_result & 0xffffffff)))
         self.m.stub(REFRESH, self._refresh)
         self.m.stub(LED_LOOPER, lambda m: m.reg('r0', self.led))
+        self.m.stub(FS_FUNCTIONS)
         self.ui, self.leds, self.refreshed_at = [], [], []
         self.m.stub(HOME_OF, lambda m: m.reg('r0', HOME))
         labels = pm.Asm(LABELS)         # the label layout: the builder, through its chain cave, for k = 0, 1, 2
@@ -632,6 +635,109 @@ def test_a_preset_with_the_other_6sl_stays(mode):
     mode.after(600 * MS)
     mode.tick()
     assert mode.data(D_ON) == 1 and mode.confirms == 0
+
+
+NEW_SIX = 0x5008                    # the 6 Switch Looper's block in the preset loaded
+
+
+def loaded(mode, off, model=152, ref=NEW_SIX, lookup=0):
+    """A preset change has loaded: its looper and lookup, its 6 Switch Looper's block on FS4 off or on, and the footswitch
+    handler's call after it ({1, 6}, 0x28dd2658)."""
+    mode.blocks(3, (1, ref))
+    mode.m.u8(NODES + 0x400 * 3 + 0x20, 0)
+    mode.models[ref] = model
+    mode.bypassed[ref] = int(off)
+    mode.model(model)
+    mode.preset = (lookup, model, ref)
+    mode.order.clear()
+    mode.refreshes.clear()
+    mode.confirms = 0
+    mode.m.log.clear()
+    mode.call('lm_loaded', OBJ, 0)
+    assert [c[:2] for c in mode.m.calls(FS_FUNCTIONS)] == [(OBJ, 0)], 'the stock call, with its arguments'
+
+
+def test_a_preset_change_in_the_mode_turns_its_6sl_stored_off_on_once(mode):
+    mode.enter()
+    loaded(mode, off=True)
+    assert mode.data(D_LOADED) == 1 and mode.order == [] and mode.confirms == 0, 'nothing before the tick'
+    mode.tick()
+    turned = [o for o in mode.order if o[0] in ('wlock', 'wunlock', 'set', 'rgb')]
+    assert turned == [('wlock',), ('rgb', 9, 1), ('set', NEW_SIX, 0, 1), ('wunlock',)]
+    assert mode.m.read(NODES + 0x400 * 3 + 0x20, 4) == bytes([1, 0x11, 0x22, 0x33])
+    assert mode.refreshes == [(OBJ, 1, 1)] and mode.confirms == 1 and mode.data(D_ON) == 1
+    mode.order.clear()
+    for _ in range(3):
+        mode.after(100 * MS)
+        mode.tick()
+    assert mode.order == [] and mode.refreshes == [(OBJ, 1, 1)] and mode.confirms == 1, 'once'
+
+
+def test_a_preset_change_in_the_mode_leaves_a_6sl_stored_on_alone(mode):
+    mode.enter()
+    loaded(mode, off=False)
+    mode.tick()
+    mode.tick()
+    assert [o for o in mode.order if o[0] in ('wlock', 'set', 'rgb')] == [] and mode.refreshes == []
+    assert mode.data(D_LOADED) == 0 and mode.confirms == 1 and mode.data(D_ON) == 1
+
+
+def test_a_preset_change_outside_the_mode_turns_nothing_on(mode):
+    loaded(mode, off=True)
+    assert mode.data(D_LOADED) == 0
+    mode.tick()
+    mode.after(600 * MS)
+    mode.tick()
+    assert mode.order == [] and mode.refreshes == [] and mode.confirms == 0
+
+
+@pytest.mark.parametrize('unknown', [-0x2c, -0x133])
+def test_after_a_preset_change_the_tick_asks_again_while_the_lookup_is_unknown(mode, unknown):
+    mode.enter()
+    loaded(mode, off=True, lookup=unknown)
+    for _ in range(4):
+        mode.tick()
+        mode.after(120 * MS)
+    assert mode.data(D_LOADED) == 1 and mode.confirms == 4 and mode.order == []
+    mode.preset = (0, 152, NEW_SIX)
+    mode.tick()
+    assert ('set', NEW_SIX, 0, 1) in mode.order and mode.data(D_LOADED) == 0
+
+
+def test_after_a_preset_change_the_tick_stops_asking_after_0_5_s(mode):
+    mode.enter()
+    loaded(mode, off=True, lookup=-0x2c)
+    mode.after(499 * MS)
+    mode.tick()
+    assert mode.data(D_LOADED) == 1
+    mode.after(2 * MS)
+    mode.tick()
+    assert mode.data(D_LOADED) == 0
+    mode.preset = (0, 152, NEW_SIX)
+    mode.tick()
+    assert mode.order == [] and mode.data(D_ON) == 1
+
+
+def test_a_preset_change_to_one_without_a_6sl_turns_nothing_on_and_leaves(mode):
+    mode.enter()
+    loaded(mode, off=True, model=504, ref=OTHER)
+    assert mode.data(D_LOADED) == 1
+    mode.tick()
+    assert mode.data(D_LOADED) == 0 and [o for o in mode.order if o[0] in ('set', 'wlock')] == []
+    mode.after(501 * MS)
+    mode.tick()
+    assert mode.data(D_ON) == 0 and mode.data(D_EXIT_REASON) == NO_SIX
+    assert [o for o in mode.order if o[0] in ('set', 'wlock')] == []
+
+
+def test_a_new_entry_drops_a_pending_preset_change(mode):
+    mode.enter()
+    loaded(mode, off=True, lookup=-0x2c)
+    assert mode.data(D_LOADED) == 1
+    mode.call('lm_exit', BY_TUNER)
+    assert mode.data(D_ON) == 0
+    mode.enter()
+    assert mode.data(D_LOADED) == 0
 
 
 def test_presses_without_a_6sl_are_taken_with_no_verb_and_no_lookup(mode):
@@ -1215,6 +1321,156 @@ def test_the_led_refresh_draws_a_6sl_ring_as_a_stomps(mode, stock, model, result
     assert mode.m.calls(LED_LOOPER)[-1][:2] == (0x28128b4c, 2)
 
 
+LOOPER_COLOUR = 0x17
+
+
+def six_first(mode, off, lit, k=2):
+    """Footswitch k's first node, a 6 Switch Looper's, its block off or on, lit as the last writer left it, its RGB its own."""
+    mode.led = 1
+    mode.six_on(k, off=bool(off))
+    node = NODES + 0x400 * k
+    mode.m.write(node + 0x20, bytes([lit, 0x44, 0x55, 0x66]))
+    return node
+
+
+@pytest.mark.parametrize('writer', ['block event', 'looper', 'none'])
+@pytest.mark.parametrize('off', [0, 1], ids=['on', 'off'])
+@pytest.mark.parametrize('cls', ['E', 'S', 'R', 'P', 'O', 'Q', 'QO'])
+def test_outside_the_mode_a_6sl_ring_is_lit_while_the_loop_runs(mode, cls, off, writer):
+    """Whatever wrote the node last: a block's on/off event (lit while the block is on, 0x28ddb65c), the lists' handler after a
+    select or a load (lit while the loop runs, 0x28dd9774), or nothing since the entry (lit)."""
+    running = int(CLASSES[cls][0] != 0)
+    node = six_first(mode, off, {'block event': 1 - off, 'looper': running, 'none': 1}[writer])
+    mode.looper(cls)
+    mode.order.clear()
+    assert mode.call('lm_led_looper', LISTS, 2) == 0, 'drawn as a stomp\'s'
+    assert mode.m.read(node + 0x20, 4) == bytes([running, 0x11, 0x22, 0x33])
+    assert [o for o in mode.order if o[0] in ('get', 'rgb')] == [('rgb', LOOPER_COLOUR, running)], 'the looper colour, as stock'
+    assert mode.data(D_ON) == 0 and mode.refreshes == [] and not [o for o in mode.order if o[0] in ('set', 'wlock')]
+
+
+def test_a_6sl_ring_follows_the_loop_from_one_refresh_to_the_next(mode):
+    node = six_first(mode, 0, 0)
+    for cls, lit in (('E', 0), ('R', 1), ('P', 1), ('S', 0), ('Q', 1), ('S', 0)):
+        mode.looper(cls)
+        mode.call('lm_led_looper', LISTS, 2)
+        assert mode.m.read(node + 0x20, 1)[0] == lit, cls
+
+
+def test_after_an_exit_with_a_loop_playing_the_6sl_ring_is_lit(mode):
+    mode.enter()
+    node = NODES + 0x400 * 1
+    mode.m.write(node + 0x20, bytes([0, 0x44, 0x55, 0x66]))
+    mode.looper('P')
+    mode.refreshes.clear()
+    mode.call('lm_exit', BY_FS3)
+    assert mode.data(D_ON) == 0 and mode.refreshes == [(OBJ, 1, 0)], 'the exit\'s refresh, after the mode'
+    mode.led = 1
+    assert mode.call('lm_led_looper', LISTS, 1) == 0 and mode.m.read(node + 0x20, 4) == bytes([1, 0x11, 0x22, 0x33])
+
+
+def ticks(mode, *steps):
+    """Each step a looper class (or a model ID, an int) set before one tick -> the LED refreshes of each tick."""
+    seen = []
+    for step in steps:
+        if isinstance(step, int):
+            mode.model(step)
+        else:
+            mode.looper(step)
+        mode.refreshes.clear()
+        mode.tick()
+        seen.append(mode.refreshes[:])
+    return seen
+
+
+def test_at_boot_with_the_loop_stopped_the_tick_refreshes_nothing(mode):
+    assert mode.data(D_RUN_SEEN) == 0 and ticks(mode, 'E', 'S', 'E') == [[], [], []]
+
+
+@pytest.mark.parametrize('model', [152, 153])
+def test_a_6sl_loop_that_starts_or_stops_without_a_select_gets_one_refresh(mode, model):
+    """MIDI CC 60..62 and play once's end change the loop with no stock refresh after them."""
+    mode.model(model)
+    one = [(OBJ, 0, 0)]
+    assert ticks(mode, 'R', 'R', 'P', 'O', 'S', 'S', 'Q', 'E', 'QO', 'X', 'E') == [
+        one, [], [], [], one, [], one, one, one, [], one]
+    assert mode.data(D_RUN_SEEN) == 0
+
+
+def test_in_the_mode_the_tick_refreshes_once_when_the_loop_starts(mode):
+    mode.enter()
+    mode.refreshes.clear()
+    mode.looper('R')
+    mode.tick()
+    mode.tick()
+    assert [r for r in mode.refreshes if r[1] == 0] == [(OBJ, 0, 1)] and mode.data(D_RUN_SEEN) == 1
+
+
+@pytest.mark.parametrize('model', [504, 505, 570, 616, 0], ids=['1sl', '1sl stereo', 'shuffling', 'shuffling 2', 'none'])
+def test_no_refresh_for_any_other_looper_or_none(mode, model):
+    mode.model(model)
+    assert ticks(mode, 'R', 'P', 'S', 'Q', 'E') == [[]] * 5 and mode.data(D_RUN_SEEN) == 0
+
+
+def test_none_while_the_tuner_shows_then_one_after_it_closes(mode):
+    mode.view = TUNER_VIEW
+    assert ticks(mode, 'R', 'P') == [[], []] and mode.data(D_RUN_SEEN) == 0
+    mode.view = HOME_VIEW
+    assert ticks(mode, 'P', 'P') == [[(OBJ, 0, 0)], []]
+
+
+def test_a_preset_change_through_another_looper_gives_one_refresh_at_most(mode):
+    """Another looper's loop leaves RUN_SEEN as the 6 Switch Looper's last tick saw it."""
+    assert ticks(mode, 'P', 504, 'S', 'P', 152, 'S') == [[(OBJ, 0, 0)], [], [], [], [], [(OBJ, 0, 0)]]
+
+
+@pytest.mark.parametrize('stock, model', [(0, 152), (0, 504), (1, 504), (1, 505), (1, 570), (1, 616)],
+                         ids=['stomp', 'stomp, 1sl', '1sl', '1sl stereo', 'shuffling', 'shuffling 2'])
+def test_other_rings_stay_stock(mode, stock, model):
+    node = six_first(mode, 1, 1)
+    mode.led = stock
+    mode.model(model)
+    mode.looper('S')
+    mode.order.clear()
+    assert mode.call('lm_led_looper', LISTS, 2) == stock
+    assert mode.m.read(node + 0x20, 4) == bytes([1, 0x44, 0x55, 0x66]) and not [o for o in mode.order if o[0] in ('get', 'rgb')]
+
+
+# Snapshot select's on/off of a block (lm_select, and lm_select_skips for blocks_off)
+
+def select(mode, block, bypassed, result=0x77):
+    """lm_select as select calls it at 0x28de30ac -> (r0, the set-bypass calls, the info lookups (block, info cleared))."""
+    mode.set_result = result
+    mode.order.clear()
+    r0 = mode.call('lm_select', TONE, block, bypassed, 4)
+    return r0, [o[1:] for o in mode.order if o[0] == 'set'], [o[1:] for o in mode.order if o[0] == 'info']
+
+
+@pytest.mark.parametrize('model', [152, 153])
+@pytest.mark.parametrize('bypassed', [1, 0], ids=['off', 'on'])
+@pytest.mark.parametrize('in_mode', [False, True], ids=['outside', 'in the mode'])
+def test_select_never_sets_a_6sl(mode, in_mode, bypassed, model):
+    if in_mode:
+        mode.enter()
+    mode.models[NEW_SIX] = model
+    assert select(mode, NEW_SIX, bypassed) == (0, [], [(NEW_SIX, True)]), 'done: select goes on to the next slot'
+    assert mode.call('lm_select_skips', TONE, NEW_SIX, bypassed) == 1
+    assert mode.data(D_ON) == int(in_mode)
+
+
+@pytest.mark.parametrize('result', [0, 0x77, -0x2c])
+@pytest.mark.parametrize('in_mode', [False, True], ids=['outside', 'in the mode'])
+def test_select_sets_a_1sl_and_every_other_block_as_stock(mode, in_mode, result):
+    if in_mode:
+        mode.enter()
+    mode.models.update({OTHER: 504, 0x500a: 505, 0x500b: 570, 0x500c: 181})
+    mode.info_fails = {0x5009}
+    for block in (OTHER, 0x500a, 0x500b, 0x500c, 0x5009, 0x500d):     # the lookup fails for 0x5009, finds nothing for 0x500d
+        for bypassed in (1, 0):
+            assert select(mode, block, bypassed, result) == (result & 0xffffffff, [(block, bypassed, 4)], [(block, True)])
+            assert mode.call('lm_select_skips', TONE, block, bypassed) == 0
+
+
 # The labels
 
 LABELS_OF = {   # per class: FS1, FS2, FS3 as (line 1, line 2, icon), a line (text, colour); at full speed, [6d] 1 and a layer to undo
@@ -1775,7 +2031,11 @@ def test_the_build_hooks_the_labels_the_rings_and_the_beat(m4emu):
     (looper_mode.WALK_TEST, lambda p: p.own_call(looper_mode.WALK_TEST, looper_mode.SHUFFLING_TEST, 'its own call',
                                                  p.add(b'\x70\x47'))),
     (looper_mode.LED_CALL, lambda p: p.own_call(looper_mode.LED_CALL, looper_mode.LED_LOOPER, 'its own call', p.add(b'\x70\x47'))),
-], ids=['tap led', 'beat on', 'beat test', 'walk test', 'led test'])
+    (looper_mode.LOAD_CALL, lambda p: p.own_call(looper_mode.LOAD_CALL, looper_mode.FS_FUNCTIONS, 'its own call',
+                                                 p.add(b'\x70\x47'))),
+    (looper_mode.SELECT_SITE, lambda p: p.own_call(looper_mode.SELECT_SITE, looper_mode.SET_BYPASS, 'its own call',
+                                                   p.add(b'\x70\x47'))),
+], ids=['tap led', 'beat on', 'beat test', 'walk test', 'led test', 'load call', 'select call'])
 def test_a_second_owner_of_a_hook_fails_the_build(order, site, take):
     clash = types.SimpleNamespace(__name__='features.clash', ORDER=order, apply=take)
     mods = sorted(MODS + [clash], key=lambda f: (getattr(f, 'ORDER', 100), features.name(f)))
@@ -1899,18 +2159,43 @@ def test_the_tick_chain_runs_lm_tick_first(m4emu, snapshots):
 
 
 @pytest.mark.firmware
-def test_the_build_owns_the_walk_test_and_the_led_test_and_chains_the_tick(m4emu):
+def test_the_build_owns_the_walk_test_the_led_test_the_load_call_and_the_select_call_and_chains_the_tick(m4emu):
     e0 = built_e0({'HX_LOOPER_MODE': '1', 'HX_LONG_PRESS': '1', 'HX_MORE_SNAPSHOTS': '1'})
     read, stock = reader(e0), reader(stock_e0())
     _, sym = m4emu.assemble(looper_mode.MODULE, MODS, IDS, on=ON)
     at = branch_target(looper_mode.BEAT_CALL, read(looper_mode.BEAT_CALL, 4)) - sym['lm_beat_gate']
     for site, target, handler in ((looper_mode.WALK_TEST, looper_mode.SHUFFLING_TEST, 'lm_walk_test'),
-                                  (looper_mode.LED_CALL, looper_mode.LED_LOOPER, 'lm_led_looper')):
+                                  (looper_mode.LED_CALL, looper_mode.LED_LOOPER, 'lm_led_looper'),
+                                  (looper_mode.LOAD_CALL, looper_mode.FS_FUNCTIONS, 'lm_loaded'),
+                                  (looper_mode.SELECT_SITE, looper_mode.SET_BYPASS, 'lm_select')):
         assert stock(site, 4) == pm.bl(site, target)
         assert branch_target(site, read(site, 4)) == at + sym[handler]
     assert read(looper_mode.TICK_LIT, 4) != stock(looper_mode.TICK_LIT, 4)
     for setting in long_press.settings_with(ON)[:5]:
         assert_virtual(e0, long_press, setting)
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('flag', ['HX_CLICK', 'HX_HOLD_SUSTAIN'])
+def test_with_blocks_off_the_select_call_stays_its_and_asks_the_mode_first(m4emu, monkeypatch, flag):
+    seen, real = {}, pm.Patch.module
+
+    def module(self, path, inc=None):
+        seen[path] = inc
+        return real(self, path, inc)
+
+    monkeypatch.setattr(pm.Patch, 'module', module)
+    read, on = built({'HX_LOOPER_MODE': '1', 'HX_LONG_PRESS': '1', flag: '1'})
+    assert on.index('looper_mode') < on.index('blocks_off'), 'the mode is built first, so blocks_off knows its address'
+    lm_code, lm_sym = m4emu.assemble(looper_mode.MODULE, MODS, IDS, on=ON)
+    lm_at = branch_target(looper_mode.BEAT_CALL, read(looper_mode.BEAT_CALL, 4)) - lm_sym['lm_beat_gate']
+    assert read(lm_at, len(lm_code)) == lm_code
+    ids = [blocks_off.PRESET_IDS[flag]]
+    assert seen[blocks_off.MODULE] == {'blocks_off.inc': blocks_off.inc(ids, lm_at + lm_sym['lm_select_skips'])}
+    code, sym = m4emu.assemble(blocks_off.MODULE, MODS, IDS, inc=seen[blocks_off.MODULE])
+    at = branch_target(looper_mode.SELECT_SITE, read(looper_mode.SELECT_SITE, 4)) - sym['blocks_off_select']
+    assert read(at, len(code)) == code
+    assert struct.pack('<I', (lm_at + lm_sym['lm_select_skips']) | 1) in code, 'its literal of lm_select_skips'
 
 
 @pytest.mark.firmware
@@ -1924,8 +2209,9 @@ def test_without_the_flag_the_lists_and_the_calls_stay_stock():
     read, on = built({'HX_LONG_PRESS': '1'})
     stock = reader(stock_e0())
     assert 'looper_mode' not in on
-    for site in (looper_mode.WALK_TEST, looper_mode.LED_CALL, looper_mode.TICK_LIT, 0x28e3e12c, 0x28e3e25c,
-                 looper_mode.LABEL_BUILDER, looper_mode.LED_REFRESH, looper_mode.BEAT_CALL, looper_mode.TAP_LED, looper_mode.BEAT_ON):
+    for site in (looper_mode.WALK_TEST, looper_mode.LED_CALL, looper_mode.LOAD_CALL, looper_mode.SELECT_SITE, looper_mode.TICK_LIT,
+                 0x28e3e12c, 0x28e3e25c, looper_mode.LABEL_BUILDER, looper_mode.LED_REFRESH, looper_mode.BEAT_CALL,
+                 looper_mode.TAP_LED, looper_mode.BEAT_ON):
         assert read(site, 8) == stock(site, 8)
 
 
