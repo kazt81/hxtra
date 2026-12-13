@@ -244,6 +244,17 @@ def test_a_knob_is_found_by_its_label_not_by_a_value_that_reads_the_same():
         dt.label_knob(unit(HOLD_PAGE), 'FS9')
 
 
+# Global Settings > Footswitches with Long Press: VFS3 Function (value Stomp V3) comes before the stock FS3 Function
+FS3_PAGE = [('Footswitches', 100, 120, 120, 20), ('Stomp V3', 20, 160, 70, 16), ('TAP/Tunr', 126, 160, 70, 16),
+            ('Function', 15, 200, 80, 16), ('VFS3', 30, 218, 40, 16), ('Function', 121, 200, 80, 16), ('FS3', 146, 218, 30, 16)]
+
+
+def test_fs3_function_is_found_by_its_label_not_by_vfs3_function_before_it():
+    assert dt.label_knob(unit(FS3_PAGE), dt.FS3_FUNCTION) == 2
+    merged = FS3_PAGE[:3] + [('Function VFS3', 15, 205, 90, 16), ('Function FS3', 121, 205, 90, 16)]
+    assert dt.label_knob(unit(merged), dt.FS3_FUNCTION) == 2, 'its two lines read as one'
+
+
 def test_a_foot_hold_touches_with_the_press_and_holds_both():
     u = unit(HOME)
     looked = []
@@ -441,7 +452,7 @@ def test_stomp_banks_in_a_ram_run_puts_tap_on_fs3_to_find_stomp_mode_and_both_ba
     u = Fs3Modes(start, 'Stomp 3')
     dt.t_stomp_banks(u)
     assert seen == [(0, 'TAP/Tunr')], 'the checks ran in Stomp mode, found by the TAP label on FS3'
-    assert (u.mode, u.fs3) == (start, 'Stomp 3') and knobs == ['FS3', 'FS3']
+    assert (u.mode, u.fs3) == (start, 'Stomp 3') and knobs == [dt.FS3_FUNCTION, dt.FS3_FUNCTION]
 
 
 def test_stomp_banks_puts_fs3_function_and_the_mode_back_when_its_checks_fail(fs3_case, monkeypatch):

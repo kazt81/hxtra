@@ -910,6 +910,7 @@ def assign_bank_b(u):
 
 FS3_FUNCTIONS = ('TAP/Tunr', 'Stomp 3', 'Bank Up', 'Bank Dn', 'PresetUp', 'PresetDn', 'SnpshtUp', 'SnpshtDn', 'FS Mode>', '<FS Mode',
                  'AllBypas', 'TogglEXP')
+FS3_FUNCTION = re.compile(r'(?:^|function)fs3$')  # FS3 Function's label, not Long Press's VFS3 Function before it
 
 
 @contextlib.contextmanager
@@ -918,7 +919,7 @@ def tap_on_fs3(u):
     Function, so that stomp_mode finds Stomp mode by its label, and FS3 Function and the footswitch mode back after. RAM runs only,
     as a run stopped inside the block would leave the setting changed."""
     u.global_settings('Footswitches')
-    was = u.dial(label_knob(u, 'FS3'), FS3_FUNCTIONS[0], FS3_FUNCTIONS)
+    was = u.dial(label_knob(u, FS3_FUNCTION), FS3_FUNCTIONS[0], FS3_FUNCTIONS)
     steps = None
     try:
         steps = u.stomp_mode()
@@ -927,7 +928,7 @@ def tap_on_fs3(u):
         if steps is not None:
             u.restore_mode(steps)
         u.global_settings('Footswitches')
-        u.dial(label_knob(u, 'FS3'), was, FS3_FUNCTIONS)
+        u.dial(label_knob(u, FS3_FUNCTION), was, FS3_FUNCTIONS)
         u.home()
 
 
