@@ -62,3 +62,5 @@ Sub, 2026-12-07: `finetune dev2` (MD5 `54e067bf06b59bf57ada0b4f1a21cf39`, the se
 | T13 | Held, the steps stop at 20.0 and 240.0 |
 | T14 | BPM Display keeps the tempo from before until Fine Tune ends, as under the stock panel |
 | T15 | Snapshot mode, FS4 Function TAP: FS4's taps show the panel and its release does not close it; FS2 steps, FS3 ends it, and the snapshot stays |
+
+Sub, 2026-12-13: `finetune dev3` (MD5 `e2463a0b4fadf3cfd5f5fddc3157c271`, the setting on `0xfb`, with `next` 92460a9 and #336), a RAM run over the installed HXtra build, with the same flags. T1, T3, T10 (Snapshot Edits on Recall), T11 and T12 gave the results above. Held for 0.6, 1.0, 1.4, 1.8, 2.2 and 3.0 s, FS1 and FS2 jumped 1, 2, 3, 4, 5 and 6 times, as the jumps at 0.5 s and then every 0.4 s give.
