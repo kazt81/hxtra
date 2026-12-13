@@ -1,9 +1,10 @@
 """Long press: in Stomp mode, holding a stomp footswitch 1..5 for 1 s opens the tuner, presses FS4/FS5, presses a virtual
 footswitch VFS1..VFS5 or moves to the next Stomp bank; a tap still toggles its blocks, on release (src/m4/long_press.s). VFS1..VFS5
 Function give each virtual footswitch a stock footswitch function; as Stomp it toggles the blocks assigned to MIDI CC 20..24, and
-GlobalEQ opens Global EQ. Stomp Banks 2..3 add banks B..C: in bank B a tap of FS1..FS5 toggles FS6..FS10 (MIDI CC 82..86) and a
-hold set to VFS1..VFS5 toggles VFS6..VFS10 (CC 87..91), and bank C has FS11..FS15 and VFS11..VFS15 (CC 92..101). FS4/FS5 Function get FlexBnk> after
-TogglEXP: a press then moves to the next bank as the hold does, in Stomp and Scroll mode."""
+GlobalEQ opens Global EQ. Stomp banks B and C come with no setting, in a preset that assigns anything to their CCs: in bank B a tap
+of FS1..FS5 toggles FS6..FS10 (MIDI CC 82..86) and a hold set to VFS1..VFS5 toggles VFS6..VFS10 (CC 87..91), and bank C has FS11..FS15
+and VFS11..VFS15 (CC 92..101). FS4/FS5 Function get FlexBnk> after TogglEXP: a press then moves to the next bank as the hold does, in
+Stomp and Scroll mode."""
 from dataclasses import replace
 
 from features import Extra, Setting, more_snapshots
@@ -25,9 +26,7 @@ HOLDS = tuple(Setting(f'fs{n}', f'Function\nFS{n} Hold'.encode(), VALUES, defaul
 FUNCTIONS = tuple(Setting(f'fs{n}_function', f'Function\nVFS{n - 5}'.encode(),
                           (b'Tuner', f'Stomp V{n - 5}'.encode(), b'Bank Up', b'Bank Dn', b'PresetUp', b'PresetDn', b'SnpshtUp', b'SnpshtDn',
                            b'FS Mode>', b'<FS Mode', b'AllBypas', b'TogglEXP', b'GlobalEQ'), default=1) for n in (6, 7, 8, 9, 10))
-# How many Stomp banks there are; stored 0 is one bank (A alone, as before banks), which a unit that never set it reads too.
-BANKS = Setting('banks', b'Function\nBanks', (b'1', b'2', b'3'))
-SETTINGS = HOLDS + FUNCTIONS + (BANKS,)
+SETTINGS = HOLDS + FUNCTIONS
 # FS4 and FS5 Function (stock IDs 98 and 99, TAP/Tunr .. TogglEXP, 0..11): FlexBnk> after TogglEXP, which keeps the stock value
 EXTRAS = tuple(Extra(f'fs{n}_flexbnk', 94 + n, 11, VALUES[-1]) for n in (4, 5))
 XL_HOLD_VALUES = (b'Off', b'Tuner', b'FS9', b'FS10', b'FS11', b'FS12', b'FS13', b'FS4', b'FS5')

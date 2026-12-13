@@ -837,32 +837,6 @@ def until_badge(u, want, timeout=3.0):
             raise Fail('the bank badge ' + ('is not shown' if now is None else 'did not change as expected'))
 
 
-def banks_box(u, knob):
-    """Footswitches > Banks's value box (knob 1..3), as pixels: Vision misses a one-digit value."""
-    return u.pixels(((knob - 1) * hm.W // 3, 150, hm.W // 3, 36)).copy()
-
-
-def banks_to_one(u, knob):
-    """Turns Banks (knob 1..3) down to 1, where it stops: five values, each a few knob counts."""
-    for _ in range(4 * 5 + 4):
-        u.turn(f'knob{knob}', -1, settle=0.1)
-    u.s.wait(SETTLE)
-
-
-def set_banks(u, knob, want=None):
-    """Turns Banks (knob 1..3) to 1, then up a click at a time until its value box shows want (banks_box read earlier), or, with
-    no want, until the box changes, which is 2."""
-    banks_to_one(u, knob)
-    one = banks_box(u, knob)
-    for _ in range(4 * 5 + 4):
-        now = banks_box(u, knob)
-        reached = not (now != want).any() if want is not None else (now != one).any()
-        if reached:
-            return
-        u.turn(f'knob{knob}', 1, settle=0.25)
-    raise Fail('Banks did not reach the value wanted')
-
-
 def assign_bank_b(u):
     """Puts a block of the loaded preset on bank B's first CC, unsaved, so that FlexBnk> has a bank to visit (it visits bank A and
     the banks a preset assigns anything to). Turning the block's Bypass Assign > MIDI In on in the Menu adds its MIDI CC node
@@ -895,6 +869,9 @@ def assign_bank_b(u):
             if norm(u.value(int(knob[4]))) != 'off':
                 break
             u.turn(knob, 1, settle=0.4)
+        if not re.fullmatch(r'v?fs\d+|cc\d+', norm(u.value(int(knob[4])))):
+            u.home()                    # not MIDI In's knob after all (a wah's reads Heel Down): its change goes with the reload
+            continue
         u.home()
         magic, sec = c.get_preset()
         nodes = [n for n in sec[4][8] or () if n[1].get(5) == obj]
@@ -932,9 +909,9 @@ def tap_on_fs3(u):
         u.home()
 
 
-@case('stomp_banks', 'Stomp banks: with Banks on 1 no bank badge shows; on 2 it shows bank A right of the preset number; with a '
-                     'block of the preset put on bank B (unsaved), a hold on FlexBnk> changes its letter, and a second hold brings bank '
-                     'A back')
+@case('stomp_banks', 'Stomp banks: a preset with nothing on bank B or C shows no bank badge; with a block of the preset put on '
+                     'bank B (unsaved), bank A\'s badge shows right of the preset number, a hold on FlexBnk> changes its letter, and a '
+                     'second hold brings bank A back')
 def t_stomp_banks(u):
     if u.in_stomp is not False:
         return stomp_banks(u)
@@ -943,6 +920,13 @@ def t_stomp_banks(u):
                    'modes, with a stomp switch among FS1..FS3; a RAM run (--ram) puts TAP/Tunr on FS3 Function to find it')
     with tap_on_fs3(u):
         stomp_banks(u)
+
+
+def uses_banks(u):
+    """Whether the loaded preset assigns anything to a later bank's CCs (MIDI CC nodes, the preset's controller list 8)."""
+    from features import long_press
+    _, sec = u.s.ctl.get_preset()
+    return any(long_press.BANK_CC <= n[1].get(1, -1) < long_press.BANK_CC + 20 for n in sec[4][8] or ())
 
 
 def stomp_banks(u):
@@ -955,15 +939,10 @@ def stomp_banks(u):
     fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
     u.global_settings('Footswitches')
     hold_was = u.dial(label_knob(u, f'FS{fs[2]} Hold'), 'FlexBnk>', holds)
-    knob = label_knob(u, 'Banks')
-    banks_was = banks_box(u, knob)
     try:
-        banks_to_one(u, knob)
         u.home()
-        if bank_badge(u) is not None:
-            raise Fail('a bank badge shows with Banks on 1')
-        u.global_settings('Footswitches')
-        set_banks(u, label_knob(u, 'Banks'))
+        if not uses_banks(u) and bank_badge(u) is not None:
+            raise Fail('a bank badge shows in a preset with nothing on bank B or C')
         assign_bank_b(u)
         bank_a = until_badge(u, lambda b: b is not None)
         foot_hold(u, fs)
@@ -974,7 +953,6 @@ def stomp_banks(u):
         u.reload(at)
         u.global_settings('Footswitches')
         u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
-        set_banks(u, label_knob(u, 'Banks'), banks_was)
         u.home()
 
 
