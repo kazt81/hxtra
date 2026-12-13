@@ -1306,6 +1306,29 @@ def test_a_flexbnk_tap_steps_stomp_banks_in_stomp_and_scroll_mode_alone(h, m4emu
     h.settings[FLEXBNK_IDS[3]] = 1
     h.settings[FS_MODE] = mode
     assert functions(h, m4emu, 3, 1) == 0 and live_bank(h) == int(steps)
+    assert h.snap_calls == ([(long_press.SNAP_CC, long_press.SNAP_NEXT)] if mode == SNAPSHOT_MODE else [])
+
+
+@pytest.mark.parametrize('k', [3, 4])
+def test_a_flexbnk_tap_in_snapshot_mode_steps_the_snapshot_banks_on_its_press(h, m4emu, k):
+    """With More snapshots, as FS4's and FS5's FlexBnk> hold: the CC handler gets CC 69's 14 from the press; the release and the
+    stock function do nothing, and the Stomp bank stays."""
+    banks(h, 3)
+    use_banks(h, 1)
+    h.settings[FLEXBNK_IDS[k]] = 1
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    assert functions(h, m4emu, k, 1) == 0 and h.snap_calls == [(long_press.SNAP_CC, long_press.SNAP_NEXT)]
+    assert functions(h, m4emu, k, 0) == 0 and h.snap_calls == [(long_press.SNAP_CC, long_press.SNAP_NEXT)]
+    assert live_bank(h) == 0 and h.m.calls(STOCK_TOGGLE) == []
+
+
+def test_without_more_snapshots_a_flexbnk_tap_in_snapshot_mode_does_nothing(m4emu):
+    h = Handler(m4emu, snap_banks=False)
+    banks(h, 2)
+    use_banks(h, 1)
+    h.settings[FLEXBNK_IDS[3]] = 1
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    assert functions(h, m4emu, 3, 1) == 0 and live_bank(h) == 0 and h.snap_calls == []
 
 
 def test_a_hold_of_a_flexbnk_tap_follows_its_hold_setting_whatever_the_stock_function(h):

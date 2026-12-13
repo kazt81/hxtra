@@ -635,7 +635,8 @@ stomp_stock:
 .thumb_func
 lp_functions:                       @ in place of the footswitch dispatch's call of FS_STATE (its r4 footswitch k, r6 the handler's
     push {r4-r6, lr}                @ object) -> r0 the state: FS4/FS5 on FlexBnk> get function 0, which the dispatch ignores, and
-    sub sp, #8                      @ their press moves to the next bank in Stomp and Scroll mode, as the hold does
+    sub sp, #8                      @ their press moves to the next bank in Stomp and Scroll mode, as the hold does, and with More
+                                    @ snapshots to the next snapshot bank in Snapshot mode
     mov r0, r4
     bl flexbnk_tap
     cbz r0, functions_stock
@@ -651,6 +652,9 @@ lp_functions:                       @ in place of the footswitch dispatch's call
     ldr r0, [sp, #4]
     subs r0, #2
     cmp r0, #1
+.if SNAP_BANKS
+    beq functions_snap
+.endif
     bls functions_none
 functions_bank:
     bl bank_next
@@ -667,6 +671,11 @@ functions_stock:
     pop.w {r4-r6, lr}
     ldr r3, =FS_STATE
     bx r3
+.if SNAP_BANKS
+functions_snap:
+    bl snap_bank_next
+    b functions_none
+.endif
 
 bank_count:                         @ -> r0 Stomp Banks, 1..5
     push {r3, lr}
