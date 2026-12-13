@@ -1015,7 +1015,7 @@ def test_each_label_entry_reads_its_callers_node(h, m4emu):
 
 
 def banks(h, n):
-    """Stomp Banks set to n, 1..5."""
+    """Stomp Banks set to n, 1..3."""
     h.settings[BANKS_ID] = n - 1
 
 
@@ -1066,9 +1066,9 @@ def cc71(h, m4emu, value):
 def test_banks_setting():
     s = long_press.BANKS
     assert long_press.SETTINGS[10:] == (s,)
-    assert (s.key, s.label, s.values, s.default) == ('banks', b'Function\nBanks', (b'1', b'2', b'3', b'4', b'5'), 0)
+    assert (s.key, s.label, s.values, s.default) == ('banks', b'Function\nBanks', (b'1', b'2', b'3'), 0)
     assert BANKS_ID == 0xfd and setting_ids.packing()[0xfd] == (108, 20, 3), 'beside FS1..FS5 Hold, which a unit may have stored'
-    assert long_press.BANK_CC == 82 and long_press.BANK_CC + 10 * 4 - 1 <= 127, 'banks B..E fit the assignable CCs 82..127'
+    assert long_press.BANK_CC == 82 and long_press.BANK_CC + 10 * 2 - 1 == 101, 'banks B..C on CC 82..101, short of 120..127'
 
 
 def test_by_default_there_is_one_bank_and_a_stomp_press_and_a_momentary_release_reach_the_stock_toggle(h):
@@ -1076,9 +1076,9 @@ def test_by_default_there_is_one_bank_and_a_stomp_press_and_a_momentary_release_
         assert stomp(h, 1, pressed) == ([(OBJ, 1)], [])
 
 
-@pytest.mark.parametrize('bank, k, cc', [(1, 0, 82), (1, 4, 86), (2, 0, 92), (4, 2, 114)])
+@pytest.mark.parametrize('bank, k, cc', [(1, 0, 82), (1, 4, 86), (2, 0, 92), (2, 4, 96)])
 def test_in_a_later_bank_a_stomp_press_toggles_that_banks_fs(h, bank, k, cc):
-    banks(h, 5)
+    banks(h, 3)
     set_bank(h, bank)
     assert stomp(h, k, 1) == ([], [(cc, ON)])
 
@@ -1103,14 +1103,14 @@ def test_a_momentary_release_follows_the_bank_its_press_acted_in(h):
 
 def test_a_bank_past_stomp_banks_acts_as_bank_a(h):
     banks(h, 2)
-    set_bank(h, 3)
+    set_bank(h, 2)
     assert stomp(h, 0, 1) == ([(OBJ, 0)], [])
 
 
-@pytest.mark.parametrize('n, seen', [(1, [0, 0, 0]), (2, [1, 0, 1]), (3, [1, 2, 0]), (5, [1, 2, 3])])
+@pytest.mark.parametrize('n, seen', [(1, [0, 0, 0]), (2, [1, 0, 1]), (3, [1, 2, 0])])
 def test_bank_next_moves_on_and_after_the_last_bank_back_to_a(h, n, seen):
     banks(h, n)
-    use_banks(h, 1, 2, 3, 4)
+    use_banks(h, 1, 2)
     h.hold_action(1, BANK_NEXT)
     got = []
     for _ in seen:
@@ -1119,9 +1119,9 @@ def test_bank_next_moves_on_and_after_the_last_bank_back_to_a(h, n, seen):
     assert got == seen
 
 
-@pytest.mark.parametrize('assigned, seen', [((), [0, 0]), ((3,), [3, 0, 3]), ((2, 4), [2, 4, 0, 2]), ((4, 1), [1, 4, 0])])
+@pytest.mark.parametrize('assigned, seen', [((), [0, 0]), ((2,), [2, 0, 2]), ((1,), [1, 0, 1]), ((2, 1), [1, 2, 0, 1])])
 def test_bank_next_visits_bank_a_and_the_banks_the_preset_assigns_anything_to(h, assigned, seen):
-    banks(h, 5)
+    banks(h, 3)
     use_banks(h, *assigned)
     h.hold_action(1, BANK_NEXT)
     got = []
@@ -1131,10 +1131,10 @@ def test_bank_next_visits_bank_a_and_the_banks_the_preset_assigns_anything_to(h,
     assert got == seen
 
 
-@pytest.mark.parametrize('cc', [87, 91, 92, 121])
+@pytest.mark.parametrize('cc', [87, 91, 92, 101])
 def test_a_parameter_on_a_banks_fs_or_vfs_puts_the_bank_in_use(h, cc):
     """Controller Assign: a parameter (kind not 2) on any of the bank's ten CCs counts, as a block's bypass does."""
-    banks(h, 5)
+    banks(h, 3)
     h.node(5, kind=1, cc=cc, block=7)
     h.hold_action(1, BANK_NEXT)
     h.run(*held(12))
@@ -1142,10 +1142,10 @@ def test_a_parameter_on_a_banks_fs_or_vfs_puts_the_bank_in_use(h, cc):
 
 
 def test_free_nodes_other_controllers_and_other_ccs_put_no_bank_in_use(h):
-    banks(h, 5)
+    banks(h, 3)
     h.node(0, kind=None, cc=92, block=1)
     h.node(1, kind=2, controller=3, cc=92, block=2)
-    for i, cc in enumerate((20, 24, 81, 122, 127)):
+    for i, cc in enumerate((20, 24, 81, 102, 121, 127)):
         h.node(2 + i, kind=2, cc=cc, block=3 + i)
     h.hold_action(1, BANK_NEXT)
     h.run(*held(12))
@@ -1170,9 +1170,9 @@ def test_bank_next_toggles_nothing_and_opens_nothing(h):
     assert h.run(*tap(13)) == ([(13, RELEASE), (13, PRESS), (13, RELEASE)], 0), 'its tap still toggles, on the click'
 
 
-@pytest.mark.parametrize('bank, n, cc', [(1, 1, 87), (1, 5, 91), (2, 1, 97), (4, 5, 121)])
+@pytest.mark.parametrize('bank, n, cc', [(1, 1, 87), (1, 5, 91), (2, 1, 97), (2, 5, 101)])
 def test_in_a_later_bank_a_vfs_hold_toggles_that_banks_vfs(h, bank, n, cc):
-    banks(h, 5)
+    banks(h, 3)
     set_bank(h, bank)
     h.hold_action(1, FS6 + n - 1)
     assert [o[3:] for o in h.hold(12) if o[0] == 'control'] == [(cc, ON)]
@@ -1360,18 +1360,19 @@ def test_a_save_in_a_later_bank_writes_it_under_its_key(h):
 
 def test_a_bank_past_stomp_banks_saves_as_bank_a(h):
     banks(h, 2)
-    set_bank(h, 3)
+    set_bank(h, 2)
     assert key_write(h) == (0, [])
 
 
 def test_the_files_bank_is_read_from_its_key_and_reset_at_start(h):
-    key_found(h, 0x67, b'HXSB' + bytes([3]))
-    assert file_bank(h) == 3
+    key_found(h, 0x67, b'HXSB' + bytes([2]))
+    assert file_bank(h) == 2
     key_found(h, -1, b'')
     assert file_bank(h) == 0, 'START: a file without the key opens bank A'
 
 
-@pytest.mark.parametrize('key, payload', [(0x66, b'HXSB\x02'), (0x67, b'HXSB\x02\x00'), (0x67, b'HXPC\x02'), (0x67, b'HXSB\x05')])
+@pytest.mark.parametrize('key, payload', [(0x66, b'HXSB\x02'), (0x67, b'HXSB\x02\x00'), (0x67, b'HXPC\x02'), (0x67, b'HXSB\x03'),
+                                          (0x67, b'HXSB\x04')])
 def test_other_keys_and_bad_payloads_are_ignored(h, key, payload):
     key_found(h, 0x67, b'HXSB' + bytes([1]))
     key_found(h, key, payload)
@@ -1389,11 +1390,11 @@ def test_a_load_opens_the_bank_its_file_was_saved_in_once(h):
     assert live_bank(h) == 0, 'a parse with no file read before it (an HX Edit write) opens bank A'
 
 
-@pytest.mark.parametrize('value', [6, 7, 8, 9, 10])
-def test_cc71_6_to_10_pick_bank_a_to_e_and_stomp_mode(h, m4emu, value):
+@pytest.mark.parametrize('value', [6, 7, 8])
+def test_cc71_6_to_8_pick_bank_a_to_c_and_stomp_mode(h, m4emu, value):
     """Even a bank the preset assigns nothing to (here none is in use): a controller calling a bank gets it in every preset."""
-    banks(h, 5)
-    set_bank(h, 3 if value != 9 else 1)
+    banks(h, 3)
+    set_bank(h, 2 if value != 8 else 1)
     assert cc71(h, m4emu, value) == (0, 0)
     assert live_bank(h) == value - 6
 
@@ -1407,13 +1408,13 @@ def test_cc71_11_moves_to_the_next_bank_and_stomp_mode(h, m4emu):
 
 
 def test_cc71_11_skips_the_banks_the_preset_assigns_nothing_to(h, m4emu):
-    banks(h, 5)
-    use_banks(h, 3)
-    assert cc71(h, m4emu, 11) == (0, 0) and live_bank(h) == 3
+    banks(h, 3)
+    use_banks(h, 2)
+    assert cc71(h, m4emu, 11) == (0, 0) and live_bank(h) == 2
     assert cc71(h, m4emu, 11) == (0, 0) and live_bank(h) == 0
 
 
-@pytest.mark.parametrize('value', [0, 3, 4, 5, 9, 12, 127])
+@pytest.mark.parametrize('value', [0, 3, 4, 5, 9, 10, 12, 127])
 def test_cc71_leaves_the_modes_and_banks_past_stomp_banks_alone(h, m4emu, value):
     banks(h, 3)
     set_bank(h, 1)
@@ -1519,9 +1520,9 @@ def test_with_one_bank_no_badge_is_drawn(h):
     assert paint(h) == ([], [])
 
 
-@pytest.mark.parametrize('bank, letter', [(0, 'A'), (1, 'B'), (4, 'E')])
+@pytest.mark.parametrize('bank, letter', [(0, 'A'), (1, 'B'), (2, 'C')])
 def test_with_banks_one_badge_shows_the_live_banks_letter_beside_the_preset_number(h, bank, letter):
-    banks(h, 5)
+    banks(h, 3)
     set_bank(h, bank)
     drawn, repaints = paint(h)
     assert drawn == BADGE_FILLS + [('text', letter, 231, 205, 2, 0xffffff, 1, 1)], 'hx28_boldFont, centred, glyphs only'
@@ -1548,17 +1549,17 @@ def test_when_the_badge_is_no_longer_wanted_one_full_repaint_takes_it_away(h):
     assert paint(h) == ([], [(1, 1)])
 
 
-@pytest.mark.parametrize('bank, ccs', [(0, [20, 21, 22]), (1, [87, 88, 89]), (2, [97, 98, 99]), (4, [117, 118, 119])])
+@pytest.mark.parametrize('bank, ccs', [(0, [20, 21, 22]), (1, [87, 88, 89]), (2, [97, 98, 99])])
 def test_footswitch_views_top_row_reads_the_live_banks_vfs(h, bank, ccs):
-    banks(h, 5)
+    banks(h, 3)
     set_bank(h, bank)
     assert [h.m.call(CODE + h.sym['lp_view_cc'], i) for i in range(3)] == ccs
 
 
-@pytest.mark.parametrize('cc, text', [(82, 'FS6'), (86, 'FS10'), (87, 'VFS6'), (91, 'VFS10'), (92, 'FS11'), (111, 'VFS20'),
-                                      (112, 'FS21'), (121, 'VFS25'), (122, 'CC122'), (81, 'CC81'), (25, 'CC25')])
+@pytest.mark.parametrize('cc, text', [(82, 'FS6'), (86, 'FS10'), (87, 'VFS6'), (91, 'VFS10'), (92, 'FS11'), (101, 'VFS15'),
+                                      (102, 'CC102'), (121, 'CC121'), (81, 'CC81'), (25, 'CC25')])
 def test_the_banks_ccs_read_as_their_virtual_footswitches(h, cc, text):
-    banks(h, 5)
+    banks(h, 3)
     assert cc_text(h, cc) == text
 
 
