@@ -33,7 +33,7 @@ def param(slot, name, pid, ty, mn, mx, dflt, meta=()):
 
 
 def free_prim(l6ia_bytes):
-    """A primitive of UNUSED_SHARC_PRIMS that no stock model uses and no earlier step hooked."""
+    """A primitive of UNUSED_SHARC_PRIMS that no graph of the image uses and no earlier step hooked."""
     entries = l6ia.parse(l6ia_bytes)
     e2 = l6ia_bytes[entries[2]['payload_off']: entries[2]['payload_off'] + entries[2]['payload_len']]
     in_use, hooked = kit.stock_prims_in_use(l6ia_bytes), kit._scan_e2_injected(e2)[1]

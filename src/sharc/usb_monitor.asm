@@ -1,13 +1,11 @@
-// usb_monitor.asm - Path A Out's output modes in the DSP (issues #81, #93), around two stock primitives:
-//   the Level gain 0x80's control function takes the mode from USB Input Trim (usbInGain0_1, pid 1 of the app's [99] and [105]):
-//   the M4 sends trim + 1000 * (mode + 1) (src/m4/usb_monitor.s), so a value above CODE_MIN is the mode, kept in USB_MODE (0..3),
-//   and the trim, handed on to the stock function; every other value and pid goes to the stock function as it came;
-//   the Send jacks' writer 0x2aaa writes silence while USB_MODE is USB_ONLY, so path A on the Send bus reaches only USB 3/4.
+// usb_monitor.asm - Path A Out's output modes in the DSP (issues #81, #93, #133): the Level gain 0x80's control function takes the
+//   mode from USB Input Trim (usbInGain0_1, pid 1 of the app's [99] and [105]): the M4 sends trim + 1000 * (mode + 1)
+//   (src/m4/usb_monitor.s), so a value above CODE_MIN is the mode, kept in USB_MODE (0..3), and the trim, handed on to the stock
+//   function; every other value and pid goes to the stock function as it came. main_send.asm, appended to it, wraps the writers.
 // USB_MODE is the one mode word every output-writer wrapper reads (DECISIONS.md, "Output modes share one mode word").
 // tools/patch_usbmon.py places it in Block 3 (UM_DM_BASE, UM_PM_BASE).
 .equ PEYEN,   0x200000
 .equ BDCST9,  0x400000
-.equ ORIG_2AAA, 0x8ce36                 // the Send jacks' writer's stock process code (port 6, SPORT4 B)
 .equ ORIG_CTRL_80, 0x60f3e2             // the Level gain's stock control function (compiled C, VISA code in DDR2)
 .equ GAIN_PID, 1
 .equ CODE_MIN, 0x43FA0000               // 500.0: no Level or trim comes near it
@@ -20,32 +18,9 @@
 
 .section dm UM_DM_BASE
 USB_MODE: .space 1
-U_I1:     .space 1
-U_SAVE:   .space 3
 U_ZERO:   .space BLOCK                  // a silent input
 
 .section pm UM_PM_BASE
-ENTRY_2AAA:                             // the Send jacks' writer: I0 its instance (DM(0, I0) the channel), I1 its 16-sample input
-    DM(U_I1) = I1;
-    DM(U_SAVE + 0) = MODE1;
-    BIT CLR MODE1 PEYEN | BDCST9;
-    NOP;
-    DM(U_SAVE + 1) = R0;
-    DM(U_SAVE + 2) = R1;
-    R0 = DM(USB_MODE);
-    R1 = USB_ONLY;
-    COMP(R0, R1);
-    IF NE JUMP s_call;
-    I1 = U_ZERO;
-s_call:
-    R0 = DM(U_SAVE + 1);
-    R1 = DM(U_SAVE + 2);
-    MODE1 = DM(U_SAVE + 0);
-    NOP;
-    CALL ORIG_2AAA;
-    I1 = DM(U_I1);
-    RTS;
-
 CTRL_80:                                // (pid R4, the value at R8, the gain's state R12): a C function
     R2 = GAIN_PID;
     COMP(R4, R2);

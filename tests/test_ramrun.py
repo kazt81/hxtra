@@ -67,6 +67,7 @@ needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is no
 @needs_node
 @pytest.mark.parametrize("scenario,asks", [
     ("full", ["dfu", "loader"]),                          # the browser asks for each new device
+    ("xl-full", ["dfu", "loader"]),
     ("dfu-allowed", ["dfu", "unask", "loader", "unask"]),  # it doesn't: no click needed
     ("from-dfu", ["loader"]),                             # started with Page Right
 ])
@@ -89,6 +90,22 @@ def test_busy():
 def test_emmc_not_stock():
     r = fake("emmc-bad")
     assert not r["ok"] and r["code"] == "emmc" and not r["go"] and r["loaderWrites"] == 0
+
+
+@needs_node
+@pytest.mark.parametrize("unit,product", [("HX_Stomp", 0x4246), ("HX_Stomp_XL", 0x4253)])
+def test_running_device_filter_matches_selected_unit(unit, product):
+    script = """
+const ram = require(process.argv[1]);
+const usb = { getDevices: async () => [], requestDevice: async ({filters}) => {
+  console.log(JSON.stringify(filters)); throw new Error('cancel');
+}};
+ram.run({usb, device: process.argv[2]}).catch(() => {});
+"""
+    result = subprocess.run(["node", "-e", script, str(ROOT / "web/ramrun.js"), unit],
+                            capture_output=True, text=True, check=True)
+    line6 = [entry for entry in json.loads(result.stdout) if entry["vendorId"] == 0x0E41]
+    assert line6 == [{"vendorId": 0x0E41, "productId": product}]
 
 
 class Timeout(Exception):
@@ -177,7 +194,7 @@ def test_plan_of_the_build(tmp_path):
     if not stock:
         pytest.skip("HX_STOMP_HXF is not set")
     out = tmp_path / "out.hxf"
-    r = subprocess.run([sys.executable, str(ROOT / "build.py"), stock, "-o", str(out), "--no-check"],
+    r = subprocess.run([sys.executable, str(ROOT / "build.py"), stock, "-o", str(out), "--no-check", "--work", str(tmp_path / "work")],
                        capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stdout + r.stderr
     regions, checks, summary = hxf_ram.plan(str(out), stock)

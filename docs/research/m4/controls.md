@@ -14,9 +14,11 @@ What each control of the HX Stomp does in the stock 3.80 UI, every button combin
 | VIEW (the house icon, "home") | `view` | 5 | |
 | ACTION | `action` | 6 | |
 | PAGE◀, PAGE▶ | `page_left`, `page_right` | 7, 8 | |
-| VOLUME | not sendable: class 4 ([usb-input.md](../features/usb-input.md)). It sets the phones' level, and Main's too unless Volume Knob Controls (Ins/Outs) is Phones [hypothesis: offline only; Main+HP not measured on the unit] ([sharc/usb-routing.md](../sharc/usb-routing.md)) | | |
+| VOLUME | not sendable: class 4 ([usb-input.md](../features/usb-input.md)). It sets the phones' level, and Main's too unless Volume Knob Controls (Ins/Outs) is Phones [hypothesis: offline only; Main+HP not measured on the unit] ([sharc/usb-routing.md](../sharc/usb-routing.md)); with Volume Controls Off it does nothing ([features/volume-off.md](../features/volume-off.md)) | | |
 
 The Upper and Lower Knob roles are [verified on unit] (`knob4` steps the Edit view's block and Global Settings' sections, `knob5`'s press opens the model browser). The manual's "Menu" icon (☰) means PAGE◀ and PAGE▶ pressed together.
+
+**HX Stomp XL** [verified on unit]: the six built-in footswitches produce class-1 press codes 17..22, paired with touch codes 9..14. `hx_input.py` selects the XL map by USB product ID and sends `fs1`..`fs8` as press codes 17..24; touch is available for `fs1`..`fs6`. The mapping of physical positions to numbered FS labels, and external FS7..FS8, remain unverified.
 
 ## Sending a combination
 
@@ -73,14 +75,20 @@ PAGE◀ and PAGE▶ on Home step the footswitch mode through Stomp, Scroll, Pres
 | Scroll | FS1, FS2 | previous, next preset | [hypothesis] |
 | Scroll | **hold FS1 + FS2** | toggles FS1/FS2 between Preset Up/Down and Snapshot Up/Down | [hypothesis] |
 | Preset | FS1..FS3 | load preset A, B, C of the bank | [hypothesis] |
-| Preset, Snapshot | **FS1 + FS2** together | queues the previous bank (its presets flash); a footswitch then loads one | [hypothesis] |
-| Preset, Snapshot | **FS2 + FS3** together | queues the next bank | [hypothesis] |
+| Preset | **FS1 + FS2** together | queues the previous bank (its presets flash); a footswitch then loads one | [hypothesis] |
+| Preset | **FS2 + FS3** together | queues the next bank | [hypothesis] |
+| Snapshot | **FS1 + FS2** together | opens the stock preset bank list (2026-11-18, 2026-12-11); a footswitch then loads one [hypothesis] | [verified on unit] |
+| Snapshot | **FS2 + FS3** together | opens the stock preset bank list (2026-11-18, 2026-12-11) | [verified on unit] |
 | Snapshot | FS1..FS3 | snapshot 1..3; with [More snapshots](../features/more-snapshots.md), Snapshot BankSel on Hold (the default): a 1 s hold of FS1, FS2 or FS3 points them at 1..3, 4..6 or 7..9, then a tap selects on its release [verified on unit]; on Tap the lit one again flips to 4..6 [verified on unit] | [verified on unit] |
 | Snapshot | **touch hold one, brief touch of another** | "copy snapshot" over the second; Knob 3 OK | [hypothesis] |
 | Snapshot | **touch hold two footswitches** | "swap snapshots" dialog; Knob 3 OK | [hypothesis] |
 
 - A footswitch's touch selects only when Global Settings > Footswitches > Stomp Select is Touch (the default) or Both.
 - HXtra changes some holds: [Long press](../features/long-press.md) gives each footswitch a Hold function, and the [tuner page](../features/tuner-page.md)'s Tuner Activation decides how TAP opens the tuner. Check those settings before relying on a stock hold.
+
+**HX Stomp XL** [verified on unit]: HXtra makes PAGE◀ and PAGE▶ cycle Play through Stomp, Preset, Snapshot and Looper. Edit and Menu keep their normal PAGE behavior, and pressing both PAGE buttons still opens Menu. The PAGE handler leaves non-PAGE events unchanged.
+
+Line 6's [HX Stomp XL 3.80 manual](https://line6.com/data/6/0a000f7104c06a8f76c6746a1/application/pdf/HX%20Stomp%20XL%203.80%20Owner%27s%20Manual%20-%20English%20.pdf) describes MODE selecting Preset mode, exiting Snapshot mode, and entering Pedal Edit when held for one second.
 
 ## Edit view
 
@@ -99,6 +107,7 @@ PAGE◀ and PAGE▶ on Home step the footswitch mode through Stomp, Scroll, Pres
 | **touch hold FS1 or FS2** (FS3 when it is Stomp 3), Stomp mode | "Assign block to FS?" for the selected block: Knob 2 Merge/Replace, Knob 3 OK | [verified on unit] |
 
 **ACTION on a block** (the block is picked up; ACTION again or VIEW drops it) [hypothesis]:
+
 - Page 1: Upper Knob turn moves the block; Knob 1 Path (A or B), Knob 2 Copy Block, Knob 3 Paste Block (paste works in another preset too).
 - PAGE▶: Knob 1 Clear Block, Knob 2 Clear All Blocks (then Knob 3 OK), Knob 3 Snapshot Bypass (On/Off).
 - PAGE▶ again: Knob 1 Add to Favorites (then Lower Knob picks a place, Knob 2 Replace, Knob 3 Add New), Knob 2 Factory Default, Knob 3 User Default.

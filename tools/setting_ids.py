@@ -62,6 +62,7 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xd7, 109, 0, 4, 'breathing_line.color', ''),
     (0xd8, 109, 4, 4, 'breathing_line.motion', ''),
     (0xd9, 109, 8, 4, 'breathing_line.speed', ''),
+    (0xf7, 109, 12, 4, 'breathing_line.thickness', ''),
     (0xda, 110, 0, 4, 'long_press.fs6_function', "long press's second container: its Hold settings fill 108 to bit 19"),
     (0xdb, 110, 4, 4, 'long_press.fs7_function', ''),
     (0xdc, 110, 8, 4, 'long_press.fs8_function', ''),
@@ -80,6 +81,14 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xe8, 115, 2, 2, 'looper.dbl_press', ''),
     (0xe9, 113, 8, 4, 'exp_display.left', "past Preset LED Color's bits 0..7"),
     (0xea, 113, 12, 4, 'exp_display.right', ''),
+    (0xeb, 112, 2, 3, 'phones_block.monitor', 'container 112 bits 2..4 (bit 4 since Dry and Input), beside usb_monitor.path_a'),
+    (0xf1, 111, 4, 4, 'label_color.color', "beside Tap LED Color's bits 0..3; units that stored it read 0 here, so 0 is the default"),
+    (0xf2, 115, 4, 4, 'gr.seg_size', "beside looper's bits 0..3"),
+    (0xf3, 115, 8, 2, 'gr.show_db', ''),
+    (0xf4, 105, 6, 2, 'volume_off.controls', "beside tuner.notes' bits 4..5"),
+    (0xed, 116, 0, 4, 'long_press.fs6_hold', ''),
+    (0xee, 116, 4, 4, 'long_press.fs7_hold', ''),
+    (0xef, 116, 8, 4, 'long_press.fs8_hold', ''),
 )
 
 

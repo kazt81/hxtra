@@ -261,7 +261,7 @@ def test_a_feature_with_settings_and_a_shared_hook_builds():
                                   Setting('dir', b'Demo\nDirection', (b'Normal', b'Reverse'))), apply=apply)
     ids = dict(setting_ids.by_name(), **{'demo.pos': 102, 'demo.dir': 128})
     new, on = menu_entry0(e0, MODS + [demo], {'HX_TUNER': '1'}, ids)
-    assert [features.name(m) for m in on] == ['tuner', 'splash', 'demo']
+    assert [features.name(m) for m in on] == ['tuner', 'save_fix', 'splash', 'demo']
     read = reader(new)
     assert read(pm.NAMES_LONG + pm.NAME_LEN * 102, 13) == b'Demo\nPosition'
     tab, entry = pm.limits_entry(102)
@@ -284,13 +284,15 @@ def test_each_feature_is_a_category_with_its_title_and_icon():
     assert names == [b'Ins/Outs', b'Preferences', b'Footswitches', b'EXP Pedals', b'MIDI/Tempo', b'Displays', b'BPM Display',
                      b'Breathing Line']
     assert struct.unpack('<8I', read(arrays['vals'], 32))[6:] == (pm.ICONS['Icon_Tempo'], pm.ICONS['Icon_DualIR'])
-    assert struct.unpack('<8I', read(arrays['pages'], 32)) == (3, 4, 5, 1, 4, 1, 1, 1)
+    assert struct.unpack('<8I', read(arrays['pages'], 32)) == (3, 4, 5, 1, 4, 1, 1, 2)
     assert read(pm.NAV_CMP, 2) == b'\x07\x2b' and read(pm.NAV_WRAP, 2) == b'\x07\x21'
     ids = setting_ids.by_name()
     for site in pm.SITES:
         assert struct.unpack('<3H', read(page_table(read, 6, site), 6)) == tuple(ids[f'bpm.{k}'] for k in ('font', 'color', 'dot'))
         assert struct.unpack('<3H', read(page_table(read, 7, site), 6)) == tuple(
             ids[f'breathing_line.{k}'] for k in ('color', 'motion', 'speed'))
+        assert struct.unpack('<3H', read(page_table(read, 7, site) + 6, 6)) == (
+            ids['breathing_line.thickness'], pm.EMPTY_SLOT, pm.EMPTY_SLOT)
 
 
 def test_stock_uses_finds_reads_writes_and_loops():
@@ -396,6 +398,32 @@ def test_replaces_puts_the_first_setting_in_a_stock_slot_and_keeps_later_pages()
     for site in pm.SITES:      # Tap Tempo LED's slot, the page's empty slot kept, the other setting on the next page
         assert struct.unpack('<6H', read(page_table(read, 5, site), 12)) == (25, 0xcc, pm.EMPTY_SLOT, 0xcd, pm.EMPTY_SLOT,
                                                                               pm.EMPTY_SLOT), site
+
+
+@pytest.mark.firmware
+def test_beside_fills_the_empty_slots_of_a_replaced_settings_page_and_keeps_later_pages():
+    swap = fake('swap', MENU='Displays', REPLACES=26, ORDER=10, SETTINGS=(Setting('a', b'A', (b'0', b'1')),))
+    by = fake('by', MENU='Displays', BESIDE=26, ORDER=-1, SETTINGS=(Setting('b', b'B', (b'0', b'1')),))
+    late = fake('late', MENU='Displays', ORDER=110, SETTINGS=(Setting('c', b'C', (b'0', b'1')),))
+    ids = dict(setting_ids.by_name(), **{'swap.a': 0xcc, 'by.b': 0xcd, 'late.c': 0xce})
+    read = reader(menu_entry0(stock_e0(), [by, swap, late], {}, ids)[0])
+    for site in pm.SITES:
+        assert struct.unpack('<6H', read(page_table(read, 5, site), 12)) == (25, 0xcc, 0xcd, 0xce, pm.EMPTY_SLOT, pm.EMPTY_SLOT), site
+
+
+@pytest.mark.firmware
+def test_beside_needs_room_on_the_page():
+    two = (Setting('a', b'A', (b'0', b'1')), Setting('b', b'B', (b'0', b'1')))
+    demo = fake('demo', MENU='Displays', BESIDE=26, SETTINGS=two)
+    with pytest.raises(SystemExit, match='the page of setting ID 26 has room for 1 of its 2 settings'):
+        menu_entry0(stock_e0(), [demo], {}, dict(setting_ids.by_name(), **{'demo.a': 0xcc, 'demo.b': 0xcd}))
+
+
+@pytest.mark.firmware
+def test_beside_needs_a_stock_category():
+    demo = fake('demo', MENU=True, BESIDE=26, SETTINGS=(Setting('a', b'A', (b'0', b'1')),))
+    with pytest.raises(SystemExit, match='BESIDE needs MENU to name a stock category'):
+        menu_entry0(stock_e0(), [demo], {}, dict(setting_ids.by_name(), **{'demo.a': 0xcc}))
 
 
 @pytest.mark.firmware

@@ -395,9 +395,10 @@
     o.log = o.log || function () {};
     o.progress = o.progress || function () {};
     o.stage = o.stage || function () {};
-    var dev = (await present(o.usb, LOADER)) || (await present(o.usb, DFU)) || (await present(o.usb, LINE6));
+    var line6 = o.device === "HX_Stomp" ? [LINE6[0]] : o.device === "HX_Stomp_XL" ? [LINE6[1]] : LINE6;
+    var dev = (await present(o.usb, LOADER)) || (await present(o.usb, DFU)) || (await present(o.usb, line6));
     if (!dev) {
-      try { dev = await o.usb.requestDevice({ filters: LINE6.concat(DFU, LOADER) }); }
+      try { dev = await o.usb.requestDevice({ filters: line6.concat(DFU, LOADER) }); }
       catch (e) { throw fail("cancel", "no device chosen"); }
     }
     if (match(dev, LINE6)) {

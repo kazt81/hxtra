@@ -1,11 +1,13 @@
-@ midi_block.s - the MIDI block's messages (tools/features/midi_block.py): 20 times a second, from the UI task's tick, every block
+@ midi_block.s - the MIDI block's messages (tools/features/midi_block.py): 20 times a second, from the key task's tick, every block
 @ of the current preset whose model is the MIDI block (preset ID MIDI_PID, tools/patch_midi.py) is looked at: when one turns on or
 @ off, or a preset loads with it, it sends what its knobs say on its channel (All: channels 1..16): a CC with On Value or Off Value,
 @ or a PC of Number on turning on. The messages go out where the stock sends MIDI: the MIDI Out jack and USB.
-@ What the preset is comes from the Play view's preset number and name texts: the current-preset call (0x28df024c) froze the unit
-@ when called from this task [verified on unit].
-@ Every block position is looked up when the preset changes and once a second (RESCAN); the looks between take only the positions
-@ a MIDI block held, so a preset without one costs a text compare, and a block added in Edit sends within a second.
+@ A load is the stock's {1,6}, which the preset change 0x28df02fc posts after each load that worked, the same preset again too, as
+@ the Command Center hears it: midi_block_loaded counts them, and the next look sends every MIDI block's message again. The boot's
+@ load posts none, and the looks run before it, while a boot after an update loads other presets to rebuild them: the looks send
+@ nothing until midi_block_booted, and the first look after it sends the boot's preset.
+@ Every block position is looked up after a load and once a second (RESCAN); the looks between take only the positions a MIDI
+@ block held, so a preset without one costs a byte compare, and a block added in Edit sends within a second.
 .syntax unified
 .thumb
 .include "midi_block.inc"
@@ -24,7 +26,7 @@
 .endm
 
 
-@ midi_block_post(event): before the key events' post (0x28db8830); its class-3 events are the UI task's 100 Hz tick
+@ midi_block_post(event): before the key events' post (0x28db8830); its class-3 events are the key task's 100 Hz tick
 .thumb_func
 midi_block_post:
     ldrb r1, [r0]
@@ -35,10 +37,36 @@ midi_block_post:
     bl midi_tick
     pop {r0, pc}
 
-@ midi_tick(): from the UI task, 100 times a second
+@ midi_block_loaded(event): before the post of 0x28df02fc's last event, in the task that loaded: {1,6} a load, {1,7} a failed one
+.thumb_func
+midi_block_loaded:
+    ldrh r1, [r0]
+    movw r2, #0x0601
+    cmp r1, r2
+    it ne
+    bxne lr
+    adr.w r0, md_data
+    ldrb r1, [r0, #3]
+    adds r1, #1
+    strb r1, [r0, #3]
+    bx lr
+
+@ midi_block_booted(): after the boot sets the stock's event callbacks (0x28d96fb8), after its preset load (0x28d96f74)
+.thumb_func
+midi_block_booted:
+    adr.w r0, md_data
+    movs r1, #1
+    strb r1, [r0, #4]
+    bx lr
+
+@ midi_tick(): from the key task, 100 times a second
 .thumb_func
 midi_tick:
     adr.w r0, md_data
+    ldrb r1, [r0, #4]
+    cmp r1, #0
+    it eq
+    bxeq lr
     ldrb r1, [r0]
     adds r1, #1
     cmp r1, #TICKS
@@ -48,25 +76,14 @@ midi_tick:
     movs r1, #0
     strb r1, [r0]
     push {r3-r11, lr}               @ (r3 too: the stack stays 8-byte aligned for the calls)
-    sub sp, #0x70                   @ +0 the bypass byte, +8 the preset ref, +0x10 the block info (0x34), +0x50 the message (16)
+    sub sp, #0x70                   @ +0 the bypass byte, +4 the value, +0x10 the block info (0x34), +0x50 the message (16)
     adr.w r11, md_data
-    ldr r0, =0x2812aae0 + 0x30      @ the Play view's preset number text, then its name: what the preset is, read without a lock
-    add r1, sp, #8
-    bl md_text4
-    ldr r0, =0x2812aae0 + 0x8c
-    add r1, sp, #12
-    bl md_text4
-    ldr r0, [sp, #8]
-    ldr r1, [sp, #12]
-    ldr r2, [r11, #4]
-    ldr r3, [r11, #8]
-    cmp r0, r2
-    it eq
-    cmpeq r1, r3
+    ldrb r0, [r11, #3]              @ the loads, once: one counted after this read makes the next look send again
+    ldrb r1, [r11, #2]
+    cmp r0, r1
     beq md_same
-    str r0, [r11, #4]               @ another preset: every block's message again
-    str r1, [r11, #8]
-    add r2, r11, #12
+    strb r0, [r11, #2]              @ a load: every block's message again
+    add r2, r11, #5
     movs r3, #UNKNOWN
     movs r1, #SLOTS
 1:  strb r3, [r2], #1
@@ -90,7 +107,7 @@ md_count:
     movs r4, #0                     @ the slot
 md_slot:
     mov r5, r4                      @ its block position (0x28df0280's kind): every one, 0..SLOTS-1
-    add r6, r11, #12
+    add r6, r11, #5
     add r6, r4                      @ its last state: 0 off, 1 on, UNKNOWN; SLOTS on, 1 if a MIDI block was there
     ldr r0, [sp, #0x60]
     cmp r0, #0
@@ -203,20 +220,6 @@ md_end:
     add sp, #0x70
     pop {r3-r11, pc}
 
-@ md_text4(text widget, out): the first 4 bytes of its text (0 past its end, or with no text)
-md_text4:
-    ldr r0, [r0]
-    movs r2, #0
-    str r2, [r1]
-    cbz r0, 2f
-1:  ldrb r3, [r0, r2]
-    cbz r3, 2f
-    strb r3, [r1, r2]
-    adds r2, #1
-    cmp r2, #4
-    blo 1b
-2:  bx lr
-
 @ md_param(code, index) -> the block's parameter index as a whole number (0 when it cannot be read)
 md_param:
     push {r4-r6, lr}
@@ -273,6 +276,6 @@ md_param_done:
 
 .ltorg
 .align 2
-md_data:                            @ +0 the tick count, +1 looks to the next full one, +4 the preset seen (its number and name's first 4
-    .word 0, 0xffffffff, 0xffffffff @ bytes), +12 each slot's last state, +12 + SLOTS whether a MIDI block was there
+md_data:                            @ +0 the tick count, +1 looks to the next full one, +2 the loads seen, +3 the loads counted,
+    .byte 0, 0, 0xff, 0, 0          @ +4 booted, +5 each slot's last state, +5 + SLOTS whether a MIDI block was there
     .space 2 * SLOTS

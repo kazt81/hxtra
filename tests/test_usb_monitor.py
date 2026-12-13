@@ -3,13 +3,16 @@ Send/USB or USB Only, everything else untouched; the setting sent after path A's
 or a reset sending path A again only when the destination or the mode changes), the firmware it builds (its setting in
 Ins/Outs, the virtual setting, the hooks), and the stock facts the trim rests on (USB In 1/2 Trim is I/O setting 0x99, read from
 the I/O store as the stock setters send it)."""
+import os
 import struct
 
 import pytest
 
 import features
+import patch_amp as pa
 import setting_ids
 from features import usb_monitor as um
+from features import splash
 import patch_menu as pm
 from firmware import assert_virtual, branch_target, built, built_e0, reader, stock_e0
 from test_hxtra import page_table
@@ -43,19 +46,23 @@ class Monitor:
     record in the I/O store, as the stock getter does; self.trim is USB In 1/2 Trim's record (None: GET_VALUE fails); the stock
     send, ENGINE and SET_OUTPUT logged."""
 
-    def __init__(self, m4emu):
-        if 'um' not in _code:
-            _code['um'] = m4emu.assemble('src/m4/usb_monitor.s', MODS, IDS)
-        code, self.sym = _code['um']
+    def __init__(self, m4emu, profile=um.STOMP, layout=pm.STOMP_MENU, phones=False):
+        self.profile = profile
+        key = (profile.send, phones)
+        if key not in _code:
+            inc = um.monitor_inc(profile) + ('.equ UM_PHONES, 1\n' if phones else '@ no Phones block\n')
+            _code[key] = m4emu.assemble('src/m4/usb_monitor.s', MODS, IDS,
+                                       inc={'usb_monitor.inc': inc}, layout=layout)
+        code, self.sym = _code[key]
         self.m = m4emu.M4(code, MOD)
         self.value, self.trim = None, -12.5
-        self.m.stub(GET_VALUE, self.get_value)
+        self.m.stub(profile.get, self.get_value)
         self.m.stub(STOCK, lambda m: m.reg('r0', 0x55))
-        self.m.stub(ENGINE, lambda m: m.reg('r0', 0x2844adcc))
-        self.m.stub(SET_OUTPUT)
+        self.m.stub(profile.engine, lambda m: m.reg('r0', 0x2844adcc))
+        self.m.stub(profile.output)
         self.has_param, self.modes = True, []
-        self.m.stub(PARAM_FIND, self.find)
-        self.m.stub(PARAM_SEND, self.param)
+        self.m.stub(profile.find, self.find)
+        self.m.stub(profile.param_send, self.param)
         self.m.map(DATA, 0x4000)
         self.m.u32(CTX + 0xc, PCTX - 4)
         self.m.u32(APP + 0xac8, INST)
@@ -109,9 +116,9 @@ class Monitor:
 
     def apply(self, sym, *args):
         """The SET_OUTPUT calls (engine, position, value) a handler made."""
-        before = len(self.m.calls(SET_OUTPUT))
+        before = len(self.m.calls(self.profile.output))
         self.m.call(MOD + self.sym[sym], *args)
-        return [tuple(r[:3]) for r in self.m.calls(SET_OUTPUT)[before:]]
+        return [tuple(r[:3]) for r in self.m.calls(self.profile.output)[before:]]
 
 
 @pytest.fixture
@@ -182,6 +189,40 @@ def test_no_mode_without_the_trim_parameter(mon):
     assert mon.modes == []
 
 
+def test_xl_monitor_uses_the_same_signal_routing(m4emu):
+    mon = Monitor(m4emu, um.XL, pm.XL_MENU)
+    for mode, destination in ((0, MAIN), (SEND_USB, SEND), (USB_ONLY, SEND), (MAIN_SEND, MAIN)):
+        mon.value = mode
+        assert mon.send(CTX, APP, 0, MAIN)[3] == destination
+        assert mon.modes[-1] == (TRIM_TYPE, mode, -12.5)
+    mon.value = SEND_USB
+    assert mon.apply('um_changed', 0x3333, ID) == [(0x2844adcc, 9, MAIN)]
+
+
+@pytest.mark.firmware
+def test_xl_firmware_routes_monitor_and_settings():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    load = lambda n: pa.get_entry_swapped(archive, n)
+    stock = reader(load(0))
+    profile = um.XL
+    assert stock(profile.send, 4) == um.SEND_FN_STOCK
+    assert stock(profile.send + 0x4a, 4) == bytes.fromhex('d6f8c81a')
+    assert branch_target(profile.send + 0x5a, stock(profile.send + 0x5a, 4)) == profile.param_send
+    assert stock(profile.find, 6) == bytes.fromhex('084611461a46')
+    entries, on = pm.menu_entries(load, [splash, um], {'HX_USB_MONITOR': '1'}, IDS, layout=pm.XL_MENU)
+    assert um in on
+    read = reader(entries[0])
+    for fn in (profile.send, profile.changed, profile.page):
+        assert branch_target(fn, read(fn, 4)) >= pm.XL_MENU.base
+    stock_ids = (0x1f, 0x5e, 2, 3, 0x9a, 0x99, 0x9e, 0x9c)
+    for site in pm.XL_MENU.sites:
+        table = page_table(read, 0, site, pm.XL_MENU)
+        assert struct.unpack('<9H', read(table, 18)) == (*stock_ids, ID)
+
+
 def test_send_usb_to_usb_only_sends_again(mon):
     mon.value = SEND_USB
     mon.send(CTX, APP, 0, MAIN)
@@ -239,6 +280,87 @@ def test_nothing_is_sent_while_path_a_is_off_or_unsent(mon, first):
     mon.value = 1
     assert mon.apply('um_changed', 0x3333, ID) == []
     assert mon.apply('um_page', 0x3333) == []
+
+
+class WithPhones(Monitor):
+    """usb_monitor.s built with the Phones block: its Phones Monitor (self.phones) rides in the same code word."""
+
+    def __init__(self, m4emu):
+        super().__init__(m4emu, phones=True)
+        self.phones = 0
+
+    def get_value(self, m):
+        if m.reg('r0') == PHONES_ID:
+            m.write(m.reg('r1'), struct.pack('<II', 2, self.phones))
+            m.reg('r0', 0)
+            return
+        super().get_value(m)
+
+    def param(self, m):
+        kind, value = struct.unpack('<Bxxxf', m.read(m.reg('r3'), 8))
+        k = round(value / 1000)
+        self.modes.append((kind, k % 5 - 1, k // 5 - 1, round(value - 1000 * k, 3)))
+
+
+PHONES_ID = setting_ids.by_name()['phones_block.monitor']
+
+
+@pytest.mark.parametrize('value, phones', [(0, 0), (SEND_USB, 0), (USB_ONLY, 2), (MAIN_SEND, 1), (0, 2), (SEND_USB, 3), (MAIN_SEND, 4),
+                                           (USB_ONLY, 3), (0, 4)])
+def test_with_the_phones_block_one_word_carries_both_modes(m4emu, value, phones):
+    """K = U + 5 * H (src/sharc/phones_block.asm): U = Path A Out + 1, H = 1 for Phones Monitor's Main L/R and Send, else its value
+    (2 HP Block, 3 Dry, 4 Input)."""
+    mon = WithPhones(m4emu)
+    mon.value, mon.phones = value, phones
+    mon.send(CTX, APP, 0, MAIN)
+    assert mon.modes == [(TRIM_TYPE, value, max(phones, 1) - 1, -12.5)]
+
+
+@pytest.mark.parametrize('value, dest', [(0, SEND), (0, MAIN), (SEND_USB, MAIN)])
+def test_um_resend_sends_the_word_and_leaves_path_a_alone(m4emu, value, dest):
+    """Phones Monitor's turn (src/m4/phones_block.s) sends the word again with the last path A send's context and app; path A's
+    destination isn't sent again, so a preset whose path A goes to Send L/R keeps it."""
+    mon = WithPhones(m4emu)
+    mon.value = value
+    mon.send(CTX, APP, 0, dest)
+    mon.modes.clear()
+    mon.phones = 2
+    assert mon.apply('um_resend') == []
+    assert mon.modes == [(TRIM_TYPE, value, 1, -12.5)]
+
+
+def test_um_resend_sends_nothing_before_a_send(m4emu):
+    mon = WithPhones(m4emu)
+    assert mon.apply('um_resend') == [] and mon.modes == []
+
+
+def test_without_the_phones_block_no_resend(mon):
+    """um_resend and its context are the Phones block's alone: other builds keep next's bytes."""
+    assert 'um_resend' not in mon.sym and 'um_ctx' not in mon.sym
+
+
+class Stop(Exception):
+    pass
+
+
+@pytest.mark.parametrize('phones', (False, True))
+def test_um_phones_only_with_the_phones_block_built(phones):
+    """UM_PHONES (the Phones block's word) only when the Phones block is built, not whenever its module exists: alone, USB
+    monitoring's own control wrapper takes K = U + 5 * H as no mode of its own and hands trim + 6000 dB to the stock trim."""
+    class P:
+        mods = features.load()
+        values = {'usb_monitor': {}} | ({'phones_block': {}} if phones else {})
+
+        def own_entry(self, *a):
+            return None
+
+        def module(self, path, inc):
+            self.inc = inc
+            raise Stop
+    p = P()
+    with pytest.raises(Stop):
+        um.apply(p)
+    assert ('.equ UM_PHONES, 1' in p.inc['usb_monitor.inc']) == phones
 
 
 def test_off_unless_asked_for():

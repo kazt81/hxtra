@@ -1,9 +1,8 @@
-@ label_color.s - HXtra settings' and block parameters' labels in Teal, apart from the stock white ones.
+@ label_color.s - HXtra settings' and block parameters' labels in Label Color's colour, apart from the stock white ones.
 .syntax unified
 .thumb
-.include "label.inc"                @ VIRTUAL_FIRST, VIRTUAL_COUNT, TEAL, PARAMS, PARAM_TABLE
-.equ LABEL_COLOUR, 0x28dc6455       @ (slot, 0xRRGGBB): the slot's label colour
-.equ LABEL_TEXT, 0x28dc63d1         @ (knob, text): the knob's label
+.include "hxtra.inc"
+.include "label.inc"                @ VIRTUAL_FIRST, VIRTUAL_COUNT, PAGE_REPAINT, LABEL_COLOUR, LABEL_TEXT, PARAMS, PARAM_TABLE, COLOURS
 .equ PARAM_INDEX, 0x6c              @ in the knob drawer's frame, as 0x28dbe830 leaves them
 .equ SECOND_MODEL, 0x70
 
@@ -16,7 +15,10 @@ label_colour:                       @ the section paint's 0x28dc6454(slot, white
 .thumb_func
 .global label_any
 label_any:                          @ (knob, colour) for a label that is always HXtra's: tuner.s's page
-    ldr r1, =TEAL
+    push {r0, lr}
+    bl label_shade
+    mov r1, r0
+    pop {r0, lr}
 label_set:
     ldr r3, =LABEL_COLOUR
     bx r3
@@ -46,7 +48,9 @@ label_find_next:
     adds r1, #4
     b label_find
 label_hxtra:
-    ldr r1, =TEAL
+    bl label_shade
+    mov r1, r0
+    ldr r0, [sp]
     ldr r3, =LABEL_COLOUR
     blx r3
 label_param_text:
@@ -54,7 +58,29 @@ label_param_text:
     ldr r3, =LABEL_TEXT
     bx r3
 
+.thumb_func
+.global label_changed
+label_changed:                      @ after Global Settings' repaint of a changed slot (view, ID): the page again, so its labels recolour
+    cmp r1, #SETTING_LABEL_COLOR_COLOR
+    it ne
+    bxne lr
+    ldr r3, =PAGE_REPAINT
+    bx r3
+
+label_shade:                        @ -> r0 Label Color's colour (0xRRGGBB)
+    push {r4, lr}
+    movs r0, #SETTING_LABEL_COLOR_COLOR
+    movs r1, #SETTING_LABEL_COLOR_COLOR_MAX
+    movs r2, #SETTING_LABEL_COLOR_COLOR_DEFAULT
+    bl hxtra_setting_get
+    adr.w r1, label_colours
+    ldr.w r0, [r1, r0, lsl #2]
+    pop {r4, pc}
+
+HXTRA_SETTING_GET
 .ltorg
 .balign 4
+label_colours:                      @ by Label Color's value
+    COLOURS
 label_params:                       @ {preset ID, first HXtra parameter index}
     PARAM_TABLE

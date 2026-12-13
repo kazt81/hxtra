@@ -1,4 +1,4 @@
-# Noise Gate Input Sidechain (`HX_GATE_SC=1`, `src/sharc/gate_sc.asm`, `tools/patch_sidechain.py`, `tools/features/gate_sidechain.py`)
+# Noise Gate Input Sidechain (`HX_GATE_SC=1`, `src/sharc/gate_sidechain.asm`, `tools/patch_sidechain.py`, `tools/features/gate_sidechain.py`)
 
 Issue #131: the Noise Gate block keyed by the input instead of by its own signal. Status tags as in [conventions.md](../conventions.md); the facts about the cores are in [sharc/cores/gates.md](../sharc/cores/gates.md).
 
@@ -7,7 +7,7 @@ Issue #131: the Noise Gate block keyed by the input instead of by its own signal
 - Tried and dropped:
   - gate-sidechain-1: writers from the Input block's Threshold node to its gate's cores (paths `[2, 40, 3]`, `[2, 40, 6]`, pid 101) [verified on unit: no capture]. All 17,132 stock writers use one-level paths.
   - gate-sidechain-2: the jack reader arming the next two `0x2720` cores as the Input gate's [verified on unit]. It works with Input Gate On, but with Input Gate Off the Input block skips its gate composite, so nothing is captured.
-- Cost [verified offline, in ssim]: a Noise Gate core adds 55 to 115 instructions a call; a meter call adds 3 (plus one 16-sample capture for each of the Input block's two meters); a jack reader call adds 3. Static Model Table cost +10 a core (Noise Gate 150 → 160 mono, 190 → 210 stereo). Block 3: 324 words (98 data, 149 instructions).
+- Cost [verified offline, in ssim]: a Noise Gate core adds 55 to 115 instructions a call; a meter call adds 3 (plus one 16-sample capture for each of the Input block's two meters); a jack reader call adds 3. Static Model Table cost +10 a core (Noise Gate 150 → 160 mono, 190 → 210 stereo). Block 3: 249 words (98 data, 100 instructions); the control function `CTRL_2720`'s 49 instructions sit in primitives `0x105`/`0x104`'s unused stock code at `0x8e938`, which holds 56 ([sharc/registry.md](../sharc/registry.md), `tools/block3.py` `STOCK_PM`; 324 words in Block 3 alone before).
 - The HX Stomp's preset has one Input block (grid index 0); `0x600010` is the HX Effects' Input. Every Noise Gate keys from it, on path A or B.
 - On the unit (gate-sidechain-3, `484c6da9…`, every setup-page feature + `HX_GATE_SC`, 2 NAM slots, 2026-11-17 21:31) [verified on unit]. Plucks over hiss (peak 0.05 over ±0.003) played into USB 5/6 with the Input block on USB 5/6, then Gain +12, Gain +12, Noise Gate (Threshold −40, Decay 0.1), USB 1 recorded; the level between plucks:
   - SC Off: −30.8 dB, as with no gate; the boosted hiss holds the gate open.

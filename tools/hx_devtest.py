@@ -473,9 +473,9 @@ def taps(u, fs, bpm, n=4):
         t0 = time.monotonic() + 0.1
         for k in range(n):
             time.sleep(max(0.0, t0 + k * 60 / bpm - time.monotonic()))
-            u.input.send(hx_input.key(fs, hx_input.PRESS))
+            u.input.send(u.input.key(fs, hx_input.PRESS))
             time.sleep(0.03)
-            u.input.send(hx_input.key(fs, hx_input.RELEASE), hx_input.key(fs, hx_input.RELEASED))
+            u.input.send(u.input.key(fs, hx_input.RELEASE), u.input.key(fs, hx_input.RELEASED))
     u.s.wait(0.6)
 
 
@@ -644,22 +644,22 @@ def foot_hold(u, fs, seconds=1.5, look=None, settle=SETTLE):
     """fs held as a foot holds it, its touch sensor with the press and both their holds after 1 s (hx_input.hold sends no touch);
     look() runs just after the holds."""
     i = u.input
-    i.send(hx_input.key(fs, hx_input.PRESS, 'touch'), hx_input.key(fs, hx_input.PRESS))
+    i.send(i.key(fs, hx_input.PRESS, 'touch'), i.key(fs, hx_input.PRESS))
     u.s.wait(hx_input.HOLD_S)
-    i.send(hx_input.key(fs, hx_input.HOLD, 'touch'), hx_input.key(fs, hx_input.HOLD))
+    i.send(i.key(fs, hx_input.HOLD, 'touch'), i.key(fs, hx_input.HOLD))
     if look:
         look()
     u.s.wait(max(0.0, seconds - hx_input.HOLD_S))
-    i.send(hx_input.key(fs, hx_input.RELEASE), hx_input.key(fs, hx_input.RELEASE, 'touch'))
+    i.send(i.key(fs, hx_input.RELEASE), i.key(fs, hx_input.RELEASE, 'touch'))
     u.s.wait(settle)
 
 
 def foot_tap(u, fs, settle=SETTLE):
     """fs tapped as a foot taps it, its touch sensor with the press and let go with the release (hx_input.press sends no touch)."""
     i = u.input
-    i.send(hx_input.key(fs, hx_input.PRESS, 'touch'), hx_input.key(fs, hx_input.PRESS))
+    i.send(i.key(fs, hx_input.PRESS, 'touch'), i.key(fs, hx_input.PRESS))
     u.s.wait(hx_input.CLICK_S)
-    i.send(hx_input.key(fs, hx_input.RELEASE), hx_input.key(fs, hx_input.RELEASED), hx_input.key(fs, hx_input.RELEASE, 'touch'))
+    i.send(i.key(fs, hx_input.RELEASE), i.key(fs, hx_input.RELEASED), i.key(fs, hx_input.RELEASE, 'touch'))
     u.s.wait(settle)
 
 
@@ -772,15 +772,15 @@ def t_global_eq(u):
         u.press('view', settle=0.6)
         i = u.input
         for _ in range(8):                      # the stock prompt is only for a block a footswitch can take: not Input or Output
-            i.send(hx_input.key(fs, hx_input.PRESS, 'touch'))
+            i.send(i.key(fs, hx_input.PRESS, 'touch'))
             u.s.wait(hx_input.HOLD_S)
-            i.send(hx_input.key(fs, hx_input.HOLD, 'touch'))
+            i.send(i.key(fs, hx_input.HOLD, 'touch'))
             try:
                 u.see('assign', timeout=1.5)
                 asked = True
             except Fail:
                 asked = False
-            i.send(hx_input.key(fs, hx_input.RELEASE, 'touch'))
+            i.send(i.key(fs, hx_input.RELEASE, 'touch'))
             if asked:
                 break
             u.turn('knob4', 1, settle=0.6)
@@ -1080,6 +1080,23 @@ def t_gr(u):
         u.page_to(re.compile(r'mtr(thk|size)'))
     finally:
         u.reload(at)
+
+
+VOLUME_CONTROLS = re.compile(r'volume(controls)?$')
+VOLUME_VALUES = ('Phones', 'Main+HP', 'Off')
+
+
+@case('volume_off', 'Volume Off: Ins/Outs > Volume Controls reads Phones, Main+HP or Off and turns to each')
+def t_volume_off(u):
+    u.global_settings('Ins/Outs')
+    knob = label_knob(u, VOLUME_CONTROLS)
+    was = u.dial(knob, 'Off', VOLUME_VALUES)
+    try:
+        for want in VOLUME_VALUES:
+            u.dial(knob, want, VOLUME_VALUES)
+    finally:
+        u.dial(knob, was, VOLUME_VALUES)
+        u.home()
 
 
 def run(names=None, record=None, stop=False):

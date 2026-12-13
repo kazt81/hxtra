@@ -280,10 +280,11 @@ def inject_sharc_ldr_blocks(e2_raw_bytes, new_blocks_words):
     return struct.pack('<%dI' % len(patched_w), *patched_w)
 
 
-# Registered primitives in Entry 2 (0x200000..0x20060f) that no stock model, composite or
-# root graph references. 0x2aa8, 0x2aaa, 0x2aab and 0x261a (members of Blob 0's root graph)
+# The 19 of the registry's 194 primitives (Entry 2, 0x200000..0x20060f) that no stock graph has as
+# a member: Blob 0's root graph and composites, any model's node tree, Entry 6's graphs
+# (tests/test_sharc_prims.py). 0x2aa8, 0x2aaa, 0x2aab and 0x261a (members of Blob 0's root graph)
 # and 0x238f (Entry 6's root graph) were in this list and are not free
-# (research/KIT_REMOVE_MODELS.md); stock_prims_in_use() checks Blob 0 at build time.
+# (research/KIT_REMOVE_MODELS.md); stock_prims_in_use() checks them all at build time.
 UNUSED_SHARC_PRIMS = (
     (0x9c75, 0x200590),
     (0x0128, 0x200050),
@@ -308,16 +309,22 @@ UNUSED_SHARC_PRIMS = (
 
 
 def stock_prims_in_use(l6ia_bytes):
-    """Primitive ids that Blob 0's root graph or any of its composites has as a member."""
-    e4 = get_entry_swapped(l6ia_bytes, 4)
-    w = struct.unpack('<%dI' % (len(e4) // 4), e4)
-    ln, off = w[w[3]], w[w[3] + 1]
-    b0 = w[off: off + ln]
-    used = {b0[b0[0xb] + 20 * k + 6] for k in range(b0[0xa])}
-    ct = b0[0x10]
-    for c in range(b0[0xf]):
-        hdr = b0[ct + 7 * c: ct + 7 * c + 7]
-        used |= {b0[hdr[3] + 20 * k + 6] for k in range(hdr[2])}
+    """Primitive ids that a graph has as a member: Blob 0's root graph and composites, every model blob's node tree (Entry 4), and
+    Entry 6's, laid out as Entry 4 is."""
+    used = set()
+    for n in (4, 6):
+        e = get_entry_swapped(l6ia_bytes, n)
+        w = struct.unpack('<%dI' % (len(e) // 4), e)
+        for i in range(len(entry4_blob.directory(w))):
+            b = entry4_blob.blob(w, i)
+            if b and b[0] == 3:
+                used |= {node[1] for node in entry4_blob.nodes(b)}
+                continue
+            used |= {b[b[0xb] + 20 * k + 6] for k in range(b[0xa])}
+            ct = b[0x10]
+            for c in range(b[0xf]):
+                hdr = b[ct + 7 * c: ct + 7 * c + 7]
+                used |= {b[hdr[3] + 20 * k + 6] for k in range(hdr[2])}
     return used
 
 
@@ -419,7 +426,7 @@ def patch_kernel(l6ia_bytes, asm_src, asm_name='kernel.asm', prim=None, pm_base=
     if prim is None:
         prim = next(((pid, paddr) for pid, paddr in UNUSED_SHARC_PRIMS if paddr not in hooked_addrs), None)
         if prim is None:
-            raise SystemExit('All 24 unused SHARC primitive slots in Entry 2 are already hooked')
+            raise SystemExit(f'All {len(UNUSED_SHARC_PRIMS)} unused SHARC primitive slots in Entry 2 are already hooked')
     elif prim[1] in hooked_addrs:
         raise SystemExit(f'primitive {prim[0]:#06x} @ {prim[1]:#x} is already hooked')
     prim_id, prim_addr = prim
@@ -535,7 +542,7 @@ def _e0_vaddr_to_foff(segs, vaddr, length=4):
 
 
 def add_model_entry0(e0, src_name_idx, new_name_idx, display_name, short_name=None, preset_id=None, dsp_cost=None,
-                     n_params=None, folder=None, fx=False, src_category=None):
+                     n_params=None, folder=None, fx=False, src_category=None, shown=None, follow_enable=False):
     """Update the Cortex-M4 main application (Entry 0, HX Stomp or XL v3.80.0; addresses below are the Stomp's) for a new model:
       1. Static Model Table (823 x 12 B @ 0x28017994 -> 824 x 12 B):
          appends {new_name_idx, preset_id, 0, src_dsp_cost}, choosing a free
@@ -545,6 +552,9 @@ def add_model_entry0(e0, src_name_idx, new_name_idx, display_name, short_name=No
          searched linearly when a block or preset loads; clones
          src's 44-byte row with new_name_idx and 16-byte shortDisplayName, and
          patches the 2 literal pointers (0x28de8fd4/d8) and movw count (0x28de8f30).
+         With n_params, its counts are n_params, the first `shown` of them shown
+         (all by default); an effect's (fx) followEnable flag is `follow_enable` (the
+         block's on/off then drives its bool parameters with the followEnable meta).
       3. UI Browser Lists (48-byte items via 0x28e3e00c ptrs and 0x28e3e13c counts):
          for every browser list containing src_name_idx (e.g. (11,0), (11,2), (12,0)),
          relocates the list with a cloned 48-byte entry appended and increments its count.
@@ -631,12 +641,12 @@ def add_model_entry0(e0, src_name_idx, new_name_idx, display_name, short_name=No
         # but a few with hidden ones, e.g. HD2_ChorusMono 7, 9, 9 of 9)
         # (displayParamCount, presetParamCount, n, followEnable, gainReductionMeterCount):
         # an effect's source may hide sync parameters (HD2_ChorusMono 7, 9, 9) or have a
-        # meter; the copy shows every one of its own and has neither (FX_MODEL_META_DROP)
+        # meter; the copy shows `shown` of its own, has no meter and its own followEnable flag
         counts = struct.unpack_from('<3I', src_tab2_row, 24)
         assert fx or len(set(counts)) == 1, f'the source row has counts {counts}'
-        struct.pack_into('<3I', src_tab2_row, 24, n_params, n_params, n_params)
+        struct.pack_into('<3I', src_tab2_row, 24, n_params if shown is None else shown, n_params, n_params)
         if fx:
-            struct.pack_into('<2I', src_tab2_row, 36, 0, 0)
+            struct.pack_into('<2I', src_tab2_row, 36, int(follow_enable), 0)
     tab2_raw += src_tab2_row
     new_tab2_cnt = tab2_cnt + 1
 

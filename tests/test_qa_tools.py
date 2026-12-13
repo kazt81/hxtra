@@ -30,6 +30,12 @@ def test_smoke_lists_its_cases():
     assert {"presets_list", "nam1", "nam3", "budget", "amp_limit", "nam_takeover"} <= set(names)
 
 
+def test_preset_names_by_position():
+    """The librarian list is in preset order; an entry's key is another number (#239)."""
+    lst = [{7: {0x6d: b"A\x00"}}, {15: {0x6d: b"B\x00"}}, {2: {0x6d: b"C\x00"}}]
+    assert hx_ctl.preset_names(lst) == [(0, "A"), (1, "B"), (2, "C")]
+
+
 def test_preset_blob_round_trip():
     """A preset with one block encodes, decodes and keeps its block."""
     empty = [{19: 8, 20: None} for _ in range(20)]
@@ -65,7 +71,7 @@ def test_smoke_reads_the_built_image(tmp_path):
     if not stock:
         pytest.skip("HX_STOMP_HXF is not set")
     out = tmp_path / "nam.hxf"
-    subprocess.run([sys.executable, "build.py", stock, "-o", str(out)], cwd=ROOT, check=True,
+    subprocess.run([sys.executable, "build.py", stock, "-o", str(out), "--work", str(tmp_path / "work")], cwd=ROOT, check=True,
                    capture_output=True, timeout=1200)
     l6ia, _ = hx_smoke.patch_amp.load_l6ia_from_any(str(out))
     hx_smoke.set_profile(l6ia)

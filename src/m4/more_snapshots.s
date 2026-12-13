@@ -3,7 +3,8 @@
 @ says which one is there), and a cross swaps the manager's with the target's and recalls the footswitch's snapshot through the
 @ stock select. Snapshot BankSel picks how the footswitches cross: Hold (the default) holds back their presses and selects on the
 @ click, in the bank a 1 s hold of FS1 (A), FS2 (B) or FS3 (C) points them at, which only a hold, their own select and a preset load
-@ change; Tap flips between A and B on the lit one pressed again. tools/features/more_snapshots.py places the hooks.
+@ change; Tap flips between A and B on the lit one pressed again. A preset saved in bank B or C opens there: keys 0x64 and 0x66
+@ mark it, and the load's end crosses once (snaps_load_end). tools/features/more_snapshots.py places the hooks.
 @ A cross, and the reads that decide one, run under the DSP model's lock D, which stock select and HX Edit's Get edit buffer take
 @ (the serializer in between), and so do every serializer here and keys 0x64's and 0x66's writers: none interleaves with a cross,
 @ whichever task runs it. A select under that D holds back its posts to the editor (snaps_quiet), so none waits for a free event
@@ -14,6 +15,7 @@
 .equ SELECT, 0x28de2f91             @ (manager, index): recalls a snapshot; its hook (snaps_selecting) runs first
 .equ RESELECT, 103                  @ Reselect Snapshot: 0 the lit one recalls itself, else it goes back to PREV
 .equ RECORD_INIT, 0x28de14b5        @ (manager, record, name): a record's defaults; takes the manager's lock itself
+.equ RECORD_COPY, 0x28de12d5        @ (manager, to, from, 0): a record's sound as select's fill copies it; no lock, no valid byte
 .equ LOCK, 0x28e24c01
 .equ UNLOCK, 0x28e24bb1
 .equ MEMCPY, 0x28e24c79
@@ -22,6 +24,7 @@
 .equ RECS, 0xc                      @ record 0, in the manager
 .equ COLOUR, 0x254                  @ in a record: its colour, 0 the default
 .equ NAME, 0x255                    @ its name
+.equ VALID, 0x24b                   @ set once the snapshot holds a sound: select fills a record without it from the one left
 .equ RENAMED, 0x24c                 @ set once it has a name of its own: the label shows the name, not a camera
 .equ CUR, 0x743                     @ the current snapshot
 .equ PREV, 0x744                    @ the one before it
@@ -91,11 +94,24 @@
 .equ HELD, 10                       @ in snaps_data: how many times the module holds D; only the task holding D writes it
 .equ REPOST, 11                     @ in snaps_data: a select under the module's D had its post of 0x2102 held back
 .equ LEDS, 12                       @ in snaps_data: the footswitch rings are to be refreshed (snaps_tick); only ever stored whole
-.equ MADE_C, 13                     @ in snaps_data: bank C is made since the preset loaded
-.equ SPARE, 14                      @ in snaps_data: the bank in snaps_spare; the other one not live is in snaps_shadow
-.equ FILE_C, 15                     @ in snaps_data: bank C read from a file, waiting in snaps_staged_c (byte 6: bank B)
+.equ MADE_C, 16                     @ in snaps_data: bank C is made since the preset loaded
+.equ SPARE, 17                      @ in snaps_data: the bank in snaps_spare; the other one not live is in snaps_shadow
+.equ FILE_C, 18                     @ in snaps_data: bank C read from a file, waiting in snaps_staged_c (byte 6: bank B)
+.equ MARKED, 24                     @ in snaps_data, a halfword per bank (A, B, C): Command Center slots 0..10 whose footswitch entries
+                                    @ stock removed from the live bank since that bank last matched it (a new type, a copy, a restore)
+.equ SLOTS, 11                      @ footswitch entries in a record, and the Command Center slots they can key
+.equ INSTANT_SEND, 0x28de62dd       @ select's Command Center sends, for a slot whose values differ in the new snapshot: Instant,
+.equ HOTKEY_SEND, 0x28de58f5        @ Hotkey,
+.equ COMMAND_FIRE, 0x28de5cd5       @ NoteOn through the fire function,
+.equ TOGGLE_SEND, 0x28de5869        @ and CC Togl's CC
 .equ CC_VALUE_PATH, 0x28d9b63b      @ CC 69's select of the value (the manager getter, then select(manager, value))
 .equ CC_OUT, 0x28d9b225             @ CC 69's exit for a value it ignores
+.equ OPEN, 13                       @ in snaps_data: the bank (1 B, 2 C) the file being read was saved in, PARSED once its parse went
+                                    @ through with no select of 1..3 asked for during the load after it, or ASKED + 3..8 the snapshot
+                                    @ (bank * 3 + index) CC 69 asked for during the load, for snaps_load_end; 0 otherwise
+.equ PARSED, 4                      @ in OPEN, with the file's bank
+.equ ASKED, 0x10                    @ in OPEN, with the snapshot
+.equ MARK, 9                        @ in snaps_file_head and snaps_file_head_c: their first spare byte, the bank live at the save
 .equ QUIET, 0x28d99729              @ (1 or 0): one more or one less (not below 0) on stock's count 0x281caa8c, which while above 0
                                     @ drops the editor's event posts 0x28d99820 and 0x28d99888, the ones that wait for a free block
 .equ SELECTED, 0x28d99889           @ (): the editor's event 0x2102, which select posts last, after it lets D go (0x28de32d8)
@@ -421,7 +437,7 @@ snaps_cross:                        @ (manager, index, the index being left, the
     ldr r0, [sp]                    @ the bank
     bl snaps_made
     cbnz r0, snaps_ready
-    ldr r0, [sp]                    @ not made since the preset loaded: three default records, which select fills from the sound
+    ldr r0, [sp]                    @ not made since the preset loaded: three default records, which snaps_own gives a sound
     bl snaps_slot
     mov r10, r0
     movs r1, #0
@@ -458,6 +474,10 @@ snaps_ready:
     ldr r0, [sp]
     bl snaps_slot
     mov r10, r0                     @ where the bank waits, and where the bank left will
+    ldr r1, [sp]
+    cbz r1, snaps_owned
+    bl snaps_own
+snaps_owned:
     ldrb r1, [r6, #SPARE]
     ldr r0, [sp]
     cmp r0, r1
@@ -467,6 +487,7 @@ snaps_ready:
     mov r1, r10
     bl snaps_swap
     mov r1, r10
+    ldr r2, [sp]                    @ the bank coming in
     bl snaps_match
     cmp r5, #0                      @ j, another index: its record stands in for the old one while select runs
     ite eq
@@ -535,6 +556,9 @@ snaps_loaded:                       @ before the preset parser fills the records
     adr.w r0, snaps_data
     ldrb r4, [r0, #VIEW]
     strb r1, [r0, #VIEW]
+    strh r1, [r0, #MARKED]          @ all banks come from the file, matched as saved
+    strh r1, [r0, #MARKED + 2]
+    strh r1, [r0, #MARKED + 4]
     movs r1, #NONE
     strb r1, [r0, #PREV9]
     movs r1, #2                     @ bank C waits in snaps_spare, bank B in snaps_shadow
@@ -580,18 +604,87 @@ snaps_loaded_done:                  @ stock lays the labels out after the load; 
 snaps_loaded_out:
     pop {r4, pc}
 
-snaps_match:                        @ (r4 the manager, the outgoing bank's records) after a swap: the incoming bank's controller and
-    push {r4-r8, lr}                @ footswitch entries as the outgoing bank's, which were live, wherever their keys differ (an
-    mov r5, r1                      @ assignment made meanwhile)
+snaps_parsed:                       @ before the call that follows the parser in a preset change's load, which it reaches only when
+    adr.w r0, snaps_data            @ the parse went through (0x28deb86c): a file saved in bank B or C is to open there
+    ldrb r1, [r0, #OPEN]
+    subs r2, r1, #1
+    cmp r2, #1
+    it ls
+    orrls r1, r1, #PARSED
+    strb r1, [r0, #OPEN]
+    bx lr
+
+snaps_load_pending:                 @ before the load's select of a snapshot asked for while it ran (0x28deb8a0, MIDI CC 69's value):
+    adr.w r0, snaps_data            @ 0..2 select 1..3, which win over the file's bank; select does nothing for a value above 2, so
+    cmp r1, #10                     @ 3..7 and 10 are kept for the load's end, which crosses to 4..9; for the others (8 and 9 next
+    beq snaps_load_pending_nine     @ and previous, 11..13 a bank for the footswitches) the mark stands
+    cmp r1, #7
+    bhi snaps_load_pending_done
+    cmp r1, #3
+    bhs snaps_load_pending_asked
+    movs r1, #0
+    b snaps_load_pending_store
+snaps_load_pending_nine:
+    movs r1, #8
+snaps_load_pending_asked:
+    orr r1, r1, #ASKED
+snaps_load_pending_store:
+    strb r1, [r0, #OPEN]
+snaps_load_pending_done:
+    bx lr
+
+snaps_load_end:                     @ after a preset change's whole load (0x28df2360), under its D: a file saved in bank B or C, its
+    push {r4-r8, lr}                @ parse through, crosses to that bank on the current snapshot as the lit one tapped would, or CC
+    adr.w r4, snaps_data            @ 69's 3..7 or 10 asked for during the load to that snapshot of bank B or C (made anew if the file
+    ldrb r0, [r4, #OPEN]            @ has none); the footswitches on that bank, the previous snapshot still none. Select's 0x2102
+    movs r1, #0                     @ goes out as every cross's, once the module lets D go, the load's D still held, as stock's own
+    strb r1, [r4, #OPEN]            @ select in the load posts it (0x28deb8a0)
+    ldrb r1, [r4]
+    cbnz r1, snaps_load_end_out
+    tst r0, #ASKED
+    bne snaps_load_end_asked
+    tst r0, #PARSED
+    beq snaps_load_end_out
+    and r5, r0, #3
+    mov r0, r5
+    bl snaps_made
+    cbz r0, snaps_load_end_out
+    ldr r0, =MANAGER
+    ldrb.w r6, [r0, #CUR]
+    b snaps_load_end_cross
+snaps_load_end_asked:
+    and r1, r0, #0xf
+    bl snaps_split
+    mov r5, r3
+    mov r6, r1
+snaps_load_end_cross:
+    bl snaps_dsp_lock
+    mov r8, r0
+    ldr r0, =MANAGER
+    mov r1, r6
+    mov r2, r5
+    bl snaps_cross_now
+    strb r5, [r4, #VIEW]
+    mov r0, r8
+    bl snaps_dsp_unlock_post
+snaps_load_end_out:
+    pop {r4-r8, pc}
+
+snaps_match:                        @ (r4 the manager, the outgoing bank's records, the incoming bank) after a swap: the incoming
+    push {r4-r10, lr}               @ bank's controller entries as the outgoing bank's, which were live, wherever their keys differ
+    mov r5, r1                      @ (an assignment made meanwhile); its footswitch entries in the live bank's order, by key
+    adr.w r10, snaps_data           @ (snaps_match_switches), with the incoming bank's marks
+    add.w r10, r10, r2, lsl #1
+    ldrh.w r9, [r10, #MARKED]
     add.w r4, r4, #RECS
     ldrb.w r7, [r4, #CONTROLLERS - RECS]
     cmp r7, #64
     it hi
     movhi r7, #64
     ldrb.w r8, [r4, #SWITCHES - RECS]
-    cmp.w r8, #11
+    cmp.w r8, #SLOTS
     it hi
-    movhi.w r8, #11
+    movhi.w r8, #SLOTS
     movs r6, #3
 snaps_match_record:
     add.w r0, r4, #0x28
@@ -602,13 +695,108 @@ snaps_match_record:
     add.w r0, r4, #0x1e8
     add.w r1, r5, #0x1e8
     mov r2, r8
-    movs r3, #9
-    bl snaps_match_entries
+    mov r3, r9
+    bl snaps_match_switches
     add.w r4, r4, #REC
     add.w r5, r5, #REC
     subs r6, #1
     bne snaps_match_record
-    pop {r4-r8, pc}
+    movs r1, #0
+    strh.w r1, [r10, #MARKED]       @ the incoming bank is live now: nothing in it is stale
+    pop {r4-r10, pc}
+
+snaps_match_switches:               @ (to, from, count, marked): to's footswitch entries in from's order: from's entry i's key
+    push {r4-r11, lr}               @ found in to, where its slot is not marked, keeps to's entry (its values for its snapshot);
+    mov r4, r0                      @ a key not in to, or marked, takes from's; past count, to's own stay
+    mov r5, r1
+    mov r6, r2
+    mov r7, r3
+    adr.w r8, snaps_temp
+    movs r9, #0
+snaps_switch:
+    add.w r10, r9, r9, lsl #3
+    add.w r1, r4, r10
+    cmp r9, r6
+    bhs snaps_switch_take
+    add.w r1, r5, r10
+    ldrb r0, [r1]
+    cmp r0, #SLOTS
+    bhs snaps_switch_take
+    lsr.w r2, r7, r0
+    tst r2, #1
+    bne snaps_switch_take
+    movs r11, #0
+snaps_switch_find:
+    add.w r2, r11, r11, lsl #3
+    ldrb r3, [r4, r2]
+    cmp r3, r0
+    beq snaps_switch_found
+    add.w r11, r11, #1
+    cmp.w r11, #SLOTS
+    bne snaps_switch_find
+    b snaps_switch_take
+snaps_switch_found:
+    add.w r1, r4, r2
+snaps_switch_take:
+    add.w r0, r8, r10
+    movs r2, #9
+snaps_switch_byte:
+    ldrb r3, [r1], #1
+    strb r3, [r0], #1
+    subs r2, #1
+    bne snaps_switch_byte
+    add.w r9, r9, #1
+    cmp.w r9, #SLOTS
+    bne snaps_switch
+    mov r0, r4
+    mov r1, r8
+    movs r2, #9 * SLOTS
+    ldr r3, =MEMCPY
+    blx r3
+    pop {r4-r11, pc}
+
+snaps_removing:                     @ before stock removes a slot's footswitch entries from the manager's records (manager, slot):
+    cmp r1, #SLOTS                  @ the banks not live still have the old ones
+    it hs
+    bxhs lr
+    movs r2, #1
+    lsls r2, r1
+    adr.w r0, snaps_data
+    ldrh r3, [r0, #MARKED]
+    orrs r3, r2
+    strh r3, [r0, #MARKED]
+    ldrh r3, [r0, #MARKED + 2]
+    orrs r3, r2
+    strh r3, [r0, #MARKED + 2]
+    ldrh r3, [r0, #MARKED + 4]
+    orrs r3, r2
+    strh r3, [r0, #MARKED + 4]
+    ldrb r2, [r0]                   @ the live bank keeps none
+    add.w r0, r0, r2, lsl #1
+    movs r3, #0
+    strh r3, [r0, #MARKED]
+    bx lr
+
+snaps_send_instant:                 @ in place of select's Command Center sends: none while a serializer's flips run (SAVING), so
+    ldr r12, =INSTANT_SEND          @ a save or HX Edit's read in bank B sends nothing; stock's otherwise, with select's r0..r3
+    b snaps_send
+snaps_send_hotkey:
+    ldr r12, =HOTKEY_SEND
+    b snaps_send
+snaps_send_fire:
+    ldr r12, =COMMAND_FIRE
+    b snaps_send
+snaps_send_toggle:
+    ldr r12, =TOGGLE_SEND
+snaps_send:
+    push {r0, r1}
+    adr.w r0, snaps_data
+    ldrb r1, [r0, #SAVING]
+    cmp r1, #0
+    pop {r0, r1}
+    it eq
+    bxeq r12
+    bx lr
 
 snaps_match_entries:                @ (to, from, count, size): entry i from from where its first byte differs
     cbz r2, snaps_matched
@@ -703,9 +891,10 @@ snaps_key_found_c:                  @ and for key 0x66: "HX9C", version 1, into 
 snaps_key_check:                    @ (key, data, length; r4 the key's head, r5 where it is staged from snaps_shadow, r6 its byte in
     adr.w r3, snaps_data            @ snaps_data, set once it is staged)
     cmn r0, #1                      @ START: a file is being read
-    itt eq
+    ittt eq
     moveq r0, #0
     strbeq r0, [r3, r6]
+    strbeq r0, [r3, #OPEN]
     beq snaps_key_none
     ldrb.w r12, [r4]
     cmp r0, r12
@@ -723,6 +912,11 @@ snaps_key_head_byte:
     adds r2, #1
     cmp r2, #5
     bne snaps_key_head_byte
+    ldrb r2, [r1, #5]               @ the mark: the bank live at the save, 1 B or 2 C; an older file's 0, and any value a later one
+    subs r0, r2, #1                 @ may add, open in A
+    cmp r0, #1
+    it ls
+    strbls r2, [r3, #OPEN]
     adds r1, #8
     adr.w r0, snaps_shadow
     add r0, r5
@@ -897,6 +1091,10 @@ snaps_saving:                       @ before a preset serializer: D until snaps_
     adr.w r1, snaps_data
     strb r0, [r1, #DSP_HELD]
     ldrb r2, [r1]
+    adr.w r3, snaps_file_head       @ the bank this serializer's file opens in, for keys 0x64's and 0x66's writers after it
+    strb r2, [r3, #MARK]
+    adr.w r3, snaps_file_head_c
+    strb r2, [r3, #MARK]
     cbz r2, snaps_saving_done
     strb r2, [r1, #SAVING]
     ldr r0, =MANAGER
@@ -924,18 +1122,21 @@ snaps_saved_done:
     pop {r3, pc}
 
 snaps_flip_now:                    @ (manager, bank): a cross to it on the current snapshot; select allowed for it, as the load path
-    push {r3-r7, lr}                @ allows its own
+    mov r2, r1                      @ allows its own
+    ldrb.w r1, [r0, #CUR]
+snaps_cross_now:                    @ (manager, index, bank): the same for a cross to index in that bank
+    push {r3-r7, lr}
     mov r4, r0
-    mov r3, r1
+    mov r3, r2                      @ the bank, for snaps_cross
     ldrb.w r6, [r4, #BUSY]
     ldrb.w r5, [r4, #PREV]
     adr.w r7, snaps_data
     ldrb r7, [r7, #PREV9]
-    movs r1, #0
-    strb.w r1, [r4, #BUSY]
-    ldrb.w r1, [r4, #CUR]
-    bl snaps_flip_to
-    strb.w r5, [r4, #PREV]          @ the save's two flips leave the previous snapshot as it was, in both forms
+    movs r2, #0
+    strb.w r2, [r4, #BUSY]
+    ldrb.w r2, [r4, #CUR]           @ the index being left
+    bl snaps_cross
+    strb.w r5, [r4, #PREV]          @ the save's two flips leave the previous snapshot as it was, in both forms, and so does a load
     adr.w r0, snaps_data
     strb r7, [r0, #PREV9]
     strb.w r6, [r4, #BUSY]
@@ -972,6 +1173,37 @@ snaps_copy:                         @ (to, from): a record
     mov.w r2, #REC
     ldr r3, =MEMCPY
     bx r3
+
+snaps_own:                          @ (r0 the records of the bank coming in, waiting; r4 the manager, r6 snaps_data) each unmarked one
+    push {r4-r8, lr}                @ gets bank A's sound at its index, marked: else select refills it from the one left each visit
+    mov r5, r0
+    ldrb r0, [r6]
+    cbz r0, snaps_own_live
+    movs r0, #0                     @ bank A waits
+    bl snaps_slot
+    mov r6, r0
+    b snaps_own_from
+snaps_own_live:
+    add.w r6, r4, #RECS
+snaps_own_from:
+    ldr.w r8, =RECORD_COPY
+    movs r7, #3
+snaps_own_record:
+    ldrb.w r0, [r5, #VALID]
+    cbnz r0, snaps_own_next
+    mov r0, r4
+    mov r1, r5
+    mov r2, r6
+    movs r3, #0
+    blx r8
+    movs r0, #1
+    strb.w r0, [r5, #VALID]
+snaps_own_next:
+    add.w r5, r5, #REC
+    add.w r6, r6, #REC
+    subs r7, #1
+    bne snaps_own_record
+    pop {r4-r8, pc}
 
 snaps_event:                        @ in place of the footswitch event handler's call of the selected block's getter (out), which every
     push {r3-r7, lr}                @ event reaches, r4 the event {1 key, code, -, -, type} and r5 the handler's object: the getter's
@@ -1421,8 +1653,10 @@ snaps_file_head:                    @ key 0x64, bin16 of FILE_LEN (big-endian), 
 snaps_file_head_c:                  @ key 0x66, the same with "HX9C"
     .byte FILE_KEY_C, 0xc5, FILE_LEN >> 8, FILE_LEN & 0xff, 'H', 'X', '9', 'C', 1, 0, 0, 0
 snaps_data:                         @ 0 the live bank, 1 MADE_B, 2 SAVING, 3 cameras to redraw, 4 VIEW, 5 WRAP, 6 bank B read from
-    .byte 0, 0, 0, 0, 0, 0, 0, 0    @ a file, 7 RELAYOUT, 8 PREV9, 9 DSP_HELD, 10 HELD, 11 REPOST, 12 LEDS, 13 MADE_C, 14 SPARE,
-    .byte NONE, 0, 0, 0, 0, 0, 2, 0 @ 15 FILE_C
+    .byte 0, 0, 0, 0, 0, 0, 0, 0    @ a file, 7 RELAYOUT, 8 PREV9, 9 DSP_HELD, 10 HELD, 11 REPOST, 12 LEDS, 13 OPEN, 14..15 spare,
+    .byte NONE, 0, 0, 0, 0, 0, 0, 0 @ 16 MADE_C, 17 SPARE, 18 FILE_C, 19..23 spare, 24..29 MARKED (A, B, C), 30..31 spare
+    .byte 0, 2, 0, 0, 0, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0
 snaps_armed:                        @ per footswitch 0..2: a lone press made in Snapshot mode on Hold, its click or hold still to come
     .space 4
 snaps_temp:

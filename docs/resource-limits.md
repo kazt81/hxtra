@@ -14,9 +14,9 @@ The HX Stomp has two processors. The **M4** (LPC4350, the CPU) runs the screen, 
 
 | Resource | Left now | Spent by | Status |
 | --- | --- | --- | --- |
-| SHARC internal RAM (Block 3 room, `tools/block3.py`) | **512 words** beside 3 NAM slots; 2,528 (2), 7,290 (1), 14,239 (no NAM) | DSP code, DSP state: Metronome 213, FX Loop gate 291, GR meter 780 | verified offline |
-| Preset model IDs (1..832) | **8** | each new model | verified offline |
-| Entry 2 partition (DSP boot stream, 512 KiB) | **11.7 KiB** (NAM build); 7.7 KiB with `HX_GR=1 HX_CLICK=1`; 4.3 KiB with all five DSP features (and 2 NAM slots) | DSP code (6 bytes an instruction) and initial data (4 bytes a word; data that is all zeros takes 12 bytes, a zero-fill block) | verified offline |
+| SHARC internal RAM (Block 3 room, `tools/block3.py`) | **512 words** beside 3 NAM slots; 2,528 (2), 7,290 (1), 14,239 (no NAM) | DSP code, DSP state: Metronome 213, FX Loop gate 291, GR meter 732, Input Sidechain 249, USB monitoring 282 (240 beside the Phones block), Hold Sustain 6,441 | verified offline |
+| Preset model IDs (1..832) | **6**: 147, 148 (an early NAM build's), 383, 572, 605, 768 | each new model: Metronome 181, MIDI block 380, Phones block 381, Hold Sustain 382 | verified offline |
+| Entry 2 partition (DSP boot stream, 512 KiB) | **52 B** with USB monitoring, Input Sidechain, the MIDI block and Hold Sustain beside 1 NAM slot, the most any selection that fits takes (`block3.fits` checks Entry 2 as well as Block 3); 2,704 B with every DSP option but Hold Sustain beside 2 NAM slots; 12,028 B with 3 NAM slots and no DSP option | NAM's kernel (3 slots: 72 B more than 2), each DSP option's code and data (`block3.ENTRY2`, printed by `python3 tools/block3.py`: Hold Sustain 9,772 B, GR meter 3,300, Phones block 2,176, USB monitoring 996, 268 less beside the Phones block): 6 bytes an instruction, 4 a data word, 12 for data that is all zeros (a zero-fill block), 12 more for a code section of its own (the stock-code ones below), 44 a wrapped primitive | verified offline |
 | Entry 3 (model database) | **between 1 KB and 11 KB** past the default build's `0xf0d00` bytes: `0xf10f0` is known to work, and by `0xf3888` the unit drops every amp and preamp (the partition itself has 53 KB) | models (~1.8 KB), knobs (~1 KB per model) | verified on unit |
 | Blob 0 buffer (DSP composite library) | 88,551 words (~27 more cloned composites) | models | verified offline |
 | DSP time per preset | M4 admits up to 90%; 15% always taken | blocks in a preset | verified offline |
@@ -27,8 +27,8 @@ The HX Stomp has two processors. The **M4** (LPC4350, the CPU) runs the screen, 
 ## Checklist for a new feature
 
 1. **M4-only feature?** It almost certainly fits. Put code in a segment 6 cave. Use a free Global Settings ID (claim it on its line in `tools/setting_ids.py`) or a per-block knob for configuration.
-2. **Needs DSP code or DSP state?** Count its 48-bit instructions (1.5 words each) plus its data words against the Block 3 room `python3 tools/block3.py` prints for each NAM slot count, less what the other DSP features take. Add it to `block3.FEATURES` with `WEB = 'dsp'`, so `build.py` places it and the setup page counts it. If it doesn't fit beside 2 NAM slots, choose a way out below *before* writing it. Also check Entry 2's room in the table above.
-3. **Adds a block model?** It uses one of the 8 preset IDs, ~46 KB of Entry 0, ~1.8 KB of Entry 3, ~15 KB of Entry 4 and ~3,250 Blob 0 words.
+2. **Needs DSP code or DSP state?** Count its 48-bit instructions (1.5 words each) plus its data words against the Block 3 room `python3 tools/block3.py` prints for each NAM slot count, less what the other DSP features take. Add it to `block3.FEATURES` with `WEB = 'dsp'`, so `build.py` places it and the setup page counts it. If it doesn't fit beside 2 NAM slots, choose a way out below *before* writing it. Record its Entry 2 bytes in `block3.ENTRY2` too: `tests/test_block3.py` builds it to check them, and `block3.fits` leaves out any selection that passes Entry 2's 512 KiB, so neither the setup page nor `build.py` takes one.
+3. **Adds a block model?** It uses one of the 6 preset IDs left, ~46 KB of Entry 0, ~1.8 KB of Entry 3, ~15 KB of Entry 4 and ~3,250 Blob 0 words.
 4. **Adds knobs to existing models?** About 1 KB of Entry 3 and 8 KB of Entry 4 per model (`patch_comp.py`: 3 knobs × 6 models = 6 KB + 50 KB).
 5. **Wraps a stock DSP primitive?** The wrapper's cycles are charged to the stock block's declared cost, so the M4's 90% check never sees them. Keep the wrapper cheap, and remember that some models contain a core several times (the 3-Band Comp has six `0x271a` cores).
 6. **New images or glyphs?** About 3.2 MB fit in the Entry 8 read window. Fonts are ASCII only. Slots 0x01..0x1f are free in every font except `hx21_regularFont`, where emoji takes slots from 0x01 upward; other features take them from 0x1f downward.
@@ -73,8 +73,9 @@ The HX Stomp has two processors. The **M4** (LPC4350, the CPU) runs the screen, 
 | Problem | Way out | Gain | Status |
 | --- | --- | --- | --- |
 | Internal DSP RAM | NAM at 2 slots | +2,152 words | verified offline |
-| Internal DSP RAM | Put control-rate DSP code (control functions, the frame-tail writer) in DDR2. Stock already runs 88 of 282 primitives from DDR2 as VISA | most of our code | hypothesis |
-| Internal DSP RAM | Code of the 24 unused stock primitives (`UNUSED_SHARC_PRIMS`) | ~390 instructions in ~20 pieces | estimate |
+| Internal DSP RAM | Put control-rate DSP code (control functions) in DDR2. Stock runs 168 of its 194 primitives' control functions there as VISA (their process code all runs in internal memory); the frame-tail writer runs every block, so it stays | most of our code | hypothesis |
+| Internal DSP RAM | Code of the 19 unused stock primitives (`UNUSED_SHARC_PRIMS`, [research/sharc/registry.md](research/sharc/registry.md)): `0x100`'s 38 instructions now hold the GR meter's `fc_slot`, `0x105`/`0x104`'s 57 Input Sidechain's `CTRL_2720` (`block3.STOCK_PM`), freeing 126 words | +126 words done; ~380 instructions in the other 16 pieces | verified offline (done); estimate (rest) |
+| Internal DSP RAM | Leave out code another feature's makes unused: USB monitoring's `CTRL_80` beside the Phones block (`block3.BESIDE`) | +42 words in that combination | verified offline |
 | Preset IDs | Relocate the 833-entry arrays and patch every bounds check | unlimited | hypothesis |
 | Entry 0 / Entry 3 / Blob 0 growth | Allocate the tables once with spare rows; drop the stale copies | ~46 KB per model, ~156 KB of Entry 3 | hypothesis |
 

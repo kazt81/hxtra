@@ -1,4 +1,5 @@
-"""tools/block3.py: the Block 3 room NAM A2 Lite's slots leave, what each DSP feature costs of it, and where each one goes."""
+"""tools/block3.py: the Block 3 room NAM A2 Lite's slots leave, what each DSP feature costs of it, and where each one goes; the
+same in Entry 2."""
 import ast
 import itertools
 from pathlib import Path
@@ -19,7 +20,7 @@ def env_of(flags, slots=None):
 
 def ranges(flag, env):
     """[start, end) normal words of the feature's data and code."""
-    n_dm, n_pm = block3.size(flag)
+    n_dm, n_pm = block3.size(flag, block3.BESIDE.get(flag) in block3.on(env))
     dm, pm = block3.place(flag, env)
     return (dm, dm + n_dm), (block3.nw(pm), block3.nw(pm + n_pm + (n_pm & 1)))
 
@@ -63,8 +64,9 @@ def test_room_ends_at_an_even_instruction():
 
 
 def test_costs_are_whole_instruction_pairs():
-    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 780, 'HX_USB_MONITOR': 414,
-                                                        'HX_GATE_SC': 324, 'HX_MIDI_BLOCK': 45}
+    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 282,
+                                                        'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 561,
+                                                        'HX_HOLD_SUSTAIN': 6441}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -83,17 +85,19 @@ def test_every_selection_that_fits_places_clear_of_each_other_and_inside_the_roo
             got = [r for f in on for r in ranges(f, env)]
             assert all(lo <= a and b <= hi for a, b in got)
             assert not any(overlap(a, b) for a, b in itertools.combinations(got, 2))
-            assert hi - min((a for a, _ in got), default=hi) <= sum(block3.cost(f) for f in on)
+            assert hi - min((a for a, _ in got), default=hi) <= sum(block3.cost(f, on) for f in on)
 
 
 def test_features_pack_down_from_the_top_in_order():
-    env = env_of(EVERY, 2)
-    click, gate, gr, usb, sc, midi = (ranges(f, env) for f in EVERY)
-    assert click[1][1] == block3.room(2)[1]
+    env = env_of(EVERY, 0)
+    click, gate, gr, usb, sc, midi, phones, hold = (ranges(f, env) for f in EVERY)
+    assert click[1][1] == block3.room(0)[1]
     assert sc[0][1] <= sc[1][0] <= sc[1][1] <= usb[0][0]
     assert usb[0][1] <= usb[1][0] <= usb[1][1] <= gr[0][0]
     assert gr[0][1] <= gr[1][0] <= gr[1][1] <= gate[0][0] <= gate[1][1] <= click[1][0]
     assert midi[1][1] <= sc[1][0]                       # code only: the pass-through keeps nothing
+    assert phones[0][1] <= sc[0][0] and phones[1][1] <= midi[1][0]
+    assert hold[0][1] <= hold[1][0] <= hold[1][1] <= phones[0][0]
 
 
 def test_a_feature_keeps_its_place_whatever_comes_after_it():
@@ -107,19 +111,60 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots({}) == 3
     assert block3.slots(env_of(['HX_CLICK', 'HX_FX_GATE'])) == 3
     assert block3.slots(env_of(['HX_GR'])) == 2
-    assert block3.slots(env_of(EVERY)) == 2
+    assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 2
+    assert block3.slots(env_of(['HX_HOLD_SUSTAIN'])) == 1
+    assert block3.slots(env_of(['HX_HOLD_SUSTAIN', 'HX_GR'])) == 0
+    assert block3.cost('HX_HOLD_SUSTAIN') + block3.cost('HX_GR') <= block3.words(1)    # Block 3 has room beside 1 slot,
+    assert block3.entry2(1, ['HX_HOLD_SUSTAIN', 'HX_GR']) > block3.ENTRY2_MAX          # Entry 2 not
+    assert block3.slots(env_of(EVERY)) == 0
+
+
+def test_slots_count_entry2_as_well(monkeypatch):
+    monkeypatch.setitem(block3.ENTRY2, 'HX_CLICK', 20000)
+    monkeypatch.setitem(block3.ENTRY2, 'HX_FX_GATE', 20000)
+    assert block3.slots(env_of(['HX_CLICK'])) == 0
+    assert not block3.fits(1, ['HX_CLICK']) and block3.fits(0, ['HX_CLICK'])
+    with pytest.raises(SystemExit, match='HX_CLICK take 20000 bytes of Entry 2; 3 NAM slots leave 12028'):
+        block3.slots(env_of(['HX_CLICK'], 3))
+    with pytest.raises(SystemExit, match=r'HX_CLICK \+ HX_FX_GATE take 40000 bytes of Entry 2, more than it has \(33640\)'):
+        block3.slots(env_of(['HX_CLICK', 'HX_FX_GATE']))
 
 
 def test_slots_set_is_checked():
     assert block3.slots(env_of(EVERY, 0)) == 0
     with pytest.raises(SystemExit, match='HX_NAM_SLOTS is one of 3, 2, 1, 0'):
         block3.slots({block3.VAR: '4'})
-    with pytest.raises(SystemExit, match='HX_GR take 780 words of Block 3; 3 NAM slots leave 512'):
+    with pytest.raises(SystemExit, match='HX_GR take 732 words of Block 3; 3 NAM slots leave 512'):
         block3.slots(env_of(['HX_GR'], 3))
 
 
+def test_usb_monitoring_beside_the_phones_block_leaves_out_ctrl_80():
+    """The Phones block's Level gain control function takes USB monitoring's mode, so usb_monitor.asm's CTRL_80 (27 instructions,
+    28 with the one that evens main_send.asm's start) is never installed beside it: not placed, not counted."""
+    usb, phones = 'HX_USB_MONITOR', 'HX_PHONES_BLOCK'
+    assert block3.BESIDE == {usb: phones}
+    assert block3.size(usb) == (77, 136) and block3.size(usb, True) == (77, 108)
+    assert block3.cost(usb) == 282 and block3.cost(usb, [usb, phones]) == block3.cost(usb, [phones]) == 240
+    assert block3.cost(usb, [usb, 'HX_MIDI_BLOCK']) == 282 and block3.cost(phones, [usb, phones]) == block3.cost(phones)
+    env = env_of([usb, phones], 2)
+    (dm, pm), (dm1, pm1) = block3.place(usb, env), block3.place(usb, env_of([usb], 2))
+    assert (dm - dm1, pm - pm1) == (42, 28), 'its code 28 instructions shorter, from the top of the room down'
+    assert block3.place(phones, env)[0] + block3.cost(phones) <= dm
+    assert block3.room(2)[1] - block3.place(phones, env)[0] <= 240 + block3.cost(phones)
+
+
+def test_fits_counts_what_beside_saves(monkeypatch):
+    both = ['HX_USB_MONITOR', 'HX_PHONES_BLOCK']
+    monkeypatch.setattr(block3, 'words', {3: 240 + block3.cost('HX_PHONES_BLOCK')}.get)
+    monkeypatch.setitem(block3.ENTRY2_BASE, 3, 0)
+    assert block3.fits(3, both) and not block3.fits(3, both + ['HX_MIDI_BLOCK'])
+    monkeypatch.setattr(block3, 'BESIDE', {})
+    assert not block3.fits(3, both)
+
+
 def test_features_are_the_web_pages_dsp_features():
-    assert sorted(EVERY) == sorted(m4cache.web_dsp())
+    # each a box of its own, or built with one (WEB_WITH: the Phones block with the MIDI block's)
+    assert sorted(EVERY) == sorted(m4cache.with_riders(m4cache.web_dsp()))
 
 
 def test_build_py_kernel_takes_the_slot_count():
@@ -130,18 +175,16 @@ def test_build_py_kernel_takes_the_slot_count():
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '6ded235936dab049eb6e25fd3d92b887',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '1fb6fe4d415542523f993e7206a60424',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': 'b36359b456bbfaac5d5af50775668cf7',               # no add-model before patch_comp: its strings grow at the tail
-    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'fb1c893834d3deccd943420a0ebe8bec',
-    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '389dd4985d1234eca9b2b6022be112a9',      # patch_sidechain.py's strings, after patch_gate.py's
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': 'fb86bc2fa7db38b8d6606b57202c5ab9',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': 'd31e106e53cab60b864134e1fc9240bd',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '86a43be9faa782b468caab79c887178b',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'c07aef6007a01e37ef933ca9879c18c7',
+    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': 'f896146e6ed3c04d8dfdb953b7b689cc',      # patch_sidechain.py's strings, after patch_gate.py's
 }
 
 
-@pytest.mark.firmware
-@pytest.mark.parametrize('flags', SLOTS_BUILT_MD5)
-def test_slots_build(tmp_path, flags):
-    import hashlib
+def build(tmp_path, flags):
+    """build.py's stdout and its .hxf with flags on ('VAR=value' ones set to their value) and no other HX_ variable."""
     import os
     import subprocess
     import sys
@@ -151,12 +194,87 @@ def test_slots_build(tmp_path, flags):
     out = tmp_path / 'slots.hxf'
     env = {k: v for k, v in os.environ.items() if not k.startswith('HX_') or k == 'HX_STOMP_HXF'}
     env.update(f.split('=', 1) if '=' in f else (f, '1') for f in flags.split())
-    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check'],
+    r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check', '--work', str(tmp_path / 'work')],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
-    slots = flags.split()[0].split('=')[1]
-    assert f'NAM slots: {slots}\n' in r.stdout and 'ALL OK' in r.stdout and ' size 0x' in r.stdout
-    assert ('tools/sharc/nam_multi.py' in r.stdout) == (slots != '0')
-    assert ('NAM A2 Lite' in r.stdout) == (slots != '0')
-    assert hashlib.md5(out.read_bytes()).hexdigest() == SLOTS_BUILT_MD5[flags]
+    return r.stdout, out
 
+
+def entry2_of(hxf, flags):
+    """(Entry 2's bytes in the .hxf, block3.entry2's for the build flags describe)."""
+    import patch_amp as pa
+    ent = pa.l6ia.parse(pa.load_l6ia_from_any(str(hxf))[0])[2]
+    on = flags.split()
+    return ent['payload_len'], block3.entry2(int(on[0].split('=')[1]), [f for f in on[1:] if f in block3.ENTRY2])
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('flags', SLOTS_BUILT_MD5)
+def test_slots_build(tmp_path, flags):
+    import hashlib
+    stdout, out = build(tmp_path, flags)
+    slots = flags.split()[0].split('=')[1]
+    assert f'NAM slots: {slots}\n' in stdout and 'ALL OK' in stdout and ' size 0x' in stdout
+    assert ('tools/sharc/nam_multi.py' in stdout) == (slots != '0')
+    assert ('NAM A2 Lite' in stdout) == (slots != '0')
+    assert hashlib.md5(out.read_bytes()).hexdigest() == SLOTS_BUILT_MD5[flags]
+    got, want = entry2_of(out, flags)
+    assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: test_entry2_build names the number to update'
+
+
+# ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
+
+ENTRY2_LEFT = 52            # the worst case's room: a change that takes some of it changes this on purpose
+WORST = (1, ['HX_USB_MONITOR', 'HX_GATE_SC', 'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN'])
+
+
+def test_entry2_has_every_features_bytes():
+    assert list(block3.ENTRY2) == EVERY and sorted(block3.ENTRY2_BASE) == sorted(block3.SLOTS)
+    assert all(n > 0 for n in block3.ENTRY2.values())
+
+
+def test_entry2_counts_what_usb_monitoring_leaves_out_beside_the_phones_block():
+    both = ['HX_USB_MONITOR', 'HX_PHONES_BLOCK']
+    assert block3.entry2(2, both) == (block3.entry2(2, both[:1]) + block3.entry2(2, both[1:]) - block3.ENTRY2_BASE[2]
+                                      - block3.ENTRY2_SHARED)
+
+
+def test_every_selection_that_fits_fits_entry2():
+    n, slots, flags = block3.entry2_worst()
+    print(f'Entry 2: {block3.ENTRY2_MAX - n} of {block3.ENTRY2_MAX} bytes left ({slots} NAM slots, {" + ".join(flags)})')
+    assert n <= block3.ENTRY2_MAX, f'{" + ".join(flags)} beside {slots} NAM slots take {n} bytes of Entry 2\'s {block3.ENTRY2_MAX}'
+    assert block3.ENTRY2_MAX - n == ENTRY2_LEFT, \
+        f'update ENTRY2_LEFT in tests/test_block3.py and the Entry 2 row of docs/resource-limits.md to {block3.ENTRY2_MAX - n:,}'
+    assert (slots, list(flags)) == WORST
+
+
+def test_fits_refuses_a_selection_entry2_has_no_room_for():
+    assert sum(block3.cost(f) for f in ['HX_HOLD_SUSTAIN', 'HX_GR']) <= block3.words(1)
+    assert not block3.fits(1, ['HX_HOLD_SUSTAIN', 'HX_GR']) and block3.fits(0, ['HX_HOLD_SUSTAIN', 'HX_GR'])
+
+
+def test_resource_limits_states_entry2s_room():
+    row = next(r for r in (ROOT / 'docs' / 'resource-limits.md').read_text().splitlines() if r.startswith('| Entry 2 partition'))
+    assert f'**{ENTRY2_LEFT:,} B**' in row, f'the Entry 2 row of docs/resource-limits.md should read **{ENTRY2_LEFT:,} B**'
+    nam = block3.ENTRY2_MAX - block3.ENTRY2_BASE[3]
+    assert f'{nam:,} B' in row, f'the Entry 2 row of docs/resource-limits.md should give 3 NAM slots alone {nam:,} B'
+
+
+# each feature alone (with no NAM, the quickest build: its bytes are the same beside any slot count), every feature that fits
+# beside 2 slots, and the worst case
+ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY] + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f != "HX_HOLD_SUSTAIN")}']
+                 + [f'HX_NAM_SLOTS={WORST[0]} {" ".join(WORST[1])}'])
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('flags', ENTRY2_BUILDS)
+def test_entry2_build(tmp_path, flags):
+    _, out = build(tmp_path, flags)
+    got, want = entry2_of(out, flags)
+    print(f'Entry 2: {got} bytes, {block3.ENTRY2_MAX - got} left')
+    on = flags.split()[1:]
+    if len(on) == 1:
+        fix = f"block3.ENTRY2['{on[0]}'] to {got - block3.ENTRY2_BASE[0]}"
+    else:       # the single-feature builds checked each feature's bytes
+        fix = f'block3.ENTRY2_SHARED to {block3.ENTRY2_SHARED + want - got} (once every single-feature build passes)'
+    assert got == want, f'Entry 2 is {got} bytes, block3.entry2 says {want}: update {fix}'

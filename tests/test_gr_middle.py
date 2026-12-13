@@ -1,4 +1,4 @@
-"""The GR meter at Middle after a stock Home layout (issue #185): gr_meter.s against the stock Home layout and paint and the
+"""The GR meter at Middle after a stock Home layout (issue #185): gr.s against the stock Home layout and paint and the
 boot ROM's widget code (the setters, the node's damage, erase and draw), run in unicorn from the stock Entry 0.
 
 Our widgets 40..45 (Middle's slots 4..9) are drawn again only if their nodes are dirty, and two things black them out:
@@ -18,6 +18,7 @@ import struct
 import pytest
 
 import patch_amp as pa
+import setting_ids
 from firmware import stock_e0
 from test_gr import (COMP_NAMES, DIVIDER, FRAME_VA, GET_VALUE, LIGHTS_DB, MODULE, REDRAW, SET_COLOR, SET_POS, SET_SIZE,
                      Meter, rot16, swapped)
@@ -40,7 +41,8 @@ class Home:
 
     def __init__(self, m4emu):
         import features.gr as gr
-        code, self.sym = m4emu.assemble('src/m4/gr_meter.s', [], {}, inc=gr.inc(COMP_NAMES))
+        code, self.sym = m4emu.assemble('src/m4/gr.s', [gr], setting_ids.by_name(),
+                                        inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.STOMP)})
         m = self.m = m4emu.M4(code, MODULE)
         e0 = stock_e0()
         for _, off, n, dst, _ in pa._parse_e0_segments(e0):
