@@ -1419,8 +1419,8 @@ snaps_hold:                         @ (k) a 1 s hold of footswitch k in Hold mod
     b snaps_relayout
 
 snaps_bank_next:                    @ () -> r0 1 when it pointed the snapshot footswitches at the next bank (Long Press's FlexBnk> in
-    push {r4-r6, lr}                @ Snapshot mode), else 0: on Hold only, the other bank whether the preset has it or not, as FS1's
-    movs r0, #FS_MODE               @ and FS2's holds point them; no select; the rings and the labels from the next tick, so any task
+    push {r4-r6, lr}                @ Snapshot mode), else 0: on Hold only, A to B to C to A whether the preset has them or not, as
+    movs r0, #FS_MODE               @ FS1..FS3's holds point them; no select; the rings and the labels from the next tick, so any task
     movs r1, #SNAPSHOT_MODE         @ may call it; keeps r4-r11
     movs r2, #0
     bl hxtra_setting_get
@@ -1432,7 +1432,10 @@ snaps_bank_next:                    @ () -> r0 1 when it pointed the snapshot fo
     mov r6, r0
     adr.w r4, snaps_data
     ldrb r5, [r4, #VIEW]
-    eor r5, r5, #1
+    adds r5, #1
+    cmp r5, #3
+    it hs
+    movhs r5, #0
     strb r5, [r4, #VIEW]
     movs r0, #1
     strb r0, [r4, #LEDS]

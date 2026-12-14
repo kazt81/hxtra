@@ -1603,12 +1603,13 @@ def bank_next(m):
     return m.call('snaps_bank_next'), m.data(VIEW)
 
 
-def test_bank_next_points_the_footswitches_at_an_edited_bank_b_and_back_with_no_select(hm):
+def test_bank_next_points_the_footswitches_at_bank_b_then_c_and_back_with_no_select(hm):
     with_edited_bank_b(hm)
     assert bank_next(hm) == (1, 1)
     assert hm.selects == [] and not hm.bank_b_live(), 'the sound stays: a tap selects in bank B next'
     assert (hm.data(LEDS), hm.data(RELAYOUT)) == (1, 1), 'the rings and labels on the next tick, from any task'
     assert hm.layouts == []
+    assert bank_next(hm) == (1, 2) and hm.selects == [] and hm.data(MADE_C) == 0, "bank C, as FS3's hold: nothing made yet"
     assert bank_next(hm) == (1, 0)
     hm.tap(1)
     assert not hm.bank_b_live() and hm.cur() == 1
@@ -1647,7 +1648,27 @@ def test_bank_next_while_bank_b_is_heard_points_at_it_and_back_with_no_select(hm
     assert hm.bank_b_live()
     hm.hold_fs(0)
     hm.selects.clear()
-    assert bank_next(hm) == (1, 1) and bank_next(hm) == (1, 0) and hm.bank_b_live() and hm.selects == []
+    assert [bank_next(hm) for _ in range(3)] == [(1, 1), (1, 2), (1, 0)] and hm.bank_b_live() and hm.selects == []
+
+
+def test_bank_next_points_at_a_bank_c_the_preset_does_not_have_yet_and_a_tap_makes_it(hm):
+    """As FS3's hold: 7..9 with nothing made; the tap that follows makes bank C and selects there."""
+    bank_b_ready(hm)
+    assert [bank_next(hm) for _ in range(2)] == [(1, 1), (1, 2)] and hm.inits == [] and hm.selects == []
+    hm.tap(1)
+    assert hm.inits == [b'SNAPSHOT 7', b'SNAPSHOT 8', b'SNAPSHOT 9'] and hm.at_snapshot() == 8
+    assert hm.data(MADE_C) == 1 and hm.data(VIEW) == 2
+
+
+def test_bank_next_from_bank_c_goes_back_to_bank_a(hm):
+    bank_b_ready(hm)
+    hm.hold_fs(2)
+    hm.tap(0)
+    assert hm.at_snapshot() == 7
+    hm.selects.clear()
+    assert bank_next(hm) == (1, 0) and hm.selects == [] and hm.at_snapshot() == 7, 'the sound stays on 7'
+    hm.tap(2)
+    assert hm.at_snapshot() == 3
 
 
 @pytest.mark.parametrize('how', ['tap', 'stomp mode', 'preset mode'])
@@ -3748,8 +3769,8 @@ CC_HANDLER, CC_HANDLER_END = 0x28d9b120, 0x28d9b700
 def test_the_built_cc_handler_selects_all_nine_snapshots_by_cc_69(m4emu, sel):
     """The built firmware's CC handler (cc, value), from its entry: CC 69's 0..7 land on snapshots 1..8 and 10 on 9 from any bank,
     whatever Snapshot BankSel says; 11..13 point the footswitches at a bank on Hold and select nothing, on Tap nothing at all;
-    14 and above do nothing, as stock. Next and previous run through the banks made, of those reached: all nine on Hold, 1..6 on
-    Tap."""
+    14 is FlexBnk> (the next bank on Hold) and 15 and above do nothing, as stock. Next and previous run through the banks made, of
+    those reached: all nine on Hold, 1..6 on Tap."""
     code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
     read, on = built({'HX_MORE_SNAPSHOTS': '1'})
     assert 'more_snapshots' in on and read(ms.CC_RANGE, 2) == ms.CC_RANGE_NINE
@@ -3769,7 +3790,7 @@ def test_the_built_cc_handler_selects_all_nine_snapshots_by_cc_69(m4emu, sel):
         assert cc(v) == 8
         views.append(mgr.data(VIEW))
     assert mgr.selects == [], '11..13 and the values stock ignores select nothing'
-    assert views == ([1, 2, 0, 0, 0, 0] if sel == HOLD_SEL else [2] * 6), 'on Tap the footswitches stay on the live bank'
+    assert views == ([1, 2, 0, 1, 1, 1] if sel == HOLD_SEL else [2] * 6), 'on Tap the footswitches stay on the live bank'
     cc(0)
     if sel == HOLD_SEL:
         assert [cc(8) for _ in range(9)] == [2, 3, 4, 5, 6, 7, 8, 9, 1]
@@ -3782,8 +3803,9 @@ def test_the_built_cc_handler_selects_all_nine_snapshots_by_cc_69(m4emu, sel):
 @pytest.mark.firmware
 @pytest.mark.parametrize('sel', [HOLD_SEL, TAP_SEL], ids=['hold', 'tap'])
 def test_the_built_cc_handler_points_the_footswitches_at_the_next_bank_by_cc_69_14(m4emu, sel):
-    """CC 69's 14 is FlexBnk> in Snapshot mode, as Long Press sends it: on Hold it points the footswitches at bank B, made or not, and
-    back at bank A, selecting nothing; on Tap it does nothing. 9 is still previous, and 10..13 and 15 up still do nothing, as stock."""
+    """CC 69's 14 is FlexBnk> in Snapshot mode, as Long Press sends it: on Hold it points the footswitches at the next bank, A to B
+    to C and back to A, made or not, selecting nothing; on Tap it does nothing. 9 is still previous, and 15 up still do nothing, as
+    stock."""
     code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
     read, on = built({'HX_MORE_SNAPSHOTS': '1'})
     module = module_of(read, sym)
@@ -3791,23 +3813,28 @@ def test_the_built_cc_handler_points_the_footswitches_at_the_next_bank_by_cc_69_
     mgr = Manager(m4emu, module, bank_switch=sel)
     mgr.m.load(CC_HANDLER, read(CC_HANDLER, CC_HANDLER_END - CC_HANDLER))
     mgr.m.stub(ms.MANAGER_GET, lambda m: m.reg('r0', MGR))
+    hold = sel == HOLD_SEL
 
     def cc(value):
         mgr.m.call(CC_HANDLER, 69, value)
-        return mgr.cur() + 3 * mgr.bank_b_live() + 1
+        return mgr.at_snapshot()
+
+    def three_presses(snapshot):
+        seen = []
+        for _ in range(3):
+            assert cc(14) == snapshot and mgr.selects == []
+            seen.append(mgr.data(VIEW))
+        return seen
 
     view = mgr.data(VIEW)
-    assert cc(14) == 1 and mgr.data(1) == 0 and mgr.selects == [], 'no bank B yet'
-    assert mgr.data(VIEW) == (1 if sel == HOLD_SEL else view)
-    assert cc(14) == 1 and mgr.data(VIEW) == view
+    assert three_presses(1) == ([1, 2, 0] if hold else [view] * 3)
+    assert (mgr.data(1), mgr.data(MADE_C)) == (0, 0), 'no bank made'
     cc(4)
     assert cc(1) == 2 and mgr.data(1) == 1, 'bank B made by CC 69'
     mgr.selects.clear()
     view = mgr.data(VIEW)
-    assert cc(14) == 2 and mgr.selects == []
-    assert mgr.data(VIEW) == (1 if sel == HOLD_SEL else view)
-    assert cc(14) == 2 and mgr.data(VIEW) == view
-    assert [cc(v) for v in (10, 11, 12, 13, 15, 99)] == [2] * 6 and mgr.selects == [] and mgr.data(VIEW) == view
+    assert three_presses(2) == ([(view + i) % 3 for i in (1, 2, 3)] if hold else [view] * 3)
+    assert [cc(v) for v in (15, 99)] == [2, 2] and mgr.selects == [] and mgr.data(VIEW) == view
     assert cc(9) == 1, 'previous, as before'
 
 
