@@ -54,6 +54,7 @@
 .equ FILE_LEN, 8 + 3 * REC          @ each one's bin16: "HX6B" or "HX9C", version, 3 spare, the three records
 .equ STAGED, 3 * REC                @ snaps_staged, from snaps_shadow
 .equ SPARE_AT, 6 * REC              @ snaps_spare, from snaps_shadow
+.equ SHADOW_AT, 36 + REC            @ snaps_shadow, from snaps_data (32 bytes, then snaps_armed and snaps_temp)
 .equ STAGED_C, 9 * REC              @ snaps_staged_c, from snaps_shadow
 .equ DARK, 0x101010                 @ the digit on a lit camera's white circle; black would be the renderer's transparent
 .equ MADE_B, 1                      @ in snaps_data: bank B is made since the preset loaded (bank A always is)
@@ -374,7 +375,8 @@ snaps_slot:                         @ (bank) -> r0 where that bank's records wai
     adr.w r2, snaps_data
     ldrb r2, [r2, #SPARE]
     cmp r0, r2
-    adr.w r0, snaps_shadow
+    adr.w r0, snaps_data            @ snaps_shadow can be past an adr's reach from here
+    addw r0, r0, #SHADOW_AT
     it eq
     addeq.w r0, r0, #SPARE_AT
     bx lr
@@ -1700,6 +1702,9 @@ snaps_temp:
     .space REC
 snaps_shadow:                       @ a bank not live: three records as the manager's
     .space 3 * REC
+.if snaps_shadow - snaps_data - SHADOW_AT
+.err                                @ snaps_slot finds snaps_shadow at snaps_data + SHADOW_AT
+.endif
 snaps_staged:                       @ bank B as read from a preset file, until the preset's snapshots are parsed
     .space 3 * REC
 snaps_spare:                        @ the other bank not live (SPARE)
