@@ -30,7 +30,7 @@ This writes `build/HX_Stomp_v3.80.0_HXtra.hxf`. It takes about 2 minutes, most o
 
 For XL, supply its stock file instead. NAM A2 Lite uses the same slot counts and DSP memory budget as on the HX Stomp. Only features marked `XL_PORTED` are supported on XL.
 
-The build is deterministic. The default HX Stomp build (no switches) has MD5 `a070c1ddaf5d656d195f16d3e784a540`, pinned in `tests/test_firmware.py`.
+The build is deterministic. The default HX Stomp build (no switches) has MD5 `79cf37b4ebd927b5580d762c320963f8`, pinned in `tests/test_firmware.py`.
 
 A default build changes only 5 of the 15 parts of the firmware: the main application, the DSP program, the model list, the DSP graph library and the image store (the boot picture; emoji in the boot text also change the font table). **The bootloader is never touched**, which is what keeps [recovery](https://wisemandenny.github.io/hxtra/web/#recovery) possible.
 
@@ -42,7 +42,7 @@ To add features, set their switches (the [features page](https://wisemandenny.gi
 | [BPM Display](https://wisemandenny.github.io/hxtra/web/features.html#bpm) | `HX_BPM=1` |
 | [DSP Usage Display](https://wisemandenny.github.io/hxtra/web/features.html#dsp-usage-display) | `HX_DSP_METER=1` |
 | [Breathing Line](https://wisemandenny.github.io/hxtra/web/features.html#breathing-line) | `HX_BREATHING_LINE=1` |
-| [More Snapshots (4-6)](https://wisemandenny.github.io/hxtra/web/features.html#more-snapshots) | `HX_MORE_SNAPSHOTS=1` |
+| [More Snapshots (4-9)](https://wisemandenny.github.io/hxtra/web/features.html#more-snapshots) | `HX_MORE_SNAPSHOTS=1` |
 | [TAP LED Color](https://wisemandenny.github.io/hxtra/web/features.html#tap-led-color) | `HX_TAP_COLOR=1` |
 | [Preset Mode LED Color](https://wisemandenny.github.io/hxtra/web/features.html#preset-led-color) | `HX_PRESET_COLOR=1` |
 | [Tap Command](https://wisemandenny.github.io/hxtra/web/features.html#tap-command) | `HX_CC_TAP=1` |

@@ -210,7 +210,8 @@ def test_every_case_has_a_name_and_a_description():
     names = [n for n, _, _ in dt.CASES]
     assert len(names) == len(set(names)) and all(what for _, what, _ in dt.CASES)
     assert {'harness', 'bpm', 'tap_color', 'breathing_line', 'dsp_meter', 'real_names', 'tuner', 'long_press', 'more_snapshots',
-            'more_snapshots_tap', 'metronome', 'metronome_bypass', 'nam', 'gr', 'global_eq', 'preset_color'} <= set(names)
+            'more_snapshots_c', 'more_snapshots_tap', 'metronome', 'metronome_bypass', 'nam', 'gr', 'global_eq',
+            'preset_color'} <= set(names)
 
 
 def test_teal_is_the_volume_blocks_ring_lit_or_dim_and_not_white_or_grey():
@@ -757,5 +758,45 @@ def test_a_snapshot_flip_drawn_late_is_waited_for(monkeypatch):
 def test_a_snapshot_flip_that_never_comes_fails(monkeypatch):
     monkeypatch.setattr(dt, 'foot_tap', lambda u, fs, settle=0: u.s.tap())
     monkeypatch.setattr(dt, 'FLIP_WAIT', 0.05)
-    with pytest.raises(dt.Fail, match='fs2 did not select in snapshots 4..6'):
+    with pytest.raises(dt.Fail, match='fs2 did not select in the other bank'):
         flips(dt.Unit(LateFlip(late=None), FakeOcr(HOME)))
+
+
+def test_the_lit_snapshot_footswitch_is_the_bright_ring_not_the_first_dim_one(monkeypatch):
+    """Snapshot mode reports every ring with mode 1, the unlit ones dimmed (as read with snapshot 3 live on the unit)."""
+    monkeypatch.setattr(dt, 'foot_tap', lambda u, fs, settle=0: u.s.tap())
+    monkeypatch.setattr(dt, 'FLIP_WAIT', 0.05)
+    s = LateFlip(late=None)
+    s.leds = [(0, [(0x0d0400, 1), (0x02000c, 1), (0x00ff06, 1)])]
+    with pytest.raises(dt.Fail, match='fs3 did not select'):
+        flips(dt.Unit(s, FakeOcr(HOME)))
+
+
+class Banks(FakeSession):
+    """Snapshot mode, FS2 lit, on Hold: a hold points the footswitches at its bank (FS3's at bank B when c_is_b), and a tap draws
+    that bank's number in the camera icon."""
+
+    def __init__(self, c_is_b=False):
+        super().__init__()
+        self.leds, self.view = [(0, [(0xff, 0), (0xff, 1), (0, 0)])], 0
+        self.banks, self.home = {'fs1': 0, 'fs2': 1, 'fs3': 1 if c_is_b else 2}, self.last[0:40, 262:320].copy()
+
+    def hold(self, fs):
+        self.view = self.banks[fs]
+
+    def tap(self):
+        self.last = self.last.copy()
+        self.last[0:40, 262:320] = self.home if self.view == 0 else 40 * self.view
+
+
+@pytest.mark.parametrize('c_is_b', [False, True])
+def test_bank_c_flips_tells_bank_c_from_bank_b(monkeypatch, c_is_b):
+    monkeypatch.setattr(dt, 'foot_tap', lambda u, fs, settle=0: u.s.tap())
+    monkeypatch.setattr(dt, 'foot_hold', lambda u, fs, settle=0: u.s.hold(fs))
+    monkeypatch.setattr(dt, 'FLIP_WAIT', 0.05)
+    u = dt.Unit(Banks(c_is_b), FakeOcr(HOME))
+    if c_is_b:
+        with pytest.raises(dt.Fail, match='fs2 did not select in 7..9'):
+            dt.bank_c_flips(u)
+    else:
+        dt.bank_c_flips(u)
