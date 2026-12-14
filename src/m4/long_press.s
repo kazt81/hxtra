@@ -3,12 +3,13 @@
 @ runs the action when held for 1 s: the tuner, a press of FS4/FS5, the next Stomp bank, or a press of a virtual footswitch VFS1..VFS5,
 @ which runs its VFS1..VFS5 Function: as Stomp it toggles the blocks assigned to MIDI CC 20..24 (Bypass Assign > MIDI In, where they
 @ read VFS1..VFS5 under the label FootswIn), GlobalEQ opens Global EQ, and any other function runs in the stock dispatch's code, as
-@ footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner. Stomp Banks 2..5 add banks B..E, which
-@ only a stomp footswitch's tap and a hold on VFS1..VFS5 see: in bank b a tap of FS k toggles FS(5b+k) and the hold VFS(5b+j), virtual
-@ footswitches on ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp; the looper, momentary and Command Center checks above
-@ are bank A's. FlexBnk> and MIDI CC 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..10 pick
-@ bank A..E in Stomp mode, and a preset load opens the bank it was saved in. With More snapshots built (SNAP_BANKS), in Snapshot mode
-@ FS4/FS5's Hold = FlexBnk> and CC 71's 11 hand the stock MIDI CC handler CC 69's SNAP_NEXT, which More snapshots takes as its next bank.
+@ footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner. Stomp banks B..C, which a preset has
+@ once it assigns anything to their CCs, change only a stomp footswitch's tap and a hold on VFS1..VFS5: in bank b a tap of FS k toggles
+@ FS(5b+k) and the hold VFS(5b+j), virtual footswitches on ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp; the looper,
+@ momentary and Command Center checks above are bank A's. FlexBnk> and MIDI CC 71's 11 move on through bank A and the banks the preset
+@ assigns a block or a parameter to, 6..8 pick bank A..C in Stomp mode, and a preset load opens the bank it was saved in. With More
+@ snapshots built (SNAP_BANKS), in Snapshot mode FS4/FS5's Hold = FlexBnk> and CC 71's 11 hand the stock MIDI CC handler CC 69's
+@ SNAP_NEXT, which More snapshots takes as its next bank.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
@@ -43,6 +44,7 @@
 .equ FILL, 0x100017e9               @ (fb, x, y, w, h, colour, anchor): framebuffer y counts up from the bottom
 .equ TEXT, 0x28db7aa5               @ (fb, text, length, x, y, font, colour, anchor, mode): mode 1 draws only the glyphs' pixels
 .equ REDRAW, 0x28db8509             @ (full, partial): the UI repaints
+.equ LATER_BANKS, 2                 @ banks B..C, ten MIDI CCs each from BANK_CC
 .equ BANK_KEY, 0x67                 @ the preset file's key for the bank a preset was saved in; tools/features/long_press.py's BANK_KEY
 .equ BANK_MAGIC, 0x42535848         @ "HXSB", its bin8's first four bytes read as a word
 .equ BADGE_FONT, 2                  @ hx28_boldFont: fonts 0 and 4 have no E
@@ -388,7 +390,7 @@ scanned:
     mov r0, r6
     pop {r4-r6, pc}
 
-toggle_slot:                        @ r0 virtual slot: 0..4 VFS1..VFS5 on MIDI CC 20..24, 5..44 the banks' on CC 82..121; its blocks go to
+toggle_slot:                        @ r0 virtual slot: 0..4 VFS1..VFS5 on MIDI CC 20..24, 5..24 the banks' on CC 82..101; its blocks go to
     push {r4-r8, lr}                @ the opposite of the first one's state
     sub sp, #8                      @ 0 the bypass the getter writes
     mov r8, r0
@@ -677,30 +679,13 @@ functions_snap:
     b functions_none
 .endif
 
-bank_count:                         @ -> r0 Stomp Banks, 1..5
-    push {r3, lr}
-    movs r0, #SETTING_LONG_PRESS_BANKS
-    movs r1, #SETTING_LONG_PRESS_BANKS_MAX
-    movs r2, #SETTING_LONG_PRESS_BANKS_DEFAULT
-    bl hxtra_setting_get
-    adds r0, #1
-    pop {r3, pc}
-
-current_bank:                       @ -> r0 the live bank, 0 A .. 4 E; A while Stomp Banks is set below it
-    push {r4, lr}
-    adr.w r4, bank
-    ldrb r4, [r4]
-    cbz r4, current_bank_out
-    bl bank_count
-    cmp r4, r0
-    it hs
-    movhs r4, #0
-current_bank_out:
-    mov r0, r4
-    pop {r4, pc}
+current_bank:                       @ -> r0 the live bank, 0 A .. 2 C
+    adr.w r0, bank
+    ldrb r0, [r0]
+    bx lr
 
 .thumb_func
-lp_bank_live:                       @ -> r0 the live Stomp bank, 0 A .. 4 E: Tap command's rings blink in bank A only
+lp_bank_live:                       @ -> r0 the live Stomp bank, 0 A .. 2 C: Tap command's rings blink in bank A only
     b current_bank
 
 bank_set:                           @ r0 a bank: the live one; a change has redo_now refresh the rings, lay the Home labels out again and
@@ -723,8 +708,7 @@ bank_next:                          @ the next bank the preset assigns anything 
     mov r5, r0
     bl current_bank
     mov r4, r0
-    bl bank_count
-    mov r6, r0
+    movs r6, #LATER_BANKS + 1
 next_try:
     adds r4, #1
     cmp r4, r6
@@ -770,7 +754,7 @@ snap_bank_next:                     @ More snapshots' next bank, as MIDI CC 69 =
     pop {r4, pc}
 .endif
 
-used_banks:                         @ -> r0 bits 1..4 for banks B..E with a MIDI CC assignment on one of their ten CCs: a block's bypass
+used_banks:                         @ -> r0 bits 1..2 for banks B..C with a MIDI CC assignment on one of their ten CCs: a block's bypass
     push {r4-r6, lr}                @ or a parameter (Controller Assign), read under the controllers' lock as cc_block reads them
     ldr r3, =CONTROLLERS
     blx r3
@@ -790,7 +774,7 @@ used_scan:
     bne used_next
     ldr r1, [r3, #0x14]
     subs r1, #BANK_CC
-    cmp r1, #4 * 10 - 1
+    cmp r1, #LATER_BANKS * 10 - 1
     bhi used_next
     movs r0, #10
     udiv r1, r1, r0                 @ the bank - 1
@@ -847,7 +831,7 @@ lp_key_found:                       @ preset_keys.s's finder (key, data, length)
     it ne
     bxne lr
     ldrb r0, [r1, #4]
-    cmp r0, #4
+    cmp r0, #LATER_BANKS
     it hi
     bxhi lr
     b key_set
@@ -859,15 +843,14 @@ key_set:
     bx lr
 
 .thumb_func
-lp_cc71:                            @ in place of MIDI CC 71's VIEW_IS(5) (r0 5), the CC's value in r4, in the request task: 6..10 make
-    push {r0, r4, r5, lr}           @ bank A..E live and 11 the next one, then the caller's r4 goes to 0 so it sets Stomp mode; a bank
-    subs r5, r4, #6                 @ past Stomp Banks leaves the value, which the caller ignores as it does 6 and up
+lp_cc71:                            @ in place of MIDI CC 71's VIEW_IS(5) (r0 5), the CC's value in r4, in the request task: 6..8 make
+    push {r0, r4, r5, lr}           @ bank A..C live and 11 the next one, then the caller's r4 goes to 0 so it sets Stomp mode; 9 and
+    subs r5, r4, #6                 @ 10 leave the value, which the caller ignores as it does 6 and up
     cmp r5, #5
     bhi cc71_view
     beq cc71_next
-    bl bank_count
-    cmp r5, r0
-    bhs cc71_view
+    cmp r5, #LATER_BANKS
+    bhi cc71_view
     mov r0, r5
     bl bank_set
     b cc71_stomp
@@ -1069,30 +1052,29 @@ synth_flag_zero:
     bx lr
 
 .thumb_func
-lp_top_paint:                       @ after the top view's paint (framebuffer, view): the bank badge; once it is no longer wanted, a full
-    push {r4, lr}                   @ repaint takes away the last one
+lp_top_paint:                       @ after the top view's paint (framebuffer, view): the bank badge; once it is no longer wanted, the
+    push {r4, lr}                   @ last one is filled black, as a repaint erases only dirty widgets
+    mov r4, r0
     bl lp_badge
     adr.w r1, bank
     ldrb r2, [r1, #1]               @ a badge the paint before drew
     strb r0, [r1, #1]
     cbz r2, top_paint_out
     cbnz r0, top_paint_out
-    movs r0, #1
-    movs r1, #1
-    ldr r3, =REDRAW
-    blx r3
+    movs r1, #BADGE_SIZE            @ r0 0: black
+    bl badge_fill
 top_paint_out:
     pop {r4, pc}
 
 .thumb_func
-lp_badge:                           @ r0 the framebuffer -> r0 1 when it drew the bank badge: with Stomp Banks 2 and up and a stomp
+lp_badge:                           @ r0 the framebuffer -> r0 1 when it drew the bank badge: in a preset using bank B or C, with a stomp
     push {r4-r6, lr}                @ footswitch among FS1..FS3 (Stomp and Scroll modes), the live bank's letter in a white square beside
     sub sp, #24                     @ the preset number, on black (lp_top_paint; Footswitch View's screen too). 0..19 the calls' stack
     mov r4, r0                      @ arguments, 20 the letter
     movs r6, #0
-    bl bank_count
-    cmp r0, #2
-    blo top_paint_done
+    bl used_banks
+    cmp r0, #0
+    beq top_paint_done
     ldr r3, =FS_FUNCTIONS
     movs r5, #0
 top_paint_mode:
@@ -1193,8 +1175,8 @@ view_cc_a:
 
 .thumb_func
 lp_cc_text:                         @ after the itoa that puts a CC's digits after "CC" (r0 the CC, r1 the digits, at buffer + 2): CC 20..24
-    push {r4, r5, lr}               @ read VFS1..VFS5, and the CCs of banks B and on, up to Stomp Banks, FS6.. and VFS6..
-    subs r4, r1, #2                 @ where "CC" starts; the longest text, VFS25, is as long as CC127
+    push {r4, r5, lr}               @ read VFS1..VFS5, and the CCs of banks B..C FS6..FS15 and VFS6..VFS15
+    subs r4, r1, #2                 @ where "CC" starts; the longest text, VFS15, is shorter than CC127
     subs r5, r0, #VIRTUAL_CC
     cmp r5, #VIRTUALS - 1
     bhi cc_text_bank
@@ -1203,11 +1185,8 @@ lp_cc_text:                         @ after the itoa that puts a CC's digits aft
 cc_text_bank:
     subs r5, r0, #BANK_CC
     bmi cc_text_out
-    bl bank_count
-    subs r0, #1
     movs r1, #10
-    mul r0, r0, r1
-    cmp r5, r0
+    cmp r5, #LATER_BANKS * 10
     bhs cc_text_out
     udiv r2, r5, r1                 @ bank b - 1
     mls r3, r2, r1, r5              @ its CC 0..9: FS(5b+1..5b+5), then VFS(5b+1..5b+5)
@@ -1266,11 +1245,7 @@ lp_label:                           @ r0 the knob, r1 "MIDI In", r2 the MIDI In 
     bls label_virtual
     subs r4, #BANK_CC
     bmi label_keep
-    bl bank_count
-    subs r0, #1
-    movs r1, #10
-    mul r0, r0, r1
-    cmp r4, r0
+    cmp r4, #LATER_BANKS * 10
     bhs label_keep
 label_virtual:
     adr.w r1, footsw_in
@@ -1303,8 +1278,8 @@ function_defaults:
 .balign 4
 pending:                            @ per footswitch 0..4: its press was held back
     .space 8
-latched:                            @ per virtual slot 0..44 (toggle_slot): 1 when the last value sent turned its blocks on
-    .space 48
+latched:                            @ per virtual slot 0..24 (toggle_slot): 1 when the last value sent turned its blocks on
+    .space 28
 exiting:                            @ per footswitch 0..4: its press left Global EQ
     .space 8
 press_bank:                         @ per footswitch 0..4: the bank its last press acted in, which a momentary release follows
@@ -1320,7 +1295,7 @@ led_nodes:                          @ and for the ring refresh, which more than 
 redo:                               @ the rings, the Home labels (2: and a full repaint, after a bank change): redo_now does them; each
                                     @ only stored whole
     .byte 0, 0
-bank:                               @ the live Stomp bank, 0 A .. 4 E, as current_bank reads it against Stomp Banks; then 1 while
+bank:                               @ the live Stomp bank, 0 A .. 2 C, as current_bank reads it; then 1 while
     .byte 0, 0                      @ lp_top_paint's last paint drew the bank badge
 file_bank:                          @ the bank the file being read was saved in (lp_key_found), until lp_loaded takes it; 3 spare bytes
     .byte 0, 0, 0, 0

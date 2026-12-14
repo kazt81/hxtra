@@ -6,7 +6,7 @@ so an ID never moves once a build has used it, and an ID that held another setti
 A feature claims an ID by putting its setting's '<feature>.<key>' on the ID's line. Two branches claiming the same ID edit the same
 line, so the merge conflicts; tests/test_hxtra.py fails on a duplicate, on a setting with no ID and on an ID claimed by no setting.
 
-A new setting takes a virtual ID instead (VIRTUAL): an ID in 0xcc..0xff, which no stock settings store, label or limits knows, served by
+A new setting takes a virtual ID instead (VIRTUAL): an ID in 0xcc..0xf9, which no stock settings function knows, served by
 tools/patch_menu.py's engine (src/m4/virtual_settings.s) from a bit field of the record of a dead float ID 105..116 (CONTAINERS),
 which the stock Globals file saves. A virtual setting's line names its ID, its container, its first bit and its width; like an ID,
 a field never moves once a build has used it, so a removed setting's line stays, with None, to keep its bits. An extra value on a
@@ -44,7 +44,7 @@ IDS = (   # (ID, the '<feature>.<key>' using it or None, what is known: its stoc
 )
 
 
-VIRTUAL_IDS = range(0xcc, 0x100)    # stock has no value, limits or label for these; its class function gives 0xfa.. class 0, as the engine does
+VIRTUAL_IDS = range(0xcc, 0xfa)     # every stock settings function returns -3 or does nothing for these
 CONTAINERS = range(105, 117)        # the main-store records whose bits hold the virtual settings' values
 EXTRA_FLAG = 0x8000                 # 0x8000 | a stock ID: the flag of an extra value on that stock setting's knob (features.Extra)
 STOCK_IDS = range(1, 0x17e)
@@ -62,7 +62,6 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xd4, 108, 8, 4, 'long_press.fs3', ''),
     (0xd5, 108, 12, 4, 'long_press.fs4', ''),
     (0xd6, 108, 16, 4, 'long_press.fs5', ''),
-    (0xfd, 108, 20, 3, 'long_press.banks', "beside FS1..FS5 Hold's bits 0..19; units that stored those read 0 here, so 0 is one bank"),
     (0xd7, 109, 0, 4, 'breathing_line.color', ''),
     (0xd8, 109, 4, 4, 'breathing_line.motion', ''),
     (0xd9, 109, 8, 4, 'breathing_line.speed', ''),
