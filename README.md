@@ -180,7 +180,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 *Global Settings › MIDI/Tempo, page 4*
 
-- **Tempo FineTune** (Off, 2 s, 4 s, 8 s, FS3): after a tap, FS1 steps the tempo down and FS2 up to the next whole BPM, so a tapped 99.6 becomes 100 in one press. Held, they jump to the next multiple of ten. The stock tempo panel stays up in place of the footswitch labels until FS3 ends it or the time runs out (2, 4 or 8 s after the last tap or step; FS3: no time limit). Off leaves the footswitches as in stock.
+- **Tempo FineTune** (Off, 2 s, 4 s, 8 s, FS3): after a tap, FS1 steps the tempo down and FS2 up to the next whole BPM, so a tapped 99.6 becomes 100 in one press. Held, they jump to the next multiple of ten. The stock tempo panel stays up in place of the footswitch labels until FS3 ends it or the time runs out (2, 4 or 8 s after the last tap or step; FS3: no time limit). Each step reaches the sound at once (tempo-synced delays and the Metronome follow it), but BPM Display at the top left keeps the tempo from before until Fine Tune ends, as under the stock tempo panel. Off leaves the footswitches as in stock.
 
 ### <img src="docs/assets/icons/tap-color.svg" width="28" height="28" align="top" alt=""> TAP LED Color
 
