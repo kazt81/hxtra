@@ -6,6 +6,9 @@
 @ the Command Center hears it: midi_block_loaded counts them, and the next look sends every MIDI block's message again. The boot's
 @ load posts none, and the looks run before it, while a boot after an update loads other presets to rebuild them: the looks send
 @ nothing until midi_block_booted, and the first look after it sends the boot's preset.
+@ HX Edit's edit-buffer write (0x28df03a8, command 0x15) rebuilds the preset between its posts {3,0x10} and {3,0x11} or {3,0x12},
+@ and a lookup there can fail (-51) at a block that stays: midi_block_write raises a flag for that time, and the looks wait and keep
+@ what they knew, so after the write only a block it changed sends.
 @ Every block position is looked up after a load and once a second (RESCAN); the looks between take only the positions a MIDI
 @ block held, so a preset without one costs a byte compare, and a block added in Edit sends within a second.
 .syntax unified
@@ -19,6 +22,7 @@
 .equ KIND_CC, 3
 .equ KIND_PC, 5
 .equ UNKNOWN, 0xff
+.equ WRITING, 5 + 2 * SLOTS          @ md_data + WRITING: 1 while HX Edit's edit-buffer write rebuilds the preset
 
 .macro CALL fn
     ldr r12, =(\fn) | 1
@@ -51,6 +55,20 @@ midi_block_loaded:
     strb r1, [r0, #3]
     bx lr
 
+@ midi_block_write(event): before the posts of 0x28df03a8 (HX Edit's edit-buffer write): {3,0x10} before it rebuilds the preset
+@ raises the flag; {3,0x11} after it and {3,0x12} on a failure lower it
+.thumb_func
+midi_block_write:
+    ldrh r1, [r0]
+    movw r2, #0x1003
+    subs r1, r1, r2
+    it ne
+    movne r1, #1
+    eor r1, r1, #1                  @ 1 for {3,0x10}
+    adr.w r0, md_data
+    strb r1, [r0, #WRITING]
+    bx lr
+
 @ midi_block_booted(): after the boot sets the stock's event callbacks (0x28d96fb8), after its preset load (0x28d96f74)
 .thumb_func
 midi_block_booted:
@@ -67,6 +85,10 @@ midi_tick:
     cmp r1, #0
     it eq
     bxeq lr
+    ldrb r1, [r0, #WRITING]
+    cmp r1, #0
+    it ne
+    bxne lr                         @ no look while HX Edit's write rebuilds the preset
     ldrb r1, [r0]
     adds r1, #1
     cmp r1, #TICKS
@@ -208,6 +230,9 @@ md_ch:
     ble md_ch
     b md_next
 md_none:
+    ldrb r0, [r11, #WRITING]
+    cmp r0, #0
+    bne md_next                     @ a look that began before the write: the lookup may have failed at a block that stays
     movs r0, #UNKNOWN               @ no MIDI block here: when one comes, its message
     strb r0, [r6]
     movs r0, #0
@@ -277,5 +302,5 @@ md_param_done:
 .ltorg
 .align 2
 md_data:                            @ +0 the tick count, +1 looks to the next full one, +2 the loads seen, +3 the loads counted,
-    .byte 0, 0, 0xff, 0, 0          @ +4 booted, +5 each slot's last state, +5 + SLOTS whether a MIDI block was there
-    .space 2 * SLOTS
+    .byte 0, 0, 0xff, 0, 0          @ +4 booted, +5 each slot's last state, +5 + SLOTS whether a MIDI block was there, then WRITING
+    .space 2 * SLOTS + 1

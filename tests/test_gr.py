@@ -713,8 +713,11 @@ def test_xl_gr_build_chains_receive_play_and_edit_painters():
     entries, enabled = pm.menu_entries(load, features.load(), {'HX_GR': '1'}, setting_ids.by_name(), layout=pm.XL_MENU)
     assert 'gr' in [features.name(feature) for feature in enabled]
     patched, stock = reader(entries[0]), reader(load(0))
-    for site in (gr.XL.rx_cb_lit, gr.XL.play_paint_lit, gr.XL.edit_paint_lit):
+    for site in (gr.XL.rx_cb_lit, gr.XL.play_paint_lit, gr.XL.edit_paint_lit, gr.PEDAL_PAINT_LIT):
         assert patched(site, 4) != stock(site, 4), hex(site)
+    assert struct.unpack('<I', stock(gr.PEDAL_PAINT_LIT, 4))[0] == gr.PEDAL_PAINT, 'Pedal Edit, the view MODE held opens'
+    for site, original in [*((s, gr.WIDGET_LOCK) for s in gr.PEDAL_LOCKS), *((s, gr.VIEW_SYNC) for s in gr.PEDAL_SYNCS)]:
+        assert stock(site, 4) == pm.bl(site, original) and patched(site, 4) != stock(site, 4), hex(site)
 
 
 @pytest.mark.firmware
@@ -851,6 +854,25 @@ def test_xl_gr_frame_uses_xl_window_order_and_redraw_profile(m4emu):
     assert redraws and redraws[0][:2] == (1, 1), 'XL requests both display lists'
 
 
+def test_xl_gr_pedal_edit_transitions_take_the_view_mutex_first(m4emu):
+    """Pedal Edit's transitions lock the widget lock and then the view-list mutex, the paint task the other way round: with the
+    meter repainting that view too, the chain stubs take the mutex first and release it after the sync."""
+    import features.gr as gr
+    code, symbols = m4emu.assemble('src/m4/gr.s', [], {},
+                                   inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.XL)},
+                                   layout=pm.XL_MENU)
+    m = m4emu.M4(code, MODULE)
+    lock_cave, sync_cave = MODULE + 0x40000, MODULE + 0x40100
+    m.load(lock_cave, pm.chain_cave(lock_cave, gr.WIDGET_LOCK, [MODULE + symbols['gr_view_lock']], []))
+    m.load(sync_cave, pm.chain_cave(sync_cave, gr.VIEW_SYNC, [], [MODULE + symbols['gr_view_unlock']]))
+    for fn in (gr.MUTEX_LOCK, gr.WIDGET_LOCK, gr.VIEW_SYNC, gr.MUTEX_UNLOCK):
+        m.stub(fn)
+    m.call(lock_cave)
+    m.call(sync_cave)
+    assert [(fn, regs[0]) for fn, regs in m.log] == [
+        (gr.MUTEX_LOCK & ~1, gr.VIEW_MUTEX), (gr.WIDGET_LOCK, 0), (gr.VIEW_SYNC, 0), (gr.MUTEX_UNLOCK & ~1, gr.VIEW_MUTEX)]
+
+
 def test_xl_gr_play_overlay_draws_lights_into_the_framebuffer(m4emu):
     import features.gr as gr
     code, symbols = m4emu.assemble('src/m4/gr.s', [], {},
@@ -914,7 +936,8 @@ def test_xl_gr_composes_with_bpm_dsp_and_breathing_line():
     names = {features.name(feature) for feature in enabled}
     assert {'gr', 'bpm', 'dsp_meter', 'breathing_line', 'real_names'} <= names
     read, stock = reader(entries[0]), reader(pa.get_entry_swapped(archive, 0))
-    for site in (gr.XL.rx_cb_lit, gr.XL.play_paint_lit, gr.XL.edit_paint_lit):
+    for site in (gr.XL.rx_cb_lit, gr.XL.play_paint_lit, gr.XL.edit_paint_lit, gr.PEDAL_PAINT_LIT, *gr.PEDAL_LOCKS,
+                 *gr.PEDAL_SYNCS):
         assert read(site, 4) != stock(site, 4), hex(site)
 
 

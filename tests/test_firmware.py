@@ -35,9 +35,9 @@ STOMP_FEATURE_ENTRY0_MD5 = {
     "HX_BREATHING_LINE": "5b505d4284714a58380aabeef7c22c02",
     "HX_DSP_METER": "26d0af1a24283c729d7dd3180b395415",
     "HX_LONG_PRESS": "eb15b9806efc96cbda9447bffbe19c8a",
-    "HX_MORE_SNAPSHOTS": "8b8cc5d003ee2c8e5823d19f8cefabac",
+    "HX_MORE_SNAPSHOTS": "2f92e843368dd87b3fe9d55b805b0f5a",
     "HX_CC_TAP": "76ed4566893b2ab11535bf705e5e1283",
-    "all": "485c53ebf8a930ee421a6471fcf2ef7c",
+    "all": "d1be6f1f8ca585d27df39d9f21db79ba",
 }
 
 

@@ -5,8 +5,9 @@
 
 .equ KEY_FIRST, 17
 .equ TOUCH_FIRST, 9
-.equ HOLD_SLOTS, 8
+.equ SWITCHES, 10                   @ codes 17..26: FS1..FS6, the two dedicated switches (7 is TAP), FS7 and FS8
 .equ STOCK_HANDLER, 0x28dd9c0d
+.equ SWITCH_SLOTS, 0x2800228c       @ stock switch -> Command Center slot: 0..5, ff, ff, 6, 7
 .equ VIEW_IS, 0x28d98ce5
 .equ REQUEST_VIEW, 0x28d98eed
 .equ REQUEST_PANEL, 0x28d98f4d
@@ -26,7 +27,7 @@ xl_hold_event:
     adr.w r8, pending
     ldr r2, [r4, #4]
     subs r7, #KEY_FIRST
-    cmp r7, #HOLD_SLOTS
+    cmp r7, #SWITCHES
     bhs touch
     bl eq_exit
     cmp r0, #0
@@ -154,7 +155,7 @@ click_replay:
     b out
 touch:
     adds r7, #(KEY_FIRST - TOUCH_FIRST)
-    cmp r7, #HOLD_SLOTS
+    cmp r7, #SWITCHES
     bhs pass
     adr.w r3, suppress_touch
     cmp r2, #5
@@ -389,6 +390,7 @@ eligible:
     sub sp, #16
     adr r0, hold_ids
     ldrh.w r0, [r0, r7, lsl #1]
+    cbz r0, disabled
     movs r1, #8
     movs r2, #0
     bl hxtra_setting_get
@@ -412,7 +414,8 @@ eligible:
     bne disabled
     ldr r3, =0x28d98c15
     blx r3
-    mov r1, r7
+    ldr r1, =SWITCH_SLOTS
+    ldrb r1, [r1, r7]
     ldr r3, =0x28de05ad
     blx r3
     cmp r0, #0
@@ -552,23 +555,24 @@ HXTRA_SETTING_GET
 vfs_label_text:
     .asciz "FootswIn"
 .balign 4
-hold_ids:
+hold_ids:                           @ by switch; the dedicated switches have no Hold
     .hword SETTING_LONG_PRESS_FS1, SETTING_LONG_PRESS_FS2, SETTING_LONG_PRESS_FS3, SETTING_LONG_PRESS_FS4
-    .hword SETTING_LONG_PRESS_FS5, SETTING_LONG_PRESS_FS6_HOLD, SETTING_LONG_PRESS_FS7_HOLD, SETTING_LONG_PRESS_FS8_HOLD
+    .hword SETTING_LONG_PRESS_FS5, SETTING_LONG_PRESS_FS6_HOLD, 0, 0
+    .hword SETTING_LONG_PRESS_FS7_HOLD, SETTING_LONG_PRESS_FS8_HOLD
 .balign 4
 function_ids:
     .hword SETTING_LONG_PRESS_FS6_FUNCTION, SETTING_LONG_PRESS_FS7_FUNCTION, SETTING_LONG_PRESS_FS8_FUNCTION
     .hword SETTING_LONG_PRESS_FS9_FUNCTION, SETTING_LONG_PRESS_FS10_FUNCTION
 .balign 4
 pending:
-    .space HOLD_SLOTS
+    .space (SWITCHES + 3) & ~3
 .balign 4
 suppress_touch:
-    .space HOLD_SLOTS
+    .space (SWITCHES + 3) & ~3
 .balign 4
 latched:
-    .space HOLD_SLOTS
+    .space 8
 .balign 4
 eq_exiting:
-    .space HOLD_SLOTS
+    .space (SWITCHES + 3) & ~3
 .balign 4

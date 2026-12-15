@@ -12,6 +12,7 @@
 .equ STRIPS_A_SEGMENT, 20
 .equ FRAME_MS, 25
 .equ HOME_GONE_MS, 1000             @ no Home paint for this long: another view is up, so no more repaint requests
+.equ FLIP_WAIT_MS, 50               @ XL: two LCD frames if the panel runs at 40 Hz or faster (unknown); past it the paint goes ahead as stock
 .equ START_MS, 2000                 @ after the first Home paint: a second after bpm.s shows, as both at once glitch at boot
 .equ CENTRE, 632                    @ the line's middle, strip 39.5, in 1/16 strips as every distance below
 .equ EYE_CORE, 4 * 16               @ Cylon's eye: full on this far either side of its centre
@@ -838,6 +839,40 @@ bl_hue4:                            @ blue, red rising
 bl_hue5:                            @ red, blue falling
     orr r0, r1, #0xff0000
     bx lr
+
+.if LINE_XL
+.thumb_func
+bl_view_lock:                       @ before a Pedal Edit transition's widget lock: the view-list mutex first, as the paint task takes it
+    ldr r0, =LINE_VIEW_MUTEX
+    ldr r3, =LINE_MUTEX_LOCK
+    bx r3
+
+.thumb_func
+bl_view_unlock:                     @ after the transition's view sync
+    ldr r0, =LINE_VIEW_MUTEX
+    ldr r3, =LINE_MUTEX_UNLOCK
+    bx r3
+
+.thumb_func
+bl_flip_wait:                       @ after the paint loop wakes: until the last frame shown is on the panel, a paint can hit the buffer it scans
+    push {r4, r5, r6, lr}
+    ldr r4, =LINE_LCD
+    ldrb r0, [r4]
+    ldrb r1, [r4, #1]
+    cbz r0, bl_flipped              @ the panel is not running: no interrupt will flip it
+    cbz r1, bl_flipped
+    movs r5, #FLIP_WAIT_MS
+bl_flip_poll:
+    ldrh r0, [r4, #LINE_LCD_FLIP]   @ pending, or in UPBASE but not loaded yet
+    cbz r0, bl_flipped
+    mov.w r0, #1000                 @ µs
+    ldr r3, =LINE_SLEEP
+    blx r3
+    subs r5, #1
+    bne bl_flip_poll
+bl_flipped:
+    pop {r4, r5, r6, pc}
+.endif
 
 HXTRA_SETTING_GET
 .ltorg

@@ -505,6 +505,18 @@ bpm_xl_transition_sync:
     pop {r4, pc}
 
 .thumb_func
+bpm_view_lock:                      @ before a Pedal Edit transition's widget lock: the view-list mutex first, as the paint task takes it
+    ldr r0, =BPM_VIEW_MUTEX
+    ldr r3, =BPM_MUTEX_LOCK
+    bx r3
+
+.thumb_func
+bpm_view_unlock:                    @ after the transition's view sync
+    ldr r0, =BPM_VIEW_MUTEX
+    ldr r3, =BPM_MUTEX_UNLOCK
+    bx r3
+
+.thumb_func
 bpm_before_xl:                      @ the XL Home callback: create once, then update the text before its widget erase pass
     push {r4-r8, lr}
     mov r6, r0
@@ -512,8 +524,6 @@ bpm_before_xl:                      @ the XL Home callback: create once, then up
     adr.w r4, bpm_data
     movs r0, #1
     str r0, [r4]
-    movs r0, #0
-    str r0, [r4, #24]
     ldr r0, [r4, #20]
     cbnz r0, bpm_xl_made
     movs r0, #1
@@ -582,34 +592,6 @@ bpm_xl_dotmake:
     bne bpm_xl_dotmake
     pop {r4-r6, pc}
 
-.thumb_func
-bpm_tick_xl:                        @ track the beat and refresh the BPM while Home is active
-    push {r4, lr}
-    adr.w r4, bpm_data
-    ldr r0, [r4]
-    cbz r0, bpm_tick_xl_out
-    bl bpm_tick
-    ldr r0, [r4, #8]
-    movw r1, #SHOW_MS
-    cmp r0, r1
-    blo bpm_tick_xl_out
-    ldr r0, [r4, #24]
-    cmp r0, #1000
-    bhs bpm_tick_xl_out
-    adds r0, #1
-    str r0, [r4, #24]
-    ldr r0, [r4, #28]
-    adds r0, #1
-    cmp r0, #20
-    blo bpm_tick_xl_count
-    movs r0, #0
-    str r0, [r4, #28]
-    bl bpm_repaint
-    b bpm_tick_xl_out
-bpm_tick_xl_count:
-    str r0, [r4, #28]
-bpm_tick_xl_out:
-    pop {r4, pc}
 .endif
 
 HXTRA_SETTING_GET
@@ -643,7 +625,7 @@ bpm_dotshape:                       @ x, y below the dots' top, w, h, Dot Positi
 bpm_data:                           @ 0 painted, 4 dot lit, 5 tapped red, 6 Tap Tempo LED on, 7 shown, 8 ms since first paint, 12 last turn (µs), 16 period (ms)
     .word 0, 0x01010000, 0, 0, 0
 .if BPM_XL
-    .word 0, 0, 0                  @ XL: text widget made, Home idle time, repaint tick
+    .word 0                        @ XL: text widget made
 .endif
 bpm_rings:                          @ each footswitch ring lit, as last sent
     .space 4
