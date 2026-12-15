@@ -4884,7 +4884,7 @@ def test_usb_read_in_bank_a_without_bank_b(mgr):
     for params in (b'', b'\xc0', b'\x80', b'\x81\x01\x02'):
         r0, rep = usb(mgr, params)
         assert r0 == 0
-        assert rep == {0: False, 1: 0, 2: 2, 3: [b'', b'Verse', b'', b'', b'', b'']}
+        assert rep == {0: False, 1: 0, 2: 2, 3: [b'', b'Verse'] + [b''] * 7, 4: False}
 
 
 def test_usb_select_4_makes_bank_b_as_cc_69_does(mgr):
@@ -4898,7 +4898,7 @@ def test_usb_select_4_makes_bank_b_as_cc_69_does(mgr):
     r0, rep = usb(mgr, msgpack.packb({0x5c: 5}))
     assert rep[2] == 5 and mgr.cur() == 2
     r0, rep = usb(mgr, msgpack.packb({0x5c: 1}))
-    assert not mgr.bank_b_live() and rep == {0: True, 1: 0, 2: 1, 3: [b'Clean', b'', b'', b'', b'', b'']}
+    assert not mgr.bank_b_live() and rep == {0: True, 1: 0, 2: 1, 3: [b'Clean'] + [b''] * 8, 4: False}
 
 
 def test_usb_rename_in_the_live_bank_is_the_stock_rename(mgr):
@@ -4929,8 +4929,39 @@ def test_usb_rename_in_the_other_bank_writes_the_shadow(mgr):
 def test_usb_bad_requests_get_the_error_reply(mgr):
     plain(mgr)
     import msgpack
-    for params in (msgpack.packb({0x5c: 6}), msgpack.packb({0x6d: 'x'}), b'\x92\x01\x02', b'\x82\x5c\x01\x6d\xa5ab',
-                   msgpack.packb({0x5c: 4, 0x6d: 'no bank B'})):
+    for params in (msgpack.packb({0x5c: 9}), msgpack.packb({0x6d: 'x'}), b'\x92\x01\x02', b'\x82\x5c\x01\x6d\xa5ab',
+                   msgpack.packb({0x5c: 4, 0x6d: 'no bank B'}), msgpack.packb({0x5c: 7, 0x6d: 'no bank C'})):
         r0, rep = usb(mgr, params)
         assert r0 == -3 and rep is None, params
-    assert not mgr.bank_b_live() and mgr.selects == []
+    assert not mgr.bank_b_live() and mgr.selects == [] and mgr.data(MADE_B) == mgr.data(MADE_C) == 0
+
+
+@pytest.mark.parametrize('n', [6, 7, 8])
+def test_usb_select_7_to_9_makes_bank_c_as_cc_69_does(mgr, n):
+    plain(mgr)
+    import msgpack
+    mgr.inits.clear()
+    r0, rep = usb(mgr, msgpack.packb({0x5c: n}))
+    assert r0 == 0 and mgr.data(0) == 2 and mgr.cur() == n - 6
+    assert rep[0] is False and rep[1] == 2 and rep[2] == n and rep[4] is True
+    assert mgr.inits == [b'SNAPSHOT 7', b'SNAPSHOT 8', b'SNAPSHOT 9'], 'bank C made anew'
+
+
+def test_usb_names_and_renames_follow_each_bank_wherever_it_waits(mgr):
+    """1 -> 4 -> 7 -> 1 puts the banks in other places (bank B in the spare); each of the nine renames lands in its own record,
+    the live bank's through the stock rename, and every read gives 1..9 in order, from any bank."""
+    plain(mgr)
+    import msgpack
+    for n in (3, 6, 0):
+        usb(mgr, msgpack.packb({0x5c: n}))
+    assert mgr.data(SPARE) == 1, 'bank B waits in the spare'
+    names = [f'Song {k + 1}'.encode() for k in range(9)]
+    for n in range(9):
+        mgr.renames.clear()
+        r0, rep = usb(mgr, msgpack.packb({0x5c: n, 0x6d: names[n].decode()}, use_bin_type=False))
+        assert r0 == 0 and rep[3][:n + 1] == names[:n + 1]
+        assert bool(mgr.renames) == (n < 3), 'the stock rename for the live bank only'
+    for n, live in ((4, 1), (7, 2), (1, 0)):
+        r0, rep = usb(mgr, msgpack.packb({0x5c: n}))
+        assert rep == {0: True, 1: live, 2: n, 3: names, 4: True}
+        assert [mgr.name(i) for i in range(3)] == names[3 * live:3 * live + 3], 'the live bank holds its own names'
