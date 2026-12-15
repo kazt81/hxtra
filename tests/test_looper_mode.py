@@ -41,8 +41,8 @@ MS = 1000
 FAKE_WALK = bytes.fromhex('2de93042 84b0 0db1 9847 fce7 04b0 bde83082')
 NEXT, TESTED = 6, 10
 # lm_data
-D_ON, D_REQ, D_OWN, D_LEFT, D_REQ_BLOCK, D_EXIT_REASON, D_T_REQ, D_UNDO_ST, D_WATCH, D_WATCH_K, D_ENTRY_K, D_SEQ = (
-    0, 1, 2, 7, 8, 35, 40, 46, 47, 48, 49, 57)
+D_ON, D_REQ, D_OWN, D_LEFT, D_REQ_BLOCK, D_EXIT_REASON, D_T_REQ, D_UNDO_ST, D_ENTRY_K, D_SEQ = (
+    0, 1, 2, 7, 8, 35, 40, 46, 49, 57)
 D_LAST_KEY, D_RING_KEY, D_RESEND, D_BEAT_SEEN, D_RUN_SEEN, D_LOADED = 76, 80, 81, 82, 83, 62
 # the display: the Home view and its label widgets, the setters, the rings
 HOME_OF, HOME = 0x28d960f4, 0x2812a0c8
@@ -606,7 +606,6 @@ def test_a_preset_without_a_6sl_leaves_after_0_5_s_and_the_lookup(mode):
     mode.after(2 * MS)
     mode.tick()
     assert mode.data(D_ON) == 0 and mode.data(D_EXIT_REASON) == NO_SIX and mode.confirms == 1
-    assert mode.data(D_WATCH) == 0
 
 
 def test_no_verdict_while_the_dsp_is_not_ready_or_the_lookup_is_unknown(mode):
@@ -772,20 +771,16 @@ def test_the_fs3_hold_leaves_even_when_its_press_was_ignored(mode):
     assert mode.data(D_ON) == 0 and mode.data(D_EXIT_REASON) == BY_FS3
 
 
-@pytest.mark.parametrize('k, shown', [(1, 1), (3, 0)], ids=['by FS2', 'by FS4'])
-def test_leaving_sends_nothing_and_watches_a_take_until_it_ends(mode, k, shown):
+@pytest.mark.parametrize('k', [1, 3], ids=['by FS2', 'by FS4'])
+def test_leaving_sends_nothing_and_the_take_goes_on(mode, k):
     mode.enter(k)
     mode.steps(0, ('press', 0))
     assert mode.verbs == ['rec']
     mode.verbs.clear()
     mode.steps(2, ('press', 500 * MS), ('hold', 1500 * MS))
     assert mode.data(D_ON) == 0 and mode.verbs == []
-    assert (mode.data(D_WATCH), mode.data(D_WATCH_K)) == (1, shown), 'the entering footswitch shows it, FS1 for FS4 or FS5'
     mode.tick()
-    assert mode.data(D_WATCH) == 1
-    mode.l8(STATE, 1)
-    mode.tick()
-    assert mode.data(D_WATCH) == 0
+    assert mode.verbs == [] and mode.l8(STATE) == 2
 
 
 def test_after_a_mode_change_exit_the_stock_pressed_bytes_are_clean(mode):
@@ -802,30 +797,6 @@ def test_after_a_mode_change_exit_the_stock_pressed_bytes_are_clean(mode):
     assert seen == [] and mode.m.read(OBJ + 0x78, 3) == bytes(3)
     seen, _ = mode.run((14, PRESS), (14, HOLD))
     assert seen == [(14, PRESS), (14, HOLD)], 'FS3 holds are not taken after a mode change'
-
-
-@pytest.mark.parametrize('model, dsp, watched', [(504, True, 0), (0xffff, True, 0), (153, True, 1), (504, False, 1)],
-                         ids=['a 1sl', 'no looper', 'the other 6sl', 'dsp not ready'])
-def test_the_watch_ends_with_a_preset_without_a_6sl_once_the_dsp_is_ready(mode, model, dsp, watched):
-    mode.enter()
-    mode.steps(0, ('press', 0))
-    mode.steps(2, ('press', 500 * MS), ('hold', 1500 * MS))
-    assert mode.data(D_ON) == 0 and mode.data(D_WATCH) == 1
-    mode.model(model)
-    mode.dsp(dsp)
-    mode.tick()
-    assert mode.data(D_WATCH) == watched and mode.l8(STATE) == 2
-
-
-def test_a_new_entry_ends_the_watch(mode):
-    mode.enter()
-    mode.steps(0, ('press', 0))
-    mode.settings[FS_MODE] = 1
-    mode.tick()
-    assert mode.data(D_ON) == 0 and mode.data(D_WATCH) == 1
-    mode.settings[FS_MODE] = 0
-    mode.run((13, PRESS))
-    assert mode.data(D_ON) == 1 and mode.data(D_WATCH) == 0
 
 
 def test_a_held_press_keeps_its_release_and_click_after_the_mode_ends(mode):
@@ -1488,7 +1459,7 @@ LABELS_OF['Q'], LABELS_OF['QO'] = LABELS_OF['P'], LABELS_OF['O']
 SPEEDS = {'FULL>1/2': WHITE, '1/2>FULL': YELLOW, 'FULL SPD': GREY, '1/2 SPD': YELLOW}
 TEXTS = (('REC', RED), ('DUB', ORANGE), ('DUB OFF', ORANGE), ('NEW REC', RED), ('PLAY', GREEN), ('STOP', WHITE),
          ('DISCARD', RED), ('ONCE', GREY), ('EXIT', GREY), ('FULL>1/2', WHITE), ('1/2>FULL', YELLOW), ('FULL SPD', GREY),
-         ('1/2 SPD', YELLOW), ('UNDO', WHITE), ('UNDO', GREY), ('REDO', WHITE), ('REDO', GREY), ('REC ON', RED), ('DUB ON', RED))
+         ('1/2 SPD', YELLOW), ('UNDO', WHITE), ('UNDO', GREY), ('REDO', WHITE), ('REDO', GREY))
 CATEGORIES = 0x28e2815c             # the block categories' records, 0x2c bytes: name, short name, the label colour at +28
 
 
@@ -1533,48 +1504,24 @@ def test_fs3_shows_undo_or_redo_grey_without_a_layer_or_during_an_undo(mode, six
 
 
 @pytest.mark.parametrize('fs_mode', [0, 1])
-@pytest.mark.parametrize('state, text', [(2, 'REC ON'), (3, 'DUB ON'), (6, 'DUB ON')])
-def test_after_the_exit_line_2_of_the_watched_switch_shows_the_take_going_on(mode, state, text, fs_mode):
-    mode.data(D_WATCH, 1)
-    mode.data(D_WATCH_K, 1)
+@pytest.mark.parametrize('state', [2, 3, 6])
+def test_out_of_the_mode_the_labels_stay_stock_while_a_take_goes_on(mode, state, fs_mode):
     mode.settings[FS_MODE] = fs_mode
     mode.looper('R')
     mode.l8(STATE, state)
-    mode.call('lm_label', HOME, 1)
-    w = mode.widgets()
-    assert set(w) == {LINE1 + 0x30, LINE2 + 0x30}, 'line 1, its icon and number stay stock'
-    assert w[LINE1 + 0x30] == {'pos': (XS[1], 0x6e)}, 'moved up from the one-line name\'s place, clear of line 2'
-    assert w[LINE2 + 0x30] == {'pos': (XS[1], 0x56), 'colour': RED, 'text': text, 'visible': 1}
+    for k in range(3):
+        mode.call('lm_label', HOME, k)
+    assert mode.widgets() == {}
 
 
-@pytest.mark.parametrize('why', ['another switch', 'fs4', 'preset mode', 'snapshot mode', 'not recording', 'no watch', 'in the mode'])
-def test_no_watch_line_elsewhere(mode, why):
-    k, watch = (0 if why == 'another switch' else 3 if why == 'fs4' else 1), int(why != 'no watch')
-    mode.data(D_WATCH, watch)
-    mode.data(D_WATCH_K, 3 if why == 'fs4' else 1)
-    mode.settings[FS_MODE] = {'preset mode': 2, 'snapshot mode': 3}.get(why, 0)
-    mode.looper('P' if why == 'not recording' else 'R')
-    if why == 'in the mode':
-        mode.enter()
-        mode.looper('R')
-        mode.data(D_WATCH, 1)
-        mode.ui.clear()
-    mode.call('lm_label', HOME, k)
-    texts = [c[2] for c in mode.ui if c[0] == 'text']
-    assert texts == ([] if why != 'in the mode' else ['PLAY', 'ONCE']), 'the stock label stays, or the mode\'s'
-
-
-def test_the_watch_line_goes_with_the_take(mode):
+def test_an_exit_in_a_take_lays_the_stock_labels_out(mode):
     mode.enter()
     mode.steps(0, ('press', 0))
     mode.ui.clear()
     mode.steps(2, ('press', 500 * MS), ('hold', 1500 * MS))
-    assert mode.data(D_ON) == 0 and mode.label(1)[1] == ('REC ON', RED)
-    assert mode.label(0) == (None, None, None) and mode.label(2) == (None, None, None), 'the stock labels'
-    mode.ui.clear()
-    mode.l8(STATE, 1)
-    mode.tick()
-    assert mode.data(D_WATCH) == 0 and ('labels', HOME) in mode.ui and mode.widgets() == {}
+    assert mode.data(D_ON) == 0 and mode.l8(STATE) == 2
+    assert ('labels', HOME) in mode.ui
+    assert [mode.label(k) for k in range(3)] == [(None, None, None)] * 3, 'nothing written over the stock labels'
 
 
 @pytest.mark.parametrize('view, repaint', [(HOME_VIEW, True), (TUNER_VIEW, False), (6, False)])
@@ -1750,10 +1697,6 @@ def test_rings_are_written_only_when_the_ring_key_changes(mode):
         mode.l8(off, value)
         mode.tick()
         assert ('labels', HOME) in mode.ui and mode.leds == []
-    mode.ui.clear()
-    mode.data(D_WATCH, 1)
-    mode.tick()
-    assert ('labels', HOME) in mode.ui and mode.leds == []
     mode.l8(UNDOING, 1)
     mode.tick()
     assert mode.data(D_UNDO_ST) == 1 and mode.leds == ring_log('O', 1)

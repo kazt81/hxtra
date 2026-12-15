@@ -5,8 +5,8 @@
 @ The router (lm_*) takes the footswitch events long_press.s's lp_event hands it, enters and leaves the mode and times the holds;
 @ the engine (lmc_*) turns a press, a release or a hold into the stock looper verbs on the looper object, as the action table of
 @ the class the looper was in at the press says, and only when nothing changed the looper since (the guards).
-@ The display (lm_relabel, lm_label, lm_rings) gives FS1..FS3 the mode's Home labels and rings while it is on, and REC ON or DUB ON
-@ after it while the take or overdub goes on; the beat of a TAP ring stops in the mode and starts again after it.
+@ The display (lm_relabel, lm_label, lm_rings) gives FS1..FS3 the mode's Home labels and rings while it is on, and the stock ones
+@ after it, also while a take or an overdub goes on; the beat of a TAP ring stops in the mode and starts again after it.
 @ A 6 Switch Looper's ring is lit while its loop runs, as its stock label is, and no snapshot select turns it on or off. A preset
 @ change in the mode to another preset with one turns it on, as entry does.
 @ tools/features/looper_mode.py sends the stomp walk's Shuffling Looper test to lm_walk_test, the footswitch tick's listener to
@@ -117,8 +117,6 @@
 .equ PREV_S, 44                     @ the looper's state and LOOP as the engine last saw them
 .equ PREV_LOOP, 45
 .equ UNDO_ST, 46                    @ 0 no undo under way, 1 one for less than 3 s, 2 one for longer
-.equ WATCH, 47                      @ the labels: 1 shows that the looper records or overdubs after the exit
-.equ WATCH_K, 48                    @ the footswitch whose label shows it
 .equ ENTRY_K, 49                    @ the footswitch that entered
 .equ CLS, 50                        @ per footswitch 0..2: the class at its press
 .equ IGN, 53                        @ per footswitch 0..2: a guard ignored its press
@@ -200,8 +198,6 @@
 .equ TX_FULL_SPEED, 12              @ then TX_HALF_SPEED: the speed it plays at
 .equ TX_UNDO, 14                    @ white, then grey
 .equ TX_REDO, 16                    @ white, then grey
-.equ TX_REC_ON, 18
-.equ TX_DUB_ON, 19
 .equ S_TOGGLE, 0x20                 @ TX_TO_HALF or TX_TO_FULL by the speed
 .equ S_STATUS, 0x21                 @ TX_FULL_SPEED or TX_HALF_SPEED by the speed
 .equ S_UNDO, 0x22                   @ TX_UNDO or TX_REDO, grey without a layer to undo or while an undo is under way
@@ -537,7 +533,6 @@ enter_on:
     strb r0, [r4, #MODE_AT_ENTRY]
     strb r0, [r4, #LEFT]
     strb r0, [r4, #MISSING]
-    strb r0, [r4, #WATCH]
     strb r0, [r4, #LOADED]
     strb r6, [r4, #ENTRY_K]
     strb r0, [r5, #TAP_TOUCHED]
@@ -644,19 +639,6 @@ lm_exit:                            @ r0 why: the mode ends; nothing goes to the
     strb r0, [r4, #LEFT]
     bl now
     str r0, [r4, #T_LEFT]
-    ldr r3, =LOOPER
-    blx r3
-    ldrb r0, [r0, #STATE]
-    bl recording
-    cmp r5, #NO_SIX
-    it eq
-    moveq r0, #0
-    strb r0, [r4, #WATCH]
-    ldrb r0, [r4, #ENTRY_K]
-    cmp r0, #FS3
-    it hi
-    movhi r0, #0
-    strb r0, [r4, #WATCH_K]
     bl lmc_exit
     bl lm_relabel
     movs r0, #0xff
@@ -683,8 +665,6 @@ lm_tick:                            @ r0 the tick event, r1 the handler's object
     ldrh r3, [r2, #ON]              @ ON and REQ
     cbnz r3, tick_busy
     ldrb r3, [r2, #LEFT]
-    cbnz r3, tick_busy
-    ldrb r3, [r2, #WATCH]
     cbnz r3, tick_busy
     bx lr
 tick_busy:
@@ -759,7 +739,7 @@ tick_next:
     b tick_label
 tick_off:
     ldrb r0, [r4, #LEFT]
-    cbz r0, tick_watch
+    cbz r0, tick_label
     ldr r0, [r4, #T_LEFT]
     sub.w r0, r8, r0
     ldr r1, =LEFT_US
@@ -767,26 +747,6 @@ tick_off:
     itt hs
     movhs r0, #0
     strbhs r0, [r4, #LEFT]
-tick_watch:
-    ldrb r0, [r4, #WATCH]
-    cbz r0, tick_label
-    ldr r3, =LOOPER
-    blx r3
-    mov r5, r0
-    ldrb r0, [r5, #STATE]
-    bl recording
-    cbz r0, tick_unwatch
-    ldr r0, =DSP
-    ldrb r0, [r0, #8]
-    cmp r0, #2
-    bne tick_label
-    ldrh r0, [r5, #MODEL]
-    subs r0, #SIX_SWITCH_LOOPER
-    cmp r0, #1
-    bls tick_label
-tick_unwatch:
-    movs r0, #0
-    strb r0, [r4, #WATCH]
 tick_label:
     bl relabel
     ldrb r0, [r4, #ON]
@@ -1395,15 +1355,6 @@ six_not:
     movs r0, #0
     bx lr
 
-recording:                          @ r0 the looper's state -> r0 1 while it records or overdubs (2, 3, 6)
-    movs r1, #1
-    lsl.w r0, r1, r0
-    tst r0, #(1 << 2) | (1 << 3) | (1 << 6)
-    ite ne
-    movne r0, #1
-    moveq r0, #0
-    bx lr
-
 fs_mode:                            @ -> r0 Footswitch Mode, 0xff when it has no value
     push {r4, lr}
     sub sp, #16
@@ -1427,7 +1378,7 @@ now:                                @ -> r0 the microsecond clock
     ldr r3, =US
     bx r3
 
-lm_key:                             @ -> r0 the display key: ON, WATCH << 1, WATCH_K << 2, class << 4, half speed << 7, (UNDO_ST = 1) << 8,
+lm_key:                             @ -> r0 the display key: ON, class << 4, half speed << 7, (UNDO_ST = 1) << 8,
     push {r4, r5, r6, lr}           @ a layer to undo << 9, undo or redo << 10
     adr.w r4, lm_data
     ldr r3, =LOOPER
@@ -1437,10 +1388,6 @@ lm_key:                             @ -> r0 the display key: ON, WATCH << 1, WAT
     lsls r6, r0, #4
     ldrb r0, [r4, #ON]
     orrs r6, r0
-    ldrb r0, [r4, #WATCH]
-    orr r6, r6, r0, lsl #1
-    ldrb r0, [r4, #WATCH_K]
-    orr r6, r6, r0, lsl #2
     ldrb r0, [r5, #HALF]
     cmp r0, #0
     it ne
@@ -1624,12 +1571,10 @@ relabel_out:
 
 .thumb_func
 lm_label:                           @ r0 the Home view, r1 footswitch k: after the label builder 0x28dc7e80(home, k), under the widget
-    cmp r1, #MODE_SWITCHES          @ lock: in the mode, the mode's label; after it, REC ON or DUB ON while the take or overdub goes on
+    cmp r1, #MODE_SWITCHES          @ lock: in the mode, the mode's label
     bhs label_none
     adr.w r2, lm_data
     ldrb r3, [r2, #ON]
-    cbnz r3, label_busy
-    ldrb r3, [r2, #WATCH]
     cbnz r3, label_busy
 label_none:
     bx lr
@@ -1644,39 +1589,9 @@ label_busy:
     blx r3
     mov r7, r0
     bl fs_mode
-    mov r10, r0
-    ldrb r1, [r4, #ON]
-    cbz r1, label_watch
     ldrb r1, [r4, #MODE_AT_ENTRY]
     cmp r0, r1
-    beq label_mode
-label_watch:
-    ldrb r0, [r4, #WATCH]
-    cmp r0, #0
-    beq label_out
-    ldrb r0, [r4, #WATCH_K]
-    cmp r0, r6
     bne label_out
-    cmp r10, #1
-    bhi label_out
-    ldrb r0, [r7, #STATE]
-    bl recording
-    cmp r0, #0
-    beq label_out
-    mov r0, r8
-    mov r1, r6
-    bl label_place                  @ line 1 too: the builder centres a one-line name at y 0x62, where line 2 would overlap it
-    ldrb r0, [r7, #STATE]
-    cmp r0, #2
-    ite eq
-    moveq r0, #TX_REC_ON
-    movne r0, #TX_DUB_ON
-    mov r1, r7
-    bl label_text
-    mov r1, r0
-    add.w r0, r8, #LINE2
-    bl label_line
-    b label_out
 label_mode:
     add.w r0, r8, #NUMBER
     movs r1, #0
@@ -2012,12 +1927,6 @@ texts:                              @ per text, 16 bytes: its colour, then the t
     .word GREY
     .asciz "REDO"
     .org texts + 272, 0
-    .word RED
-    .asciz "REC ON"
-    .org texts + 288, 0
-    .word RED
-    .asciz "DUB ON"
-    .org texts + 304, 0
 class_texts:                        @ per class E, R, P, O, S, Q, QO, X, per footswitch 0..2: line 1 (a press), line 2 (a hold)
     .byte TX_REC, 0, 0, S_TOGGLE, 0, TX_EXIT
     .byte TX_DUB, S_STATUS, TX_PLAY, TX_ONCE, TX_DISCARD, TX_EXIT
