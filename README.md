@@ -78,7 +78,7 @@ HXtra's settings and block knobs have teal labels, so you can tell them from the
 
 - **Font size** (XL, L, M, S, Off): the size of the tempo text at the top left of the Home screen. Off hides it.
 - **Color** (White, Gray, Red, Orange, Yellow, Green, Cyan, Blue, Purple, Tempo): the tempo text's and the beat dot's colour. Tempo follows the TAP footswitch's colour (Tap LED Color).
-- **Dot position** (Left, Right, Both, Off): where the beat dot blinks with TAP, beside the preset number. Off hides it; with both Off the BPM display is off.
+- **Dot position** (Left, Right, Off): where the beat dot blinks with TAP, beside the preset number. Off hides it; with both Off the BPM display is off.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#bpm"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
@@ -207,13 +207,14 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 ### <img src="docs/assets/icons/usb-monitor.svg" width="28" height="28" align="top" alt=""> USB & Send Routing
 
-*Global Settings › Ins/Outs, page 3*
+*Global Settings › Ins/Outs › Path A Out and USB In 3/4 Trim*
 
 - **Path A Out**: where path A's output goes, in every preset.
   - **Main L/R**: as stock.
   - **Send/USB**: to your computer on USB 3/4, so you monitor through your DAW. Main and the phones play what the computer sends back. The Send jacks get it too.
   - **USB Only**: to your computer only; the Send jacks stay silent.
   - **Main+Snd**: Main L/R as usual, plus a copy to the Send jacks and USB 3/4, taken before Global EQ and the Volume knob: a front-of-house feed.
+- **USB In 3/4 Trim**, right after Path A Out: the level of the computer's USB 3/4 playback on the Send jacks, and on the phones when Phones Monitor is Send (−60 … +18 dB in 0.5 dB steps; 0 dB leaves the sound as before). HX Stomp only: the HX Stomp XL has Path A Out alone.
 - Don't use Send/USB or Main+Snd in a preset with an FX Loop block: it feeds back.
 
 ### <img src="docs/assets/icons/footswitch-view.svg" width="28" height="28" align="top" alt=""> Footswitch View
@@ -248,6 +249,19 @@ Sends a MIDI message out of MIDI Out and USB when the block turns on or off (a f
 *Global Settings › Ins/Outs › Volume Controls*
 
 - **Volume Controls** (Phones, Main+HP, Off): Off makes the VOLUME knob do nothing. The phones and Main L/R both play at unity (0 dB), the level of the knob fully up, from power-up on. With Phones Monitor it makes the HX Stomp a signal splitter with no block. Phones and Main+HP are the stock choices; switching back from Off returns to where the knob is. HX Edit shows Off as Phones.
+
+### <img src="docs/assets/icons/more-blocks.svg" width="28" height="28" align="top" alt=""> More Blocks
+
+*Global Settings › More Blocks; the Edit view; the Lower Knob on the Output block*
+
+Up to 16 blocks a preset, on the two rows of eight the Edit view already has: the top row, and the bottom row between the Split and the Merge.
+
+- **More Blocks** (Off, On): On lets you put blocks on both rows of a column and make a preset serial, as below. Off, the default, keeps a preset with one block in each column working as stock; presets made with it On still open, play and can be edited with it Off.
+- **Parallel**, as stock: the two rows play side by side. Between the Split and the Merge, the Upper Knob stops on both rows' cells, empty ones too, so you can put a block on either row there from the model list; elsewhere it stops as on stock. To make the bottom row longer, move a block down with the Path knob in move mode, as on stock.
+- **Serial**: the bottom row plays after the top row, one chain of up to 16 blocks, drawn as a Z. Select the Output block and turn the Lower Knob right; turn it left for parallel again. A serial preset's Output reads Serial Main L/R, and the Upper Knob steps through every cell of both rows, empty ones too.
+- **Move mode** moves the selected block within its own row. The Path knob moves it to the other row when that row's cell is empty.
+- A preset with no Split looks and works as stock.
+- **HX Edit** shows the top row's 8 blocks only. While a preset has two blocks in a column, or is serial with a block on the bottom row, the HX Stomp refuses HX Edit's drags that would rewrite the whole preset ("Failed to move item(s)"), so nothing on the bottom row is lost. Edit those presets on the HX Stomp.
 
 ### <img src="docs/assets/icons/real-names.svg" width="28" height="28" align="top" alt=""> Real Block Names
 
@@ -403,6 +417,7 @@ One person chose every feature and decided how each should look, feel and behave
 - **No.** Presets made on stock firmware open in HXtra.
 - A preset saved with snapshots 4–9 still loads on stock firmware, as snapshots 1–3, and on an HXtra build with six snapshots, as 1–6.
 - A preset that uses a block your build leaves out, such as the Metronome or a Noise Gate with Input Sidechain On, opens with no blocks on that build and on stock firmware. Don't save it there: it is still stored as it was, and opens again on a build with that feature.
+- A preset with more than 8 blocks opens with no blocks on stock firmware and on older HXtra releases, and a serial one plays as parallel there. HX Edit's exports and backups of these presets haven't been checked.
 - HX Edit opens, exports and imports HXtra presets, but its exports (`.hlx`) and backups (`.hxb`) hold snapshots 1–3 only.
 - HX Edit drops the Metronome block: its exports hold the block with no values, and importing one leaves that slot empty. Add the Metronome again after an import.
 - Presets made with an older release of [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite) won't load their NAM blocks in HXtra, so add NAM to those presets again. Presets from its current release open as they are.
@@ -422,7 +437,7 @@ HXtra itself doesn't: it runs on the processor that drives the screen and footsw
 - **Hold Sustain**, while the block is in a preset
 - **FX Loop Noise Gate**, on each FX Loop and Return block
 - **Noise Gate Input Sidechain**, on each Noise Gate block
-- **USB & Send Routing**, to move path A's output
+- **USB & Send Routing**, to move path A's output, and to trim USB 3/4's playback on the Send jacks while USB In 3/4 Trim is not at 0 dB
 - **MIDI Block**, while the block is in a preset
 - **Phones Block**, while the block is in a preset, and on the phones' two gains and the Input blocks' outputs while Phones Monitor is HP Block, Dry or Input
 - **NAM A2 Lite** blocks, like any amp block

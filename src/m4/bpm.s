@@ -1,5 +1,5 @@
 @ bpm.s - the tempo as text at the top left of the Home screen, in the font and colour its Font Size and Color settings say, and a 30 px dot
-@ lit in that colour while the TAP footswitch's ring is, red on a tap, left or right of the preset number (or both) as Dot Position says.
+@ lit in that colour while the TAP footswitch's ring is, red on a tap, left or right of the preset number as Dot Position says.
 @ Font Size Off hides the tempo and Dot Position Off the dot; with both off nothing is drawn and the Home view is not repainted for it.
 @ The tempo is the Global Setting the stock code uses, Global BPM or Preset BPM as Tempo Select says, as a whole BPM, with " X" while
 @ the tempo screen would show Extrnl. tools/features/bpm.py chains the handlers; only bpm_ledsend is a hook of its own.
@@ -245,7 +245,7 @@ bpm_before:                         @ before the Home paint (framebuffer, Home v
     movs r1, #SETTING_BPM_DOT_MAX
     movs r2, #SETTING_BPM_DOT_DEFAULT
     bl hxtra_setting_get
-    add.w r9, r0, #1                @ the dots shown: 1 left, 2 right, 3 both, 4 (Off) neither
+    add.w r9, r0, #1                @ the dots shown: 1 left, 2 right, 4 (Off, stored 3) neither; the engine never gives 2
     movs r0, #SETTING_BPM_FONT
     movs r1, #SETTING_BPM_FONT_MAX
     movs r2, #SETTING_BPM_FONT_DEFAULT
@@ -505,6 +505,18 @@ bpm_xl_transition_sync:
     pop {r4, pc}
 
 .thumb_func
+bpm_view_lock:                      @ before a Pedal Edit transition's widget lock: the view-list mutex first, as the paint task takes it
+    ldr r0, =BPM_VIEW_MUTEX
+    ldr r3, =BPM_MUTEX_LOCK
+    bx r3
+
+.thumb_func
+bpm_view_unlock:                    @ after the transition's view sync
+    ldr r0, =BPM_VIEW_MUTEX
+    ldr r3, =BPM_MUTEX_UNLOCK
+    bx r3
+
+.thumb_func
 bpm_before_xl:                      @ the XL Home callback: create once, then update the text before its widget erase pass
     push {r4-r8, lr}
     mov r6, r0
@@ -512,8 +524,6 @@ bpm_before_xl:                      @ the XL Home callback: create once, then up
     adr.w r4, bpm_data
     movs r0, #1
     str r0, [r4]
-    movs r0, #0
-    str r0, [r4, #24]
     ldr r0, [r4, #20]
     cbnz r0, bpm_xl_made
     movs r0, #1
@@ -582,34 +592,6 @@ bpm_xl_dotmake:
     bne bpm_xl_dotmake
     pop {r4-r6, pc}
 
-.thumb_func
-bpm_tick_xl:                        @ track the beat and refresh the BPM while Home is active
-    push {r4, lr}
-    adr.w r4, bpm_data
-    ldr r0, [r4]
-    cbz r0, bpm_tick_xl_out
-    bl bpm_tick
-    ldr r0, [r4, #8]
-    movw r1, #SHOW_MS
-    cmp r0, r1
-    blo bpm_tick_xl_out
-    ldr r0, [r4, #24]
-    cmp r0, #1000
-    bhs bpm_tick_xl_out
-    adds r0, #1
-    str r0, [r4, #24]
-    ldr r0, [r4, #28]
-    adds r0, #1
-    cmp r0, #20
-    blo bpm_tick_xl_count
-    movs r0, #0
-    str r0, [r4, #28]
-    bl bpm_repaint
-    b bpm_tick_xl_out
-bpm_tick_xl_count:
-    str r0, [r4, #28]
-bpm_tick_xl_out:
-    pop {r4, pc}
 .endif
 
 HXTRA_SETTING_GET
@@ -643,7 +625,7 @@ bpm_dotshape:                       @ x, y below the dots' top, w, h, Dot Positi
 bpm_data:                           @ 0 painted, 4 dot lit, 5 tapped red, 6 Tap Tempo LED on, 7 shown, 8 ms since first paint, 12 last turn (µs), 16 period (ms)
     .word 0, 0x01010000, 0, 0, 0
 .if BPM_XL
-    .word 0, 0, 0                  @ XL: text widget made, Home idle time, repaint tick
+    .word 0                        @ XL: text widget made
 .endif
 bpm_rings:                          @ each footswitch ring lit, as last sent
     .space 4
