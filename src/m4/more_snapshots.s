@@ -54,7 +54,6 @@
 .equ FILE_LEN, 8 + 3 * REC          @ each one's bin16: "HX6B" or "HX9C", version, 3 spare, the three records
 .equ STAGED, 3 * REC                @ snaps_staged, from snaps_shadow
 .equ SPARE_AT, 6 * REC              @ snaps_spare, from snaps_shadow
-.equ SHADOW_AT, 36 + REC            @ snaps_shadow, from snaps_data (32 bytes, then snaps_armed and snaps_temp)
 .equ STAGED_C, 9 * REC              @ snaps_staged_c, from snaps_shadow
 .equ DARK, 0x101010                 @ the digit on a lit camera's white circle; black would be the renderer's transparent
 .equ MADE_B, 1                      @ in snaps_data: bank B is made since the preset loaded (bank A always is)
@@ -79,7 +78,6 @@
 .equ FS_LEARNING, 0x28dd87a1        @ (lists) -> set while Bypass Assign's learn waits for a footswitch
 .equ CONTROLLERS_GET, 0x28d9608d    @ () -> the controllers
 .equ CC_LEARNING, 0x28dde9ed        @ (controllers) -> set while Bypass Assign's or Controller Assign's learn waits
-.equ CC_OUT, 0x28d9b225              @ CC 69's exit for a value it ignores
 .equ FS_MODE, 0x15                  @ setting 21, Footswitch Mode
 .equ SNAPSHOT_MODE, 3
 .equ HOLD_SEL, 0                    @ Snapshot BankSel's Hold; 1 is Tap
@@ -118,6 +116,314 @@
                                     @ drops the editor's event posts 0x28d99820 and 0x28d99888, the ones that wait for a free block
 .equ SELECTED, 0x28d99889           @ (): the editor's event 0x2102, which select posts last, after it lets D go (0x28de32d8)
 .equ LED_REFRESH, 0x28dd0b3d        @ (the handler's object, 0): the footswitch rings, as the handler's events call it (0x28dd26cc)
+.equ NODES, 0xc0                    @ in the footswitch lists: 5 footswitches' 8 nodes each, 0x38 bytes apart
+.equ NODE, 0x38
+.equ NODE_KIND, 9                   @ in a node: 1 a block's bypass
+.equ NODE_BLOCK, 0xc
+.equ NODE_LIT, 0x20                 @ lit, then the ring's colour in the next 3 bytes; the stomp toggle flips it, a save writes it
+.equ BLOCK_STATE, 0x28e04515        @ (engine, block, out): out 1 when the block is bypassed, 0 when on, unwritten for no such block
+.equ BLOCK_COLOUR, 0x28e0f0ed       @ (engine, block, 1, out): the block's ring colour, as the lists' block notice reads it
+.equ RING_COLOUR, 0x28db7e1d        @ (colour, lit) -> the ring's 3 bytes
+
+@ ---- USB: HX Edit's editor service gets command CMD (tools/usb_commands.py), the snapshot banks ----
+@ Request params nil (or a map without 0x5c): read. {0x5c: n 0..8}: select snapshot n + 1 as MIDI CC 69 selects it (a cross, making
+@ its bank, when n is in another bank). {0x5c: n, 0x6d: name}: rename snapshot n + 1 (10 characters kept, "" back to the default) in
+@ the record that holds it, the manager's (through the stock rename, as HX Edit's) or the one where its bank waits (snaps_slot).
+@ Either way the reply's result is {0: bank B exists, 1: the live bank 0 A, 1 B or 2 C, 2: the current snapshot 0..8, 3: [9 names, ""
+@ when not renamed or its bank not made], 4: bank C exists}; a build without bank C sends no key 4.
+.include "usb.inc"
+.equ USB_REGISTER, 0x28e165f1       @ (command, &{first, then, 0}): the editor service's command table
+.equ USB_NO_PARAMS, 0x28e19205      @ () -> 0: the commands' second step, unused
+.equ USB_REPLY, 0x28e15b31          @ (stream, seq, status, result, [sp] its bytes): a whole reply
+.equ SNAP_RENAME, 0x28de3889        @ (manager, index, name): the stock rename (HX Edit's 0x28e1c040): named, 10 characters, an event
+.equ SNAP_UNNAME, 0x28de38c9        @ (manager, index): the stock default name again
+.equ UI_1, 0x28d9615d               @ the three calls HX Edit's rename makes after it
+.equ UI_2, 0x28d961dd
+.equ UI_3, 0x28d9625d
+.equ STRNCPY, 0x28daadb1            @ (dst, src, n): zero-filled
+.equ NAME_LEN, 10
+
+snaps_usb_register:                 @ after the editor registers its commands at boot: CMD too
+    push {r4, lr}
+    sub sp, #16
+    adr.w r0, snaps_usb_cmd
+    orr r0, r0, #1
+    ldr r1, =USB_NO_PARAMS
+    movs r2, #0
+    str r0, [sp, #4]
+    str r1, [sp, #8]
+    str r2, [sp, #12]
+    movs r0, #CMD
+    add r1, sp, #4
+    ldr r3, =USB_REGISTER
+    blx r3
+    add sp, #16
+    pop {r4, pc}
+
+snaps_usb_cmd:                      @ r0 the editor's stream, r1 the request {+0 bytes, +4 count, +8 the params' offset, +0xc seq}
+    push {r4-r11, lr}
+    sub sp, #20                     @ [sp] the reply's bytes, [sp, #4] the name, 11 bytes
+    mov r4, r0
+    mov r5, r1
+    ldr r6, [r5]
+    ldr r7, [r5, #4]
+    add r7, r6                      @ the end
+    ldr r0, [r5, #8]
+    add r6, r0                      @ the params
+    mvn r8, #0                      @ the snapshot: none
+    movs r9, #0                     @ the name
+    movs r10, #0                    @ its bytes
+    cmp r6, r7
+    bhs 8f                          @ no params: read
+    ldrb r0, [r6], #1
+    cmp r0, #0xc0
+    beq 8f                          @ nil: read
+    and r1, r0, #0xf0
+    cmp r1, #0x80
+    bne 9f
+    and r11, r0, #0xf               @ the map's entries
+1:  cmp r11, #0
+    beq 7f
+    cmp r6, r7
+    bhs 9f
+    ldrb r3, [r6], #1               @ a key: a positive fixint
+    cmp r3, #0x80
+    bhs 9f
+    cmp r6, r7
+    bhs 9f
+    ldrb r0, [r6], #1
+    cmp r0, #0x80
+    blo 4f                          @ a positive fixint
+    cmp r0, #0xcc
+    bne 2f
+    cmp r6, r7
+    bhs 9f
+    ldrb r0, [r6], #1               @ a uint8
+    b 4f
+2:  and r1, r0, #0xe0
+    cmp r1, #0xa0
+    bne 3f
+    and r1, r0, #0x1f               @ a fixstr
+    b 5f
+3:  cmp r0, #0xd9                   @ a str8
+    it ne
+    cmpne r0, #0xc4                 @ or a bin8
+    bne 9f
+    cmp r6, r7
+    bhs 9f
+    ldrb r1, [r6], #1
+    b 5f
+4:  cmp r3, #0x5c
+    it eq
+    moveq r8, r0
+    b 6f
+5:  add r2, r6, r1
+    cmp r2, r7
+    bhi 9f
+    cmp r3, #0x6d
+    itt eq
+    moveq r9, r6
+    moveq r10, r1
+    mov r6, r2
+6:  sub r11, r11, #1
+    b 1b
+7:  cmn r8, #1
+    bne 71f
+    cmp r9, #0
+    bne 9f                          @ a name without a snapshot
+    b 8f
+71: cmp r8, #9
+    bhs 9f                          @ not 0..8
+    cmp r9, #0
+    bne 72f
+    ldr r0, =MANAGER                @ select, as CC 69's value does
+    mov r1, r8
+    adr.w r2, snaps_data
+    bl snaps_value
+    b 8f
+72: cmp r10, #NAME_LEN
+    it hi
+    movhi r10, #NAME_LEN
+    add r0, sp, #4
+    mov r1, r9
+    mov r2, r10
+    ldr r3, =MEMCPY
+    blx r3
+    add r0, sp, #4
+    movs r1, #0
+    strb r1, [r0, r10]
+    mov r0, r8
+    add r1, sp, #4
+    mov r2, r10
+    bl snaps_usb_rename
+    cmp r0, #0
+    bne 9f
+8:  bl snaps_usb_pack
+    str r0, [sp]
+    mov r0, r4
+    ldrh r1, [r5, #0xc]
+    movs r2, #0
+    adr.w r3, snaps_usbbuf
+    ldr r12, =USB_REPLY
+    blx r12
+    b 0f
+9:  mvn r0, #2                      @ the editor's error reply
+0:  add sp, #20
+    pop {r4-r11, pc}
+
+snaps_usb_rename:                   @ (n 0..8, name, its bytes) -> 0, or 1 for a snapshot of a bank the preset doesn't have
+    push {r4-r10, lr}
+    mov r4, r1
+    mov r6, r2
+    mov r1, r0
+    bl snaps_split
+    mov r5, r1                      @ its index
+    mov r8, r3                      @ its bank
+    adr.w r7, snaps_data
+    bl snaps_dsp_lock               @ under D no cross swaps the banks while this decides and writes
+    mov r9, r0
+    ldrb r0, [r7]
+    cmp r0, r8
+    bne 3f
+    mov r0, r9                      @ the live bank: as HX Edit renames, without D (the rename posts to the editor)
+    bl snaps_dsp_unlock
+    ldr r0, =MANAGER
+    mov r1, r5
+    cbz r6, 1f
+    mov r2, r4
+    ldr r3, =SNAP_RENAME
+    blx r3
+    b 2f
+1:  ldr r3, =SNAP_UNNAME
+    blx r3
+2:  ldr r3, =UI_1
+    blx r3
+    ldr r3, =UI_2
+    blx r3
+    ldr r3, =UI_3
+    blx r3
+    movs r0, #0
+    pop {r4-r10, pc}
+3:  mov r0, r8                      @ a bank not live, where it waits (snaps_slot), once made (bank A always is)
+    bl snaps_made
+    cbz r0, 6f
+    mov r0, r8
+    bl snaps_slot
+    mov.w r1, #REC
+    mla r5, r5, r1, r0
+    cmp r6, #0
+    ite ne
+    movne r0, #1
+    moveq r0, #0
+    strb.w r0, [r5, #RENAMED]       @ "" keeps the text, unnamed: the cameras show, and the read gives ""
+    cbz r6, 7f
+    addw r0, r5, #NAME
+    mov r1, r4
+    movs r2, #NAME_LEN
+    ldr r3, =STRNCPY
+    blx r3
+7:  movs r10, #0
+    b 8f
+6:  movs r10, #1
+8:  mov r0, r9
+    bl snaps_dsp_unlock
+    mov r0, r10
+    pop {r4-r10, pc}
+
+snaps_usb_pack:                     @ -> r0 the bytes of snaps_usbbuf: the reply's map, read under D (no cross or serializer between)
+    push {r4-r10, lr}
+    bl snaps_dsp_lock
+    mov r10, r0
+    adr.w r4, snaps_usbbuf
+    adr.w r7, snaps_data
+    ldr r8, =MANAGER
+    movs r0, #0x85                  @ fixmap, 5
+    strb r0, [r4], #1
+    movs r0, #1                     @ 0: bank B exists
+    movs r1, #0
+    bl snaps_usb_made
+    movs r0, #1
+    strb r0, [r4], #1
+    ldrb r0, [r7]
+    strb r0, [r4], #1
+    movs r0, #2
+    strb r0, [r4], #1
+    ldrb r0, [r7]
+    add.w r0, r0, r0, lsl #1
+    ldrb.w r1, [r8, #CUR]
+    add r0, r1
+    strb r0, [r4], #1
+    movs r0, #3
+    strb r0, [r4], #1
+    movs r0, #0x99                  @ fixarray, 9
+    strb r0, [r4], #1
+    movs r5, #0
+1:  mov r1, r5                      @ snapshot r5's index and bank
+    bl snaps_split
+    mov.w r2, #REC
+    mul r1, r1, r2
+    ldrb r2, [r7]
+    cmp r3, r2
+    bne 2f
+    add.w r6, r8, #RECS             @ the live bank: the manager's
+    add r6, r1
+    b 3f
+2:  mov r0, r3                      @ a bank not live, where it waits (snaps_slot), or none when it is not made
+    bl snaps_made
+    mov r6, r0
+    cbz r0, 3f
+    mov r0, r3
+    bl snaps_slot
+    add.w r6, r0, r1
+3:  movs r9, #0                     @ the name's bytes
+    cbz r6, 5f
+    ldrb.w r0, [r6, #RENAMED]
+    cbz r0, 5f
+    addw r6, r6, #NAME
+4:  cmp r9, #NAME_LEN
+    beq 5f
+    ldrb r0, [r6, r9]
+    cbz r0, 5f
+    add r9, r9, #1
+    b 4b
+5:  orr r0, r9, #0xa0               @ fixstr
+    strb r0, [r4], #1
+    mov r0, r4
+    mov r1, r6
+    mov r2, r9
+    cmp r9, #0
+    beq 6f
+    ldr r3, =MEMCPY
+    blx r3
+6:  add r4, r9
+    adds r5, #1
+    cmp r5, #9
+    bne 1b
+    movs r0, #2                     @ 4: bank C exists
+    movs r1, #4
+    bl snaps_usb_made
+    mov r0, r10
+    bl snaps_dsp_unlock
+    adr.w r0, snaps_usbbuf
+    subs r0, r4, r0
+    pop {r4-r10, pc}
+
+snaps_usb_made:                     @ (bank, key; r4 where the reply goes on) the key, then whether the bank is made, as a bool
+    strb r1, [r4], #1
+    push {r3, lr}
+    bl snaps_made
+    pop {r3, lr}
+    cmp r0, #0
+    ite ne
+    movne r0, #0xc3                 @ true
+    moveq r0, #0xc2                 @ false
+    strb r0, [r4], #1
+    bx lr
+
+.ltorg
+.balign 4
+snaps_usbbuf:                       @ the bank command's reply: a map of 5, its keys and their values, 9 names of 11 bytes at most
+    .space 0x70
 
 snaps_select:                       @ the footswitch functions' call of select (manager, index): snapshot k, next and previous
     adr.w r2, snaps_data
@@ -375,8 +681,8 @@ snaps_slot:                         @ (bank) -> r0 where that bank's records wai
     adr.w r2, snaps_data
     ldrb r2, [r2, #SPARE]
     cmp r0, r2
-    adr.w r0, snaps_data            @ snaps_shadow can be past an adr's reach from here
-    addw r0, r0, #SHADOW_AT
+    adr.w r0, snaps_temp
+    add.w r0, r0, #REC              @ snaps_shadow, past snaps_temp: an adr reaches snaps_temp from further
     it eq
     addeq.w r0, r0, #SPARE_AT
     bx lr
@@ -680,20 +986,24 @@ snaps_load_end_out:
     pop {r4-r8, pc}
 
 snaps_match:                        @ (r4 the manager, the outgoing bank's records, the incoming bank) after a swap: the incoming
-    push {r4-r10, lr}               @ bank's controller entries as the outgoing bank's, which were live, wherever their keys differ
-    mov r5, r1                      @ (an assignment made meanwhile); its footswitch entries in the live bank's order, by key
-    adr.w r10, snaps_data           @ (snaps_match_switches), with the incoming bank's marks
+    add.w r0, r4, #RECS             @ bank's controller entries as the outgoing bank's, which were live, wherever their keys differ
+                                    @ (an assignment made meanwhile); its footswitch entries in the live bank's order, by key
+                                    @ (snaps_match_switches), with the incoming bank's marks
+snaps_match_bank:                   @ (to, from: three records each, the bank whose marks apply; r4 the manager): to in step with
+    push {r4-r10, lr}               @ from, the live bank; that bank's marks cleared
+    adr.w r10, snaps_data
     add.w r10, r10, r2, lsl #1
     ldrh.w r9, [r10, #MARKED]
-    add.w r4, r4, #RECS
-    ldrb.w r7, [r4, #CONTROLLERS - RECS]
+    ldrb.w r7, [r4, #CONTROLLERS]
     cmp r7, #64
     it hi
     movhi r7, #64
-    ldrb.w r8, [r4, #SWITCHES - RECS]
+    ldrb.w r8, [r4, #SWITCHES]
     cmp.w r8, #SLOTS
     it hi
     movhi.w r8, #SLOTS
+    mov r4, r0
+    mov r5, r1
     movs r6, #3
 snaps_match_record:
     add.w r0, r4, #0x28
@@ -711,7 +1021,7 @@ snaps_match_record:
     subs r6, #1
     bne snaps_match_record
     movs r1, #0
-    strh.w r1, [r10, #MARKED]       @ the incoming bank is live now: nothing in it is stale
+    strh.w r1, [r10, #MARKED]       @ that bank is in step with the live one now: nothing in it is stale
     pop {r4-r10, pc}
 
 snaps_match_switches:               @ (to, from, count, marked): to's footswitch entries in from's order: from's entry i's key
@@ -905,6 +1215,8 @@ snaps_key_check:                    @ (key, data, length; r4 the key's head, r5 
     strbeq r0, [r3, r6]
     strbeq r0, [r3, #OPEN]
     beq snaps_key_none
+    cmn r0, #2                      @ KEEP: a set edit buffer (0x15) without our keys, which its parse would leave without the bank
+    beq snaps_key_keep
     ldrb.w r12, [r4]
     cmp r0, r12
     bne snaps_key_none
@@ -936,6 +1248,37 @@ snaps_key_head_byte:
     movs r1, #1
     strb r1, [r3, r6]
 snaps_key_none:
+    pop {r4, r5, r6, pc}
+snaps_key_keep:                     @ (r5 where the bank is staged from snaps_shadow, r6 its byte) the bank as the preset has it now,
+    bl snaps_dsp_lock               @ staged as a file's would be, for snaps_loaded; under D, so no cross swaps the records it copies
+    mov r4, r0
+    subs r0, r6, #6
+    ite eq
+    moveq r0, #1                    @ the bank: B for byte 6, else C
+    movne r0, #2
+    adr.w r3, snaps_data
+    ldrb r2, [r3]
+    cmp r0, r2
+    ldr r1, =MANAGER + RECS         @ live: the manager's records
+    beq snaps_key_keep_copy
+    mov r2, r0
+    bl snaps_made
+    cbz r0, snaps_key_keep_done     @ not made: the preset has none
+    mov r0, r2
+    bl snaps_slot                   @ else where it waits
+    mov r1, r0
+snaps_key_keep_copy:
+    adr.w r0, snaps_shadow
+    add r0, r5
+    movw r2, #3 * REC
+    ldr r3, =MEMCPY
+    blx r3
+    adr.w r3, snaps_data
+    movs r0, #1
+    strb r0, [r3, r6]
+snaps_key_keep_done:
+    mov r0, r4
+    bl snaps_dsp_unlock
     pop {r4, r5, r6, pc}
 
 snaps_paint:                        @ after the top view's paint (framebuffer, view): the live bank's number over its snapshot icon's
@@ -1104,11 +1447,40 @@ snaps_saving:                       @ before a preset serializer: D until snaps_
     strb r2, [r3, #MARK]
     adr.w r3, snaps_file_head_c
     strb r2, [r3, #MARK]
-    cbz r2, snaps_saving_done
+    cbz r2, snaps_saving_a
     strb r2, [r1, #SAVING]
     ldr r0, =MANAGER
     movs r1, #0
     bl snaps_flip_now
+    bl snaps_lights
+snaps_saving_a:                     @ bank A live: the banks made that wait are written as they are, so each one is in step with A
+    push {r4-r6, lr}                @ first, as a cross to it would bring it; else a slot reassigned meanwhile keeps its old entry
+    ldr r4, =MANAGER                @ there after a reload, which clears the marks. The bank the save comes back to was live: its
+    add.w r0, r4, #4                @ cross back matches it. The manager's lock after D, as a cross takes them
+    ldr r3, =LOCK
+    blx r3
+    movs r5, #1
+snaps_saving_bank:
+    adr.w r0, snaps_data
+    ldrb r0, [r0, #SAVING]
+    cmp r0, r5
+    beq snaps_saving_next
+    mov r0, r5
+    bl snaps_made
+    cbz r0, snaps_saving_next
+    mov r0, r5
+    bl snaps_slot
+    add.w r1, r4, #RECS
+    mov r2, r5
+    bl snaps_match_bank
+snaps_saving_next:
+    adds r5, #1
+    cmp r5, #3
+    bne snaps_saving_bank
+    add.w r0, r4, #4
+    ldr r3, =UNLOCK
+    blx r3
+    pop {r4-r6, lr}
 snaps_saving_done:
     pop {r3, pc}
 
@@ -1120,6 +1492,7 @@ snaps_saved:                        @ after it: bank B or C again, then D let go
     ldr r0, =MANAGER
     mov r1, r2
     bl snaps_flip_now
+    bl snaps_lights
     adr.w r1, snaps_data
     movs r2, #0
     strb r2, [r1, #SAVING]
@@ -1129,6 +1502,62 @@ snaps_saved_done:
     strb r2, [r1, #DSP_HELD]
     bl snaps_dsp_unlock
     pop {r3, pc}
+
+.balign 4
+snaps_data:                         @ 0 the live bank, 1 MADE_B, 2 SAVING, 3 cameras to redraw, 4 VIEW, 5 WRAP, 6 bank B read from
+    .byte 0, 0, 0, 0, 0, 0, 0, 0    @ a file, 7 RELAYOUT, 8 PREV9, 9 DSP_HELD, 10 HELD, 11 REPOST, 12 LEDS, 13 OPEN, 14..15 spare,
+    .byte NONE, 0, 0, 0, 0, 0, 0, 0 @ 16 MADE_C, 17 SPARE, 18 FILE_C, 19..23 spare, 24..29 MARKED (A, B, C), 30..31 spare
+    .byte 0, 2, 0, 0, 0, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0
+
+snaps_lights:                       @ after a serializer's flip: each block's footswitch ring as its state now. The footswitch lists
+    push {r4-r7, lr}                @ hear of a block select switched only once D is let go (0x28ddb116 sets lit and colour from the
+    sub sp, #12                     @ state), so the serializer would write the bank left's rings with the bank live's blocks
+    ldr r3, =LISTS_GET
+    blx r3
+    add.w r4, r0, #NODES
+    add.w r7, r4, #40 * NODE
+snaps_lights1:
+    ldrb r0, [r4, #NODE_KIND]
+    cmp r0, #1
+    bne snaps_lights_next
+    movs r5, #0xff
+    strb r5, [sp, #4]
+    ldr r3, =ENGINE_GET
+    blx r3
+    ldr r1, [r4, #NODE_BLOCK]
+    add r2, sp, #4
+    ldr r3, =BLOCK_STATE
+    blx r3
+    ldrb r5, [sp, #4]
+    cmp r5, #1
+    bhi snaps_lights_next           @ still 0xff: a block the DSP model doesn't have
+    clz r5, r5
+    lsrs r5, r5, #5
+    movs r0, #0
+    str r0, [sp, #8]
+    ldr r3, =ENGINE_GET
+    blx r3
+    ldr r1, [r4, #NODE_BLOCK]
+    movs r2, #1
+    add r3, sp, #8
+    ldr r12, =BLOCK_COLOUR
+    blx r12
+    ldrb r0, [sp, #8]
+    mov r1, r5
+    ldr r3, =RING_COLOUR
+    blx r3
+    strb r5, [r4, #NODE_LIT]
+    ldrh r1, [r0]
+    ldrb r2, [r0, #2]
+    strh r1, [r4, #NODE_LIT + 1]
+    strb r2, [r4, #NODE_LIT + 3]
+snaps_lights_next:
+    adds r4, #NODE
+    cmp r4, r7
+    bne snaps_lights1
+    add sp, #12
+    pop {r4-r7, pc}
 
 snaps_flip_now:                    @ (manager, bank): a cross to it on the current snapshot; select allowed for it, as the load path
     mov r2, r1                      @ allows its own
@@ -1691,20 +2120,12 @@ snaps_file_head:                    @ key 0x64, bin16 of FILE_LEN (big-endian), 
     .byte FILE_KEY, 0xc5, FILE_LEN >> 8, FILE_LEN & 0xff, 'H', 'X', '6', 'B', 1, 0, 0, 0
 snaps_file_head_c:                  @ key 0x66, the same with "HX9C"
     .byte FILE_KEY_C, 0xc5, FILE_LEN >> 8, FILE_LEN & 0xff, 'H', 'X', '9', 'C', 1, 0, 0, 0
-snaps_data:                         @ 0 the live bank, 1 MADE_B, 2 SAVING, 3 cameras to redraw, 4 VIEW, 5 WRAP, 6 bank B read from
-    .byte 0, 0, 0, 0, 0, 0, 0, 0    @ a file, 7 RELAYOUT, 8 PREV9, 9 DSP_HELD, 10 HELD, 11 REPOST, 12 LEDS, 13 OPEN, 14..15 spare,
-    .byte NONE, 0, 0, 0, 0, 0, 0, 0 @ 16 MADE_C, 17 SPARE, 18 FILE_C, 19..23 spare, 24..29 MARKED (A, B, C), 30..31 spare
-    .byte 0, 2, 0, 0, 0, 0, 0, 0
-    .byte 0, 0, 0, 0, 0, 0, 0, 0
 snaps_armed:                        @ per footswitch 0..2: a lone press made in Snapshot mode on Hold, its click or hold still to come
     .space 4
-snaps_temp:
+snaps_temp:                         @ right before snaps_shadow, which snaps_slot reaches as snaps_temp + REC
     .space REC
 snaps_shadow:                       @ a bank not live: three records as the manager's
     .space 3 * REC
-.if snaps_shadow - snaps_data - SHADOW_AT
-.err                                @ snaps_slot finds snaps_shadow at snaps_data + SHADOW_AT
-.endif
 snaps_staged:                       @ bank B as read from a preset file, until the preset's snapshots are parsed
     .space 3 * REC
 snaps_spare:                        @ the other bank not live (SPARE)

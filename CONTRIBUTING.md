@@ -10,6 +10,7 @@ Thanks for helping HXtra grow. Bug reports, feature ideas, research findings and
 
 - Read [How HXtra works](docs/architecture.md) and the [research index](docs/research/INDEX.md).
 - Set up a checkout and a stock firmware file as in [Building HXtra](docs/building.md).
+- Open pull requests against `next`, the staging branch; a release merges `next` into `main`. A pull request aimed at `main` is retargeted to `next` by hand.
 
 ## Rules
 

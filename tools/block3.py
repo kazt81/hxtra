@@ -41,10 +41,10 @@ FEATURES = (('HX_CLICK', 'patch_click'), ('HX_FX_GATE', 'patch_gate'), ('HX_GR',
 # feature's LDR blocks add (measured; tests/test_block3.py's firmware tests build them)
 ENTRY2_MAX = 0x80000
 ENTRY2_BASE = {3: 512260, 2: 512188, 1: 512164, 0: 490648}
-ENTRY2 = {'HX_CLICK': 908, 'HX_FX_GATE': 980, 'HX_GR': 3300, 'HX_USB_MONITOR': 996, 'HX_GATE_SC': 1068, 'HX_MIDI_BLOCK': 236,
-          'HX_PHONES_BLOCK': 2200, 'HX_HOLD_SUSTAIN': 9772}
-ENTRY2_SHARED = 268         # what USB monitoring leaves out beside the Phones block: the registry rows its wrappers take (the Level
-#                             gain's, USB out's: 44 bytes each) and CTRL_80's LDR block (180)
+ENTRY2 = {'HX_CLICK': 908, 'HX_FX_GATE': 980, 'HX_GR': 3300, 'HX_USB_MONITOR': 1344, 'HX_GATE_SC': 1068, 'HX_MIDI_BLOCK': 236,
+          'HX_PHONES_BLOCK': 2236, 'HX_HOLD_SUSTAIN': 9772}
+ENTRY2_SHARED = 256         # what USB monitoring leaves out beside the Phones block: the registry rows its wrappers take (the Level
+#                             gain's, USB out's: 44 bytes each) and CTRL_80's 28 instructions (168) of its code's LDR block
 # A feature whose code is smaller beside another's: {switch: the other's}. The Phones block's Level gain control function takes USB
 # monitoring's mode too, so USB monitoring leaves out its own (usb_monitor.asm's CTRL_80; tools/patch_usbmon.py).
 BESIDE = {'HX_USB_MONITOR': 'HX_PHONES_BLOCK'}

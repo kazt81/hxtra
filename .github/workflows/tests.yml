@@ -53,6 +53,8 @@ jobs:
     env:
       STOCK_HXF: HX_Stomp_v3.80.0_0x103966115.hxf
       STOCK_MD5: a2cd8f4ae56f49415380270ebc484bf1
+      XL_STOCK_HXF: HX_Stomp_XL_v3.80.0_0x103966115.hxf
+      XL_STOCK_MD5: 329e3a26d60d3de1988b6785fa833ee1
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,6 +98,9 @@ jobs:
           gh release download stock-hxf -R wisemandenny/hxtra-ci-assets -p "$STOCK_HXF" -D "$RUNNER_TEMP/stock"
           echo "$STOCK_MD5  $RUNNER_TEMP/stock/$STOCK_HXF" | md5sum -c -
           echo "HX_STOMP_HXF=$RUNNER_TEMP/stock/$STOCK_HXF" >> "$GITHUB_ENV"
+          gh release download stock-hxf -R wisemandenny/hxtra-ci-assets -p "$XL_STOCK_HXF" -D "$RUNNER_TEMP/stock"
+          echo "$XL_STOCK_MD5  $RUNNER_TEMP/stock/$XL_STOCK_HXF" | md5sum -c -
+          echo "HX_STOMP_XL_HXF=$RUNNER_TEMP/stock/$XL_STOCK_HXF" >> "$GITHUB_ENV"
       - name: clang
         run: clang --version
       - name: tests
