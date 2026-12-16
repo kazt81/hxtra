@@ -150,6 +150,30 @@ def test_xl_build_hooks_edit_divider_and_tick():
     for setting in bl.SETTINGS:
         assert_virtual(entries[0], bl, setting)
 
+
+XL_HIDE_HEADER, XL_SHOW_DIVIDER = 0x28dc8aa4, 0x28dc9150    # stock: every header widget hidden; the divider's setVisible
+
+
+@pytest.mark.firmware
+def test_xl_stock_menu_hides_the_divider_and_panel_0_is_no_panel():
+    """What the Play gate rests on: the byte the stock current-panel test reads, set_panel(0) storing 0 there, the Menu's
+    hide-all on show and on close, and the Command Center's panel 13 showing the divider again."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    stock = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    word = lambda va: struct.unpack('<I', stock(va, 4))[0]
+    panels = 0x28e2b474
+    assert word(0x28d98d08) == bl.XL.panel
+    assert word(panels) == 0
+    assert word(0x28d9749c) == bl.XL.panel
+    assert word(0x28dc9158) == bl.XL.play_segments
+    assert branch_target(0x28dc9154, stock(0x28dc9154, 4)) == 0x28e2afc0
+    assert word(panels + 4 * 2) == 0x2812a344
+    assert branch_target(0x28dd408c, stock(0x28dd408c, 4)) == XL_HIDE_HEADER
+    assert branch_target(0x28dd40b2, stock(0x28dd40b2, 4)) == XL_HIDE_HEADER
+    assert branch_target(0x28dc0cdc, stock(0x28dc0cdc, 4)) == XL_SHOW_DIVIDER
+
 @pytest.mark.firmware
 def test_build_serves_the_settings_virtually_and_hooks_the_paint_and_the_tick():
     e0 = stock_e0()
@@ -478,6 +502,59 @@ def test_xl_play_animation_requests_both_display_lists(line_xl):
     for _ in range(25):
         line_xl.call('bl_tick')
     assert [args[:2] for args in line_xl.m.calls(bl.XL.redraw)] == [(1, 1)]
+
+
+def hide_xl_divider(line):
+    for k in range(2):
+        line.m.u8(bl.XL.play_segments + 0x1c * k + 0x15, 0)
+
+
+def test_xl_play_draws_over_the_divider_a_closed_panel_left_hidden(line_xl):
+    """#384: the Menu's hide-all hides the divider and Play never shows it again; with no panel up the line still draws."""
+    hide_xl_divider(line_xl)
+    fills = line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play')
+    assert len(fills) == 80
+    assert {(fill[2], fill[4]) for fill in fills if fill[1] < 240} == {(156, 1)}
+    assert {(fill[2], fill[4]) for fill in fills if fill[1] >= 240} == {(155, 2)}
+
+
+def test_xl_play_still_needs_the_divider_geometry(line_xl):
+    hide_xl_divider(line_xl)
+    line_xl.m.u32(bl.XL.play_segments + 12, 319)
+    assert line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play') == []
+
+
+@pytest.mark.parametrize('panel', [2, 11, 13])
+def test_xl_play_draws_nothing_while_a_panel_is_up(line_xl, panel):
+    """The Menu (2) and the Command Center's panels (11, 13) own the screen over Play; 13 even shows the divider again."""
+    line_xl.m.u8(bl.XL.panel, panel)
+    assert line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play') == []
+
+
+def test_xl_play_line_comes_back_when_the_panel_closes(line_xl):
+    """Repaints go on under a panel, so the first Play paint after it closes draws the line without a VIEW press."""
+    line_xl.m.u8(bl.XL.panel, 2)
+    hide_xl_divider(line_xl)
+    line_xl.paint(fb=0x28d1f650, motion=2, color=0, speed=0, view='play')
+    for _ in range(25):
+        line_xl.call('bl_tick')
+    assert [args[:2] for args in line_xl.m.calls(bl.XL.redraw)] == [(1, 1)]
+    line_xl.m.u8(bl.XL.panel, 0)
+    assert len(line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play')) == 80
+
+
+def test_xl_edit_draws_under_its_home_panel_but_not_over_a_hidden_divider(line_xl):
+    """Edit's own layouts show the divider, so there hidden still means not drawn; the panel gate is Play's alone."""
+    line_xl.m.u8(bl.XL.panel, 1)
+    assert len(line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0)) == 80
+    hide_xl_divider(line_xl)
+    assert line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0) == []
+
+
+def test_only_the_xl_line_reads_the_panel():
+    """The HX Stomp's line is built from the same source: its build stays as it was."""
+    assert f'LINE_PANEL, {bl.XL.panel:#x}' in bl.line_inc(bl.XL)
+    assert 'LINE_PANEL' not in bl.line_inc()
 
 
 LCD_UP, LCD_PENDING, LCD_WRITTEN = bl.LCD, bl.LCD + bl.LCD_FLIP, bl.LCD + bl.LCD_FLIP + 1

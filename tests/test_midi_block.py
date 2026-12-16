@@ -410,7 +410,7 @@ def test_the_edit_buffer_write_raises_the_flag_around_its_rebuild(m4emu, callbac
 
 MIDI_BUILT_MD5 = {
     'HX_MIDI_BLOCK': '663163e03ade0d3f37deb05fb330654e',
-    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': '6184123786eda0f8b5c533a122c8935f',  # beside every DSP option
+    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': '8b031491556e83c03bd9dffaf64db41d',  # beside every DSP option
 }
 
 

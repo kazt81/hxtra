@@ -30,7 +30,7 @@ XL = types.SimpleNamespace(segments=0x281f927c, redraw=0x28dbb631, clock=0x28da9
                                     play_segments=0x281f927c, edit_segments=0x281f927c,
                                     play_paint_lit=0x28d99a44, play_paint=0x28dcc98d,
                            paint_lit=0x28d99a38, paint=0x28dc5939, tick=0x28dbb0a6, sleep=0x28e2aee0,
-                           selected=0x281f9298, layout=pm.XL_MENU)
+                           selected=0x281f9298, panel=0x28128550, layout=pm.XL_MENU)
 # the paint loop's wait for a repaint request; the display state the LCD interrupt flips a shown frame through, its pending and
 # written-not-loaded bytes at +0x2c, +0x2d
 PAINT_WAKE, PAINT_SEM_TAKE, LCD, LCD_FLIP = 0x28dbb0fa, 0x28e2ad28, 0x281304d4, 0x2c
@@ -44,7 +44,7 @@ def line_inc(profile=STOMP):
         ('LINE_LOCK', profile.lock | 1), ('LINE_UNLOCK', profile.unlock | 1), ('LINE_GET', profile.get | 1),
         ('LINE_XL', int(profile is XL)), ('LINE_SELECTED', getattr(profile, 'selected', 0)),
         *((('LINE_VIEW_MUTEX', gr.VIEW_MUTEX), ('LINE_MUTEX_LOCK', gr.MUTEX_LOCK), ('LINE_MUTEX_UNLOCK', gr.MUTEX_UNLOCK),
-           ('LINE_LCD', LCD), ('LINE_LCD_FLIP', LCD_FLIP), ('LINE_SLEEP', profile.sleep | 1))
+           ('LINE_LCD', LCD), ('LINE_LCD_FLIP', LCD_FLIP), ('LINE_SLEEP', profile.sleep | 1), ('LINE_PANEL', profile.panel))
           if profile is XL else ())))
 
 

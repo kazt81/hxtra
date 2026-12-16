@@ -34,3 +34,18 @@ metronome_led_colour:               @ owns the colour lookup (r0 block category,
     it eq
     moveq r0, #VOLUME
     bx r12
+
+.if METRONOME_XL
+@ The XL's Stomp tile indexes picture and text colour tables of categories 0..0x17: 0x19 reads past them (Play Once, a small frame).
+metronome_tile_cat:                 @ in place of the tile painter's two calls of TILE_CATEGORY (r3 where it stores the category)
+    push {r3, lr}
+    ldr r12, =TILE_CATEGORY
+    blx r12
+    pop {r3, lr}
+    ldrb r2, [r3]
+    cmp r2, #METRONOME
+    itt eq
+    moveq r2, #VOLUME
+    strbeq r2, [r3]
+    bx lr
+.endif

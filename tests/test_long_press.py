@@ -1352,6 +1352,34 @@ def test_a_hold_of_a_flexbnk_tap_follows_its_hold_setting_whatever_the_stock_fun
     assert h.run(*held(15)) == (held(15), 0), 'FS4 Hold Off: every event to stock, whose press is the FlexBnk> step'
 
 
+@pytest.mark.parametrize('mode', [2, 3])
+def test_in_preset_and_snapshot_mode_the_switches_act_in_bank_a_and_the_bank_stays(h, mode):
+    """No bank shows there: a Stomp FS4's press reaches the stock toggle, Footswitch View's top row reads VFS1.., and Tap command's
+    rings see bank A. Back in Stomp mode the kept bank acts again."""
+    set_bank(h, 1)
+    h.settings[FS_MODE] = mode
+    assert stomp(h, 3, 1) == ([(OBJ, 3)], [])
+    assert [h.m.call(CODE + h.sym['lp_view_cc'], i) for i in range(3)] == [20, 21, 22]
+    assert h.m.call(CODE + h.sym['lp_bank_live']) == 0
+    assert live_bank(h) == 1
+    h.settings[FS_MODE] = 0
+    assert stomp(h, 3, 1) == ([], [(85, ON)])
+    assert h.m.call(CODE + h.sym['lp_bank_live']) == 1
+
+
+@pytest.mark.parametrize('mode', [2, 3])
+def test_a_save_in_preset_or_snapshot_mode_keeps_the_bank(h, mode):
+    set_bank(h, 2)
+    h.settings[FS_MODE] = mode
+    assert key_write(h) == (1, [bytes([0x67, 0xc4, 5]) + b'HXSB' + bytes([2])])
+
+
+def test_scroll_mode_keeps_the_bank_it_shows(h):
+    set_bank(h, 2)
+    h.settings[FS_MODE] = 1
+    assert stomp(h, 3, 1) == ([], [(95, ON)])
+
+
 def test_a_preset_load_goes_back_to_bank_a(h):
     set_bank(h, 2)
     h.m.call(CODE + h.sym['lp_loaded'])

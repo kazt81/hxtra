@@ -201,13 +201,18 @@ bl_same_cycle:
 .if LINE_XL
     ldr r0, [sp, #16]
     cbnz r0, bl_xl_edit_divider
+    ldr r0, =LINE_PANEL
+    ldrb r0, [r0]
+    cbz r0, bl_xl_play_open
+    b.w bl_render_done              @ a panel such as the Menu or the Command Center is up over Play
+bl_xl_play_open:
     ldr.w r11, =LINE_PLAY_SEGMENTS
-    bl bl_valid_divider
+    bl bl_valid_geometry            @ Play never shows the divider itself: a closed panel's hide-all leaves it hidden
     cbnz r0, bl_xl_play_base_valid
     b.w bl_render_done
 bl_xl_play_base_valid:
     ldr.w r11, =LINE_SELECTED
-    bl bl_valid_overlay
+    bl bl_valid_overlay_geometry
     cbnz r0, bl_xl_play_overlay
     movs r10, #0
     b bl_xl_play_ready
@@ -248,6 +253,8 @@ bl_strip:
     bhs bl_xl_widget_ready
     mov r11, r10
 bl_xl_widget_ready:
+    ldr r0, [sp, #16]
+    cbz r0, bl_strip_shown
 .else
     movs r0, #STRIPS_A_SEGMENT
     udiv r0, r5, r0
@@ -258,6 +265,9 @@ bl_xl_widget_ready:
     ldrb.w r0, [r11, #0x15]         @ visible
     cmp r0, #0
     beq bl_next
+.if LINE_XL
+bl_strip_shown:
+.endif
     mov r0, r6
     mov r1, r5
     mov r2, r8
@@ -460,6 +470,7 @@ bl_save_row:
 bl_valid_divider:                   @ r11 a candidate XL divider widget -> r0 1 when it is visible and has stock divider geometry
     ldrb r0, [r11, #0x15]
     cbz r0, bl_not_divider
+bl_valid_geometry:                  @ the same, visible or not
     ldrb r0, [r11, #0x14]
     cmp r0, #6
     bne bl_not_divider
@@ -485,6 +496,7 @@ bl_not_divider:
 bl_valid_overlay:                   @ r11 the selected Play rectangle -> r0 1 when it fits inside the 320 px divider
     ldrb r0, [r11, #0x15]
     cbz r0, bl_not_overlay
+bl_valid_overlay_geometry:          @ the same, visible or not
     ldrb r0, [r11, #0x14]
     cmp r0, #6
     bne bl_not_overlay

@@ -342,6 +342,26 @@ virt_click:                         @ the HXtra click, from its cave: r0 view, r
     bx r12
 
 .thumb_func
+virt_file_key:                      @ for the preset file's settings apply its cmp r11,#0x88: 'hi' skips the key's store
+    sub r12, r11, #CONTAINER_FIRST
+    cmp r12, #CONTAINER_COUNT
+    bhs 1f
+    cmp r11, #0                     @ a container: 'hi'
+    bx lr
+1:  cmp r11, #0x88
+    bx lr
+
+.thumb_func
+virt_buffer_key:                    @ set edit buffer's settings loop, for its key's two loads: r6 the entry; a container skips its store
+    ldr r3, [r6, #8]
+    ldr r2, [sp, #0x1c]
+    sub r12, r3, #CONTAINER_FIRST
+    cmp r12, #CONTAINER_COUNT
+    it lo
+    addlo lr, lr, #BUFFER_KEY_SKIP
+    bx lr
+
+.thumb_func
 virt_set:                           @ (r0 ID, r1 value) -> r0 0, or -3 for an ID that is not a virtual setting: hxtra_setting_set's store
     push {r4, lr}
     mov r4, r1

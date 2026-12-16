@@ -119,6 +119,16 @@ def test_virtual_inc_assembles_the_wide_window_only_with_a_setting_wider_than_th
     assert 'VIRT_WIDE' not in pm.virtual_inc(narrow, PACKING, {})              # 129 values: a range of STEP_RANGE
 
 
+def test_virtual_inc_gives_the_containers_and_set_edit_buffers_skip():
+    inc = pm.virtual_inc(VIRT, PACKING, {})
+    assert '.equ CONTAINER_FIRST, 105\n' in inc and '.equ CONTAINER_COUNT, 12\n' in inc
+    assert '.equ BUFFER_KEY_SKIP, 10\n' in inc         # from after the bl to the loop's next entry
+    xl = pm.XL_MENU
+    assert xl.preset_file_key == (0x28df06fa, pm.PRESET_FILE_KEY[1])
+    assert xl.preset_buffer_key == (0x28df13f4, pm.PRESET_BUFFER_KEY[1], 0x28df1402)
+    assert '.equ BUFFER_KEY_SKIP, 10\n' in pm.virtual_inc(VIRT, PACKING, {}, pm.VIRTUAL_ADDRESSES_XL, xl.preset_buffer_key)
+
+
 def test_virtual_inc_uses_the_device_addresses():
     addresses = {**pm.VIRTUAL_ADDRESSES, 'RECORDS': 0x28460000}
     inc = pm.virtual_inc(VIRT, PACKING, {}, addresses)
@@ -226,6 +236,54 @@ class Engine:
         self.m.log.clear()
         self.m.call(TRAMPOLINE, VIEW, slot, TABLE, page)
         return [at for at, _ in self.m.log]
+
+
+FILE_KEY = pm.PRESET_FILE_KEY[0]
+BUFFER_KEY, BUFFER_NEXT = pm.PRESET_BUFFER_KEY[0], pm.PRESET_BUFFER_KEY[2]
+ENTRY, KEY_TRAMPOLINE = 0x28e75000, 0x28e76000
+KEYS = [0, 16, 98, 104, 105, 111, 112, 116, 117, 134, 0x88, 0x89, 0xff]
+
+
+def file_key_skips(m4emu, e, key):
+    """virt_file_key in place of the cmp r11,#0x88 before the stock bhi that skips a key's store: does the bhi skip it?"""
+    a = pm.Asm(KEY_TRAMPOLINE)
+    a.h(0xe92d, 0x4810)                 # push {r4,r11,lr}
+    a.h(0x4683)                         # mov r11,r0
+    a.bl(e.va('virt_file_key'))
+    a.h(0xf04f, 0x0000, 0xd900, 0x2001)  # mov.w r0,#0 (flags kept); bls 1f; movs r0,#1
+    a.h(0xe8bd, 0x8810)                 # 1: pop {r4,r11,pc}
+    e.m.load(KEY_TRAMPOLINE, a.bytes())
+    return e.m.call(KEY_TRAMPOLINE, key) == 1
+
+
+@pytest.mark.parametrize('key', KEYS)
+def test_file_key_skips_a_container_and_what_stock_skips(m4emu, key):
+    assert file_key_skips(m4emu, Engine(m4emu), key) == (key > 0x88 or 105 <= key <= 116)
+
+
+def buffer_key(m4emu, e, key, value):
+    """virt_buffer_key as the loop's bl at BUFFER_KEY calls it: (where it went back to, r3, r2)."""
+    m = e.m
+    for at in (BUFFER_KEY + 4, BUFFER_NEXT):
+        m.stub(at, code=pm.thumb_bw(at, m4emu.RETURN))
+    m.write(ENTRY, struct.pack('<3I', 0, 0, key))
+    sp = m4emu.STACK_TOP - 0x40
+    m.u32(sp + 0x1c, value)
+    for r, v in (('r6', ENTRY), ('sp', sp), ('lr', (BUFFER_KEY + 4) | 1), ('r3', 0), ('r2', 0)):
+        m.reg(r, v)
+    m.log.clear()
+    m.stray = None
+    m.uc.emu_start(e.va('virt_buffer_key') | 1, m4emu.RETURN, count=100)
+    assert m.stray is None and m.reg('pc') == m4emu.RETURN and m.reg('sp') == sp
+    [(at, _)] = m.log
+    return at, m.reg('r3'), m.reg('r2')
+
+
+@pytest.mark.parametrize('key', KEYS)
+def test_buffer_key_loads_the_entry_and_skips_only_a_containers_store(m4emu, key):
+    at, r3, r2 = buffer_key(m4emu, Engine(m4emu), key, 0x12345678)
+    assert (r3, r2) == (key, 0x12345678)
+    assert at == (BUFFER_NEXT if 105 <= key <= 116 else BUFFER_KEY + 4)
 
 
 def test_get_reads_defaults_while_the_container_is_unset(m4emu):
@@ -675,6 +733,71 @@ def test_stock_store_write_refuses_the_containers_and_the_variax_block(m4emu):
         assert m.read(DIRTY, 1) == (b'\0' if refused else b'\1')
 
 
+FILE_KEY_STORED = 0x28dea668          # the file's settings apply goes back here for its next key, stored or skipped
+
+
+def run_file_key(m4emu, m, key, kind, value):
+    """The file's settings apply (0x28dea5c8) from its key check to its next key, for one parsed key, type and value."""
+    sp = m4emu.STACK_TOP - 0x80
+    m.write(sp + 0x10, struct.pack('<BxxxI', kind, value))
+    for r, v in (('r11', key), ('r6', RECORDS), ('sp', sp)):
+        m.reg(r, v)
+    m.stray = None
+    m.uc.emu_start(FILE_KEY | 1, FILE_KEY_STORED, count=100)
+    assert m.stray is None and m.reg('pc') == FILE_KEY_STORED
+
+
+def run_buffer_loop(m4emu, m, entries):
+    """Set edit buffer's settings loop (0x28deb394..0x28deb3c8) over (key, value) entries, the parse stubbed to give each value."""
+    m.stub(0x28de8ff4, lambda m: m.write(m.stack_args(1)[0], struct.pack('<BxxxI', 1, m.reg('r0'))))
+    for i, (key, value) in enumerate(entries):
+        m.write(ENTRY + 32 * i, struct.pack('<8I', 0, 0, key, 0, value, 0, 0, 0))
+    for r, v in (('r6', ENTRY), ('r8', len(entries)), ('r9', RECORDS), ('sp', m4emu.STACK_TOP - 0x80)):
+        m.reg(r, v)
+    m.stray = None
+    m.uc.emu_start(0x28deb394 | 1, 0x28deb3c8, count=10_000)
+    assert m.stray is None and m.reg('pc') == 0x28deb3c8
+
+
+KEPT = struct.pack('<BxxxI', 2, 0x00000aa5)
+FLOAT_DEFAULT = struct.pack('<BxxxI', 3, FLOAT_ONE)
+
+
+@pytest.mark.firmware
+def test_a_preset_carrying_container_keys_leaves_every_container_as_it_was(m4emu):
+    """Stock stores a preset's settings by key up to 0x88, so the reload after an over-DSP preset, which carries float 1.0 on the
+    containers, put every virtual setting there back to its default; a build with virtual settings skips the containers in both
+    stores (a stored preset's load and set edit buffer) and still stores every other key."""
+    for built in (False, True):
+        m = Built(m4emu, demo_build()).m if built else stock_m4(m4emu)
+        keys = (16, 98, 0x88, *setting_ids.CONTAINERS, 0x89)
+        for key in keys:
+            m.write(record(key) + 8, KEPT)
+        for key in keys:
+            run_file_key(m4emu, m, key, 3, FLOAT_ONE)
+        for key in keys:
+            skipped = key == 0x89 or built and key in setting_ids.CONTAINERS
+            assert m.read(record(key) + 8, 8) == (KEPT if skipped else FLOAT_DEFAULT), (built, key)
+        for cid in setting_ids.CONTAINERS:
+            m.write(record(cid) + 8, KEPT)
+        run_buffer_loop(m4emu, m, [(16, 0x42f00000)] + [(cid, FLOAT_ONE) for cid in setting_ids.CONTAINERS] + [(98, 1)])
+        assert m.u32(record(16) + 0xc) == 0x42f00000 and m.u32(record(98) + 0xc) == 1
+        for cid in setting_ids.CONTAINERS:
+            assert m.read(record(cid) + 8, 8) == (KEPT if built else struct.pack('<BxxxI', 2, FLOAT_ONE)), (built, cid)
+
+
+@pytest.mark.firmware
+def test_xl_preset_settings_stores_are_the_stomp_ones():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    read = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    stomp = reader(stock_e0())
+    (file_site, _), (buffer_site, _, _) = pm.XL_MENU.preset_file_key, pm.XL_MENU.preset_buffer_key
+    assert read(file_site - 8, 0x24) == stomp(FILE_KEY - 8, 0x24)
+    assert read(buffer_site - 0x14, 0x24) == stomp(BUFFER_KEY - 0x14, 0x24)
+
+
 STOCK_SETTINGS_FUNCTIONS = {   # unit: (stock file variable, get, GET_VALUE, store write, limits, label, step, class, mutex lock, unlock)
     'HX Stomp': ('HX_STOMP_HXF', 0x28e1ef64, pm.GET_VALUE, 0x28e1f0d8, 0x28e20280, 0x28d97634, 0x28e20158, 0x28e20250, MUTEX_LOCK,
                  MUTEX_UNLOCK),
@@ -710,6 +833,9 @@ def test_stock_owned_sites_are_as_expected():
     read = reader(stock_e0())
     for fn, stock in pm.VIRTUAL_HOOKS.values():
         assert read(fn, len(stock)) == stock
+    assert read(FILE_KEY, 4) == pm.PRESET_FILE_KEY[1] and read(BUFFER_KEY, 4) == pm.PRESET_BUFFER_KEY[1]
+    assert read(FILE_KEY + 8, 2) == bytes.fromhex('d1d8')     # bhi: the key's store skipped
+    assert read(BUFFER_NEXT - 2, 2) == bytes.fromhex('da60')  # str r2,[r3,#0xc]: the store the skip jumps over
     assert read(0x28e1efd8, 2) == bytes.fromhex('882c')      # the store's get stops at 0x88: 105..116 have records
     assert read(0x28de9ae6, 2) == bytes.fromhex('892a')      # the Globals loader wants exactly 137 main-store records
     assert branch_target(0x28e1cbda, read(0x28e1cbda, 4)) == 0x28de967c    # HX Edit's globals message has the main store...
