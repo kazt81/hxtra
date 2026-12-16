@@ -16,7 +16,8 @@ XL_ORDER = 100                      # after More Snapshots, whose XL module data
 XL_PORTED = True
 MODULE = 'src/m4/long_press.s'
 XL_MODULE = 'src/m4/long_press_xl.s'
-VALUES = (b'Off', b'Tuner', b'FS4', b'FS5', b'VFS1', b'VFS2', b'VFS3', b'VFS4', b'VFS5', b'FlexBnk>')
+FLEXBNK = b'FlexBnk>'
+VALUES = (b'Off', b'Tuner', b'FS4', b'FS5', b'VFS1', b'VFS2', b'VFS3', b'VFS4', b'VFS5', FLEXBNK)
 VIRTUAL_CC = 20                     # VFS1..VFS5 are MIDI CC 20..24 (undefined in the MIDI spec), as Bypass Assign > MIDI In sets them
 BANK_CC = 82                        # banks B..C: ten CCs each from here, FS(5b+1)..FS(5b+5) then VFS(5b+1)..VFS(5b+5) for bank b = 1..2
 # FS1..FS5 Hold default to VFS1..VFS5 (values 4..8): virtual settings read their default until first set. FlexBnk> (9) came later.
@@ -28,7 +29,7 @@ FUNCTIONS = tuple(Setting(f'fs{n}_function', f'Function\nVFS{n - 5}'.encode(),
                            b'FS Mode>', b'<FS Mode', b'AllBypas', b'TogglEXP', b'GlobalEQ'), default=1) for n in (6, 7, 8, 9, 10))
 SETTINGS = HOLDS + FUNCTIONS
 # FS4 and FS5 Function (stock IDs 98 and 99, TAP/Tunr .. TogglEXP, 0..11): FlexBnk> after TogglEXP, which keeps the stock value
-EXTRAS = tuple(Extra(f'fs{n}_flexbnk', 94 + n, 11, VALUES[-1]) for n in (4, 5))
+EXTRAS = tuple(Extra(f'fs{n}_flexbnk', 94 + n, 11, FLEXBNK) for n in (4, 5))
 XL_HOLD_VALUES = (b'Off', b'Tuner', b'FS9', b'FS10', b'FS11', b'FS12', b'FS13', b'FS4', b'FS5')
 XL_FUNCTION_VALUES = (b'Tuner', b'Stomp', b'SnpshtUp', b'SnpshtDn', b'GlobalEQ', b'PresetUp', b'PresetDn', b'Bank Up',
                       b'Bank Dn', b'AllBypas', b'TogglEXP', b'FS Mode>', b'<FS Mode')
