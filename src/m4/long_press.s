@@ -7,7 +7,8 @@
 @ once it assigns anything to their CCs, change only a stomp footswitch's tap and a hold on VFS1..VFS5: in bank b a tap of FS k toggles
 @ FS(5b+k) and the hold VFS(5b+j), virtual footswitches on ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp; the looper,
 @ momentary and Command Center checks above are bank A's. FlexBnk> and MIDI CC 71's 11 move on through bank A and the banks the preset
-@ assigns a block or a parameter to, 6..8 pick bank A..C in Stomp mode, and a preset load opens the bank it was saved in.
+@ assigns a block or a parameter to, 6..8 pick bank A..C in Stomp mode, and a preset load opens the bank it was saved in. In Preset
+@ and Snapshot mode, where no bank shows, the switches act in bank A and FlexBnk> does nothing; the bank stays for Stomp and Scroll.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
@@ -129,7 +130,10 @@ virtual_switch:
     subs r0, #VIRTUAL
     bl vfs_press
     b out
-bank_switch:                        @ in the handler, as the stock toggle lays its labels out: at once, not on the next tick
+bank_switch:                        @ in the handler, as the stock toggle lays its labels out: at once, not on the next tick; nothing
+    bl hidden_mode                  @ in Preset and Snapshot mode, as its tap
+    cmp r0, #0
+    bne out
     bl bank_next
     mov r0, r5
     bl redo_now
@@ -616,24 +620,14 @@ stomp_stock:
 .thumb_func
 lp_functions:                       @ in place of the footswitch dispatch's call of FS_STATE (its r4 footswitch k, r6 the handler's
     push {r4-r6, lr}                @ object) -> r0 the state: FS4/FS5 on FlexBnk> get function 0, which the dispatch ignores, and
-    sub sp, #8                      @ their press moves to the next bank in Stomp and Scroll mode, as the hold does
-    mov r0, r4
+    mov r0, r4                      @ their press moves to the next bank in Stomp and Scroll mode, as the hold does
     bl flexbnk_tap
     cbz r0, functions_stock
     add r3, r6, r4
     ldrb r3, [r3, #PRESSED]
     cbz r3, functions_none          @ the release
-    movs r0, #21                    @ Footswitch Mode: 2 and 3 are the preset and snapshot modes
-    mov r1, sp
-    ldr r3, =0x28e1f845
-    blx r3
-    cmp r0, #0
-    blt functions_bank
-    ldr r0, [sp, #4]
-    subs r0, #2
-    cmp r0, #1
-    bls functions_none
-functions_bank:
+    bl hidden_mode
+    cbnz r0, functions_none
     bl bank_next
     mov r0, r6
     bl redo_now
@@ -641,15 +635,41 @@ functions_none:
     adr.w r0, no_function
     subs r0, #4
     sub.w r0, r0, r4, lsl #1
-    add sp, #8
     pop {r4-r6, pc}
 functions_stock:
-    add sp, #8
     pop.w {r4-r6, lr}
     ldr r3, =FS_STATE
     bx r3
 
-current_bank:                       @ -> r0 the live bank, 0 A .. 2 C
+hidden_mode:                        @ -> r0 1 in Preset and Snapshot mode (Footswitch Mode 2, 3), where no Stomp bank shows
+    push {r4, lr}
+    sub sp, #8                      @ GET_VALUE's out, the value at +4
+    movs r0, #21
+    mov r1, sp
+    ldr r3, =0x28e1f845
+    blx r3
+    movs r4, #0
+    cmp r0, #0
+    blt hidden_out
+    ldr r0, [sp, #4]
+    subs r0, #2
+    cmp r0, #1
+    it ls
+    movls r4, #1
+hidden_out:
+    mov r0, r4
+    add sp, #8
+    pop {r4, pc}
+
+current_bank:                       @ -> r0 the bank the switches act in, 0 A .. 2 C: A in Preset and Snapshot mode, where none shows,
+    push {r3, lr}                   @ and the live one, kept, again in Stomp and Scroll mode
+    bl hidden_mode
+    cbz r0, current_live
+    movs r0, #0
+    pop {r3, pc}
+current_live:
+    pop.w {r3, lr}
+stored_bank:                        @ -> r0 the live bank, 0 A .. 2 C, whatever the mode: FlexBnk> steps it and a save keeps it
     adr.w r0, bank
     ldrb r0, [r0]
     bx lr
@@ -676,7 +696,7 @@ bank_next:                          @ the next bank the preset assigns anything 
     push {r4-r6, lr}
     bl used_banks
     mov r5, r0
-    bl current_bank
+    bl stored_bank
     mov r4, r0
     movs r6, #LATER_BANKS + 1
 next_try:
@@ -743,7 +763,7 @@ lp_loaded:                          @ before the preset parser fills the preset 
 lp_key_write:                       @ preset_keys.s's writer (stream): the live bank as key BANK_KEY, none in bank A; -> the keys written
     push {r4, lr}
     mov r4, r0
-    bl current_bank
+    bl stored_bank
     cbz r0, key_written
     adr.w r1, bank_key
     strb r0, [r1, #7]
