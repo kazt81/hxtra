@@ -37,6 +37,9 @@ STRCPY, VALUE_LEN = 0x28e24c78, 20                               # the function'
 # load reads them back with section 10, the bytes from the end of key 10 to the end of the file, which stock parses only as far as
 # key 12's names. (site, the stock function it calls, the engine's handler)
 PRESET_FILE_CALLS = ((0x28df20f2, 0x28deacf4, 'pk_serialize'), (0x28df210a, 0x28deabdc, 'pk_toc'), (0x28deb53c, 0x28def9a8, 'pk_section'))
+# Set edit buffer (0x15: 0x28df1fa4 -> 0x28deb1f4, which reads the buffer by its TOC and never section 10): its call of the snapshot
+# parser, the only one on that path (the file load's is 0x28deb862)
+PRESET_BUFFER_CALL = (0x28deb34a, 0x28de42c4, 'pk_buffer')
 NAMES_KEY = 12
 VIRTUAL_HOOKS = {   # name: (function, its stock first instructions)
     'get': (GET_VALUE, bytes.fromhex('b0f5bf7f')),           # cmp.w r0,#0x17e
@@ -44,7 +47,14 @@ VIRTUAL_HOOKS = {   # name: (function, its stock first instructions)
     'class': (0x28e20250, bytes.fromhex('cb2805d9')),        # (ID, out byte): cmp r0,#0xcb; bls
     'label': (0x28d97634, bytes.fromhex('f0b5bd28')),        # (ID, dst, length) -> the long label: push {r4-r7,lr}; cmp r0,#0xbd
 }
+# Preset settings stores that take any key up to 0x88: the reload after an over-DSP preset writes float 1.0 over the containers
+PRESET_FILE_KEY = (0x28dea6ba, bytes.fromhex('bbf1880f'))                       # cmp.w r11,#0x88 in the file's settings apply 0x28dea5c8
+PRESET_BUFFER_KEY = (0x28deb3b4, bytes.fromhex('b368079a'), 0x28deb3c2)         # set edit buffer's key and value loads; its next entry
 VIRTUAL_LABEL_LEN = 36           # the menu asks for 0x21 bytes
+FROM_DEFAULT = 0x80              # in a virtual setting's width byte (a width is at most 32): its field holds value - default
+REMOVED = 0x40                   # in a virtual setting's width byte: it has removed choices, its mask in VIRT_REMOVED_TABLE
+REMOVED_SPAN = 16                # the mask's bits: the stored numbers a removed choice may have
+STEP_RANGE = 0x80                # the stock step moves a wider int range by range / 50 a detent: the engine narrows it (VIRT_WIDE)
 VIRTUAL_ADDRESSES = {
     'RECORDS': 0x2845ee9c, 'STORE_LOCK': 0x2845ee88, 'DIRTY': 0x2845ee95,
     'MUTEX_LOCK': 0x28e24c01, 'MUTEX_UNLOCK': 0x28e24bb1, 'MEMCPY': 0x28e24c79,
@@ -202,7 +212,10 @@ class MenuLayout:
     virtual_hooks: dict
     virtual_addresses: dict
     paint_calls: tuple
+    preset_file_key: tuple
+    preset_buffer_key: tuple
     preset_calls: tuple
+    preset_buffer: tuple
     preset_get: int
     preset_flag: int
     nav_cmp: int
@@ -222,7 +235,8 @@ STOMP_MENU = MenuLayout(
     base=STOCK_BASE, names_long=NAMES_LONG, names_short=NAMES_SHORT, limits_low=LIMITS_TAB_LOW,
     limits_high=LIMITS_TAB_HIGH, enum01=ENUM01_TARGET, limits_tail=LIMITS_TAIL, text_fn=TEXT_FN,
     text_cont=TEXT_FN_CONT, strcpy=STRCPY, get=GET_VALUE, setter=SETTER, context=SETTER_CONTEXT,
-    virtual_hooks=VIRTUAL_HOOKS, virtual_addresses=VIRTUAL_ADDRESSES, paint_calls=PAINT_CALLS, preset_calls=PRESET_FILE_CALLS,
+    virtual_hooks=VIRTUAL_HOOKS, virtual_addresses=VIRTUAL_ADDRESSES, paint_calls=PAINT_CALLS, preset_file_key=PRESET_FILE_KEY,
+    preset_buffer_key=PRESET_BUFFER_KEY, preset_calls=PRESET_FILE_CALLS, preset_buffer=PRESET_BUFFER_CALL,
     preset_get=0x28d92a98, preset_flag=0x28e026f0, nav_cmp=NAV_CMP, nav_wrap=NAV_WRAP,
     arrays=ARRAYS, strip_dim=STRIP_DIM, strip_lit=STRIP_LIT, strip_x=STRIP_X, strip_image=0x28e24c19,
     strip_pos=0x28e24c69, strip_loops=STRIP_LOOPS, categories=STOCK_CATEGORIES, sites=SITES)
@@ -240,8 +254,10 @@ XL_MENU = replace(
     setter=0x28e25d20, context=0x28e0690c,
     virtual_hooks={name: (fn + (0x2cf0 if name == 'label' else 0x642c), stock) for name, (fn, stock) in VIRTUAL_HOOKS.items()},
     virtual_addresses=VIRTUAL_ADDRESSES_XL, paint_calls=(),
+    preset_file_key=(PRESET_FILE_KEY[0] + 0x6040, PRESET_FILE_KEY[1]),
+    preset_buffer_key=(PRESET_BUFFER_KEY[0] + 0x6040, PRESET_BUFFER_KEY[1], PRESET_BUFFER_KEY[2] + 0x6040),
     preset_calls=((0x28df820a, 0x28df0d34, 'pk_serialize'), (0x28df8222, 0x28df0c1c, 'pk_toc'),
-                  (0x28df157c, 0x28df59e0, 'pk_section')),
+                  (0x28df157c, 0x28df59e0, 'pk_section')), preset_buffer=None,
     preset_get=0x28d95248, preset_flag=0x28e08810, nav_cmp=NAV_CMP + XL_MENU_SHIFT, nav_wrap=NAV_WRAP + XL_MENU_SHIFT,
     arrays={name: (table + XL_DATA_SHIFT, tuple(ptr + XL_MENU_SHIFT for ptr in pointers)) for name, (table, pointers) in ARRAYS.items()},
     strip_dim=STRIP_DIM + XL_DATA_SHIFT, strip_lit=STRIP_LIT + XL_DATA_SHIFT, strip_x=STRIP_X + XL_DATA_SHIFT,
@@ -379,10 +395,13 @@ def check_setting(feature, s):
     head, _, tail = s.label.partition(b'\n')
     if len(head) > 8 or len(tail) > 9:
         raise SystemExit(f'patch-menu: {feature}.{s.key}: label {s.label!r} is longer than 8 characters, newline, 9 characters')
-    if not 1 <= len(s.values) <= 256 or any(len(v) >= VALUE_LEN for v in s.values):
+    if not 1 <= len(s.values) <= 256 or any(len(v) >= VALUE_LEN for v in s.choices):
         raise SystemExit(f'patch-menu: {feature}.{s.key}: 1..256 values of at most {VALUE_LEN - 1} bytes')
-    if not 0 <= s.default <= s.max:
+    if not 0 <= s.default <= s.max or s.default in s.removed:
         raise SystemExit(f'patch-menu: {feature}.{s.key}: default {s.default} is not a value')
+    if s.removed and (s.values[-1] is None or s.removed[-1] >= REMOVED_SPAN or s.from_default):
+        raise SystemExit(f'patch-menu: {feature}.{s.key}: a removed choice (None) is one of values 0..{REMOVED_SPAN - 1} '
+                         'before the last, and not in a from_default setting')
 
 
 def check_title(feature):
@@ -918,6 +937,8 @@ def set_limits(p, pid, s):
     """The 0..1 enum's limits code, or for other limits a snippet in the tail of the ID's long label slot that sets them."""
     layout = getattr(p, 'layout', STOMP_MENU)
     tab, entry = limits_entry(pid, layout)
+    if s.removed:
+        raise SystemExit(f'patch-menu: setting ID {pid}: a removed choice needs a virtual ID, whose engine steps over it')
     if (s.default, s.max) == (0, 1):
         if tab + 2 * p.u16(entry) != layout.enum01:
             p.put(entry, struct.pack('<H', (layout.enum01 - tab) // 2), f'the limits entry of ID {pid}')
@@ -1035,24 +1056,41 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
     return p.output(), on
 
 
-def virtual_inc(virt, packing, stocks, addresses=VIRTUAL_ADDRESSES, extras=()):
+def virtual_inc(virt, packing, stocks, addresses=VIRTUAL_ADDRESSES, buffer_key=PRESET_BUFFER_KEY, extras=()):
     """The text of virtual.inc for src/m4/virtual_settings.s: the virtual settings' table and labels, the stock functions, and the
-    extra values on stock settings' knobs ((stock ID, the extra value), each with its flag in virt on EXTRA_FLAG | the stock ID)."""
+    extra values on stock settings' knobs ((stock ID, the extra value), each with its flag in virt on EXTRA_FLAG | the stock ID); a
+    from_default setting's width byte carries FROM_DEFAULT, and VIRT_FROM_DEFAULT assembles the engine's code for it; VIRT_WIDE,
+    for a setting with more than STEP_RANGE + 1 values, the turn's window; a setting with a removed choice gets REMOVED in its width
+    byte and a VIRT_REMOVED_TABLE line, and VIRT_REMOVED assembles the engine's code for it. A build without any has the engine it
+    had before."""
     lines = ['@ virtual.inc - generated by tools/patch_menu.py from tools/setting_ids.py VIRTUAL',
              f'.equ VIRT_FIRST, {setting_ids.VIRTUAL_IDS.start:#x}', f'.equ VIRT_LAST, {setting_ids.VIRTUAL_IDS.stop - 1:#x}',
              f'.equ VIRT_COUNT, {len(virt)}', f'.equ LABEL_LEN, {VIRTUAL_LABEL_LEN}',
-             f'.equ EXTRA_COUNT, {len(extras)}', f'.equ EXTRA_FLAG, {setting_ids.EXTRA_FLAG:#x}']
+             f'.equ EXTRA_COUNT, {len(extras)}', f'.equ EXTRA_FLAG, {setting_ids.EXTRA_FLAG:#x}',
+             f'.equ CONTAINER_FIRST, {setting_ids.CONTAINERS.start}', f'.equ CONTAINER_COUNT, {len(setting_ids.CONTAINERS)}',
+             f'.equ BUFFER_KEY_SKIP, {buffer_key[2] - buffer_key[0] - 4}']
+    if any(s.from_default for _, s in virt):
+        lines += ['.equ VIRT_FROM_DEFAULT, 1', f'.equ FROM_DEFAULT, {FROM_DEFAULT:#x}']
+    if any(s.max > STEP_RANGE for _, s in virt):
+        lines.append('.equ VIRT_WIDE, 1')
+    if any(s.removed for _, s in virt):
+        lines += ['.equ VIRT_REMOVED, 1', f'.equ REMOVED, {REMOVED:#x}']
     lines += [f'.equ {name}, {address:#x}' for name, address in addresses.items()]
     lines += [f'.equ {name.upper()}_STOCK, {va | 1:#x}' for name, va in stocks.items()]
     lines.append('.macro VIRT_TABLE')
     for i, (vid, s) in enumerate(virt):
         cid, bit, bits = packing[vid]
-        lines += [f'    .hword {vid:#x}', f'    .byte {cid}, {bit}, {bits}, {s.max}, {s.default}, {i}']
+        width = bits | (FROM_DEFAULT if s.from_default else 0) | (REMOVED if s.removed else 0)
+        lines += [f'    .hword {vid:#x}', f'    .byte {cid}, {bit}, {width}, {s.max}, {s.default}, {i}']
     lines += ['.endm', '.macro VIRT_LABELS']
     lines += ['    .byte ' + ', '.join(str(b) for b in s.label.ljust(VIRTUAL_LABEL_LEN, b'\0')) for _, s in virt]
     lines += ['.endm', '.macro VIRT_EXTRAS']
     lines += [f'    .hword {pid:#x}\n    .byte {value}, 0' for pid, value in extras]
     lines.append('.endm')
+    if any(s.removed for _, s in virt):
+        lines.append('.macro VIRT_REMOVED_TABLE')
+        lines += [f'    .hword {vid:#x}, {sum(1 << n for n in s.removed):#x}' for vid, s in virt if s.removed]
+        lines.append('.endm')
     return '\n'.join(lines) + '\n'
 
 
@@ -1081,11 +1119,16 @@ def add_virtual(p, virt, packing, extras=()):
     owner, p.owner = p.owner, 'HXtra'
     hooks = {name: p.own_entry(fn, stock, f'the virtual settings ({name})') for name, (fn, stock) in layout.virtual_hooks.items()}
     m = p.module('src/m4/virtual_settings.s', inc={'virtual.inc': virtual_inc(virt, packing, {
-        name: hooks[name].stock for name in ('get', 'limits', 'label')}, layout.virtual_addresses, extras)})
+        name: hooks[name].stock for name in ('get', 'limits', 'label')}, layout.virtual_addresses, layout.preset_buffer_key,
+        extras)})
     for name in layout.virtual_hooks:
         hooks[name].to(m[f'virt_{name}'])
     for site, stock, handler in layout.paint_calls if extras else ():
         p.own_call(site, stock, f'the virtual settings ({handler})', m[handler])
+    for (site, stock, *_), handler, what in ((layout.preset_file_key, 'virt_file_key', 'the preset file\'s settings apply'),
+                                             (layout.preset_buffer_key, 'virt_buffer_key', 'set edit buffer\'s settings loop')):
+        p.expect(site, stock, what)
+        p.put(site, bl(site, m[handler]), what + ' (virtual containers)')
     p.virt_set = m['virt_set']
     p.owner = owner
     return m
@@ -1095,7 +1138,8 @@ def preset_keys_inc(keys, layout=STOMP_MENU, callbacks=None):
     """The text of preset_keys.inc for src/m4/preset_keys.s: each key's writer and finder, in the order they were registered."""
     words = lambda i: '\n'.join(f'    .word {h[i] | 1:#x}' for h in keys.values())
     functions = dict(zip(('SERIALIZE', 'TOC_WRITE', 'SECTION_READ'), (stock for _, stock, _ in layout.preset_calls)))
-    functions.update(PRESET=layout.preset_get, PRESET_FLAG=layout.preset_flag)
+    functions.update(PRESET=layout.preset_get, PRESET_FLAG=layout.preset_flag,
+                     BUFFER_PARSE=layout.preset_buffer[1] if layout.preset_buffer else 0)
     addresses = ''.join(f'.equ {name}, {address | 1:#x}\n' for name, address in functions.items())
     callbacks = callbacks or {'before': (), 'after': ()}
 
@@ -1112,8 +1156,8 @@ def preset_keys_inc(keys, layout=STOMP_MENU, callbacks=None):
 
 
 def add_preset_keys(p):
-    """The engine for the features' keys in the preset file, when there are any: the three sites the file's write and read pass,
-    owned by HXtra, sent to src/m4/preset_keys.s. Returns the module."""
+    """The engine for the features' keys in the preset file, when there are any: the three sites the file's write and read pass, and
+    set edit buffer's call of the snapshot parser, owned by HXtra, sent to src/m4/preset_keys.s. Returns the module."""
     if not p.preset_keys:
         return None
     owner, p.owner = p.owner, 'HXtra'
@@ -1122,6 +1166,9 @@ def add_preset_keys(p):
                                                                                  p.preset_callbacks)})
     for site, stock, handler in layout.preset_calls:
         p.own_call(site, stock, f'the preset file ({handler})', m[handler])
+    if layout.preset_buffer:
+        site, stock, handler = layout.preset_buffer
+        p.own_call(site, stock, f'set edit buffer ({handler})', m[handler])
     p.owner = owner
     return m
 
@@ -1189,7 +1236,7 @@ def add_category(p, sections, virt=None, extra=None, swaps=None, besides=None, e
     for cat, ids in grown.items():
         tables[cat] = p.add(b''.join(struct.pack('<H', pid) for pid in ids))
     every = [x for _, _, mine in sections for x in mine] + [x for mine in extra.values() for x in mine]
-    values = {pid: (p.add(b''.join(padded(v) for v in s.values)), s.max, s.default) for pid, s in every if s is not None}
+    values = {pid: (p.add(b''.join(padded(v or b'') for v in s.values)), s.max, s.default) for pid, s in every if s is not None}
     for pid in extras:
         if not (virt and any(pid in ids for ids in grown.values())):
             raise SystemExit(f'patch-menu: setting ID {pid} is in no stock category a feature adds settings to, so the virtual '

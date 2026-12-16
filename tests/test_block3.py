@@ -64,8 +64,8 @@ def test_room_ends_at_an_even_instruction():
 
 
 def test_costs_are_whole_instruction_pairs():
-    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 282,
-                                                        'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 561,
+    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
+                                                        'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
@@ -139,23 +139,23 @@ def test_slots_set_is_checked():
 
 
 def test_usb_monitoring_beside_the_phones_block_leaves_out_ctrl_80():
-    """The Phones block's Level gain control function takes USB monitoring's mode, so usb_monitor.asm's CTRL_80 (27 instructions,
-    28 with the one that evens main_send.asm's start) is never installed beside it: not placed, not counted."""
+    """The Phones block's Level gain control function takes USB monitoring's mode, so usb_monitor.asm's CTRL_80 (28 instructions)
+    is never installed beside it: not placed, not counted. Its CTRL_T34 stays: the Phones block's CTRL_80 jumps there for K 30."""
     usb, phones = 'HX_USB_MONITOR', 'HX_PHONES_BLOCK'
     assert block3.BESIDE == {usb: phones}
-    assert block3.size(usb) == (77, 136) and block3.size(usb, True) == (77, 108)
-    assert block3.cost(usb) == 282 and block3.cost(usb, [usb, phones]) == block3.cost(usb, [phones]) == 240
-    assert block3.cost(usb, [usb, 'HX_MIDI_BLOCK']) == 282 and block3.cost(phones, [usb, phones]) == block3.cost(phones)
+    assert block3.size(usb) == (82, 194) and block3.size(usb, True) == (82, 166)
+    assert block3.cost(usb) == 375 and block3.cost(usb, [usb, phones]) == block3.cost(usb, [phones]) == 333
+    assert block3.cost(usb, [usb, 'HX_MIDI_BLOCK']) == 375 and block3.cost(phones, [usb, phones]) == block3.cost(phones)
     env = env_of([usb, phones], 2)
     (dm, pm), (dm1, pm1) = block3.place(usb, env), block3.place(usb, env_of([usb], 2))
     assert (dm - dm1, pm - pm1) == (42, 28), 'its code 28 instructions shorter, from the top of the room down'
     assert block3.place(phones, env)[0] + block3.cost(phones) <= dm
-    assert block3.room(2)[1] - block3.place(phones, env)[0] <= 240 + block3.cost(phones)
+    assert block3.room(2)[1] - block3.place(phones, env)[0] <= 333 + block3.cost(phones)
 
 
 def test_fits_counts_what_beside_saves(monkeypatch):
     both = ['HX_USB_MONITOR', 'HX_PHONES_BLOCK']
-    monkeypatch.setattr(block3, 'words', {3: 240 + block3.cost('HX_PHONES_BLOCK')}.get)
+    monkeypatch.setattr(block3, 'words', {3: 333 + block3.cost('HX_PHONES_BLOCK')}.get)
     monkeypatch.setitem(block3.ENTRY2_BASE, 3, 0)
     assert block3.fits(3, both) and not block3.fits(3, both + ['HX_MIDI_BLOCK'])
     monkeypatch.setattr(block3, 'BESIDE', {})
@@ -175,11 +175,11 @@ def test_build_py_kernel_takes_the_slot_count():
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': 'def561081ee17508c7a0a11fdf9b8d21',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '3b3453f5711b6af4246a02850b7d2e31',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': 'b0b73772165f5c1283a26216c364a37f',               # no add-model before patch_comp: its strings grow at the tail
-    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'eabc35fd199238c3047a6ec94fd0562e',
-    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '6503210cba134568f2580888e031af11',      # patch_sidechain.py's strings, after patch_gate.py's
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '5e451929c7eed5454ff93c5e178277f0',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '747720a88a1a7f12361e837d47f118ff',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': 'e1c04d807ea3b7936878caa9acb95021',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': '6510080e35554815058c496e1f6f2eec',
+    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': 'f896146e6ed3c04d8dfdb953b7b689cc',      # patch_sidechain.py's strings, after patch_gate.py's
 }
 
 
@@ -224,8 +224,8 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 52            # the worst case's room: a change that takes some of it changes this on purpose
-WORST = (1, ['HX_USB_MONITOR', 'HX_GATE_SC', 'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN'])
+ENTRY2_LEFT = 28            # the worst case's room: a change that takes some of it changes this on purpose
+WORST = (1, ['HX_FX_GATE', 'HX_USB_MONITOR', 'HX_HOLD_SUSTAIN'])
 
 
 def test_entry2_has_every_features_bytes():

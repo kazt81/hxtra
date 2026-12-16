@@ -195,7 +195,7 @@ def text_fn(m4emu, settings):
         at += pm.VALUE_LEN * len(s.values)
     m = m4emu.M4(pm.text_cave(CAVE, tables), CAVE)
     for pid, s in settings.items():
-        m.write(tables[pid][0], b''.join(pm.padded(v) for v in s.values))
+        m.write(tables[pid][0], b''.join(pm.padded(v or b'') for v in s.values))
     m.stub(pm.STRCPY, lambda m: m.write(m.reg('r0'), m.read(m.reg('r1'), pm.VALUE_LEN)))
     return m, tables
 
@@ -212,7 +212,7 @@ def test_value_text_shows_each_value(m4emu, pid):
     s = settings()[pid]
     m, tables = text_fn(m4emu, settings())
     for v, want in enumerate(s.values):
-        assert text(m, pid, v) == want
+        assert text(m, pid, v) == (want or b''), 'a removed choice: empty text, as the engine never gives its number'
     assert [args[1] for args in m.calls(pm.STRCPY)] == [tables[pid][0] + pm.VALUE_LEN * v for v in range(len(s.values))]
 
 

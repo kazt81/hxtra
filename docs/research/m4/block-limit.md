@@ -2,6 +2,8 @@
 
 Where the HX Stomp's limit of 8 blocks per preset lives, and why a 9th block fails. Researched 2026-11-06 and parked; the code from that work is not in the tree (see [What was tried](#what-was-tried)). Status tags as in [conventions.md](../conventions.md).
 
+More Blocks (`HX_MORE_BLOCKS`) lifts this limit: eight more block objects, bound to the SHARC's unused FX slots fx.5..fx.12, give a preset up to 16 blocks on the two rows, serial or parallel ([features/more-blocks.md](../features/more-blocks.md)).
+
 ## Block layout
 
 - **The grid** [verified offline]: blocks sit in 8 columns on two rows, as on the Helix: block IDs 1..8 are path A, 11..18 path B (`0x28e07328`); the UI slot model `0x2812c590` and the DSP model's 16 records cover both rows. No ID exists for a 9th column. Block IDs and records: [dsp-cost.md](dsp-cost.md); the split and merge: [split-routing.md](split-routing.md).

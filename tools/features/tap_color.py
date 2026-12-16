@@ -36,9 +36,10 @@ XL = types.SimpleNamespace(
                 (0x28d9ee84, bytes.fromhex('1cf040fa'), 'tap_led_again')))
 
 
-def tap_inc(profile):
+def tap_inc(profile, off_black=None):
+    off_black = profile.off_black if off_black is None else off_black
     return ''.join(f'.equ {name}, {value:#x}\n' for name, value in (
-        ('LED_COLOUR', profile.led_colour), ('CLOCK', profile.clock | 1), ('TAP_OFF_BLACK', profile.off_black),
+        ('LED_COLOUR', profile.led_colour), ('CLOCK', profile.clock | 1), ('TAP_OFF_BLACK', off_black),
         ('GET_VALUE', profile.layout.get | 1), ('SETTER_CONTEXT', profile.layout.context | 1),
         ('SETTER', profile.layout.setter | 1)))
 
@@ -79,7 +80,9 @@ def rainbow_inc():
 
 def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
-    m = p.module(MODULE, inc={'rainbow.inc': rainbow_inc(), 'tap.inc': tap_inc(profile)})
+    # BPM's dot follows the ring's lit colour, so with BPM Off blanks it through the stock Tap Tempo LED instead of black
+    off_black = profile.off_black and 'bpm' not in p.values
+    m = p.module(MODULE, inc={'rainbow.inc': rainbow_inc(), 'tap.inc': tap_inc(profile, off_black)})
     if profile is XL:
         for site, stock, handler in profile.ring_calls:
             p.own_call(site, profile.led_colour & ~1, f'the XL TAP ring color at {site:#x}', m[handler])

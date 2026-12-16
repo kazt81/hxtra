@@ -6,7 +6,8 @@ The virtual footswitches were named FS6..FS10 until the Stomp banks renamed them
 
 ## HX Stomp XL port
 
-- **HX Stomp XL** [verified offline]: FS1..FS6 are built in and FS7..FS8 are external. The five virtual switches are FS9..FS13, on MIDI CC 20..24; XL hold actions default to Off.
+- **HX Stomp XL** [verified offline]: FS1..FS6 are built in and FS7..FS8 are external. The five virtual switches are FS9..FS13, on MIDI CC 20..24; XL hold actions default to Off. FS7/FS8 Hold act on press codes 25/26 (switches 8, 9); the dedicated switches (codes 23, 24) have no Hold; the momentary check takes the switch's Command Center slot from stock's table `0x2800228c` (0..5, ff, ff, 6, 7) [checked by emulation; untested on unit].
+  - **FS7/FS8 Hold need Function FS7/FS8 = Stomp 7/Stomp 8** [verified offline, by disassembly of the stock XL 3.80.0]: as on the HX Stomp, a Hold acts only on a switch whose function byte (`FS_STATE()+4+2k`, `0x28d98c0c`) is 2 (Stomp). The stock settings Function FS7 (ID 130) and Function FS8 (ID 131) take TAP/Tunr, Stomp 7/8, Bank Up, Bank Dn, PresetUp, PresetDn, SnpshtUp, SnpshtDn, AllBypas, TogglEXP (values 0..9; `0x28dddf78` writes the bytes 1, 2 via `0x28dddb6c`, 3..8, 11, 12). Their limits (`0x28e2521a`, `0x28e251fa`) default to 8 (AllBypas, byte 11) and 9 (TogglEXP, byte 12), so out of the box `eligible` passes every FS7/FS8 event to stock and no Hold fires; on the HX Stomp the same rule applies to FS4/FS5 Function. The hold events themselves arrive: see [controls.md](../m4/controls.md) (the XL key task).
 
 ## As built [verified offline]
 

@@ -1172,6 +1172,20 @@ eout:
     add sp, #8
     pop {r4-r6, pc}
 
+.if GR_XL
+.thumb_func
+gr_view_lock:                       @ before a Pedal Edit transition's widget lock: the view-list mutex first, as the paint task takes it
+    ldr r0, =GR_VIEW_MUTEX
+    ldr r3, =GR_MUTEX_LOCK
+    bx r3
+
+.thumb_func
+gr_view_unlock:                     @ after the transition's view sync
+    ldr r0, =GR_VIEW_MUTEX
+    ldr r3, =GR_MUTEX_UNLOCK
+    bx r3
+.endif
+
 .if !GR_XL
 HXTRA_SETTING_GET
 .endif
