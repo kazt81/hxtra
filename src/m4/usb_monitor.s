@@ -3,6 +3,11 @@
 @ sends back on USB 1/2. USB Only also silences the Send jacks: the setting rides to the DSP inside USB Input Trim, sent after each
 @ send of path A's destination as trim + 1000 * (mode + 1), which the DSP splits again (src/sharc/usb_monitor.asm, its mode word;
 @ tools/patch_usbmon.py). Main+Snd keeps path A on Main; the DSP adds Main into the Send jacks (src/sharc/main_send.asm). The swap happens where the destination goes to the DSP, so every preset follows the setting.
+@ USB In 3/4 Trim (an HX Stomp build's virtual setting, -60..+18 dB in 0.5 dB steps) goes to USB Input Trim too, as the trim in dB
+@ + 1000 * 30: a code word as the mode's is, which the DSP tells from the mode word by its 30, above every K a mode word carries
+@ (usb_monitor.asm's CTRL_80, or with the Phones block phones_block.asm's, which hands it to usb_monitor.asm's CTRL_T34). um_mode
+@ sends it just before the mode word, 0 dB too, and a turn, a click or a Global Settings reset of it sends both again, so the mode
+@ word is always the last value usbInGain0_1 got.
 .syntax unified
 .thumb
 .include "hxtra.inc"
@@ -11,10 +16,25 @@
 .equ TRIM_ID, 0x99                  @ its Global Setting, USB In 1/2 Trim (an I/O setting): GET_VALUE gives what the stock last sent
 .equ CODE_STEP, 1000                @ trim + CODE_STEP * (mode + 1): above any trim, as usb_monitor.asm splits it; with the Phones
                                     @ block, trim + CODE_STEP * K, K = mode + 1 + 5 * H, as phones_block.asm splits it
+.equ CODE_MIN, 500                  @ above it USB Input Trim carries a code word, as both CTRL_80s read it
+.equ T34_CODE, 30                   @ trim + CODE_STEP * T34_CODE: USB In 3/4 Trim's word, 29940..30018, 0 dB 30000.0 exactly
 .equ PHONES_SEND, 1                 @ the Phones block's Phones Monitor: 0 Main L/R, 1 Send, 2 HP Block, 3 Dry, 4 Input
 .equ OUTPUT_A, 9                    @ path A's Output block's grid position
 .equ MAIN, 1
 .equ SEND, 6
+.ifdef UM_PHONES
+.set UM_CTX, 1                      @ um_send keeps its context and app for um_resend
+.endif
+.ifdef SETTING_USB_MONITOR_USB34_TRIM      @ USB In 3/4 Trim: an HX Stomp build (tools/features/usb_monitor.py XL_SETTINGS)
+.set UM_CTX, 1
+.equ FLOAT, 3                       @ a setting's type: a float
+.equ IO_STORE, 0x2845e98c           @ the I/O settings' records from ID 0x96, 0x2c bytes: key +0, type +4, value +8
+.equ TRIM_RECORD, IO_STORE + 0x2c * (TRIM_ID - 0x96)
+.equ STORE_LOCK, 0x2845ee88         @ the settings stores' mutex
+.equ MUTEX_LOCK, 0x28e24c01
+.equ MUTEX_UNLOCK, 0x28e24bb1
+.equ T34_MIN, 0xc2700000            @ -60.0f: USB In 3/4 Trim's value 0, each value 0.5 dB above the one before
+.endif
 
 .thumb_func
 um_send:                            @ owns 0x28df5760(ctx, app, path, value), which sends a path's destination to the DSP; r12 its stock
@@ -42,7 +62,7 @@ um_send_call:
     cmp r0, #0
     blt um_send_done                @ the stock send gave up before reading the app: so does the mode
     mov r7, r0                      @ the stock send's result
-.ifdef UM_PHONES
+.ifdef UM_CTX
     adr r1, um_ctx
     strd r4, r5, [r1]               @ for um_resend: the trim's handle is found only with this send's context and app
 .endif
@@ -53,7 +73,7 @@ um_send_call:
 um_send_done:
     pop {r4-r8, pc}
 
-um_mode:                            @ (ctx, app): the setting to the DSP inside USB Input Trim
+um_mode:                            @ (ctx, app): USB In 3/4 Trim, then the setting, to the DSP inside USB Input Trim
     push {r4-r7, lr}
     sub sp, #20                     @ the value {type, value} at sp, the handle at sp + 8, the trim {type, value} at sp + 12
     ldr r4, [r0, #0xc]
@@ -67,6 +87,22 @@ um_mode:                            @ (ctx, app): the setting to the DSP inside 
     blx r6                          @ looked up each time: a rebuilt app gets new handles
     cmp r0, #0
     blt um_mode_done
+.ifdef SETTING_USB_MONITOR_USB34_TRIM
+    bl um_t34_value
+    adr r1, um_t34_sent
+    strb r0, [r1]
+    vmov s0, r0
+    vcvt.f32.s32 s0, s0
+    vmov.f32 s1, #0.5
+    vmul.f32 s0, s0, s1
+    ldr r0, =T34_MIN
+    vmov s1, r0
+    vadd.f32 s0, s0, s1             @ the trim in dB, exactly
+    mov r0, r4
+    mov r1, r5
+    ldr r2, [sp, #8]
+    bl um_t34_send                  @ first: the mode word goes last
+.endif
     movs r0, #TRIM_ID
     add r1, sp, #12
     ldr r6, =GET_VALUE
@@ -113,8 +149,103 @@ um_mode_done:
     add sp, #20
     pop {r4-r7, pc}
 
+.ifdef SETTING_USB_MONITOR_USB34_TRIM
+um_t34_send:                        @ (ctx, instance, handle, s0 the trim in dB) -> PARAM_SEND's result: the USB In 3/4 Trim word
+    push {r3, lr}
+    sub sp, #8
+    movw r3, #CODE_STEP * T34_CODE
+    vmov s1, r3
+    vcvt.f32.s32 s1, s1
+    vadd.f32 s0, s0, s1
+    movs r3, #FLOAT
+    str r3, [sp]
+    vstr s0, [sp, #4]
+    mov r3, sp
+    ldr r12, =PARAM_SEND
+    blx r12
+    add sp, #8
+    pop {r3, pc}
+
 .thumb_func
-um_changed:                         @ after the Global Settings slot repaint CHANGED(view, ID): a turn of this setting
+um_io_init_save:                    @ before the I/O store's init 0x28e20368: USB In 1/2 Trim's {type, value}, for um_io_init
+    push {r4, lr}
+    ldr r0, =STORE_LOCK
+    ldr r3, =MUTEX_LOCK
+    blx r3
+    ldr r0, =TRIM_RECORD
+    ldr r2, [r0, #4]
+    ldr r3, [r0, #8]
+    adr r1, um_trim_saved
+    stm r1, {r2, r3}
+    ldr r0, =STORE_LOCK
+    ldr r3, =MUTEX_UNLOCK
+    blx r3
+    pop {r4, pc}
+
+.thumb_func
+um_io_init:                         @ after the I/O store's init 0x28e20368: USB In 1/2 Trim never keeps a code word from it
+    push {r4, lr}
+    ldr r0, =STORE_LOCK
+    ldr r3, =MUTEX_LOCK
+    blx r3
+    ldr r0, =TRIM_RECORD
+    ldrb r1, [r0, #4]
+    cmp r1, #FLOAT
+    bne 2f
+    vldr s0, [r0, #8]
+    movw r1, #CODE_MIN
+    vmov s1, r1
+    vcvt.f32.s32 s1, s1
+    vcmp.f32 s0, s1
+    vmrs APSR_nzcv, fpscr
+    ble 2f                          @ a trim (or a NaN)
+    adr r1, um_trim_saved           @ a code word the init copied from the app's usbInGain0_1
+    ldm r1, {r2, r3}
+    uxtb r1, r2
+    cmp r1, #FLOAT
+    bne 3f
+    vmov s0, r3
+    vcmp.f32 s0, s1
+    vmrs APSR_nzcv, fpscr
+    it gt
+    movgt r3, #0                    @ a code word before the init too: 0 dB
+3:  str r2, [r0, #4]
+    str r3, [r0, #8]
+2:  ldr r0, =STORE_LOCK
+    ldr r3, =MUTEX_UNLOCK
+    blx r3
+    pop {r4, pc}
+
+.thumb_func
+um_io_reset:                        @ after the Global Settings reset's I/O step 0x28e1fe98(ctx), which comes after its reset of the
+    b um_t34_apply                  @ main store: USB In 3/4 Trim is back at 0 dB
+
+um_t34_apply:                       @ USB In 3/4 Trim and the mode word again when the trim is not the one um_mode last sent
+    push {r3, lr}
+    bl um_t34_value
+    adr r1, um_t34_sent
+    ldrb r1, [r1]
+    cmp r0, r1
+    pop {r3, lr}
+    bne um_resend
+    bx lr
+
+um_t34_value:                       @ -> r0 USB In 3/4 Trim, 0..its max
+    push {r3, lr}
+    movs r0, #SETTING_USB_MONITOR_USB34_TRIM
+    movs r1, #SETTING_USB_MONITOR_USB34_TRIM_MAX
+    movs r2, #SETTING_USB_MONITOR_USB34_TRIM_DEFAULT
+    bl hxtra_setting_get
+    pop {r3, pc}
+
+.endif
+
+.thumb_func
+um_changed:                         @ after the Global Settings slot repaint CHANGED(view, ID): a turn of these settings
+.ifdef SETTING_USB_MONITOR_USB34_TRIM
+    cmp r1, #SETTING_USB_MONITOR_USB34_TRIM
+    beq um_t34_apply
+.endif
     cmp r1, #SETTING_USB_MONITOR_PATH_A
     it ne
     bxne lr
@@ -122,7 +253,14 @@ um_changed:                         @ after the Global Settings slot repaint CHA
 
 .thumb_func
 um_page:                            @ after the Global Settings page repaint: a click's reset to the default comes this way
+.ifdef SETTING_USB_MONITOR_USB34_TRIM
+    push {r3, lr}
+    bl um_apply
+    pop {r3, lr}
+    b um_t34_apply
+.else
     b um_apply
+.endif
 
 um_apply:                           @ sends path A's destination again when it is Main or Send and the setting wants another, or another mode
     push {r4, r5, r6, lr}
@@ -149,10 +287,11 @@ um_apply:                           @ sends path A's destination again when it i
 um_apply_done:
     pop {r4, r5, r6, pc}
 
-.ifdef UM_PHONES
+.ifdef UM_CTX
 .thumb_func
-um_resend:                          @ the code word again, as a turn of the Phones block's Phones Monitor asks (src/m4/phones_block.s), with
-    adr r12, um_ctx                 @ the last path A send's context and app; path A's destination is left as the preset has it
+um_resend:                          @ the code words again, as a turn of the Phones block's Phones Monitor (src/m4/phones_block.s) or of
+    adr r12, um_ctx                 @ USB In 3/4 Trim asks, with the last path A send's context and app; path A's destination is left
+                                    @ as the preset has it
     ldrd r0, r1, [r12]
     cmp r0, #0
     it eq
@@ -183,7 +322,14 @@ HXTRA_SETTING_GET
 .ltorg
 um_sent:                            @ what um_send last sent for path A: its destination in byte 0, the mode in byte 1
     .word 0xffff
-.ifdef UM_PHONES
+.ifdef SETTING_USB_MONITOR_USB34_TRIM
+um_trim_saved:                      @ USB In 1/2 Trim's {type, value} before the last I/O init
+    .space 8
+um_t34_sent:                        @ USB In 3/4 Trim as um_mode last sent it; 0xff before the first
+    .byte 0xff
+.p2align 2
+.endif
+.ifdef UM_CTX
 um_ctx:                             @ the last path A send's context and app
     .word 0, 0
 .endif

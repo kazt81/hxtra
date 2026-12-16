@@ -300,7 +300,7 @@ def test_xl_holds_default_off_and_pass_all_native_switch_events(m4emu):
         machine.call(CODE + symbols['xl_hold_event'], EVENT, OBJ, 0)
 
     events = []
-    for code in range(17, 25):
+    for code in range(17, 27):
         events.extend((code, kind) for kind in (1, 5, 2, 3))
     for code in range(9, 17):
         events.extend((code, kind) for kind in (1, 5, 2))
@@ -309,7 +309,11 @@ def test_xl_holds_default_off_and_pass_all_native_switch_events(m4emu):
     assert [(item[1], struct.unpack_from('<I', item, 4)[0]) for item in seen] == events
 
 
-@pytest.mark.parametrize('physical, action, cc', [(0, 2, 20), (1, 3, 21), (2, 4, 22), (3, 5, 23), (7, 6, 24)])
+# FS1..FS8 Hold's switches: 6 and 7 are the dedicated ones (7 is TAP), so FS7, FS8 are 8, 9 (codes 25, 26)
+XL_SWITCHES = (0, 1, 2, 3, 4, 5, 8, 9)
+
+
+@pytest.mark.parametrize('physical, action, cc', [(0, 2, 20), (1, 3, 21), (2, 4, 22), (3, 5, 23), (6, 4, 22), (7, 6, 24)])
 def test_xl_long_press_maps_physical_holds_to_virtual_ccs(m4emu, physical, action, cc):
     code, symbols = m4emu.assemble('src/m4/long_press_xl.s', MODS, IDS, inc={
         'long_press_xl.inc': long_press.xl_long_press_inc()}, layout=pm.XL_MENU)
@@ -340,26 +344,65 @@ def test_xl_long_press_maps_physical_holds_to_virtual_ccs(m4emu, physical, actio
     machine.stub(0x28de40d0, lambda m: controls.append((m.reg('r0'), m.reg('r1'), m.reg('r2'), m.reg('r3'))))
     machine.stub(long_press.XL_HANDLER + 4, lambda m: seen.append(m.read(m.reg('r0'), 8)),
                  code=bytes.fromhex('bde8f083'))
-    machine.u8(manager + 4 + physical * 2, 2)
+    switch = XL_SWITCHES[physical]
+    machine.u8(manager + 4 + switch * 2, 2)
 
     def event(kind):
-        key_code = 17 + physical
-        machine.write(EVENT, bytes([1, key_code, 0, 0]) + struct.pack('<I', kind))
+        machine.write(EVENT, bytes([1, 17 + switch, 0, 0]) + struct.pack('<I', kind))
         machine.call(CODE + symbols['xl_hold_event'], EVENT, OBJ, 0)
 
     event(1)
     event(5)
     event(2)
     assert controls == [(controllers, 11, cc, ON)]
-    assert [(item[1], struct.unpack_from('<I', item, 4)[0]) for item in seen] == [(17 + physical, 2)]
+    assert [(item[1], struct.unpack_from('<I', item, 4)[0]) for item in seen] == [(17 + switch, 2)]
 
 
-def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu):
+XL_SWITCH_SLOTS = 0x2800228c         # stock: each switch's Command Center slot, which the momentary check takes
+
+
+@pytest.mark.parametrize('fs, switch, slot', [(1, 0, 0), (6, 5, 5), (7, 8, 6), (8, 9, 7)])
+def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu, fs, switch, slot):
     code, symbols = m4emu.assemble('src/m4/long_press_xl.s', MODS, IDS, inc={
         'long_press_xl.inc': long_press.xl_long_press_inc()}, layout=pm.XL_MENU)
     machine = m4emu.M4(code, CODE)
-    hold_id = IDS['long_press.fs8_hold']
+    hold_id = IDS[f'long_press.fs{fs}_hold' if fs > 5 else f'long_press.fs{fs}']
     settings = {21: 0, hold_id: 1}
+    seen, requests, slots = [], [], []
+
+    def get_setting(m):
+        pid, output = m.reg('r0'), m.reg('r1')
+        if pid not in settings:
+            m.reg('r0', -1)
+            return
+        m.u8(output, 2)
+        m.u32(output + 4, settings[pid])
+        m.reg('r0', 0)
+
+    machine.stub(pm.XL_MENU.get, get_setting)
+    machine.stub(0x28d98ce4, lambda m: m.reg('r0', 0))
+    machine.stub(0x28d98c0c, lambda m: m.reg('r0', 0x28470000))
+    machine.stub(0x28d98c14, lambda m: m.reg('r0', 0))
+    machine.stub(0x28de05ac, lambda m: (slots.append(m.reg('r1')), m.reg('r0', 0)))
+    machine.stub(0x28d9919c, lambda m: requests.append('tuner'))
+    machine.stub(long_press.XL_HANDLER + 4, lambda m: seen.append(m.read(m.reg('r0'), 8)),
+                 code=bytes.fromhex('bde8f083'))
+    machine.write(XL_SWITCH_SLOTS, bytes([0, 1, 2, 3, 4, 5, 0xff, 0xff, 6, 7]))
+    machine.u8(0x28470000 + 4 + switch * 2, 2)
+
+    for kind in (1, 5, 2):
+        machine.write(EVENT, bytes([1, 17 + switch, 0, 0]) + struct.pack('<I', kind))
+        machine.call(CODE + symbols['xl_hold_event'], EVENT, OBJ, 0)
+    assert requests == ['tuner']
+    assert set(slots) == {slot}
+    assert [(item[1], struct.unpack_from('<I', item, 4)[0]) for item in seen] == [(17 + switch, 2)]
+
+
+def test_xl_dedicated_switches_never_take_the_fs7_fs8_holds(m4emu):
+    code, symbols = m4emu.assemble('src/m4/long_press_xl.s', MODS, IDS, inc={
+        'long_press_xl.inc': long_press.xl_long_press_inc()}, layout=pm.XL_MENU)
+    machine = m4emu.M4(code, CODE)
+    settings = {21: 0, IDS['long_press.fs7_hold']: 1, IDS['long_press.fs8_hold']: 1}
     seen, requests = [], []
 
     def get_setting(m):
@@ -379,13 +422,14 @@ def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu):
     machine.stub(0x28d9919c, lambda m: requests.append('tuner'))
     machine.stub(long_press.XL_HANDLER + 4, lambda m: seen.append(m.read(m.reg('r0'), 8)),
                  code=bytes.fromhex('bde8f083'))
-    machine.u8(0x28470000 + 4 + 7 * 2, 2)
-
-    for kind in (1, 5, 2):
-        machine.write(EVENT, bytes([1, 24, 0, 0]) + struct.pack('<I', kind))
+    for switch in range(10):
+        machine.u8(0x28470000 + 4 + switch * 2, 2)
+    events = [(code, kind) for code in (23, 24) for kind in (1, 5, 2, 3)]
+    for code, kind in events:
+        machine.write(EVENT, bytes([1, code, 0, 0]) + struct.pack('<I', kind))
         machine.call(CODE + symbols['xl_hold_event'], EVENT, OBJ, 0)
-    assert requests == ['tuner']
-    assert [(item[1], struct.unpack_from('<I', item, 4)[0]) for item in seen] == [(24, 2)]
+    assert requests == []
+    assert [(item[1], struct.unpack_from('<I', item, 4)[0]) for item in seen] == events
 
 
 @pytest.mark.parametrize('physical', range(5))
@@ -993,7 +1037,7 @@ def test_each_label_entry_reads_its_callers_node(h, m4emu):
 @pytest.mark.firmware
 def test_build_owns_the_handler_and_hands_lp_event_the_stock_handler():
     read, on = built({'HX_LONG_PRESS': '1'})
-    assert on == ['long_press', 'splash']
+    assert on == ['long_press', 'save_fix', 'splash']
     veneer = branch_target(long_press.HANDLER, read(long_press.HANDLER, 4))
     hw = struct.unpack('<4H', read(veneer, 8))
     imm = lambda a, b: ((a & 0xf) << 12) | (((a >> 10) & 1) << 11) | (((b >> 12) & 7) << 8) | (b & 0xff)
@@ -1035,4 +1079,4 @@ def test_without_the_flag_the_handler_stays_stock():
 @pytest.mark.firmware
 def test_builds_alongside_the_tuner_bpm_and_dsp_meter():
     _, on = built({'HX_LONG_PRESS': '1', 'HX_BPM': '1', 'HX_DSP_METER': '1', 'HX_TUNER': '1'})
-    assert on == ['tuner', 'bpm', 'dsp_meter', 'long_press', 'splash']
+    assert on == ['tuner', 'bpm', 'dsp_meter', 'long_press', 'save_fix', 'splash']

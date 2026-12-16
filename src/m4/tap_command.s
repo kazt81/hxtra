@@ -341,11 +341,17 @@ setting_stock:
     bx r12
 .endif
 
-tc_tempo:                           @ while a Tap ring is to blink and FS3 is not TAP: the beat's period from the BPM and the beat on,
+tc_tempo:                           @ while a Tap ring is to blink and the TAP switch is not TAP: the beat's period from the BPM and the beat on,
                                     @ or off with Tap Tempo LED Off
     push {r4, lr}
+.if XL_TAP_COMMAND                  @ XL only, keeping the HX Stomp's tc_tempo byte-identical: there this byte is FS3's, the TAP switch
+    ldr r3, =FS_STATE
+    blx r3
+    ldrb r3, [r0, #DEDICATED_TAP]
+.else
     ldr r3, =FS_FUNCTIONS
     ldrb r3, [r3, #4]
+.endif
     cmp r3, #1
     beq 9f                          @ the stock TAP case keeps the beat
     bl tc_active

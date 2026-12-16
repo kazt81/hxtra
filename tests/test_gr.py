@@ -611,8 +611,8 @@ def test_comp_patch_refuses_a_second_run(comp_patched):
 # ---- the whole GR build, pinned as tests/test_firmware.py pins the default one
 
 GR_BUILT_MD5 = {
-    'HX_GR': '7b03235906a29324b325f1d248621cf1',
-    'HX_GR HX_CLICK': '3345b01651bae69d2df1fcb54eebb69f',    # patch_click.py adds a model, which would drop knobs written before it
+    'HX_GR': '64e6811c355aaea48847aebaf7692f1c',
+    'HX_GR HX_CLICK': '510cc7d21265e81c9cbf91a4622eb4bb',    # patch_click.py adds a model, which would drop knobs written before it
 }
 
 
@@ -630,7 +630,7 @@ def test_gr_build(tmp_path, flags):
     r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check', '--work', str(tmp_path / 'work')],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
-    shown = 'gr, blocks_off, metronome, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, splash; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
+    shown = 'gr, blocks_off, metronome, save_fix, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, save_fix, splash; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
     assert 'ALL OK' in r.stdout and f'Entry 0: features {shown}\n' in r.stdout
     assert r.stdout.count(': Mtr Position, Mtr Direction, Mtr Size on slots') == len(pc.COMP_MODELS)
     assert hashlib.md5(out.read_bytes()).hexdigest() == GR_BUILT_MD5[flags]
@@ -713,8 +713,11 @@ def test_xl_gr_build_chains_receive_play_and_edit_painters():
     entries, enabled = pm.menu_entries(load, features.load(), {'HX_GR': '1'}, setting_ids.by_name(), layout=pm.XL_MENU)
     assert 'gr' in [features.name(feature) for feature in enabled]
     patched, stock = reader(entries[0]), reader(load(0))
-    for site in (gr.XL.rx_cb_lit, gr.XL.play_paint_lit, gr.XL.edit_paint_lit):
+    for site in (gr.XL.rx_cb_lit, gr.XL.play_paint_lit, gr.XL.edit_paint_lit, gr.PEDAL_PAINT_LIT):
         assert patched(site, 4) != stock(site, 4), hex(site)
+    assert struct.unpack('<I', stock(gr.PEDAL_PAINT_LIT, 4))[0] == gr.PEDAL_PAINT, 'Pedal Edit, the view MODE held opens'
+    for site, original in [*((s, gr.WIDGET_LOCK) for s in gr.PEDAL_LOCKS), *((s, gr.VIEW_SYNC) for s in gr.PEDAL_SYNCS)]:
+        assert stock(site, 4) == pm.bl(site, original) and patched(site, 4) != stock(site, 4), hex(site)
 
 
 @pytest.mark.firmware
@@ -851,6 +854,25 @@ def test_xl_gr_frame_uses_xl_window_order_and_redraw_profile(m4emu):
     assert redraws and redraws[0][:2] == (1, 1), 'XL requests both display lists'
 
 
+def test_xl_gr_pedal_edit_transitions_take_the_view_mutex_first(m4emu):
+    """Pedal Edit's transitions lock the widget lock and then the view-list mutex, the paint task the other way round: with the
+    meter repainting that view too, the chain stubs take the mutex first and release it after the sync."""
+    import features.gr as gr
+    code, symbols = m4emu.assemble('src/m4/gr.s', [], {},
+                                   inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.XL)},
+                                   layout=pm.XL_MENU)
+    m = m4emu.M4(code, MODULE)
+    lock_cave, sync_cave = MODULE + 0x40000, MODULE + 0x40100
+    m.load(lock_cave, pm.chain_cave(lock_cave, gr.WIDGET_LOCK, [MODULE + symbols['gr_view_lock']], []))
+    m.load(sync_cave, pm.chain_cave(sync_cave, gr.VIEW_SYNC, [], [MODULE + symbols['gr_view_unlock']]))
+    for fn in (gr.MUTEX_LOCK, gr.WIDGET_LOCK, gr.VIEW_SYNC, gr.MUTEX_UNLOCK):
+        m.stub(fn)
+    m.call(lock_cave)
+    m.call(sync_cave)
+    assert [(fn, regs[0]) for fn, regs in m.log] == [
+        (gr.MUTEX_LOCK & ~1, gr.VIEW_MUTEX), (gr.WIDGET_LOCK, 0), (gr.VIEW_SYNC, 0), (gr.MUTEX_UNLOCK & ~1, gr.VIEW_MUTEX)]
+
+
 def test_xl_gr_play_overlay_draws_lights_into_the_framebuffer(m4emu):
     import features.gr as gr
     code, symbols = m4emu.assemble('src/m4/gr.s', [], {},
@@ -914,7 +936,8 @@ def test_xl_gr_composes_with_bpm_dsp_and_breathing_line():
     names = {features.name(feature) for feature in enabled}
     assert {'gr', 'bpm', 'dsp_meter', 'breathing_line', 'real_names'} <= names
     read, stock = reader(entries[0]), reader(pa.get_entry_swapped(archive, 0))
-    for site in (gr.XL.rx_cb_lit, gr.XL.play_paint_lit, gr.XL.edit_paint_lit):
+    for site in (gr.XL.rx_cb_lit, gr.XL.play_paint_lit, gr.XL.edit_paint_lit, gr.PEDAL_PAINT_LIT, *gr.PEDAL_LOCKS,
+                 *gr.PEDAL_SYNCS):
         assert read(site, 4) != stock(site, 4), hex(site)
 
 
@@ -980,6 +1003,48 @@ def test_m4_widgets_change_only_in_the_paint_under_the_widget_lock(m4emu, pos):
     m.call('frame', 0, FRAME_VA)
     assert not [at for at, _ in m.m.log if at in widget_calls], 'the frame calls no setter and takes no lock'
     assert m.word('data', 4) == 1 or m.m.calls(REDRAW), 'a changed layout asks for a repaint'
+
+
+def test_m4_repaints_wait_while_footswitch_view_holds_the_meter(m4emu):
+    """Footswitch View sets data + gr.HELD after each paint under its screen (footswitch_view.py HOLDS): the frames go on, but no
+    repaint is asked for; the next Home paint's layout lets it go, and the waiting repaint is asked for."""
+    import features.gr as gr
+    m = Meter(m4emu)
+
+    def frames(n):
+        asked = 0
+        for k in range(n):
+            w = [0] * 256
+            w[200], w[218] = 0xf00d600d, rot16(0x6B000000 | 1 << 16 | 4)
+            w[216], w[217], w[250], w[251] = swapped(1.0), swapped(10 ** (-(k % 20) / 20)), k + 2, swapped(0.5)
+            m.m.write(FRAME_VA, struct.pack('<256I', *w))
+            m.m.log.clear()
+            m.call('frame', 0, FRAME_VA)
+            asked += len(m.m.calls(REDRAW))
+        return asked
+
+    m.frame(1.0, 0.5, window=1, pos=1)
+    assert frames(64) > 0
+    m.m.u32(MODULE + m.sym['data'] + gr.HELD, 1)
+    assert frames(64) == 0
+    m.call('layout')
+    assert m.word('data', gr.HELD // 4) == 0
+    assert frames(64) > 0
+
+
+def test_an_edit_paint_lets_footswitch_views_hold_go(m4emu):
+    """Footswitch View holds the meter only while its screen shows, and an Edit view's paint means it doesn't: edit clears data +
+    gr.HELD, so leaving the screen straight into Edit leaves no frozen meter there. Another list A view's paint leaves it."""
+    import features.gr as gr
+    e = Edit(m4emu)
+    held = MODULE + e.sym['data'] + gr.HELD
+    for half in (EDIT_B, EDIT_A):
+        e.m.u32(held, 1)
+        e.paint(half)
+        assert e.m.u32(held) == 0
+    e.m.u32(held, 1)
+    e.call('edit_params', FB, BROWSER)
+    assert e.m.u32(held) == 1
 
 
 def test_m4_shown_word_says_whether_the_meter_shows(m4emu):

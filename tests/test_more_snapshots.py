@@ -36,6 +36,7 @@ VALID, NAME = 0x24b, 0x255            # in a record: set once it holds a sound; 
 COLOUR, RENAMED = 0x254, 0x24c        # its colour, 0 the default; set once it has a name of its own
 STOCK_SELECT = 0x28780000             # stock select as the select hook's stub reaches it: a stand-in, past the hook
 SAVE, WRITER = 0x28790000, 0x287a0000  # a preset serializer chained as the build chains both (the save's, HX Edit's), and its write
+SERIAL_STOCK = 0x287c0000              # pk_serialize's serializer (SERIALIZE) past its chain, as the build chains it: its result 5
 BANK_SWITCH, FS_MODE, RESELECT = IDS['more_snapshots.bank_switch'], 0x15, 103
 HOLD_SEL, TAP_SEL, SNAPSHOT_MODE = 0, 1, 3
 VIEW_IS, HOME_GET, LAYOUT, SELECTED_BLOCK = 0x28d96134, 0x28d960f4, 0x28dc87cc, 0x28df0280
@@ -55,8 +56,10 @@ DSP_ENGINE, MODEL = 0x28710000, 0x28770000
 GET_EDIT_BUFFER = 0x28760000                # HX Edit's Get edit buffer as 0x28e1c55c runs a serializer: D taken around it
 LOAD = 0x287b0000                           # a preset load as 0x28df2038 or 0x28df22f8 runs the parser's chain: under D
 MANAGERS = []                               # every Manager a test made, for the check that D is let go
+USB_INC = {'usb.inc': '.equ CMD, 0x65' + chr(10)}     # the module's USB command number, as usb_commands gives it
 STACKS = {'key': 0x8000, 'request': 0x10000, 'transport': 0x18000}     # each task's stack, below the one m4emu's call() takes
 HELD, REPOST, LEDS = 10, 11, 12             # in snaps_data: the module's D depth, a held-back 0x2102, the rings to refresh
+OPEN = 13                                   # in snaps_data: key 0x64's mark for the load in progress (1 read, 2 parsed)
 # Stock's count of held-back editor posts, its one more or one less (0x28d99728), and the post of event 0x2102 (0x28d99888), which
 # select makes last, after it lets D go; both posts (and 0x28d99820's) do nothing while the count is above 0
 COUNT, QUIET, SELECTED_POST = 0x281caa8c, 0x28d99728, 0x28d99888
@@ -96,7 +99,7 @@ class Manager:
     holds the posts back; a post with data takes a block of the event pool, which a test can run out (pool)."""
 
     def __init__(self, m4emu, at=CODE, bank_switch=TAP_SEL):
-        code, self.sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+        code, self.sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS, inc=USB_INC)
         self.at, self.emu, self.code_end = at, m4emu, at + len(code)
         self.m = m4emu.M4(code, at)
         MANAGERS.append(self)
@@ -165,7 +168,8 @@ class Manager:
                                          self.write_held.append(self.d_owner == self.task and self.d_depth > 0)))
         self.m.u32(STREAM, SINK)
         self.m.u32(STREAM + 4, WRITE_FN | 1)
-        self.m.stub(SERIALIZE, lambda m: m.reg('r0', 5))
+        self.m.stub(SERIAL_STOCK, lambda m: m.reg('r0', 5))
+        self.m.load(SERIALIZE, pm.chain_cave(SERIALIZE, SERIAL_STOCK, [at + self.sym['snaps_saving']], [at + self.sym['snaps_saved']]))
         self.m.stub(TOC_WRITE, lambda m: m.reg('r0', 0))
         self.m.stub(PRESET, lambda m: (m.reg('r0', DSP_ENGINE), clobber(m)))
         a = pm.Asm(GET_EDIT_BUFFER)         # 0x28e1c55c: D (0x28e1c566, 0x28e1c56a), the serializer (0x28e1c5b2), D let go
@@ -813,6 +817,90 @@ def test_a_save_in_bank_a_changes_nothing(mgr):
     assert [mgr.rec(i) for i in range(3)] == [bank_a(i) for i in range(3)] and mgr.inits == []
 
 
+BLOCK_STATE, BLOCK_COLOUR, RING_COLOUR, RING = 0x28e04514, 0x28e0f0ec, 0x28db7e1c, 0x28600700
+
+
+def footswitch_nodes(mgr, states):
+    """The footswitch lists' nodes as a bank B snapshot lit them, and the blocks' states by the bank live (1 bypassed), which the
+    fake select does not switch: FS1 holds block 3 (on in B, bypassed in A) and block 4 (the other way round), FS2 a Command
+    Center node on block 3, FS3 a node on block 9, which the DSP model does not have."""
+    nodes = {0: (1, 3, 1), 1: (1, 4, 0), 8: (3, 3, 1), 16: (1, 9, 1)}
+    for i, (kind, block, lit) in nodes.items():
+        node = LISTS + 0xc0 + 0x38 * i
+        mgr.m.write(node, bytes(0x38))
+        mgr.m.u8(node + 9, kind)
+        mgr.m.u32(node + 0xc, block)
+        mgr.m.write(node + 0x20, bytes([lit, 0xb0, 0xb1, 0xb2]))
+    reads = []
+
+    def state(m):
+        mgr.d_held('a block state read')
+        assert m.reg('r0') == DSP_ENGINE
+        reads.append(m.reg('r1'))
+        bank = states['B' if mgr.bank_b_live() else 'A']
+        if m.reg('r1') in bank:
+            m.u8(m.reg('r2'), bank[m.reg('r1')])
+        m.reg('r0', 0)                          # an unknown block too, its out left unwritten
+        clobber(m)
+
+    def colour(m):
+        assert (m.reg('r0'), m.reg('r2')) == (DSP_ENGINE, 1)
+        m.u8(m.reg('r3'), 0x40 + m.reg('r1'))
+        clobber(m)
+
+    def ring(m):
+        m.write(RING, bytes([m.reg('r0'), m.reg('r1'), 0xc5]))
+        m.reg('r0', RING)
+        clobber(m)
+    mgr.m.stub(BLOCK_STATE, state)
+    mgr.m.stub(BLOCK_COLOUR, colour)
+    mgr.m.stub(RING_COLOUR, ring)
+    return reads
+
+
+def ring_of(mgr, i):
+    return mgr.m.read(LISTS + 0xc0 + 0x38 * i + 0x20, 4)
+
+
+def test_a_save_in_bank_b_writes_the_rings_bank_a_lights(mgr):
+    """The footswitch lists hear of each block select switched only after D is let go (0x28ddb116), and a save holds D across both
+    flips, so the serializer wrote bank B's rings with bank A's blocks: a preset saved on 4 and opened on 1 lit FS1 over its
+    bypassed block, and the first press of FS1 changed nothing. After each flip every bypass node's lit and colour follow its
+    block's state, as that notice sets them (lit when not bypassed); Command Center nodes and unknown blocks are left alone."""
+    mgr.press(0)
+    reads = footswitch_nodes(mgr, {'A': {3: 1, 4: 0}, 'B': {3: 0, 4: 1}})
+    mgr.call('snaps_saving', STREAM, HEADER)
+    assert not mgr.bank_b_live()
+    assert [ring_of(mgr, i) for i in (0, 1, 8, 16)] == [
+        bytes([0, 0x43, 0, 0xc5]), bytes([1, 0x44, 1, 0xc5]), bytes([1, 0xb0, 0xb1, 0xb2]), bytes([1, 0xb0, 0xb1, 0xb2])]
+    assert reads == [3, 4, 9]
+    mgr.call('snaps_saved', STREAM, HEADER)
+    assert mgr.bank_b_live()
+    assert [ring_of(mgr, i) for i in (0, 1, 8, 16)] == [
+        bytes([1, 0x43, 1, 0xc5]), bytes([0, 0x44, 0, 0xc5]), bytes([1, 0xb0, 0xb1, 0xb2]), bytes([1, 0xb0, 0xb1, 0xb2])]
+
+
+def test_a_save_in_bank_a_leaves_the_rings_alone(mgr):
+    reads = footswitch_nodes(mgr, {'A': {3: 1, 4: 0}, 'B': {3: 0, 4: 1}})
+    mgr.save()
+    assert reads == [] and ring_of(mgr, 0) == bytes([1, 0xb0, 0xb1, 0xb2])
+
+
+def test_the_rings_follow_the_stock_block_notice():
+    """The footswitch lists' handler of a block's notice (class 5, message 0x11) reads the block's colour and sets the first bypass
+    node on that block lit when its state is 0, then the ring's colour, as snaps_lights does for every node."""
+    read = reader(stock_e0())
+    assert read(0x28ddb116, 4) == bytes.fromhex('ab79 012b'), 'ldrb r3, [r5, #6]; cmp r3, #1: not from a footswitch'
+    assert read(0x28ddb12c, 4) == bytes.fromhex('94f8 c930'), 'ldrb.w r3, [r4, #0xc9]: node 0 kind'
+    assert read(0x28ddcbe8, 4) == bytes.fromhex('d4f8 cc30'), 'ldr.w r3, [r4, #0xcc]: node 0 block'
+    assert branch_target(0x28ddc9a6, read(0x28ddc9a6, 4)) == 0x28d92a98
+    assert read(0x28ddc9aa, 6) == bytes.fromhex('a968 04ab 0122'), 'ldr r1, [r5, #8]; add r3, sp, #0x10; movs r2, #1'
+    assert branch_target(0x28ddc9b0, read(0x28ddc9b0, 4)) == BLOCK_COLOUR
+    assert read(0x28ddb668, 14) == bytes.fromhex('b1fa 81f1 4909 9df8 1000 84f8 e010'), \
+        'clz r1, r1; lsrs r1, r1, #5; ldrb.w r0, [sp, #0x10]; strb.w r1, [r4, #0xe0]'
+    assert branch_target(0x28ddb676, read(0x28ddb676, 4)) == RING_COLOUR
+
+
 def test_a_preset_load_during_a_save_does_not_flip_after_it(mgr):
     mgr.press(0)
     mgr.call('snaps_saving', STREAM, HEADER)
@@ -1120,6 +1208,31 @@ def test_a_load_clears_the_marks(mgr):
     assert marked(mgr) == 0
 
 
+def waiting_switches(mgr, n):
+    shadow = CODE + mgr.sym['snaps_shadow']
+    return [[(mgr.m.read(shadow + REC * i + 0x1e8 + 9 * k, 2)[0], mgr.m.read(shadow + REC * i + 0x1e8 + 9 * k, 2)[1])
+             for k in range(n)] for i in range(3)]
+
+
+@pytest.mark.parametrize('reassigned', [False, True])
+def test_a_save_in_bank_a_brings_the_waiting_bank_in_step(mgr, reassigned):
+    """The save writes bank B as it waits and a reload clears the marks, so a slot reassigned in bank A since the last flip would
+    keep bank B's old entry; the save matches bank B first, as a flip would: a reassigned slot takes A's, the others keep B's own."""
+    bank_b_waits(mgr, lambda i: [(6, 0x20 + i), (9, 0x29 + i)], lambda i: [(6, 0xa0 + i)], 2)
+    if reassigned:
+        mgr.call('snaps_removing', MGR, 6)
+    live = [mgr.rec(i) for i in range(3)]
+    mgr.selects.clear()
+    mgr.call('snaps_saving', STREAM, HEADER)
+    first = (lambda i: 0x20 + i) if reassigned else (lambda i: 0xa0 + i)
+    assert waiting_switches(mgr, 2) == [[(6, first(i)), (9, 0x29 + i)] for i in range(3)]
+    assert marked(mgr) == 0 and mgr.depth == 0 and mgr.selects == []
+    mgr.call('snaps_saved', STREAM, HEADER)
+    assert [mgr.rec(i) for i in range(3)] == live, 'bank A as it was, and no flip'
+    mgr.press(0)
+    assert [switches(mgr, i, 2) for i in range(3)] == [[(6, first(i)), (9, 0x29 + i)] for i in range(3)], 'a flip after it agrees'
+
+
 @pytest.mark.parametrize('handler', SENDS)
 def test_selects_command_center_sends_wait_out_a_serializers_flips(mgr, handler):
     """A save or HX Edit's read in bank B flips to bank A and back around the serializer (SAVING set): select's sends then would
@@ -1161,8 +1274,9 @@ def appended(mgr):
     return b''.join(mgr.written)
 
 
-def head():
-    return bytes([0x64, 0xc5, 0x07, 0x28]) + b'HX6B' + bytes([1, 0, 0, 0])
+def head(mark=0):
+    """Key 0x64's head: its bin16, "HX6B", version 1, then the mark (the bank live at the save, 1 B) and two spare bytes."""
+    return bytes([0x64, 0xc5, 0x07, 0x28]) + b'HX6B' + bytes([1, mark, 0, 0])
 
 
 def test_a_preset_file_without_bank_b_stays_stock(mgr):
@@ -1174,7 +1288,7 @@ def test_a_preset_file_without_bank_b_stays_stock(mgr):
 
 def test_a_preset_file_saved_in_bank_b_gets_bank_b_after_its_map(mgr):
     mgr.press(0)
-    assert appended(mgr) == head() + b''.join(mgr.rec(i) for i in range(3))
+    assert appended(mgr) == head(1) + b''.join(mgr.rec(i) for i in range(3))
 
 
 def test_a_preset_file_saved_in_bank_a_gets_the_waiting_bank_b(mgr):
@@ -1226,6 +1340,263 @@ def test_a_load_without_a_whole_bank_b_starts_bank_b_anew(mgr, section):
     mgr.inits.clear()
     mgr.press(0)
     assert mgr.inits == [b'SNAPSHOT 4', b'SNAPSHOT 5', b'SNAPSHOT 6']
+
+
+BUFFER = 0x28710000                         # set edit buffer's data (0x15), from key 10 to the buffer's end, as 0x28deb34a passes it
+SNAPSHOTS_VALUE = bytes.fromhex('8406') + bytes(3) + bytes.fromhex('07ca3f800000') + bytes.fromhex('0bdc0002c0c3')   # a map of four
+
+
+def bank_b_records(base=0xb0):
+    return b''.join(bytes([base + i]) * REC for i in range(3))
+
+
+def set_edit_buffer(mgr, tail=b'', value=SNAPSHOTS_VALUE):
+    """0x15 as the build runs it: set edit buffer's call of the parser goes to pk_buffer, which hands our keys (or KEEP) to the
+    finders and then calls the parser; the parser stand-in here records its arguments, then its chain (snaps_loaded) runs and it
+    fills the records with the buffer's snapshots, which a 0x16 read gave as bank A's."""
+    data = b'\x0a' + value + tail
+    mgr.m.write(BUFFER, data)
+    calls = []
+    mgr.m.stub(ms.PARSE, lambda m: calls.append((m.reg('r0'), m.reg('r1'), m.reg('r2'), m.reg('r3'))))
+    mgr.engine('pk_buffer', MGR, BUFFER, len(data), 0)
+    assert calls == [(MGR, BUFFER, len(data), 0)], 'the parser, with the arguments it would have had'
+    mgr.call('snaps_loaded', MGR, 0, 0, 0)
+    for i in range(3):
+        mgr.m.write(record(i), bank_a(i))
+
+
+def load_file_with_bank_b(mgr, records):
+    mgr.section = b'\x0c\x90' + bank_b_file(records)
+    mgr.read_section()
+    mgr.call('snaps_loaded', MGR, 0, 0, 0)
+    for i in range(3):
+        mgr.m.write(record(i), bank_a(i))
+    assert mgr.data(1) == 1, 'bank B waits in snaps_shadow'
+
+
+def test_a_set_edit_buffer_without_our_keys_keeps_the_waiting_bank_b(mgr):
+    """HX Edit's write-backs and editors send no key 0x64: the bank B waiting in snaps_shadow stays the preset's (it was lost)."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    set_edit_buffer(mgr, b'\x0c\x91\xa2hi')
+    assert mgr.data(1) == 1 and mgr.data(0) == 0
+    assert mgr.m.read(CODE + mgr.sym['snaps_shadow'], 3 * REC) == bank_b_records()
+    mgr.inits.clear()
+    mgr.press(0)
+    assert mgr.inits == [] and mgr.rec(0)[:VALID] == bank_b_records()[:VALID], "the preset's snapshot 4, not a new one"
+
+
+def test_a_set_edit_buffer_without_our_keys_while_bank_b_is_live_keeps_it_waiting(mgr):
+    """With bank B live, the manager holds it: it goes to snaps_shadow, and the buffer's snapshots (bank A's) are the live bank."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    mgr.press(0)
+    assert mgr.bank_b_live()
+    live = b''.join(mgr.rec(i) for i in range(3))
+    set_edit_buffer(mgr)
+    assert mgr.data(0) == 0 and mgr.data(1) == 1
+    assert mgr.m.read(CODE + mgr.sym['snaps_shadow'], 3 * REC) == live
+
+
+def test_a_set_edit_buffer_with_key_0x64_takes_bank_b_from_it(mgr):
+    """A buffer that carries key 0x64 (an editor sending back what a file gave it) sets bank B, as a file's load does."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    set_edit_buffer(mgr, b'\x0c\x90' + bank_b_file(bank_b_records(0xc0)))
+    assert mgr.data(1) == 1
+    assert mgr.m.read(CODE + mgr.sym['snaps_shadow'], 3 * REC) == bank_b_records(0xc0)
+
+
+def test_a_set_edit_buffer_with_other_keys_only_has_no_bank_b(mgr):
+    """A buffer with any of our keys describes the preset whole, as a file does: without key 0x64 it has no bank B."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    set_edit_buffer(mgr, b'\x0c\x90' + bytes([0x65, 0xc4, 5]) + b'PCOL\x02')
+    assert mgr.data(1) == 0
+
+
+@pytest.mark.parametrize('value', [b'\xc1', SNAPSHOTS_VALUE[:-3], b'\xdc\xff\xff'])
+def test_a_set_edit_buffer_it_cannot_read_keeps_bank_b(mgr, value):
+    """Not MessagePack, cut short, or a count past the end: no keys can be told, so bank B stays as it is."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    data = b'\x0a' + value
+    mgr.m.write(BUFFER, data)
+    mgr.m.stub(ms.PARSE, lambda m: None)
+    mgr.engine('pk_buffer', MGR, BUFFER, len(data), 0)
+    mgr.call('snaps_loaded', MGR, 0, 0, 0)
+    assert mgr.data(1) == 1
+
+
+def test_pk_skip_passes_one_messagepack_value(mgr):
+    """pk_skip(p, end): past exactly one value of each kind, nested ones whole, and 0 for a value cut short or 0xc1."""
+    import msgpack
+    values = [0, 127, -1, -32, 200, 70000, 2 ** 40, -200, -70000, -(2 ** 40), 1.5, None, True, False, 'a' * 31, 'b' * 40,
+              'c' * 300, b'x' * 3, b'y' * 300, b'z' * 70000, [1, [2, [3]]], list(range(20)), {1: {2: [3.25, b'q']}},
+              {i: i for i in range(20)}, msgpack.ExtType(1, b'1'), msgpack.ExtType(2, b'12345678'), msgpack.ExtType(3, b'abc'),
+              msgpack.ExtType(4, b'e' * 300)]
+    for v in values:
+        for single in (True, False):
+            raw = msgpack.packb(v, use_bin_type=True, use_single_float=single) + b'\xc0'
+            mgr.m.write(BUFFER, raw)
+            end = BUFFER + len(raw)
+            assert mgr.engine('pk_skip', BUFFER, end) == end - 1, repr(v)[:40]
+            assert mgr.engine('pk_skip', BUFFER, end - 2) == 0, repr(v)[:40]
+    mgr.m.write(BUFFER, b'\xc1')
+    assert mgr.engine('pk_skip', BUFFER, BUFFER + 1) == 0
+
+
+@pytest.mark.parametrize('bank', ['A', 'B'])
+def test_a_save_marks_key_0x64_with_the_bank_live(mgr, bank):
+    """pk_serialize's serializer, chained as the build chains it, notes the bank live as it starts (before its flip to bank A), and
+    key 0x64's writer after it puts that in the head's first spare byte, so the file says where it opens: the map's current
+    snapshot is that bank's."""
+    mgr.press(0)
+    bank_b = b''.join(mgr.rec(i) for i in range(3))
+    if bank == 'A':
+        mgr.press(0)
+    assert appended(mgr) == head(int(bank == 'B')) + bank_b
+
+
+def opened(m, section, cur=0, parsed=True, asked=None, busy=0):
+    """A preset change's load as the build hooks it: section 10's read (key 0x64 and its mark), the parser's chain (snaps_loaded,
+    then the parser's bank A and current snapshot cur), the loop's call after a parse that went through (snaps_parsed), the select
+    of snapshot asked for during the load (snaps_load_pending, then select), and the call of the whole load (snaps_load_end)."""
+    m.section = section
+    m.read_section()
+    m.call('snaps_loaded', MGR, 0, 0, 0)
+    for i in range(3):
+        m.m.write(record(i), bank_a(i))
+    m.m.u8(MGR + CUR, cur)
+    m.m.u8(MGR + PREV, 2 - cur)
+    m.selects.clear()
+    if parsed:
+        m.call('snaps_parsed', 0, 0, 0, 0)
+    if asked is not None:
+        m.call('snaps_load_pending', MGR, asked, 0, 0)
+        m.m.call(SELECT, MGR, asked)
+    m.m.u8(MGR + BUSY, busy)
+    m.call('snaps_load_end', 0, 0, 0, 0)
+
+
+FILE_B = [bytes([0xb0 + i]) * REC for i in range(3)]
+
+
+@pytest.mark.parametrize('sel', [TAP_SEL, HOLD_SEL], ids=['tap', 'hold'])
+@pytest.mark.parametrize('cur', [0, 1, 2])
+def test_a_preset_saved_in_bank_b_opens_on_its_snapshot_there(m4emu, sel, cur):
+    """Saved on 4, 5 or 6 (the map's current snapshot 1, 2 or 3): once the load is done, one select recalls the file's snapshot
+    4..6 from the sound the load made, as the lit one tapped would; the footswitches point at bank B, bank A waits, and the previous
+    snapshot stays none."""
+    m = Manager(m4emu, bank_switch=sel)
+    opened(m, head(1) + b''.join(FILE_B), cur)
+    assert m.bank_b_live() and m.cur() == cur and m.at_snapshot() == cur + 4
+    (new, old, old_rec, new_rec), = m.selects
+    assert (new, old_rec, new_rec) == (cur, bank_a(cur), FILE_B[cur]) and old != cur
+    assert [m.rec(i)[:VALID] for i in range(3)] == [r[:VALID] for r in FILE_B] and m.inits == []
+    shadow = CODE + m.sym['snaps_shadow']
+    assert [m.m.read(shadow + REC * i, REC) for i in range(3)] == [bank_a(i) for i in range(3)]
+    assert m.data(VIEW) == 1 and m.data(PREV6) == NONE and m.prev() == 2 - cur and m.data(OPEN) == 0
+    assert m.data(LEDS) == 1 and m.data(RELAYOUT) == 1 and m.read_busy() == 0
+
+
+def test_on_hold_a_preset_opened_in_bank_b_selects_in_it(hm):
+    opened(hm, head(1) + b''.join(FILE_B), 0)
+    hm.selects.clear()
+    hm.tap(1)
+    assert hm.at_snapshot() == 5 and [s[0] for s in hm.selects] == [1]
+
+
+@pytest.mark.parametrize('section', [head(0) + b''.join(FILE_B), head(2) + b''.join(FILE_B), b'', b'\x0c\x90'],
+                         ids=['saved in bank A', 'a mark this build does not know', 'no key 0x64', 'only names'])
+def test_a_preset_not_marked_for_bank_b_opens_in_bank_a(mgr, section):
+    opened(mgr, section, 1)
+    assert not mgr.bank_b_live() and mgr.cur() == 1 and mgr.selects == [] and mgr.data(VIEW) == 0 and mgr.data(OPEN) == 0
+
+
+def test_a_parse_that_fails_opens_in_bank_a(mgr):
+    """The loop reaches the call after the parser only when the parse went through: without it, the load's end does nothing."""
+    opened(mgr, head(1) + b''.join(FILE_B), 1, parsed=False)
+    assert not mgr.bank_b_live() and mgr.selects == [] and mgr.data(OPEN) == 0
+
+
+@pytest.mark.parametrize('asked', [0, 2])
+def test_a_snapshot_asked_for_during_the_load_wins_over_the_mark(mgr, asked):
+    """A snapshot asked for while the preset loaded (MIDI CC 69, which stock selects after the parse) is the one it opens on."""
+    opened(mgr, head(1) + b''.join(FILE_B), 1, asked=asked)
+    assert not mgr.bank_b_live() and mgr.cur() == asked and [s[0] for s in mgr.selects] == [asked]
+
+
+@pytest.mark.parametrize('asked', [3, 5])
+@pytest.mark.parametrize('section', [head(1) + b''.join(FILE_B), head(0) + b''.join(FILE_B)], ids=['saved in bank B', 'saved in A'])
+def test_cc_69_3_to_5_during_the_load_open_the_preset_on_that_snapshot_of_bank_b(mgr, asked, section):
+    """Stock's select of the value does nothing above 2; the load's end crosses to snapshot asked + 1 of the file's bank B, whatever
+    bank the file was saved in, the footswitches on bank B and the previous snapshot still none."""
+    opened(mgr, section, 1, asked=asked)
+    assert mgr.bank_b_live() and mgr.cur() == asked - 3 and mgr.at_snapshot() == asked + 1
+    assert [s[0] for s in mgr.selects] == [asked, asked - 3] and mgr.selects[-1][3] == FILE_B[asked - 3]
+    assert mgr.data(VIEW) == 1 and mgr.data(PREV6) == NONE and mgr.data(OPEN) == 0 and mgr.inits == []
+
+
+def test_cc_69_3_to_5_during_the_load_of_a_preset_without_bank_b_make_it(mgr):
+    """As CC 69's 3..5 on such a preset outside a load: bank B made, from the sound the load made."""
+    opened(mgr, b'', 0, asked=4)
+    assert mgr.bank_b_live() and mgr.at_snapshot() == 5
+    assert mgr.inits == [b'SNAPSHOT 4', b'SNAPSHOT 5', b'SNAPSHOT 6']
+
+
+@pytest.mark.parametrize('asked', [6, 8, 9])
+def test_a_value_select_ignores_during_the_load_leaves_the_mark(mgr, asked):
+    """Stock select does nothing for an index above 2, and CC 69's 6, next (8) or previous (9) during the load change nothing else:
+    the preset still opens where it was saved."""
+    opened(mgr, head(1) + b''.join(FILE_B), 1, asked=asked)
+    assert mgr.bank_b_live() and mgr.cur() == 1 and [s[0] for s in mgr.selects] == [asked, 1]
+
+
+def test_the_mark_crosses_once_a_load(mgr):
+    """The load's end takes the mark: a second end, or the next load of a file with no key 0x64, crosses nothing."""
+    opened(mgr, head(1) + b''.join(FILE_B), 0)
+    mgr.selects.clear()
+    mgr.call('snaps_load_end', 0, 0, 0, 0)
+    assert mgr.selects == [] and mgr.bank_b_live()
+    opened(mgr, b'', 0)
+    assert mgr.selects == [] and not mgr.bank_b_live()
+
+
+def test_the_cross_at_the_load_s_end_lets_select_run_and_holds_it_off_again(mgr):
+    """The section loop leaves select held off (+0x9a9) after its own select; the cross lets it run, as a save's flip does, and
+    puts the hold back."""
+    opened(mgr, head(1) + b''.join(FILE_B), 1, busy=1)
+    assert mgr.bank_b_live() and mgr.cur() == 1 and [s[0] for s in mgr.selects] == [1] and mgr.read_busy() == 1
+
+
+def test_the_cross_at_the_load_s_end_posts_select_s_0x2102_once(mgr):
+    """Select's own post is held back under the module's D (snaps_quiet); the load's end posts it once the module lets D go
+    (snaps_dsp_unlock_post), as stock's select of a pending snapshot posts it during the load."""
+    mgr.posts.clear()
+    opened(mgr, head(1) + b''.join(FILE_B), 0)
+    assert [(p[0], p[2], p[3]) for p in mgr.posts if p[0] == SELECTED_EV] == [(SELECTED_EV, False, 'module')]
+    assert mgr.data(REPOST) == 0
+
+
+def test_a_marked_load_after_a_preset_left_in_bank_b(mgr):
+    """The preset left was in bank B: snaps_loaded puts bank A back first, so the marked preset crosses from its own 1..3."""
+    mgr.press(0)
+    assert mgr.bank_b_live()
+    opened(mgr, head(1) + b''.join(FILE_B), 2)
+    (new, _, old_rec, new_rec), = mgr.selects
+    assert mgr.bank_b_live() and (new, old_rec, new_rec) == (2, bank_a(2), FILE_B[2])
+
+
+def test_a_second_pass_of_the_load_without_key_0x64_crosses_nothing(mgr):
+    """0x28df2234 runs the section loop again after a failed pass: the second file's read starts the mark over."""
+    mgr.section = head(1) + b''.join(FILE_B)
+    mgr.read_section()
+    mgr.call('snaps_loaded', MGR, 0, 0, 0)          # the first pass's parse fails: no snaps_parsed
+    opened(mgr, b'', 0)
+    assert mgr.selects == [] and not mgr.bank_b_live()
+
+
+def test_a_preset_opened_in_bank_b_flips_back_to_bank_a_on_tap(mgr):
+    opened(mgr, head(1) + b''.join(FILE_B), 2)
+    mgr.selects.clear()
+    mgr.press(2)
+    assert not mgr.bank_b_live() and mgr.cur() == 2 and [(s[0], s[2], s[3]) for s in mgr.selects] == [(2, FILE_B[2], bank_a(2))]
 
 
 FIXTURE = os.path.join(os.path.dirname(__file__), 'data', 'more_snapshots_bank_b_v1.bin')
@@ -1507,7 +1878,7 @@ def test_an_unmarked_bank_b_from_an_older_file_takes_bank_as_sound_on_its_first_
 def test_a_save_writes_bank_b_marked_and_copies_nothing_more(mgr):
     """In either bank, bank B goes into the file marked, so a later load keeps its sounds; the save's flips copy nothing."""
     mgr.press(0)
-    assert appended(mgr) == head() + b''.join(mgr.rec(i) for i in range(3))
+    assert appended(mgr) == head(1) + b''.join(mgr.rec(i) for i in range(3))
     assert all(mgr.rec(i)[VALID] for i in range(3))
     mgr.call('snaps_saving', STREAM, HEADER)
     mgr.call('snaps_saved', STREAM, HEADER)
@@ -2166,7 +2537,7 @@ def test_a_wrap_waits_for_the_serializers_flip(hm, source):
 
 
 def writer_past_its_read(m, task):
-    """pk_serialize (0x28df20f2 in 0x28df2060) in task: the serializer's call (a stub here, its chain let D go), then key 0x64's
+    """pk_serialize (0x28df20f2 in 0x28df2060) in task: the serializer's call (its chain lets D go), then key 0x64's
     writer, stopped once it has read bytes 0 and 1 and chosen the records to copy."""
     m.written.clear()
     m.write_held.clear()
@@ -2180,12 +2551,13 @@ def test_a_cross_waits_for_key_0x64s_writer(hm, cross):
     D: the writer copies bank B, and the cross then lands (without D it ran through, and key 0x64 got bank A, as the map has)."""
     task, (fn, *args), target = crosser(hm, cross)
     a0, b0 = records(hm)
+    saved_in_b = hm.bank_b_live()
     writer = writer_past_its_read(hm, 'transport')
     assert writer and hm.d_owner == 'transport', 'the writer under D'
     cross_state = hm.start(task, fn, *args)
     assert cross_state and [w[:2] for w in hm.waits] == [(task, 'D')], 'the cross waits before it reads'
     assert hm.resume(writer) is None and hm.d_owner is None
-    assert b''.join(hm.written) == head() + b''.join(b0) and all(hm.write_held)
+    assert b''.join(hm.written) == head(int(saved_in_b)) + b''.join(b0) and all(hm.write_held)
     assert hm.resume(cross_state) is None
     assert hm.at_snapshot() == target and records(hm) == (a0, b0)
 
@@ -2193,14 +2565,17 @@ def test_a_cross_waits_for_key_0x64s_writer(hm, cross):
 @pytest.mark.parametrize('cross', CROSSES)
 def test_a_cross_between_the_serializer_and_key_0x64s_writer_keeps_both_banks_in_the_file(hm, cross):
     """Nothing holds D between the serializer and key 0x64's writer, so a cross can run there. The map already has bank A, as the
-    serializer wrote it under D, and the writer reads under D where bank B is after the cross."""
+    serializer wrote it under D, and the writer reads under D where bank B is after the cross. The mark is the bank the serializer
+    saw live, as the map's current snapshot is its."""
     task, (fn, *args), target = crosser(hm, cross)
     a0, b0 = records(hm)
-    hm.saved.clear()
-    hm.save()
-    assert [(live, recs) for live, _, recs in hm.saved] == [(False, a0)] and hm.d_owner is None, 'the map: bank A, bank A live'
+    saved_in_b = hm.bank_b_live()
+    hm.written.clear()
+    gap = hm.start('transport', ENGINE + hm.esym['pk_serialize'], STREAM, HEADER, until=hm.at + hm.sym['snaps_key_write'])
+    assert gap and hm.d_owner is None and records(hm) == (a0, b0), "pk_serialize between its serializer and key 0x64's writer"
     assert hm.start(task, fn, *args) is None and hm.at_snapshot() == target
-    assert appended(hm) == head() + b''.join(b0)
+    assert hm.resume(gap) is None
+    assert b''.join(hm.written) == head(int(saved_in_b)) + b''.join(b0)
 
 
 def test_a_load_waits_for_key_0x64s_writer(hm):
@@ -2229,7 +2604,7 @@ def test_a_load_waits_for_key_0x64s_writer(hm):
     load = hm.start('transport', LOAD)
     assert load and [w[:2] for w in hm.waits] == [('transport', 'D')]
     assert hm.resume(writer) is None
-    assert b''.join(hm.written) == head() + b''.join(b0) and all(hm.write_held)
+    assert b''.join(hm.written) == head(1) + b''.join(b0) and all(hm.write_held)
     assert hm.resume(load) is None
     assert hm.m.read(hm.at + hm.sym['snaps_shadow'], 3 * REC) == new and not hm.bank_b_live()
 
@@ -2258,7 +2633,7 @@ def test_before_the_dsp_model_is_made_nothing_takes_d(hm, how):
         assert len(hm.saved) == 1 and hm.at_snapshot() == 5
     else:
         hm.cc(4)
-        assert appended(hm) == head() + b''.join(hm.rec(i) for i in range(3))
+        assert appended(hm) == head(1) + b''.join(hm.rec(i) for i in range(3))
     assert hm.m.calls(DSP_LOCK) == hm.m.calls(DSP_UNLOCK) == [] and hm.data(DSP_HELD) == 0
 
 
@@ -2533,7 +2908,7 @@ def test_the_module_selects_changes_the_count_and_posts_from_their_own_routines_
     """The module's code itself: select is called only from snaps_stock (the selects that hold no D of the module) and
     snaps_quiet; stock's count only from snaps_quiet; the post of 0x2102 only from snaps_dsp_unlock_post. A new call of select
     under D would have to go through snaps_quiet to be quiet."""
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS, inc=USB_INC)
     assert literal_users(code, sym, ms.SELECT | 1) == {'snaps_stock', 'snaps_quiet'}
     assert literal_users(code, sym, QUIET | 1) == {'snaps_quiet'}
     assert literal_users(code, sym, SELECTED_POST | 1) == {'snaps_dsp_unlock_post'}
@@ -2954,7 +3329,7 @@ def chain_handlers(read, stub, before, after):
 
 @pytest.mark.firmware
 def test_build_sends_the_snapshot_footswitch_to_the_module_and_wraps_load_and_save(m4emu):
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS, inc=USB_INC)
     _, esym = m4emu.assemble('src/m4/preset_keys.s', MODS, IDS, inc={'preset_keys.inc': pm.preset_keys_inc({ms.FILE_KEY: ('', 0, 0)})})
     read, on = built({'HX_MORE_SNAPSHOTS': '1'})
     assert 'more_snapshots' in on
@@ -2962,6 +3337,8 @@ def test_build_sends_the_snapshot_footswitch_to_the_module_and_wraps_load_and_sa
     assert read(module, len(code)) == code
     engine = branch_target(pm.PRESET_FILE_CALLS[0][0], read(pm.PRESET_FILE_CALLS[0][0], 4)) - esym['pk_serialize']
     assert [branch_target(s, read(s, 4)) for s, _, _ in pm.PRESET_FILE_CALLS] == [engine + esym[h] for _, _, h in pm.PRESET_FILE_CALLS]
+    site, _, handler = pm.PRESET_BUFFER_CALL
+    assert branch_target(site, read(site, 4)) == engine + esym[handler], "set edit buffer's call of the parser"
     tables = struct.unpack('<2I', read(engine + esym['pk_writers'], 8))
     assert tables == ((module + sym['snaps_key_write']) | 1, (module + sym['snaps_key_found']) | 1), 'key 0x64 on the preset file engine'
     hooks = ((ms.FS_SELECT_CALL, 'snaps_select'), (ms.ACTION_SELECT_CALL, 'snaps_action_select'), (ms.NEXT_CUR, 'snaps_next_cur'),
@@ -2969,12 +3346,17 @@ def test_build_sends_the_snapshot_footswitch_to_the_module_and_wraps_load_and_sa
              *((s, 'snaps_cc_wrap') for s in ms.CC_WRAP_CALLS), (ms.EVENT_CALL, 'snaps_event'),
              *((s, 'snaps_layout_cur') for s in ms.LAYOUT_CUR_CALLS), *((s, 'snaps_layout_colour') for s in ms.LAYOUT_COLOUR_CALLS),
              (ms.LAYOUT_NAME_CALL, 'snaps_layout_name'), (ms.LAYOUT_RENAMED_CALL, 'snaps_layout_renamed'),
-             (ms.LED_CUR_CALL, 'snaps_layout_cur'), (ms.LED_COLOUR_CALL, 'snaps_layout_colour'))
+             (ms.LED_CUR_CALL, 'snaps_layout_cur'), (ms.LED_COLOUR_CALL, 'snaps_layout_colour'), *((s, h) for s, _, h in ms.SENDS))
     assert [branch_target(s, read(s, 4)) for s, _ in hooks] == [module + sym[h] for _, h in hooks]
-    for fn, before, after in ((ms.SELECT, 'snaps_selecting', None), (ms.PARSE, 'snaps_loaded', None),
+    for fn, before, after in ((ms.SELECT, 'snaps_selecting', None), (ms.PARSE, 'snaps_loaded', None), (ms.REMOVE, 'snaps_removing', None),
                               *((fn, 'snaps_saving', 'snaps_saved') for fn, _ in ms.SERIALIZERS)):
         stub = branch_target(fn, read(fn, 4))
         assert chain_handlers(read, stub, 1, int(bool(after))) == ([module + sym[before]], [module + sym[after]] if after else [])
+    for site, before, after in ((ms.PARSED_CALL, 'snaps_parsed', None), (ms.PENDING_SELECT_CALL, 'snaps_load_pending', None),
+                                (ms.LOAD_CALL, None, 'snaps_load_end')):
+        stub = branch_target(site, read(site, 4))
+        assert stub != ms.PARSED and chain_handlers(read, stub, int(bool(before)), int(bool(after))) == (
+            [module + sym[before]] if before else [], [module + sym[after]] if after else [])
     tick = struct.unpack('<I', read(ms.TICK_LIT, 4))[0]
     assert tick & 1 and tick != ms.TICK
     assert chain_handlers(read, tick & ~1, 0, 1) == ([], [module + sym['snaps_tick']])
@@ -3007,7 +3389,7 @@ def test_the_built_dispatch_crosses_the_banks_for_a_virtual_footswitch(m4emu, k,
     """The built firmware's next and previous cases, entered at the dispatch's switch with its frame, as long press runs an FS6..FS10
     Function (and as a release of FS4 or FS5 reaches them): next on 3 goes to 4 and on 6 to 1, previous on 1 to 6. On Hold too:
     the steps within a bank are marked, so snaps_select does not hold them back as a press of snapshot k."""
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS, inc=USB_INC)
     read, on = built({'HX_MORE_SNAPSHOTS': '1', 'HX_LONG_PRESS': '1'})
     assert {'more_snapshots', 'long_press'} <= set(on)
     mgr = Manager(m4emu, module_of(read, sym))
@@ -3040,7 +3422,7 @@ CC_HANDLER, CC_HANDLER_END = 0x28d9b120, 0x28d9b700
 def test_the_built_cc_handler_selects_all_six_snapshots_by_cc_69(m4emu, sel):
     """The built firmware's CC handler (cc, value), from its entry: CC 69's 0..5 land on snapshots 1..6 from either bank, 6 and 7
     still do nothing, and next and previous still run through all six, whatever Snapshot BankSel says."""
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS, inc=USB_INC)
     read, on = built({'HX_MORE_SNAPSHOTS': '1'})
     assert 'more_snapshots' in on and read(ms.CC_RANGE, 2) == ms.CC_RANGE_SIX
     mgr = Manager(m4emu, module_of(read, sym), bank_switch=sel)
@@ -3060,7 +3442,7 @@ def test_the_built_cc_handler_selects_all_six_snapshots_by_cc_69(m4emu, sel):
 
 @pytest.mark.firmware
 def test_build_draws_the_numbers_after_the_top_and_home_paints(m4emu):
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS, inc=USB_INC)
     read, _ = built({'HX_MORE_SNAPSHOTS': '1'})
     module = module_of(read, sym)
     for lit, fn, handler in ((ms.TOP_PAINT_LIT, ms.TOP_PAINT, 'snaps_paint'), (ms.HOME_PAINT_LIT, ms.HOME_PAINT, 'snaps_home_paint')):
@@ -3073,7 +3455,7 @@ def test_build_draws_the_numbers_after_the_top_and_home_paints(m4emu):
 
 @pytest.mark.firmware
 def test_build_hooks_the_preset_lists_paint_text_and_clear_snapshot_name(m4emu):
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS, inc=USB_INC)
     read, _ = built({'HX_MORE_SNAPSHOTS': '1'})
     module = module_of(read, sym)
     stub = struct.unpack('<I', read(ms.LIST_PAINT_LIT, 4))[0]
@@ -3107,7 +3489,7 @@ def live(mgr, bank_b, k):
 def test_the_built_preset_list_shows_the_live_banks_snapshot_on_knob_2(m4emu, bank_b, k):
     """The built list's knob update, as it runs on opening and after a Knob 2 turn: the camera is stock's for the index (the paint
     numbers it in bank B) and the CC 69 value is the live bank's, 3..5 in bank B."""
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS, inc=USB_INC)
     read, _ = built({'HX_MORE_SNAPSHOTS': '1'})
     mgr = Manager(m4emu, module_of(read, sym))
     mgr.m.load(LIST_UPDATE, read(LIST_UPDATE, LIST_UPDATE_END - LIST_UPDATE))
@@ -3136,7 +3518,7 @@ STRCPY, STRCAT, NAME_POST, SNAPSHOT_TEXT = 0x28daad94, 0x28daade8, 0x28d99820, 0
 def test_the_built_clear_snapshot_name_gives_the_live_banks_default(m4emu, bank_b, k):
     """The built Clear Snapshot Name on a renamed snapshot k of the live bank: SNAPSHOT k + 1 in bank A, k + 4 in bank B, as bank B's
     records start (snaps_names), and no longer renamed."""
-    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+    code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS, inc=USB_INC)
     read, _ = built({'HX_MORE_SNAPSHOTS': '1'})
     mgr = Manager(m4emu, module_of(read, sym))
     mgr.m.load(CLEAR_NAME, read(CLEAR_NAME, CLEAR_NAME_END - CLEAR_NAME))
@@ -3251,7 +3633,7 @@ class BuiltHandler(Manager):
     task are run by hand (fire), so a test orders them as it likes."""
 
     def __init__(self, m4emu, env=None, bank_switch=HOLD_SEL):
-        code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS)
+        code, sym = m4emu.assemble('src/m4/more_snapshots.s', MODS, IDS, inc=USB_INC)
         env = {'HX_MORE_SNAPSHOTS': '1', **(env or {})}
         e0 = built_e0(env)
         read = reader(e0)
@@ -3838,3 +4220,135 @@ def test_the_editors_notify_listener_is_the_only_one_for_select_posts():
     for ldr_fn, ldr_node, mask in ((0x28e13a48, 0x28e13a4c, 0x28e13a38), (0x28e13f00, 0x28e13f04, 0x28e13ef2)):
         assert struct.unpack('<2I', read(ldr_fn, 4) + read(ldr_node, 4)) == (0x28e13a69, 0x2844e8a0)
         assert read(mask, 4) == bytes.fromhex('4ff48072'), 'mov.w r2, #0x100'
+
+
+# ---- USB: the snapshot banks' command (usb_commands 'more_snapshots') ----
+USB_REGISTER, USB_REPLY = 0x28e165f0, 0x28e15b30
+SNAP_RENAME, SNAP_UNNAME, STRNCPY = 0x28de3888, 0x28de38c8, 0x28daadb0
+UI_CALLS = (0x28d9615c, 0x28d961dc, 0x28d9625c)
+USB_STREAM, REQ, REQ_BYTES = 0x28840000, 0x28841000, 0x28842000
+NAMED = RENAMED
+
+
+def bstr(b):
+    return bytes(b).split(b'\0')[0]
+
+
+def usb(mgr, params, seq=0x1234):
+    """The bank command with these params (MessagePack bytes after the request's 0x65 key) -> (r0, result or None)."""
+    import msgpack
+    head = bytes([0x83]) + msgpack.packb({0x66: seq, 0x64: 0x65}, use_bin_type=False)[1:] + b'\x65'
+    blob = head + params
+    m = mgr.m
+    m.write(REQ_BYTES, blob)
+    m.u32(REQ, REQ_BYTES)
+    m.u32(REQ + 4, len(blob))
+    m.u32(REQ + 8, len(head))
+    m.write(REQ + 0xc, struct.pack('<H', seq))
+    if not hasattr(mgr, 'replies'):
+        mgr.replies, mgr.renames = [], []
+
+        def reply(m):
+            mgr.replies.append((m.reg('r0'), m.reg('r1'), m.reg('r2'), bytes(m.read(m.reg('r3'), m.stack_args(1)[0]))))
+            m.reg('r0', 0)
+
+        def rename(m):
+            i, text = m.reg('r1'), bstr(m.read(m.reg('r2'), 16))
+            mgr.renames.append(('rename', m.reg('r0'), i, text))
+            m.write(record(i) + NAMED, b'\1')
+            m.write(record(i) + NAME, text[:10].ljust(10, b'\0'))
+
+        def unname(m):
+            mgr.renames.append(('unname', m.reg('r0'), m.reg('r1')))
+            m.write(record(m.reg('r1')) + NAMED, b'\0')
+
+        m.stub(USB_REPLY, reply)
+        m.stub(SNAP_RENAME, rename)
+        m.stub(SNAP_UNNAME, unname)
+        for fn in UI_CALLS:
+            m.stub(fn, lambda m, fn=fn: mgr.renames.append(('ui', fn)))
+        m.stub(STRNCPY, lambda m: m.write(m.reg('r0'), bstr(m.read(m.reg('r1'), 64))[:m.reg('r2')].ljust(m.reg('r2'), b'\0')))
+    del mgr.replies[:]
+    r0 = mgr.call('snaps_usb_cmd', USB_STREAM, REQ)
+    rep = mgr.replies[0] if mgr.replies else None
+    if rep is not None:
+        assert rep[:3] == (USB_STREAM, seq, 0)
+        rep = msgpack.unpackb(rep[3], raw=True, strict_map_key=False)
+    return (r0 if r0 < 0x80000000 else r0 - (1 << 32)), rep
+
+
+def plain(mgr):
+    """bank_a()'s pattern fills the renamed byte too: none renamed, as a stock preset loads."""
+    for i in range(3):
+        mgr.m.write(record(i) + NAMED, b'\0')
+    return mgr
+
+
+def named(mgr, i, text):
+    mgr.m.write(record(i) + NAMED, b'\1')
+    mgr.m.write(record(i) + NAME, text.ljust(11, b'\0'))
+
+
+def test_usb_bank_command_registers_at_boot(mgr):
+    mgr.m.stub(USB_REGISTER)
+    mgr.call('snaps_usb_register')
+    assert mgr.m.calls(USB_REGISTER)[0][0] == 0x65
+
+
+def test_usb_read_in_bank_a_without_bank_b(mgr):
+    plain(mgr)
+    named(mgr, 1, b'Verse')
+    mgr.go(2)
+    for params in (b'', b'\xc0', b'\x80', b'\x81\x01\x02'):
+        r0, rep = usb(mgr, params)
+        assert r0 == 0
+        assert rep == {0: False, 1: 0, 2: 2, 3: [b'', b'Verse', b'', b'', b'', b'']}
+
+
+def test_usb_select_4_makes_bank_b_as_cc_69_does(mgr):
+    plain(mgr)
+    import msgpack
+    named(mgr, 0, b'Clean')
+    r0, rep = usb(mgr, msgpack.packb({0x5c: 3}))
+    assert r0 == 0 and mgr.bank_b_live()
+    assert rep[0] is True and rep[1] == 1 and rep[2] == 3
+    assert rep[3][0] == b'Clean', 'bank A in the shadow keeps its names'
+    r0, rep = usb(mgr, msgpack.packb({0x5c: 5}))
+    assert rep[2] == 5 and mgr.cur() == 2
+    r0, rep = usb(mgr, msgpack.packb({0x5c: 1}))
+    assert not mgr.bank_b_live() and rep == {0: True, 1: 0, 2: 1, 3: [b'Clean', b'', b'', b'', b'', b'']}
+
+
+def test_usb_rename_in_the_live_bank_is_the_stock_rename(mgr):
+    plain(mgr)
+    import msgpack
+    r0, rep = usb(mgr, msgpack.packb({0x6d: 'Chorus Big Lead', 0x5c: 2}, use_bin_type=False))
+    assert r0 == 0
+    assert mgr.renames[0] == ('rename', MGR, 2, b'Chorus Big')
+    assert [e[1] for e in mgr.renames[1:]] == list(UI_CALLS), "then as HX Edit's rename"
+    assert rep[3][2] == b'Chorus Big', '10 characters'
+    mgr.renames.clear()
+    r0, rep = usb(mgr, msgpack.packb({0x5c: 2, 0x6d: ''}, use_bin_type=False))
+    assert mgr.renames[0] == ('unname', MGR, 2) and rep[3][2] == b''
+
+
+def test_usb_rename_in_the_other_bank_writes_the_shadow(mgr):
+    plain(mgr)
+    import msgpack
+    usb(mgr, msgpack.packb({0x5c: 3}))                       # bank B made and live: bank A waits in the shadow
+    mgr.renames.clear()
+    r0, rep = usb(mgr, msgpack.packb({0x5c: 1, 0x6d: 'Bridge'}, use_bin_type=False))
+    assert r0 == 0 and mgr.renames == [], "no stock rename: the record is not the manager's"
+    assert rep[3][1] == b'Bridge' and mgr.depth == 0
+    usb(mgr, msgpack.packb({0x5c: 1}))                       # back to bank A: the name came along
+    assert mgr.name(1) == b'Bridge' and mgr.rec(1)[NAMED] == 1
+
+
+def test_usb_bad_requests_get_the_error_reply(mgr):
+    plain(mgr)
+    import msgpack
+    for params in (msgpack.packb({0x5c: 6}), msgpack.packb({0x6d: 'x'}), b'\x92\x01\x02', b'\x82\x5c\x01\x6d\xa5ab',
+                   msgpack.packb({0x5c: 4, 0x6d: 'no bank B'})):
+        r0, rep = usb(mgr, params)
+        assert r0 == -3 and rep is None, params
+    assert not mgr.bank_b_live() and mgr.selects == []

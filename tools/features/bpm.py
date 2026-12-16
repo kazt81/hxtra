@@ -1,7 +1,7 @@
 """BPM: the tempo as text at the top left of the Home screen, and a beat dot that follows the TAP footswitch's ring (src/m4/bpm.s)."""
 import types
 
-from features import Setting, tap_color
+from features import Setting, gr, tap_color
 import patch_menu as pm
 
 FLAG = 'HX_BPM'
@@ -9,11 +9,12 @@ TITLE = 'BPM Display'
 ICON = 'Icon_Tempo'
 ORDER = 20
 XL_PORTED = True
+MODULE = 'src/m4/bpm.s'
 SETTINGS = (     # 'Position\nDot' reads Dot over Position: the line after the newline is the top one
     Setting('font', b'Size\nFont', (b'XL', b'L', b'M', b'S', b'Off'), default=1),
     Setting('color', b'Color', (b'White', b'Gray', b'Red', b'Orange', b'Yellow', b'Green', b'Cyan', b'Blue', b'Purple',
                                 b'Tempo')),
-    Setting('dot', b'Position\nDot', (b'Left', b'Right', b'Both', b'Off')),
+    Setting('dot', b'Position\nDot', (b'Left', b'Right', None, b'Off')),    # 2 was Both: a unit that stored it reads Left
 )
 XL_SETTINGS = SETTINGS
 
@@ -55,6 +56,7 @@ XL = types.SimpleNamespace(
     text_draw=0x28e2ae39, dot_init=0x28e2aea1, dot_anchor=0x28e2afd1, dot_visible=0x28e2afc1,
     dot_pos=0x28e2aeb9, dot_size=0x28e2aed1, dot_color=0x28e2ad91,
     dot_erase=0x28e2ad99, dot_draw=0x28e2ae11, widget_lock=0x28e2ad41, widget_unlock=0x28e2adf1,
+    store_write=0x28e25504, store_write_calls=(0x28e258be, 0x28e25d62, 0x28e25ffa),
     view_mutex=0x281f5d80, mutex_lock=0x28e2af31, mutex_unlock=0x28e2ad69, view_sync=0x28dbb67d,
     transition_locks=(0x28dcc8ee, 0x28dcc96e), transition_syncs=(0x28dcc930, 0x28dcc976))
 
@@ -80,10 +82,13 @@ def apply(p):
     tap = p.modules.get(tap_color.MODULE)     # Color Tempo takes the TAP footswitch's colour, stock red without Tap LED Color
     now = tap[tap_color.NOW] if tap else 0
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
-    m = p.module('src/m4/bpm.s', inc={'tap.inc': f'.equ TAP_NOW, {now:#x}\n', 'bpm.inc': bpm_inc(profile)})
+    m = p.module(MODULE, inc={'tap.inc': f'.equ TAP_NOW, {now:#x}\n', 'bpm.inc': bpm_inc(profile)})
     if profile is XL:
         p.chain_ptr(profile.home_paint_lit, profile.home_paint, before=m['bpm_before_xl'], after=m['bpm_after_xl'])
-        p.chain_bl(profile.tick_call, profile.sleep, after=m['bpm_tick_xl'])
+        p.chain_bl(profile.tick_call, profile.sleep, after=m['bpm_tick'])
+        for site in profile.store_write_calls:
+            p.chain_bl(site, profile.store_write, after=m['bpm_written'])
+        gr.pedal_edit(p, None, m['bpm_view_lock'], m['bpm_view_unlock'])     # its repaints reach Pedal Edit too
         for site in profile.transition_locks:
             p.own_call(site, profile.widget_lock & ~1, f'the XL transition lock at {site:#x}', m['bpm_xl_transition_lock'])
         for site in profile.transition_syncs:

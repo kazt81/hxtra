@@ -169,6 +169,30 @@ def test_xl_tap_commands_light_six_rings_but_not_over_dedicated_tap(xl_tap):
                                   (xl_tap.profile.led_colour, (0, RED_WORD))]
 
 
+@pytest.mark.parametrize('handler', ['tc_refresh', 'tc_tempo'])
+@pytest.mark.parametrize('dedicated, fs3, runs', [(TAP_FN, STOMP, False), (STOMP, TAP_FN, True)])
+def test_xl_the_tempo_follows_the_dedicated_tap_not_fs3(xl_tap, handler, dedicated, fs3, runs):
+    xl_tap.m.stub(xl_tap.profile.refresh_next)
+    functions = [STOMP] * xl_tap.profile.footswitches
+    functions[2], functions[-1] = fs3, dedicated
+    xl_tap.footswitches(functions, (9,) + (0,) * (xl_tap.profile.footswitches - 1))
+    xl_tap.m.u32(xl_tap.profile.beat_period, 1234)
+    xl_tap.m.u8(xl_tap.profile.beat_on, 0)
+    xl_tap.call(handler)
+    assert xl_tap.m.u32(xl_tap.profile.beat_period) == (500 if runs else 1234)
+    assert xl_tap.m.read(xl_tap.profile.beat_on, 1) == (b'\x01' if runs else b'\x00')
+    if handler == 'tc_refresh':
+        assert xl_tap.m.log[-1][0] == xl_tap.profile.refresh_next
+
+
+def test_xl_a_tempo_change_after_the_first_ring_goes_to_stock(xl_tap):
+    xl_tap.footswitches((STOMP,) * xl_tap.profile.footswitches, (9,) + (0,) * (xl_tap.profile.footswitches - 1))
+    xl_tap.m.u32(xl_tap.profile.beat_period, 1234)
+    assert xl_tap.call('tc_setting') == FS_STATE_OBJ, 'call() enters with r4 = 0x1004, a later ring'
+    assert xl_tap.m.u32(xl_tap.profile.beat_period) == 1234
+    assert xl_tap.calls(xl_tap.profile.get) == []
+
+
 @pytest.mark.parametrize('slot', range(6, 11))
 def test_a_tap_command_taps_and_fires_nothing(tap, slot):
     tap.m.u8(CC_TYPES + slot, 9)
@@ -508,8 +532,8 @@ def test_builds_alongside_every_other_feature():
 
 # HX Stomp Entry 0 with Tap Command as before the XL port: its XL code sits under .if XL_TAP_COMMAND, so re-pin only on purpose
 STOMP_E0_MD5 = {
-    ('HX_CC_TAP',): '8db5c0aa70e85750833c1305a73a56ac',
-    ('HX_CC_TAP', 'HX_TAP_COLOR'): 'acda71b00c1942ca683ca211e17ebad5',
+    ('HX_CC_TAP',): '76ed4566893b2ab11535bf705e5e1283',
+    ('HX_CC_TAP', 'HX_TAP_COLOR'): '2d427397969c31e7b400728214801aa1',
 }
 
 

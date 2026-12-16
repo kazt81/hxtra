@@ -19,6 +19,12 @@
 .equ FILE_LEN, 8 + EXTRA * REC      @ its bin16: extension header plus extra records
 .equ WRAP, 5                        @ in snaps_data: the select on its way is a next or previous past the bank's end
 .equ VALUE, 2                       @ in WRAP instead: the select on its way is CC 69's value, 0..7
+.equ SAVING, 2                      @ in snaps_data: a serializer has bank A in the manager while bank B is the one heard
+.equ MARKED, 8                      @ in snaps_data, a halfword: Command Center slots whose footswitch entries stock removed
+                                    @ from the live bank since the bank not live last matched it (a new type, a copy, a restore)
+.equ CONTROLLERS, SNAP_CONTROLLERS  @ snapshot controllers: 7-byte entries at a record's +0x28, keyed by their first byte
+.equ SWITCHES, SNAP_SWITCHES        @ footswitch entries: 9 bytes at +0x1e8, keyed by their first byte, the Command Center slot
+.equ SLOTS, SNAP_SLOTS              @ footswitch entries in a record, and the Command Center slots they can key
 
 snaps_select:                       @ a footswitch press's call of select (manager, index)
     adr.w r2, snaps_data
@@ -166,6 +172,7 @@ snaps_init:
     strb r0, [r6, #1]
 snaps_ready:
     bl snaps_swap
+    bl snaps_match
     cmp r5, #0                      @ j, another index: its record stands in for the old one while select runs
     ite eq
     moveq r7, #1
@@ -207,6 +214,7 @@ snaps_loaded:                       @ before the preset parser fills the records
     movs r1, #0
     strb r1, [r0]
     strb r1, [r0, #1]
+    strh r1, [r0, #MARKED]          @ both banks come from the file, matched as saved
     ldrb r1, [r0, #6]
     cbnz r1, snaps_loaded_b
     bx lr
@@ -295,25 +303,36 @@ snaps_saving:                       @ before a preset serializer: bank A live, a
     pop {r3, lr}
     adr.w r1, snaps_data
     ldrb r2, [r1]
-    cbz r2, snaps_none
+    cbz r2, snaps_saving_a
     movs r2, #1
-    strb r2, [r1, #2]
+    strb r2, [r1, #SAVING]
     b snaps_flip_now
+snaps_saving_a:                     @ bank A live: bank B, waiting, is written as it is, so in step with A first, as a flip would
+    ldrb r2, [r1, #1]               @ bring it; else a slot reassigned in A keeps B's old entry after a reload, which clears MARKED
+    cbz r2, snaps_none
+    push {r4, lr}
+    mov r4, r0
+    adr.w r0, snaps_shadow
+    add.w r1, r4, #RECS
+    bl snaps_match_bank
+    pop {r4, pc}
 snaps_none:
     bx lr
 
-snaps_saved:                        @ after it: bank B again
-    push {r3, lr}
-    ldr r3, =SNAP_MANAGER_GET
-    blx r3
-    pop {r3, lr}
+snaps_saved:                        @ after it: bank B again, SAVING kept through the flip back so its select sends nothing
     adr.w r1, snaps_data
-    ldrb r2, [r1, #2]
+    ldrb r2, [r1, #SAVING]
     cmp r2, #0
     it eq
     bxeq lr
+    push {r3, lr}
+    ldr r3, =SNAP_MANAGER_GET
+    blx r3
+    bl snaps_flip_now
+    adr.w r1, snaps_data
     movs r2, #0
-    strb r2, [r1, #2]
+    strb r2, [r1, #SAVING]
+    pop {r3, pc}
 
 snaps_flip_now:                     @ (manager): a flip on the current snapshot; select allowed for it, as the load path allows its own
     push {r4-r6, lr}
@@ -429,8 +448,14 @@ snaps_xl_play_set:                  @ (widget, original image): substitute the m
     bx r12
 
 .thumb_func
+snaps_xl_play_lookup_medium:        @ the Medium tiles' lookup, from r2's table
+    ldr.w r1, [r2, r6, lsl #2]
+    b snaps_xl_play_looked_up
+
+.thumb_func
 snaps_xl_play_lookup:              @ the stock indexed image lookup, then the same bank-B substitution
     ldr.w r1, [r3, r6, lsl #2]
+snaps_xl_play_looked_up:
     push {r0, r2, r3, r12, lr}
     sub sp, #4
     bl snaps_xl_play_image
@@ -483,6 +508,157 @@ snaps_swap1:
     bne snaps_swap1
     pop {r4-r6, pc}
 
+snaps_match:                        @ (r4 the manager) after a swap: the incoming bank's controller entries as the outgoing bank's,
+    add.w r0, r4, #RECS             @ which were live, wherever their keys differ (an assignment made meanwhile); its footswitch
+    adr.w r1, snaps_shadow          @ entries in the live bank's order, by key (snaps_match_switches)
+snaps_match_bank:                   @ (to, from: four records each; r4 the manager): to in step with from, the live bank
+    push {r4-r9, lr}
+    ldrb.w r7, [r4, #CONTROLLERS]
+    cmp r7, #64
+    it hi
+    movhi r7, #64
+    ldrb.w r8, [r4, #SWITCHES]
+    cmp.w r8, #SLOTS
+    it hi
+    movhi.w r8, #SLOTS
+    adr.w r2, snaps_data
+    ldrh.w r9, [r2, #MARKED]
+    mov r4, r0
+    mov r5, r1
+    movs r6, #NATIVE
+snaps_match_record:
+    add.w r0, r4, #0x28
+    add.w r1, r5, #0x28
+    mov r2, r7
+    movs r3, #7
+    bl snaps_match_entries
+    add.w r0, r4, #0x1e8
+    add.w r1, r5, #0x1e8
+    mov r2, r8
+    mov r3, r9
+    bl snaps_match_switches
+    add.w r4, r4, #REC
+    add.w r5, r5, #REC
+    subs r6, #1
+    bne snaps_match_record
+    adr.w r0, snaps_data
+    movs r1, #0
+    strh r1, [r0, #MARKED]          @ the bank going out was live: nothing in it is stale
+    pop {r4-r9, pc}
+
+snaps_match_switches:               @ (to, from, count, marked): to's footswitch entries in from's order: from's entry i's key
+    push {r4-r11, lr}               @ found in to, where its slot is not marked, keeps to's entry (its values for its snapshot);
+    mov r4, r0                      @ a key not in to, or marked, takes from's; past count, to's own stay
+    mov r5, r1
+    mov r6, r2
+    mov r7, r3
+    adr.w r8, snaps_temp
+    movs r9, #0
+snaps_switch:
+    add.w r10, r9, r9, lsl #3
+    add.w r1, r4, r10
+    cmp r9, r6
+    bhs snaps_switch_take
+    add.w r1, r5, r10
+    ldrb r0, [r1]
+    cmp r0, #SLOTS
+    bhs snaps_switch_take
+    lsr.w r2, r7, r0
+    tst r2, #1
+    bne snaps_switch_take
+    movs r11, #0
+snaps_switch_find:
+    add.w r2, r11, r11, lsl #3
+    ldrb r3, [r4, r2]
+    cmp r3, r0
+    beq snaps_switch_found
+    add.w r11, r11, #1
+    cmp.w r11, #SLOTS
+    bne snaps_switch_find
+    b snaps_switch_take
+snaps_switch_found:
+    add.w r1, r4, r2
+snaps_switch_take:
+    add.w r0, r8, r10
+    movs r2, #9
+snaps_switch_byte:
+    ldrb r3, [r1], #1
+    strb r3, [r0], #1
+    subs r2, #1
+    bne snaps_switch_byte
+    add.w r9, r9, #1
+    cmp.w r9, #SLOTS
+    bne snaps_switch
+    movs r2, #9 * SLOTS
+snaps_switch_back:
+    ldrb r3, [r8], #1
+    strb r3, [r4], #1
+    subs r2, #1
+    bne snaps_switch_back
+    pop {r4-r11, pc}
+
+snaps_match_entries:                @ (to, from, count, size): entry i from from where its first byte differs
+    cbz r2, snaps_matched
+    push {r4, r5}
+snaps_match_entry:
+    ldrb r4, [r0]
+    ldrb r5, [r1]
+    cmp r4, r5
+    beq snaps_match_next
+    movs r4, #0
+snaps_match_byte:
+    ldrb r5, [r1, r4]
+    strb r5, [r0, r4]
+    adds r4, #1
+    cmp r4, r3
+    bne snaps_match_byte
+snaps_match_next:
+    add r0, r3
+    add r1, r3
+    subs r2, #1
+    bne snaps_match_entry
+    pop {r4, r5}
+snaps_matched:
+    bx lr
+
+.thumb_func
+snaps_removing:                     @ before stock removes a slot's footswitch entries from the manager's records (manager, slot):
+    cmp r1, #SLOTS                  @ the bank not live still has the old ones
+    it hs
+    bxhs lr
+    movs r2, #1
+    lsls r2, r1
+    adr.w r0, snaps_data
+    ldrh r3, [r0, #MARKED]
+    orrs r3, r2
+    strh r3, [r0, #MARKED]
+    bx lr
+
+.thumb_func
+snaps_send_instant:                 @ in place of select's Command Center sends: none while a serializer's flips run (SAVING), so
+    ldr r12, =SNAP_INSTANT_SEND     @ a save or HX Edit's read in bank B sends nothing; stock's otherwise, with select's r0..r3
+    b snaps_send
+.thumb_func
+snaps_send_hotkey:
+    ldr r12, =SNAP_HOTKEY_SEND
+    b snaps_send
+.thumb_func
+snaps_send_fire:
+    ldr r12, =SNAP_FIRE_SEND
+    b snaps_send
+.thumb_func
+snaps_send_toggle:
+    ldr r12, =SNAP_TOGGLE_SEND
+snaps_send:
+    push {r0, r1}
+    adr.w r0, snaps_data
+    ldrb r1, [r0, #SAVING]
+    cmp r1, #0
+    pop {r0, r1}
+    it eq
+    bxeq r12
+    bx lr
+
 snaps_record:                       @ (index) -> its record in the manager (r4)
     mov.w r1, #REC
     mla r0, r0, r1, r4
@@ -526,7 +702,7 @@ snaps_names:                        @ bank B's default names, 16 bytes apart
 snaps_file_head:                    @ key 0x64, bin16 of FILE_LEN (big-endian), "HX6B", version 1, 3 spare
     .byte FILE_KEY, 0xc5, FILE_LEN >> 8, FILE_LEN & 0xff, 'H', 'X', '8', 'B', 1, 0, 0, 0
 snaps_data:                         @ 0 bank B live, 1 snaps_shadow holds bank B, 2 flipped to bank A for a save, 3 spare,
-    .word 0, 0                      @ 4 XL mode guard, 5 WRAP, 6 bank B read from a file, 7 spare
+    .word 0, 0, 0                   @ 4 XL mode guard, 5 WRAP, 6 bank B read from a file, 7 spare, 8..9 MARKED, 10..11 spare
 snaps_temp:
     .space REC
 snaps_shadow:                       @ the bank not live: four records as the manager's

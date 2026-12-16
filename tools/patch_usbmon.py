@@ -82,7 +82,7 @@ def patch_dsp(l6ia_bytes, log=print):
     entries = pa.l6ia.parse(l6ia_bytes)
     e2 = l6ia_bytes[entries[2]['payload_off']: entries[2]['payload_off'] + entries[2]['payload_len']]
     ldr = []
-    for sec in (s for s in secs if s.words):    # beside the Phones block, usb_monitor.asm has no code
+    for sec in (s for s in secs if s.words):    # none empty: beside the Phones block, usb_monitor.asm's is CTRL_T34 alone
         ldr += (pa.pack_init_l48 if sec.kind == 'pm' else pa.pack_init_l32)(sec.addr, sec.words)
         log(f"[+] Entry 2: USB monitor {len(sec.words)} {'instructions' if sec.kind == 'pm' else 'words'} @ {sec.kind.upper()} {sec.addr:#x}")
     ldr += pa.wrap_primitive(e2, f'{SEND:#x}:{SEND_PROC:#x}', syms['ENTRY_2AAA'])

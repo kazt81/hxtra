@@ -175,7 +175,7 @@ def engine(m4emu, monkeypatch, names):
     settings = {f'{features.name(m)}.{s.key}': s for m in MODS for s in getattr(m, 'SETTINGS', ())}
     virt = [(IDS[n], settings[n]) for n in names]
     packing = {IDS[n]: setting_ids.packing()[IDS[n]] for n in names}
-    monkeypatch.setattr(tvs, 'assemble', lambda addresses: ENGINE_ASSEMBLE(virt, packing, addresses=addresses))
+    monkeypatch.setattr(tvs, 'assemble', lambda *_, addresses: ENGINE_ASSEMBLE(virt, packing, addresses=addresses))
     e = tvs.Engine(m4emu)
     e.set(111, 3, tvs.FLOAT_ONE)
     return e

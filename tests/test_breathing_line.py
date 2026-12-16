@@ -11,7 +11,7 @@ import features
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import breathing_line as bl, gr
+from features import breathing_line as bl, footswitch_view, gr
 from firmware import assert_virtual, branch_target, menu_entry0, reader, stock_e0
 
 RATES = [round(2 ** 32 / (ms * 1000)) for ms in (8000, 6000, 4800, 4000, 3200, 2500, 2000, 1500, 1100, 800)]
@@ -21,6 +21,7 @@ SCHEMES = [(c, c, c) for c in (0xffffff, 0xff0000, 0x00ff00, 0x0060ff)] + [
     (0x0018ff, 0x0090ff, 0x00ffd0), (0x00ff70, 0x00b0ff, 0x9a00ff), (0xff00d0, 0x5000ff, 0x00f0ff)]     # Ocean, Aurora, Neon
 BEATS = [1, 4, 2, 2, 2, 1, 8]       # Speed Tempo: beats a cycle for each Type
 TEMPO = 10                          # Speed's Tempo value
+FSV_HOLD = {sym: off for _, _, sym, off in footswitch_view.HOLDS}['bl_data']    # Footswitch View's hold: ms since a Home paint
 SINE = [round(127.5 + 127.5 * math.sin(2 * math.pi * a / 256)) for a in range(256)]
 
 
@@ -45,25 +46,55 @@ def test_settings_values_defaults_and_ids():
     assert bl.FLAG == 'HX_BREATHING_LINE'
 
 
-def breathing_line_paint_hooks(layout):
+def breathing_line_paint_hooks(layout, calls=None):
     paint_hooks = []
     patch = SimpleNamespace(layout=layout, modules={})
-    patch.module = lambda path, inc: {
-        'bl_paint': 'bl_paint', 'bl_paint_play': 'bl_paint_play',
-        'bl_paint_edit': 'bl_paint_edit', 'bl_tick': 'bl_tick'}
+    patch.module = lambda path, inc: {name: name for name in (
+        'bl_paint', 'bl_paint_play', 'bl_paint_edit', 'bl_tick', 'bl_view_lock', 'bl_view_unlock', 'bl_flip_wait')}
     patch.chain_ptr = lambda site, target, **kwargs: paint_hooks.append((site, target))
-    patch.chain_bl = lambda site, target, **kwargs: None
+    patch.chain_bl = lambda site, target, **kwargs: (calls if calls is not None else []).append((site, target, kwargs))
     bl.apply(patch)
     return paint_hooks
 
 
 def test_stomp_breathing_line_keeps_its_home_paint_hook():
-    assert breathing_line_paint_hooks(pm.STOMP_MENU) == [(bl.HOME_PAINT_LIT, bl.HOME_PAINT)]
+    calls = []
+    assert breathing_line_paint_hooks(pm.STOMP_MENU, calls) == [(bl.HOME_PAINT_LIT, bl.HOME_PAINT)]
+    assert [c[0] for c in calls] == [bl.LED_TICK_CALL], 'the HX Stomp shows a frame at once: its paint loop is left alone'
 
 
-def test_xl_breathing_line_paints_play_and_edit_views():
-    assert set(breathing_line_paint_hooks(pm.XL_MENU)) == {
-        (0x28d99a44, 0x28dcc98d), (bl.XL.paint_lit, bl.XL.paint)}
+def test_xl_breathing_line_makes_the_paint_loop_wait_for_the_flip():
+    """The line's repaints come every 25 ms; on the XL a shown frame reaches the panel one or two LCD frames later (#272)."""
+    calls = []
+    breathing_line_paint_hooks(pm.XL_MENU, calls)
+    assert (bl.PAINT_WAKE, bl.PAINT_SEM_TAKE, {'after': 'bl_flip_wait'}) in calls
+
+
+def test_xl_breathing_line_paints_play_edit_and_pedal_edit_views():
+    """Holding MODE opens Pedal Edit, a view of its own with Play's tiles: the line drew on Play only."""
+    calls = []
+    assert set(breathing_line_paint_hooks(pm.XL_MENU, calls)) == {
+        (0x28d99a44, 0x28dcc98d), (bl.XL.paint_lit, bl.XL.paint), (gr.PEDAL_PAINT_LIT, gr.PEDAL_PAINT)}
+    assert [c for c in calls if c[0] in gr.PEDAL_LOCKS] == [
+        (site, gr.WIDGET_LOCK, {'before': 'bl_view_lock'}) for site in gr.PEDAL_LOCKS]
+    assert [c for c in calls if c[0] in gr.PEDAL_SYNCS] == [
+        (site, gr.VIEW_SYNC, {'after': 'bl_view_unlock'}) for site in gr.PEDAL_SYNCS]
+
+
+def test_xl_pedal_edit_transitions_take_the_view_mutex_first(m4emu):
+    """Run through the chain stubs the build puts at a transition's lock and sync: mutex, widget lock; sync, mutex released."""
+    code, sym = m4emu.assemble('src/m4/breathing_line.s', features.load(), setting_ids.by_name(),
+                               inc={'gr.inc': '.equ GR_SHOWN, 0\n', 'breathing.inc': bl.line_inc(bl.XL)}, layout=pm.XL_MENU)
+    m = m4emu.M4(code, MOD)
+    lock_cave, sync_cave = MOD + 0x40000, MOD + 0x40100
+    m.load(lock_cave, pm.chain_cave(lock_cave, gr.WIDGET_LOCK, [MOD + sym['bl_view_lock']], []))
+    m.load(sync_cave, pm.chain_cave(sync_cave, gr.VIEW_SYNC, [], [MOD + sym['bl_view_unlock']]))
+    for fn in (gr.MUTEX_LOCK, gr.WIDGET_LOCK, gr.VIEW_SYNC, gr.MUTEX_UNLOCK):
+        m.stub(fn)
+    m.call(lock_cave)
+    m.call(sync_cave)
+    assert [(fn, regs[0]) for fn, regs in m.log] == [
+        (gr.MUTEX_LOCK & ~1, gr.VIEW_MUTEX), (gr.WIDGET_LOCK, 0), (gr.VIEW_SYNC, 0), (gr.MUTEX_UNLOCK & ~1, gr.VIEW_MUTEX)]
 
 
 # --- the build, on the stock firmware ---
@@ -109,8 +140,39 @@ def test_xl_build_hooks_edit_divider_and_tick():
     assert read(bl.XL.play_paint_lit, 4) != stock(bl.XL.play_paint_lit, 4)
     assert read(bl.XL.paint_lit, 4) != stock(bl.XL.paint_lit, 4)
     assert read(bl.XL.tick, 4) != stock(bl.XL.tick, 4)
+    assert struct.unpack('<I', stock(gr.PEDAL_PAINT_LIT, 4))[0] == gr.PEDAL_PAINT
+    assert read(gr.PEDAL_PAINT_LIT, 4) != stock(gr.PEDAL_PAINT_LIT, 4)
+    assert branch_target(bl.PAINT_WAKE, stock(bl.PAINT_WAKE, 4)) == bl.PAINT_SEM_TAKE
+    assert branch_target(bl.PAINT_WAKE, read(bl.PAINT_WAKE, 4)) != bl.PAINT_SEM_TAKE
+    for site, original in [*((s, gr.WIDGET_LOCK) for s in gr.PEDAL_LOCKS), *((s, gr.VIEW_SYNC) for s in gr.PEDAL_SYNCS)]:
+        assert branch_target(site, stock(site, 4)) == original
+        assert branch_target(site, read(site, 4)) != original
     for setting in bl.SETTINGS:
         assert_virtual(entries[0], bl, setting)
+
+
+XL_HIDE_HEADER, XL_SHOW_DIVIDER = 0x28dc8aa4, 0x28dc9150    # stock: every header widget hidden; the divider's setVisible
+
+
+@pytest.mark.firmware
+def test_xl_stock_menu_hides_the_divider_and_panel_0_is_no_panel():
+    """What the Play gate rests on: the byte the stock current-panel test reads, set_panel(0) storing 0 there, the Menu's
+    hide-all on show and on close, and the Command Center's panel 13 showing the divider again."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    stock = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    word = lambda va: struct.unpack('<I', stock(va, 4))[0]
+    panels = 0x28e2b474
+    assert word(0x28d98d08) == bl.XL.panel
+    assert word(panels) == 0
+    assert word(0x28d9749c) == bl.XL.panel
+    assert word(0x28dc9158) == bl.XL.play_segments
+    assert branch_target(0x28dc9154, stock(0x28dc9154, 4)) == 0x28e2afc0
+    assert word(panels + 4 * 2) == 0x2812a344
+    assert branch_target(0x28dd408c, stock(0x28dd408c, 4)) == XL_HIDE_HEADER
+    assert branch_target(0x28dd40b2, stock(0x28dd40b2, 4)) == XL_HIDE_HEADER
+    assert branch_target(0x28dc0cdc, stock(0x28dc0cdc, 4)) == XL_SHOW_DIVIDER
 
 @pytest.mark.firmware
 def test_build_serves_the_settings_virtually_and_hooks_the_paint_and_the_tick():
@@ -159,6 +221,58 @@ def test_xl_build_with_gr_hands_the_line_its_middle_divider_word(monkeypatch):
                     {'HX_BREATHING_LINE': '1', 'HX_GR': '1'}, setting_ids.by_name(), layout=pm.XL_MENU)
     gr_module = seen[gr.MODULE][0]
     assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == f'.equ GR_SHOWN, {gr_module["gr_line_middle"]:#x}\n'
+
+
+PAINT_SEMAPHORE = 0x281f5764         # what the XL repaint request gives and the paint loop takes
+
+
+@pytest.mark.firmware
+def test_xl_paint_loop_paints_again_without_waiting_for_the_flip():
+    """The stock loop: take the request, paint, show, start the copy into the next buffer, take the next request. Nothing waits
+    for the panel, so a frame shown late can still be on it when the loop paints the buffer after next."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    stock = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    assert stock(bl.PAINT_WAKE - 2, 2) == bytes.fromhex('5846')                 # mov r0, fp
+    assert struct.unpack('<I', stock(0x28dbb240, 4))[0] == PAINT_SEMAPHORE       # fp's literal
+    assert branch_target(bl.PAINT_WAKE, stock(bl.PAINT_WAKE, 4)) == bl.PAINT_SEM_TAKE
+    assert struct.unpack('<I', stock(0x28dbb678, 4))[0] == PAINT_SEMAPHORE       # the request (0x28dbb630) gives it
+    assert branch_target(0x28dbb1b4, stock(0x28dbb1b4, 4)) == SHOW               # show the painted buffer
+    assert branch_target(0x28dbb1cc, stock(0x28dbb1cc, 4)) == 0x28da4294         # copy it into the next
+    assert stock(0x28dbb1d6, 2) == bytes.fromhex('8fe7')                         # b 0x28dbb0f8: back to the take
+
+
+SHOW, LCD_IRQ = 0x28d9b420, 0x28d9acb0
+UPBASE_WRITE, LCD_EVENT, LCD_IRQ_OFF = 0x28da290c, 0x28d9ac34, 0x28da2978
+
+
+@pytest.mark.firmware
+def test_xl_shown_frame_reaches_the_panel_at_the_second_lcd_interrupt(m4emu):
+    """The stock XL show only marks the frame pending; the LCD interrupt writes it to UPBASE, which the panel loads at the
+    next frame, the interrupt after. The HX Stomp writes UPBASE in the show itself (0x28d9f990)."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    stock = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    m = m4emu.M4(stock(SHOW, 0x50), SHOW)
+    m.load(LCD_IRQ, stock(LCD_IRQ, 0x90))
+    for fn in (0x28da2930, 0x28da2964, 0x28da2948, UPBASE_WRITE, LCD_EVENT, LCD_IRQ_OFF):
+        m.stub(fn)
+    fb = 0x28d1f650 + 0x25800
+    m.write(LCD_UP, bytes([1, 1]))
+
+    def state():
+        return tuple(m.read(LCD_PENDING, 3))
+    m.call(SHOW, fb)
+    assert m.u32(bl.LCD + 0x24) == fb and state() == (1, 0, 0) and m.calls(UPBASE_WRITE) == []
+    m.call(LCD_IRQ)
+    assert state() == (0, 1, 0) and [regs[0] for regs in m.calls(UPBASE_WRITE)] == [fb]
+    m.log.clear()
+    m.call(LCD_IRQ)
+    assert state() == (0, 0, 1) and m.calls(UPBASE_WRITE) == []
+    m.call(LCD_IRQ)
+    assert state() == (0, 0, 0) and len(m.calls(LCD_IRQ_OFF)) == 1
 
 
 # --- the handlers, run in unicorn: a model of each first ---
@@ -388,6 +502,120 @@ def test_xl_play_animation_requests_both_display_lists(line_xl):
     for _ in range(25):
         line_xl.call('bl_tick')
     assert [args[:2] for args in line_xl.m.calls(bl.XL.redraw)] == [(1, 1)]
+
+
+def hide_xl_divider(line):
+    for k in range(2):
+        line.m.u8(bl.XL.play_segments + 0x1c * k + 0x15, 0)
+
+
+def test_xl_play_draws_over_the_divider_a_closed_panel_left_hidden(line_xl):
+    """#384: the Menu's hide-all hides the divider and Play never shows it again; with no panel up the line still draws."""
+    hide_xl_divider(line_xl)
+    fills = line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play')
+    assert len(fills) == 80
+    assert {(fill[2], fill[4]) for fill in fills if fill[1] < 240} == {(156, 1)}
+    assert {(fill[2], fill[4]) for fill in fills if fill[1] >= 240} == {(155, 2)}
+
+
+def test_xl_play_still_needs_the_divider_geometry(line_xl):
+    hide_xl_divider(line_xl)
+    line_xl.m.u32(bl.XL.play_segments + 12, 319)
+    assert line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play') == []
+
+
+@pytest.mark.parametrize('panel', [2, 11, 13])
+def test_xl_play_draws_nothing_while_a_panel_is_up(line_xl, panel):
+    """The Menu (2) and the Command Center's panels (11, 13) own the screen over Play; 13 even shows the divider again."""
+    line_xl.m.u8(bl.XL.panel, panel)
+    assert line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play') == []
+
+
+def test_xl_play_line_comes_back_when_the_panel_closes(line_xl):
+    """Repaints go on under a panel, so the first Play paint after it closes draws the line without a VIEW press."""
+    line_xl.m.u8(bl.XL.panel, 2)
+    hide_xl_divider(line_xl)
+    line_xl.paint(fb=0x28d1f650, motion=2, color=0, speed=0, view='play')
+    for _ in range(25):
+        line_xl.call('bl_tick')
+    assert [args[:2] for args in line_xl.m.calls(bl.XL.redraw)] == [(1, 1)]
+    line_xl.m.u8(bl.XL.panel, 0)
+    assert len(line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play')) == 80
+
+
+def test_xl_edit_draws_under_its_home_panel_but_not_over_a_hidden_divider(line_xl):
+    """Edit's own layouts show the divider, so there hidden still means not drawn; the panel gate is Play's alone."""
+    line_xl.m.u8(bl.XL.panel, 1)
+    assert len(line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0)) == 80
+    hide_xl_divider(line_xl)
+    assert line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0) == []
+
+
+def test_only_the_xl_line_reads_the_panel():
+    """The HX Stomp's line is built from the same source: its build stays as it was."""
+    assert f'LINE_PANEL, {bl.XL.panel:#x}' in bl.line_inc(bl.XL)
+    assert 'LINE_PANEL' not in bl.line_inc()
+
+
+LCD_UP, LCD_PENDING, LCD_WRITTEN = bl.LCD, bl.LCD + bl.LCD_FLIP, bl.LCD + bl.LCD_FLIP + 1
+
+
+class Flips:
+    """The XL display state as the LCD interrupt moves a shown frame on: (pending, written) after each sleep of the wait."""
+
+    def __init__(self, line, states, up=(1, 1)):
+        self.line, self.states, self.sleeps = line, list(states), []
+        line.m.write(LCD_UP, bytes(up))
+        self.set(self.states.pop(0) if self.states else (0, 0))
+        line.m.stub(bl.XL.sleep, self.sleep)
+
+    def set(self, state):
+        self.line.m.write(LCD_PENDING, bytes(state))
+
+    def sleep(self, m):
+        self.sleeps.append(m.reg('r0'))
+        if self.states:
+            self.set(self.states.pop(0))
+
+
+def test_xl_flip_wait_returns_at_once_when_the_last_frame_is_on_the_panel(line_xl):
+    flips = Flips(line_xl, [(0, 0)])
+    line_xl.call('bl_flip_wait')
+    assert flips.sleeps == []
+
+
+def test_xl_flip_wait_sleeps_until_the_frame_is_loaded(line_xl):
+    """Pending until the next LCD interrupt writes it to UPBASE, then written until the one after loads it."""
+    flips = Flips(line_xl, [(1, 0), (1, 0), (0, 1), (0, 1), (0, 0)])
+    line_xl.call('bl_flip_wait')
+    assert flips.sleeps == [1000] * 4
+
+
+def test_xl_flip_wait_gives_up_after_its_limit(line_xl):
+    flips = Flips(line_xl, [(1, 0)])
+    line_xl.call('bl_flip_wait')
+    assert flips.sleeps == [1000] * 50
+
+
+@pytest.mark.parametrize('up', [(0, 1), (1, 0), (0, 0)])
+def test_xl_flip_wait_does_not_wait_while_the_panel_is_down(line_xl, up):
+    """No LCD interrupt runs to clear a pending frame: waiting would only slow every paint."""
+    flips = Flips(line_xl, [(1, 1)], up=up)
+    line_xl.call('bl_flip_wait')
+    assert flips.sleeps == []
+
+
+def test_xl_paint_loop_waits_for_its_request_then_the_flip(line_xl):
+    """Through the chain stub the build puts at the loop's semaphore take: the take, then the wait; the take's result kept."""
+    m = line_xl.m
+    cave = MOD + 0x40000
+    m.load(cave, pm.chain_cave(cave, bl.PAINT_SEM_TAKE, [], [MOD + line_xl.sym['bl_flip_wait']]))
+    m.stub(bl.PAINT_SEM_TAKE, lambda m: m.reg('r0', 7))
+    flips = Flips(line_xl, [(1, 0), (0, 0)])
+    m.log.clear()
+    assert m.call(cave, PAINT_SEMAPHORE) == 7
+    assert [(fn, regs[0]) for fn, regs in m.log] == [(bl.PAINT_SEM_TAKE, PAINT_SEMAPHORE), (bl.XL.sleep, 1000)]
+    assert flips.sleeps == [1000]
 
 
 def test_stomp_animation_requests_the_home_display_list(line):
@@ -772,6 +1000,17 @@ def test_line_starts_2_s_after_the_first_home_paint(line):
 def test_tick_stops_once_the_home_view_stops_painting(line):
     line.paint(motion=3)
     assert ticks(line, 2000) == 40, 'a second of frames, then the Home view is taken to be gone'
+    line.paint(motion=3)
+    assert ticks(line, 50) == 2
+
+
+def test_tick_holds_while_the_footswitches_screen_shows(line):
+    """Footswitch View writes its hold into the ms since the last Home paint after each paint under its screen (footswitch_view.py
+    HOLDS): the Home paint goes on under the screen, yet no repaint is asked for until the next Home paint after it is left."""
+    line.paint(motion=3)
+    assert ticks(line, 50) == 2
+    line.set_data(FSV_HOLD // 4, 0xffffffff)
+    assert ticks(line, 2000) == 0
     line.paint(motion=3)
     assert ticks(line, 50) == 2
 

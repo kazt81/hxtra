@@ -1,6 +1,7 @@
 """tools/features/tap_color.py and src/m4/tap_color.s: the handlers in unicorn (the ring's colour, the label lines and icon, the Home
 paint's recolouring after a change), the palette against the stock code it comes from, and the firmware it builds (Displays' page,
 the virtual setting, the hooks)."""
+import collections
 import os
 import struct
 
@@ -36,12 +37,12 @@ class Tap:
     """tap_color.s in tests/m4emu.py's M4: GET_VALUE answers self.value for Tap LED Color and self.led for Tap Tempo LED (None:
     unset), the engine's store sets self.value, the stock setter sets self.led; the setters and the LED colour logged."""
 
-    def __init__(self, m4emu, profile=tc.STOMP):
+    def __init__(self, m4emu, profile=tc.STOMP, off_black=None):
         self.profile = profile
-        key = 'tap_xl' if profile is tc.XL else 'tap'
+        key = ('tap_xl' if profile is tc.XL else 'tap', off_black)
         if key not in _code:
             _code[key] = m4emu.assemble('src/m4/tap_color.s', MODS, IDS, virt_set=VIRT_SET,
-                                        inc={'rainbow.inc': tc.rainbow_inc(), 'tap.inc': tc.tap_inc(profile)},
+                                        inc={'rainbow.inc': tc.rainbow_inc(), 'tap.inc': tc.tap_inc(profile, off_black)},
                                         layout=profile.layout)
         code, self.sym = _code[key]
         self.m = m4emu.M4(code, MOD)
@@ -103,6 +104,12 @@ def tap_xl(m4emu):
     return Tap(m4emu, tc.XL)
 
 
+@pytest.fixture
+def tap_xl_bpm(m4emu):
+    """The XL's tap_color.s as built beside BPM: Off is not black."""
+    return Tap(m4emu, tc.XL, off_black=0)
+
+
 def test_xl_ring_colors_and_off_state(tap_xl):
     tap_xl.value = 4
     assert tap_xl.call('tap_led', 7, 0) == [(tc.XL.led_colour & ~1, (7, LEDS[4]))]
@@ -111,6 +118,37 @@ def test_xl_ring_colors_and_off_state(tap_xl):
     assert tap_xl.call('tap_led', 7, LEDS[0]) == [(tc.XL.led_colour & ~1, (7, 0))]
     assert tap_xl.shown() == TEXTS[0]
     assert tap_xl.call('tap_led_again', 7, 0) == [(tc.XL.led_colour & ~1, (7, 0))]
+
+
+def test_xl_off_beside_bpm_keeps_the_ring_lit_for_bpms_dot(tap_xl_bpm):
+    """BPM notes the TAP ring lit by its colour, then blanks it while Tap Tempo LED is Off: black would stop the dot's blink."""
+    tap_xl_bpm.value = OFF
+    assert tap_xl_bpm.call('tap_led', 7, LEDS[0]) == [(tc.XL.led_colour & ~1, (7, LEDS[0]))]
+    assert tap_xl_bpm.call('tap_led_again', 7, 0) == [(tc.XL.led_colour & ~1, (7, LEDS[0]))]
+    tap_xl_bpm.value = 4
+    assert tap_xl_bpm.call('tap_led', 7, 0) == [(tc.XL.led_colour & ~1, (7, LEDS[4]))]
+
+
+class Recorder:
+    """A Patch with the XL layout that keeps each module's include files and takes every hook."""
+    layout = pm.XL_MENU
+
+    def __init__(self, values):
+        self.values, self.incs = values, {}
+
+    def module(self, path, inc=None):
+        self.incs[path] = inc
+        return collections.defaultdict(int)
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: None
+
+
+@pytest.mark.parametrize('built, off_black', [({'tap_color': {}}, 1), ({'tap_color': {}, 'bpm': {}}, 0)])
+def test_xl_off_is_black_only_without_bpm(built, off_black):
+    p = Recorder(built)
+    tc.apply(p)
+    assert f'.equ TAP_OFF_BLACK, {off_black:#x}\n' in p.incs[tc.MODULE]['tap.inc']
 
 
 def test_xl_ring_rainbow_and_random(tap_xl):

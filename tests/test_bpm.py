@@ -10,13 +10,14 @@ import m4asm
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import bpm, tuner
+from features import bpm, footswitch_view, gr, tuner
 from firmware import assert_virtual, branch_target, menu_entry0, reader, stock_e0
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS = (4, 5, 2, 1)                # Font's values as font numbers: XL 35 Bold, L 41 Lite, M 28 Bold, S 21 Reg; then Off
 COLOURS = (0xffffff, 0xb1b1b1, 0xff0000, 0xff7f00, 0xffff00, 0x00ff00, 0x00ffff, 0x0080ff, 0xb000ff, 0xff0000)   # Tempo: TAP red
 TAP_NOW = 0x28e70000                # Tap LED Color's shown colour, in a build with it
+FSV_HOLD = {sym: off for _, _, sym, off in footswitch_view.HOLDS}['bpm_data']   # Footswitch View's hold: the shown byte
 CLANG = pytest.mark.skipif(not os.path.exists(m4asm.CLANG), reason='no clang')
 
 
@@ -25,7 +26,8 @@ def test_settings_values_defaults_and_ids():
     assert s['font'].values == (b'XL', b'L', b'M', b'S', b'Off')
     assert s['color'].values == (b'White', b'Gray', b'Red', b'Orange', b'Yellow', b'Green', b'Cyan', b'Blue', b'Purple',
                                  b'Tempo')
-    assert s['dot'].values == (b'Left', b'Right', b'Both', b'Off')
+    assert s['dot'].values == (b'Left', b'Right', None, b'Off'), 'Both removed: Off keeps its stored 3'
+    assert s['dot'].removed == (2,) and s['dot'].choices == (b'Left', b'Right', b'Off')
     assert [x.label for x in bpm.SETTINGS] == [b'Size\nFont', b'Color', b'Position\nDot'], 'Font over Size, Dot over Position'
     assert (s['font'].default, s['color'].default, s['dot'].default) == (1, 0, 0), 'L, White, Left'
     assert len(FONTS) == s['font'].max and len(COLOURS) == len(s['color'].values)
@@ -238,13 +240,40 @@ def test_xl_transition_acquires_view_lock_before_widget_lock(m4emu):
     assert machine.calls(bpm.XL.mutex_unlock)[0][0] == bpm.XL.view_mutex
 
 
+def test_xl_pedal_edit_transitions_take_the_view_mutex_first(m4emu):
+    """BPM's repaints reach Pedal Edit, whose transitions lock widgets before the view-list mutex: the chain stubs take it first."""
+    code, symbols = m4emu.assemble('src/m4/bpm.s', features.load(), setting_ids.by_name(),
+                                   inc={'tap.inc': '.equ TAP_NOW, 0\n', 'bpm.inc': bpm.bpm_inc(bpm.XL)},
+                                   layout=pm.XL_MENU)
+    machine = m4emu.M4(code, MOD)
+    lock_cave, sync_cave = MOD + 0x40000, MOD + 0x40100
+    machine.load(lock_cave, pm.chain_cave(lock_cave, gr.WIDGET_LOCK, [MOD + symbols['bpm_view_lock']], []))
+    machine.load(sync_cave, pm.chain_cave(sync_cave, gr.VIEW_SYNC, [], [MOD + symbols['bpm_view_unlock']]))
+    for fn in (gr.MUTEX_LOCK, gr.WIDGET_LOCK, gr.VIEW_SYNC, gr.MUTEX_UNLOCK):
+        machine.stub(fn)
+    machine.call(lock_cave)
+    machine.call(sync_cave)
+    assert [(fn, regs[0]) for fn, regs in machine.log] == [
+        (gr.MUTEX_LOCK & ~1, gr.VIEW_MUTEX), (gr.WIDGET_LOCK, 0), (gr.VIEW_SYNC, 0), (gr.MUTEX_UNLOCK & ~1, gr.VIEW_MUTEX)]
+    assert (bpm.XL.view_mutex, bpm.XL.mutex_lock, bpm.XL.mutex_unlock) == (gr.VIEW_MUTEX, gr.MUTEX_LOCK, gr.MUTEX_UNLOCK)
+
+
+def test_xl_bpm_chains_pedal_edits_transitions_but_not_its_paint():
+    calls = []
+    p = types.SimpleNamespace(layout=pm.XL_MENU, chain_ptr=lambda *a, **k: calls.append(('ptr', a, k)),
+                              chain_bl=lambda *a, **k: calls.append(('bl', a, k)))
+    gr.pedal_edit(p, None, 'lock', 'unlock')
+    assert calls == [*(('bl', (site, gr.WIDGET_LOCK), {'before': 'lock'}) for site in gr.PEDAL_LOCKS),
+                     *(('bl', (site, gr.VIEW_SYNC), {'after': 'unlock'}) for site in gr.PEDAL_SYNCS)]
+
+
 def test_xl_home_paint_formats_and_draws_the_bpm_text(m4emu):
     code, symbols = m4emu.assemble('src/m4/bpm.s', features.load(), setting_ids.by_name(),
                                    inc={'tap.inc': '.equ TAP_NOW, 0\n', 'bpm.inc': bpm.bpm_inc(bpm.XL)},
                                    layout=pm.XL_MENU)
     machine = m4emu.M4(code, MOD)
     ids = setting_ids.by_name()
-    settings = {14: 2, 15: bits(120.0), ids['bpm.font']: 1, ids['bpm.color']: 2, ids['bpm.dot']: 2}
+    settings = {14: 2, 15: bits(120.0), ids['bpm.font']: 1, ids['bpm.color']: 2, ids['bpm.dot']: 1}
     calls, misaligned = [], []
 
     def check_stack(m):
@@ -278,7 +307,7 @@ def test_xl_home_paint_formats_and_draws_the_bpm_text(m4emu):
     assert ('text', b'120') in calls
     assert machine.u32(MOD + symbols['bpm_data'] + 20) == 1, 'widget construction is lazy and happens once'
     visible = [call for call in machine.calls(bpm.XL.dot_visible) if call[1] == 1]
-    assert len(visible) == bpm.XL.dots
+    assert len(visible) == bpm.XL.dots // 2, 'Right: its nine rectangles'
     assert len(machine.calls(bpm.XL.dot_init)) == bpm.XL.dots
     assert {call[1] for call in machine.calls(bpm.XL.dot_color)} == {0xff0000}
     settings[ids['bpm.dot']] = 3
@@ -290,10 +319,12 @@ def test_xl_home_paint_formats_and_draws_the_bpm_text(m4emu):
     assert not misaligned, f'XL BPM calls stock functions with an unaligned stack: {misaligned}'
 
 
-def test_xl_tick_gates_and_limits_home_repaints(m4emu):
+def test_xl_repaints_only_at_boot_on_a_ring_turn_and_on_a_tempo_write(m4emu):
+    """A repaint every 20 ms while Play showed, restarted by each paint, kept the XL's screen repainting for good: the dots flickered."""
     code, symbols = m4emu.assemble('src/m4/bpm.s', features.load(), setting_ids.by_name(),
                                    inc={'tap.inc': '.equ TAP_NOW, 0\n', 'bpm.inc': bpm.bpm_inc(bpm.XL)},
                                    layout=pm.XL_MENU)
+    assert 'bpm_tick_xl' not in symbols
     machine = m4emu.M4(code, MOD)
     machine.stub(bpm.XL.redraw)
     machine.write(bpm.XL.fs_functions, b'\x01')
@@ -304,24 +335,26 @@ def test_xl_tick_gates_and_limits_home_repaints(m4emu):
 
     for elapsed in (999, 1000):
         machine.log.clear()
-        machine.call(MOD + symbols['bpm_tick_xl'])
+        machine.call(MOD + symbols['bpm_tick'])
         assert bool(machine.calls(bpm.XL.redraw)) == (elapsed == 1000)
         assert machine.u32(data + 8) == elapsed
 
     machine.u32(data + 8, 1500)
-    machine.u32(data + 24, 0)
-    machine.u32(data + 28, 0)
-    repaints = []
-    for tick in range(1, 1001):
-        machine.log.clear()
-        machine.call(MOD + symbols['bpm_tick_xl'])
-        if machine.calls(bpm.XL.redraw):
-            repaints.append(tick)
-    assert repaints == list(range(20, 1001, 20))
-    assert machine.u32(data + 24) == 1000
     machine.log.clear()
-    machine.call(MOD + symbols['bpm_tick_xl'])
-    assert not machine.calls(bpm.XL.redraw)
+    for _ in range(3000):
+        machine.u32(data, 1)                    # every Play paint marks it painted again
+        machine.call(MOD + symbols['bpm_tick'])
+    assert not machine.calls(bpm.XL.redraw), 'a steady ring asks for no repaint'
+
+    machine.write(MOD + symbols['bpm_rings'] + bpm.XL.ring_slot, b'\x01')
+    machine.call(MOD + symbols['bpm_tick'])
+    machine.call(MOD + symbols['bpm_tick'])
+    assert [regs[:2] for regs in machine.calls(bpm.XL.redraw)] == [(1, 1)], 'a ring turn repaints both view lists, once'
+
+    for pid, repaints in ((13, 0), (14, 1), (15, 1), (16, 1), (17, 0)):
+        machine.log.clear()
+        machine.call(MOD + symbols['bpm_written'], pid, 0, 3)
+        assert len(machine.calls(bpm.XL.redraw)) == repaints
 
 
 def test_xl_ring_send_drives_the_dot_and_keeps_tap_tempo_off(m4emu):
@@ -346,7 +379,7 @@ def test_xl_ring_send_drives_the_dot_and_keeps_tap_tempo_off(m4emu):
     machine.call(MOD + symbols['bpm_ledsend'], bpm.XL.ring_id, 0x00ff0000)
     assert machine.read(rings, 1) == b'\x01'
     machine.log.clear()
-    machine.call(MOD + symbols['bpm_tick_xl'])
+    machine.call(MOD + symbols['bpm_tick'])
     assert machine.read(data + 4, 1) == b'\x01'
     assert machine.calls(bpm.XL.redraw)
 
@@ -392,6 +425,12 @@ def test_xl_builds_the_supported_bpm_settings(monkeypatch):
     module = seen['src/m4/bpm.s']
     assert all(branch_target(site, read(site, 4)) == module['bpm_xl_transition_lock'] for site in bpm.XL.transition_locks)
     assert all(branch_target(site, read(site, 4)) == module['bpm_xl_transition_sync'] for site in bpm.XL.transition_syncs)
+    for site in bpm.XL.store_write_calls:      # a tempo write repaints, as on the HX Stomp
+        assert branch_target(site, original(site, 4)) == bpm.XL.store_write
+        assert branch_target(site, read(site, 4)) != bpm.XL.store_write
+    for site in (*gr.PEDAL_LOCKS, *gr.PEDAL_SYNCS):    # BPM alone keeps Pedal Edit's transition lock order
+        assert read(site, 4) != original(site, 4), hex(site)
+    assert read(gr.PEDAL_PAINT_LIT, 4) == original(gr.PEDAL_PAINT_LIT, 4)
 
 
 def bits(f):
@@ -674,8 +713,8 @@ def test_a_build_with_tap_led_color_hands_bpm_its_shown_colour(monkeypatch):
     assert seen['src/m4/bpm.s'][1]['tap.inc'] == '.equ TAP_NOW, 0x0\n'
 
 
-@pytest.mark.parametrize('value, xs', [(0, range(69, 99)), (1, range(221, 251)), (2, [*range(69, 99), *range(221, 251)]),
-                                       (3, []), (None, range(69, 99)), (4, range(69, 99))])
+@pytest.mark.parametrize('value, xs', [(0, range(69, 99)), (1, range(221, 251)), (3, []), (None, range(69, 99)),
+                                       (4, range(69, 99))])     # the engine never gives 2, Both's number
 def test_before_shows_the_dots_bpm_dot_pos_says(m4, value, xs):
     before(m4, dot=value)
     shown = [r[0] for r in m4.called(SET_RECT_VISIBLE) if r[1] == 1]
@@ -704,6 +743,19 @@ def test_font_off_hides_the_tempo_and_keeps_the_dot(m4):
 def test_before_notes_whether_any_of_it_shows(m4, font, dot, shown):
     before(m4, font=font, dot=dot)
     assert bool(m4.data(7)[0]) == shown
+
+
+def test_nothing_repaints_while_the_footswitches_screen_holds_it(m4):
+    """Footswitch View clears the shown byte after each paint under its screen (footswitch_view.py HOLDS): no repaint for a tempo
+    change until the next Home paint's before sets it again."""
+    before(m4, font=1, dot=0)
+    painted(m4)
+    m4.set_data(FSV_HOLD, b'\0')
+    m4.call('bpm_written', 15, 0, 3)
+    assert not m4.called(REDRAW)
+    before(m4, font=1, dot=0)
+    m4.call('bpm_written', 15, 0, 3)
+    assert len(m4.called(REDRAW)) == 1
 
 
 def test_nothing_repaints_for_it_while_both_are_off(m4):
