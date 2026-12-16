@@ -1,6 +1,6 @@
 @ tap_fine_tune.s - Tap Fine Tune (tools/features/tap_fine_tune.py): after a tap, FS1 and FS2 step the tempo to the next whole BPM
 @ down and up, and held, to the next multiple of ten, while the stock tempo panel stays up; FS3 ends it, and so does the time
-@ Global Settings > MIDI/Tempo > FineTune gives (2, 4 or 8 s from the last tap or step; FS3: none).
+@ Global Settings > MIDI/Tempo > FineTune gives (1, 2 or 4 s from the last tap or step; FS3/8s: none, but 8 s while FS3 is TAP).
 @ The tap tempo core's after handler only marks a tap; everything else runs before the key events' post, from the UI task: its
 @ 100 Hz ticks (class 3) and the footswitch keys (class 1, codes 12..16). A key is taken or left at its press, and every event of it
 @ up to its next press goes the same way, so the stock handler, Long press and More snapshots see a press whole or not at all.
@@ -49,6 +49,7 @@
 .equ FIRST_JUMP, 50                 @ ticks: a held step jumps after 0.5 s, then every 0.4 s
 .equ NEXT_JUMP, 40
 .equ GUARD, 40                      @ ticks after the time runs out in which a press of FS3 is dropped
+.equ FS3_TAP_TIME, 800              @ ticks: FS3/8s while FS3 is TAP (it then taps and cannot end it)
 .equ WAIT, 50                       @ ticks to wait for the UI task to show the tempo panel
 .equ BPM_MIN, 20
 .equ BPM_MAX, 240
@@ -57,7 +58,7 @@
 .equ D_TAPPED, 1                    @ set by a tap (any task), cleared by the tick
 .equ D_GUARD, 2                     @ ticks of the guard left
 .equ D_WAIT, 3
-.equ D_KEYS, 4                      @ 5 bytes, footswitch k's way since its press: 0 stock, 1 taken, 2 TAP (passed, its hold taken)
+.equ D_KEYS, 4                      @ 5 bytes, footswitch k's way since its press: 0 stock, 1 taken, 2 TAP (passed, FS4/FS5's release taken)
 .equ D_HELD, 10                     @ 2 bytes: FS1, FS2 held since a taken press
 .equ D_TIMER, 12                    @ ticks left; 0 none
 .equ D_TICKS, 16                    @ 2 halfwords: ticks FS1, FS2 have been held
@@ -210,7 +211,13 @@ ft_tick_next:
 ft_tick_time:
     ldr r0, [r4, #D_TIMER]
     cmp r0, #0
-    beq ft_tick_done                @ FS3: no time
+    bne ft_tick_count
+    ldr r1, =FS_FUNCTIONS
+    ldrb r1, [r1, #4]
+    cmp r1, #FN_TAP
+    bne ft_tick_done                @ FS3/8s: no time while FS3 ends it
+    movw r0, #FS3_TAP_TIME
+ft_tick_count:
     subs r0, #1
     str r0, [r4, #D_TIMER]
     cmp r0, #0
@@ -258,13 +265,11 @@ ft_key_go:
     beq ft_taken
     cmp r1, #WAY_TAP
     bne ft_key_done
-    cmp r7, #HOLD                   @ a TAP footswitch's hold ends it (and opens no tuner)
-    bne ft_tap_up
-    bl ft_drop
-    ldrb r0, [r4, #D_MODE]
-    cmp r0, #0
-    beq ft_key_done
-    bl ft_quit
+    cmp r7, #HOLD                   @ a TAP footswitch's hold is stock's, with the rest of its press: the tuner opens, and the
+    bne ft_tap_up                   @ tick ends it on the screen it sees
+    adds r1, r4, r5
+    movs r0, #WAY_STOCK
+    strb r0, [r1, #D_KEYS]
     b ft_key_done
 ft_tap_up:                          @ FS4, FS5 as TAP: the tempo panel closes on their release, which in stock only clears
     cmp r5, #3                      @ the pressed byte: so taken, the byte cleared here
@@ -391,7 +396,7 @@ ft_quit:                            @ (r4 the data): off, the tempo panel put aw
     CALL HIDE_TEMPO
     pop {r3, pc}
 
-ft_setting:                         @ -> r0 FineTune: 0 Off, 1..3 2, 4, 8 s, 4 FS3
+ft_setting:                         @ -> r0 FineTune: 0 Off, 1..3 1, 2, 4 s, 4 FS3/8s
     push {r3, lr}
     movs r0, #SETTING_TAP_FINE_TUNE_TIMEOUT
     movs r1, #SETTING_TAP_FINE_TUNE_TIMEOUT_MAX
@@ -514,6 +519,6 @@ HXTRA_SETTING_GET
 
     .ltorg
     .align 2
-ft_times: .hword 0, 200, 400, 800, 0    @ FineTune's time in ticks: Off, 2 s, 4 s, 8 s, FS3 (none)
+ft_times: .hword 0, 100, 200, 400, 0    @ FineTune's time in ticks: Off, 1 s, 2 s, 4 s, FS3/8s (none; the tick sets 8 s)
     .align 2
 ft_data: .space 20

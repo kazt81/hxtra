@@ -1,5 +1,6 @@
 """tools/features/tap_fine_tune.py and src/m4/tap_fine_tune.s: a tap's mark, the tick that starts and ends Fine Tune and keeps the
-tempo panel up, the footswitch keys it takes (FS1 -1, FS2 +1, held jumps, FS3 out, the guard, TAP footswitches tapping on), the
+tempo panel up, the footswitch keys it takes (FS1 -1, FS2 +1, held jumps, FS3 out, the guard, TAP footswitches tapping on and their holds left
+to the tuner), the
 step's arithmetic from the BPM shown, run in unicorn against stubbed firmware; and the firmware and menu it builds."""
 import struct
 
@@ -21,7 +22,7 @@ EXT_CLOCK, CLOCK, SHOW, HIDE = 0x28d9685c, 0x28da6458, 0x28d964e8, 0x28d96538
 SETTING = IDS['tap_fine_tune.timeout']
 PRESS, RELEASE, CLICK, HOLD = 1, 2, 3, 5
 FS1, FS2, FS3, FS4 = 12, 13, 14, 15
-OFF, S2, S4, S8, UNTIL_FS3 = range(5)
+OFF, S1, S2, S4, FS3_8S = range(5)
 NOW = 50_000_000
 
 
@@ -99,6 +100,10 @@ class Tune:
     def start(self):
         """A tap, the UI task showing the panel, and the tick that sees it."""
         self.tap()
+        self.start_ticks()
+
+    def start_ticks(self):
+        """After a tap: the tick that asks for the panel, the UI task showing it, and the tick that sees it."""
         self.tick()
         assert self.shows == 1 and self.mode() == 1
         self.m.u8(PANEL, 11)
@@ -234,8 +239,19 @@ def test_a_tap_restarts_the_time(m4emu):
     assert t.mode() == 2
 
 
-def test_fs3_setting_has_no_time(m4emu):
-    t = Tune(m4emu, setting=UNTIL_FS3)
+@pytest.mark.parametrize('setting, ticks', ((S1, 100), (S2, 200), (S4, 400)))
+def test_the_times(m4emu, setting, ticks):
+    """1, 2 and 4 s from the tick that sees the panel."""
+    t = Tune(m4emu, setting=setting)
+    t.start()
+    t.tick(ticks - 2)
+    assert t.mode() == 2
+    t.tick()
+    assert t.mode() == 0
+
+
+def test_fs3_8s_has_no_time_while_fs3_ends_it(m4emu):
+    t = Tune(m4emu, setting=FS3_8S)
     t.start()
     t.tick(3000)
     assert t.mode() == 2
@@ -243,16 +259,58 @@ def test_fs3_setting_has_no_time(m4emu):
     assert t.mode() == 0
 
 
-def test_fs3_as_tap_keeps_tapping_and_its_hold_ends_it(m4emu):
-    """Stomp and Scroll: FS3 is TAP. Its press, release and click go on to stock (it taps); its hold ends it and opens no tuner."""
+def test_fs3_8s_is_8_s_while_fs3_is_tap(m4emu):
+    """FS3 as TAP cannot end it, so FS3/8s runs out 8 s from the last tap or step, as a time does."""
+    t = Tune(m4emu, setting=FS3_8S)
+    t.m.u8(FS_FUNCTIONS + 4, 1)
+    t.start()
+    t.tick(500)
+    t.key(FS2, PRESS)
+    t.key(FS2, RELEASE)
+    t.tick(799)
+    assert t.mode() == 2
+    t.tick()
+    assert t.mode() == 0 and t.hides == 1
+
+
+def test_fs3_8s_turns_to_8_s_when_fs3_becomes_tap(m4emu):
+    """FS3 made TAP while it is on (MIDI CC 71 to Stomp mode): 8 s from the next tick, not on for good."""
+    t = Tune(m4emu, setting=FS3_8S)
+    t.start()
+    t.tick(1000)
+    t.m.u8(FS_FUNCTIONS + 4, 1)
+    t.tick(799)
+    assert t.mode() == 2
+    t.tick()
+    assert t.mode() == 0
+
+
+def test_fs3_as_tap_keeps_tapping_and_its_hold_opens_the_tuner(m4emu):
+    """Stomp and Scroll: FS3 is TAP. Its press, release and click go on to stock (it taps), and so do its hold and the release
+    after it: the tuner opens, and the tick that sees it ends Fine Tune."""
     t = Tune(m4emu)
     t.m.u8(FS_FUNCTIONS + 4, 1)
     t.start()
     assert t.key(FS3, PRESS) == PRESS and t.key(FS3, RELEASE) == RELEASE and t.key(FS3, CLICK) == CLICK
     assert t.mode() == 2
     assert t.key(FS3, PRESS) == PRESS
-    assert t.key(FS3, HOLD) == 0 and t.mode() == 0
+    assert t.key(FS3, HOLD) == HOLD and t.mode() == 2 and t.hides == 0
     assert t.key(FS3, RELEASE) == RELEASE
+    t.m.u8(SCREEN, 5)
+    t.tick()
+    assert t.mode() == 0
+
+
+def test_fs4_as_tap_hold_opens_the_tuner(m4emu):
+    """FS4 as TAP pressed while it is on: a short press's release is taken (above), but a hold is stock's with its release, which
+    stock clears the pressed byte on."""
+    t = Tune(m4emu)
+    t.m.u8(FS_FUNCTIONS + 6, 1)
+    t.start()
+    assert t.key(FS4, PRESS) == PRESS
+    t.m.u8(FS_OBJ + 0x78 + 3, 1)
+    assert t.key(FS4, HOLD) == HOLD and t.mode() == 2
+    assert t.key(FS4, RELEASE) == RELEASE and t.m.read(FS_OBJ + 0x78 + 3, 1)[0] == 1
 
 
 def test_fs4_as_tap_keeps_tapping_without_closing_the_panel(m4emu):
@@ -335,7 +393,7 @@ def test_a_tap_command_tap_starts_nothing(m4emu):
 
 def test_an_external_clock_that_starts_ends_it(m4emu):
     """A clock that starts while it is on: the next tick ends it (no guard), and a step before that writes nothing."""
-    t = Tune(m4emu, setting=UNTIL_FS3)
+    t = Tune(m4emu, setting=FS3_8S)
     t.start()
     t.ext = 1
     assert t.key(FS2, PRESS) == 0 and t.writes == []
@@ -385,6 +443,21 @@ def test_fs4_tap_that_starts_it_has_its_release_taken(m4emu):
     t.m.u8(PANEL, 11)
     t.tick()
     assert t.mode() == 2
+
+
+def test_fs4_tap_that_starts_it_held_opens_the_tuner(m4emu):
+    """The FS4 TAP press that starts it, held to the tuner (TAP/Tunr from Play): the hold and the release after it go to stock."""
+    t = Tune(m4emu)
+    t.m.u8(FS_FUNCTIONS + 6, 1)
+    assert t.key(FS4, PRESS) == PRESS
+    t.m.u8(FS_OBJ + 0x78 + 3, 1)
+    t.tap(FS_FUNCTIONS - 4 + 2 * 3, 0)
+    t.start_ticks()
+    assert t.key(FS4, HOLD) == HOLD and t.hides == 0
+    assert t.key(FS4, RELEASE) == RELEASE and t.m.read(FS_OBJ + 0x78 + 3, 1)[0] == 1
+    t.m.u8(SCREEN, 5)
+    t.tick()
+    assert t.mode() == 0
 
 
 def test_keys_dropped_by_the_post_stay_stock(m4emu):
@@ -445,7 +518,7 @@ def test_fs1_and_fs2_held_together(m4emu):
 
 
 def test_setting_and_order():
-    assert [s.key for s in ft.SETTINGS] == ['timeout'] and ft.SETTINGS[0].values == (b'Off', b'2 s', b'4 s', b'8 s', b'FS3')
+    assert [s.key for s in ft.SETTINGS] == ['timeout'] and ft.SETTINGS[0].values == (b'Off', b'1 s', b'2 s', b'4 s', b'FS3/8s')
     assert ft.SETTINGS[0].default == 0, 'off by default: the stock tap'
     order = [features.name(m) for m in MODS]
     assert order.index('tap_command') < order.index('tap_fine_tune') < order.index('footswitch_view')
