@@ -168,6 +168,14 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#more-snapshots"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
+### <img src="docs/assets/icons/fs-mode-cycle.svg" width="28" height="28" align="top" alt=""> FS Mode Cycle
+
+*Global Settings › Footswitches*
+
+- **FS Mode Cycle** (StScPrSn, --ScPrSn, … St------): the footswitch modes that FS Mode&gt; and &lt;FS Mode step through, and MIDI CC 71's values 4 and 5 with them. Each value names the four modes in their stock order, two letters each (St Stomp, Sc Scroll, Pr Preset, Sn Snapshot), with `--` for a mode left out. StScPrSn, the default, steps through all four, as stock. With St--PrSn, FS Mode&gt; goes Stomp → Preset → Snapshot → Stomp.
+- PAGE◀ and PAGE▶ still step through all four, and anything that picks a mode itself (MIDI CC 71's values 0–3, Bank Up/Dn) still reaches a mode left out. From there, the next FS Mode&gt; or &lt;FS Mode goes on to the next mode that's in.
+- It holds for FS Mode&gt; and &lt;FS Mode on FS3 … FS5 Function, and on a virtual footswitch's Function (FS6 … FS10, with Foot Switch Long Press). With only the current mode in, a step leaves the mode as it is.
+
 ### <img src="docs/assets/icons/tap-command.svg" width="28" height="28" align="top" alt=""> Tap Command
 
 *Menu › Command Center, on FS1 … FS5*

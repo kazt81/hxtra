@@ -55,6 +55,7 @@ To add features, set their switches (the [features page](https://wisemandenny.gi
 | [Foot Switch Long Press](https://wisemandenny.github.io/hxtra/web/features.html#long-press) | `HX_LONG_PRESS=1` |
 | [Virtual Footswitches (FS6-10)](https://wisemandenny.github.io/hxtra/web/features.html#virtual-footswitches) | `HX_LONG_PRESS=1`, with Foot Switch Long Press |
 | [Looper](https://wisemandenny.github.io/hxtra/web/features.html#looper) | `HX_LOOPER=1` |
+| [FS Mode Cycle](https://wisemandenny.github.io/hxtra/web/features.html#fs-mode-cycle) | `HX_FS_MODE_CYCLE=1` |
 | [Metronome](https://wisemandenny.github.io/hxtra/web/features.html#metronome) | `HX_CLICK=1` |
 | [USB & Send Routing](https://wisemandenny.github.io/hxtra/web/features.html#usb-monitoring) | `HX_USB_MONITOR=1` |
 | [MIDI Block](https://wisemandenny.github.io/hxtra/web/features.html#midi-block) | `HX_MIDI_BLOCK=1` |
@@ -68,7 +69,7 @@ To add features, set their switches (the [features page](https://wisemandenny.gi
 Switches combine. The Metronome, the FX Loop gate, the GR meter, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks and the Hold Sustain block put code on the DSP, in the room NAM A2 Lite's blocks leave in Block 3 and in Entry 2, the DSP's boot stream (`python3 tools/block3.py` prints both; the Hold Sustain block fits only beside 1 NAM slot or none): `HX_NAM_SLOTS=3`, `2`, `1` or `0` sets how many NAM blocks can play at once (`0`: no NAM A2 Lite, which skips steps 1, 2 and 4), and unset, `build.py` takes the most that leave room for the features you turned on. A build whose DSP features don't fit beside `HX_NAM_SLOTS` stops with what they take and what is left. For example, every feature but the boot picture:
 
 ```sh
-HX_TUNER=1 HX_BPM=1 HX_DSP_METER=1 HX_BREATHING_LINE=1 HX_LONG_PRESS=1 HX_MORE_SNAPSHOTS=1 HX_CLICK=1 HX_GR=1 HX_TAP_COLOR=1 HX_PRESET_COLOR=1 HX_CC_TAP=1 HX_REAL_NAMES=1 HX_LOOPER=1 HX_EXP_DISPLAY=1 HX_FOOTSWITCH_VIEW=1 HX_MORE_BLOCKS=1 HX_VOLUME_OFF=1 \
+HX_TUNER=1 HX_BPM=1 HX_DSP_METER=1 HX_BREATHING_LINE=1 HX_LONG_PRESS=1 HX_MORE_SNAPSHOTS=1 HX_CLICK=1 HX_GR=1 HX_TAP_COLOR=1 HX_PRESET_COLOR=1 HX_CC_TAP=1 HX_REAL_NAMES=1 HX_LOOPER=1 HX_EXP_DISPLAY=1 HX_FOOTSWITCH_VIEW=1 HX_MORE_BLOCKS=1 HX_VOLUME_OFF=1 HX_FS_MODE_CYCLE=1 \
   python3 build.py path/to/HX_Stomp_v3.80.0_0x103966115.hxf
 ```
 
@@ -156,6 +157,6 @@ This writes `build/HX_Stomp_XL_v3.80.0_HXtra.hxf` (`-o` names another file). The
 
 The port goes feature by feature ([#222](https://github.com/wisemandenny/hxtra/issues/222)). A ported feature keeps one `tools/features/<name>.py` and its HX Stomp `src/m4/<name>.s`; XL code that needs its own file goes in `src/m4/<name>_xl.s` (see [CONTRIBUTING.md](../CONTRIBUTING.md#rules)). The XL browser release includes NAM A2 Lite with two slots, the boot screen and all supported web features: `HX_BPM`, `HX_BREATHING_LINE`, `HX_CC_TAP`, `HX_CLICK`, `HX_DSP_METER`, `HX_FX_GATE`, `HX_GATE_SC`, `HX_GR` (without its Global Settings section), `HX_LABEL_COLOR`, `HX_LONG_PRESS`, `HX_MORE_SNAPSHOTS`, `HX_PRESET_COLOR`, `HX_REAL_NAMES`, `HX_TAP_COLOR`, `HX_TUNER`, `HX_USB_MONITOR` (without USB In 3/4 Trim, which is HX Stomp only) and `HX_VOLUME_OFF`. Real Names is the only release option, off or on. `HX_SCREEN_MIRROR` and `HX_USB_INPUT` are XL-ported developer tools; they are not included in browser release builds.
 
-The remaining feature switches, `HX_EXP_DISPLAY`, `HX_FOOTSWITCH_VIEW`, `HX_HOLD_SUSTAIN`, `HX_LOOPER`, `HX_MIDI_BLOCK` and `HX_PHONES_BLOCK`, are not ported. Enabling one for an XL build stops `patch-menu` with `patch-menu: HX Stomp XL features are not ported yet`.
+The remaining feature switches, `HX_EXP_DISPLAY`, `HX_FOOTSWITCH_VIEW`, `HX_FS_MODE_CYCLE`, `HX_HOLD_SUSTAIN`, `HX_LOOPER`, `HX_MIDI_BLOCK` and `HX_PHONES_BLOCK`, are not ported. Enabling one for an XL build stops `patch-menu` with `patch-menu: HX Stomp XL features are not ported yet`.
 
 Then run it from RAM as in [Try it first, from RAM](#try-it-first-from-ram), with `--stock` naming your HX Stomp XL file (the HX Stomp XL must have stock 3.80.0 installed), or install it with Line 6 Updater.

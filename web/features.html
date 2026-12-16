@@ -169,6 +169,12 @@
     <td data-i18n="long-press.where">Global Settings &gt; Footswitches, pages 2 and 3</td>
     </tr>
     <tr>
+    <td><a href="#fs-mode-cycle" data-i18n="fs-mode-cycle.name">FS Mode Cycle</a></td>
+    <td data-i18n="fs-mode-cycle.desc">FS Mode&gt; and &lt;FS Mode, and MIDI CC 71's 4 and 5, step only through the footswitch modes you pick. PAGE◀ and PAGE▶ still step through all four.</td>
+    <td data-i18n="fs-mode-cycle.floc">FS Mode&gt; and &lt;FS Mode on FS3–FS5 and FS6–FS10, MIDI CC 71</td>
+    <td data-i18n="fs-mode-cycle.where">Global Settings &gt; Footswitches, page 6 (page 3 in a build without Foot Switch Long Press)</td>
+    </tr>
+    <tr>
     <td><a href="#fx-loop-gate" data-i18n="fx-loop-gate.name">FX Loop Noise Gate</a></td>
     <td data-i18n="fx-loop-gate.desc">A noise gate on what comes back from the loop, like the Input block's, so a noisy pedal in the loop no longer takes a Noise Gate block.</td>
     <td data-i18n="fx-loop-gate.floc">The FX Loop and Return blocks</td>
@@ -593,6 +599,36 @@
         <td><strong>FS1 Hold Function</strong> … <strong>FS5 Hold Function</strong></td>
         <td>Off, Tuner, FS4, FS5, <strong>FS6 … FS10</strong></td>
         <td data-i18n="long-press.what1">What holding that footswitch for 1 s does. FS4 and FS5 are external switches. By default FS1 holds FS6, and so on up to FS5 and FS10.</td>
+        </tr>
+        </tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <section class="card feat" id="fs-mode-cycle">
+      <h2><img class="ico" src="../docs/assets/icons/fs-mode-cycle.svg" width="28" height="28" alt=""><span data-i18n="fs-mode-cycle.name">FS Mode Cycle</span></h2>
+      <p data-i18n="fs-mode-cycle.p1">The HX Stomp has four footswitch modes, Stomp, Scroll, Preset and Snapshot, and FS Mode&gt; steps through them in turn. If you never use some of them, leave them out with <strong>FS Mode Cycle</strong> (Global Settings &gt; Footswitches, page 6): FS Mode&gt; and &lt;FS Mode then step only through the modes that are in, and so do MIDI CC 71's values 4 and 5.</p>
+  <ul>
+  <li data-i18n="fs-mode-cycle.li1"><strong>The values</strong> name the four modes in their stock order, two letters each: St Stomp, Sc Scroll, Pr Preset, Sn Snapshot, with -- for a mode left out. <strong>StScPrSn</strong>, the default, steps through all four, as stock. With St--PrSn, FS Mode&gt; goes Stomp → Preset → Snapshot → Stomp, and &lt;FS Mode the other way. Leaving out all four isn't offered.</li>
+  <li data-i18n="fs-mode-cycle.li2"><strong>PAGE◀ and PAGE▶</strong> still step through all four, and anything that picks a mode itself (MIDI CC 71's values 0–3, Bank Up/Dn) still reaches a mode left out. From there, the next FS Mode&gt; or &lt;FS Mode goes on to the next mode that's in.</li>
+  <li data-i18n="fs-mode-cycle.li3"><strong>Every FS Mode&gt; and &lt;FS Mode</strong> follows it: on FS3–FS5 Function and, with Foot Switch Long Press, on a virtual footswitch's Function (FS6–FS10). With only the current mode in, a step leaves the mode as it is.</li>
+  </ul>
+      <div class="settings">
+        <h3 data-i18n="settings">Settings</h3>
+        <p class="where" data-i18n="fs-mode-cycle.where">Global Settings &gt; Footswitches, page 6 (page 3 in a build without Foot Switch Long Press)</p>
+        <div class="tbl"><table>
+        <thead>
+        <tr>
+        <th data-i18n="th.setting">Setting</th>
+        <th data-i18n="th.values">Values</th>
+        <th data-i18n="th.what">What it does</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+        <td><strong>FS Mode Cycle</strong></td>
+        <td><strong>StScPrSn</strong>, --ScPrSn, St--PrSn, … St------</td>
+        <td data-i18n="fs-mode-cycle.what1">The footswitch modes FS Mode&gt;, &lt;FS Mode and MIDI CC 71's 4 and 5 step through: St Stomp, Sc Scroll, Pr Preset, Sn Snapshot, and -- for a mode left out. StScPrSn steps through all four, as stock.</td>
         </tr>
         </tbody>
         </table></div>
@@ -1327,6 +1363,10 @@ var LANGS = {
     "long-press.desc": "En modo Stomp, mantener FS1–FS5 un segundo hace otra cosa: abre el afinador, pulsa FS4 o FS5, o conmuta un footswitch virtual (por defecto, FS1 conmuta FS6, y así hasta FS5 y FS10).",
     "long-press.floc": "FS1–FS5, en el modo de footswitch Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, páginas 2 y 3",
+    "fs-mode-cycle.name": "FS Mode Cycle",
+    "fs-mode-cycle.desc": "FS Mode&gt; y &lt;FS Mode, y los valores 4 y 5 de MIDI CC 71, recorren solo los modos de footswitch que elijas. PAGE◀ y PAGE▶ siguen recorriendo los cuatro.",
+    "fs-mode-cycle.floc": "FS Mode&gt; y &lt;FS Mode en FS3–FS5 y FS6–FS10, MIDI CC 71",
+    "fs-mode-cycle.where": "Global Settings &gt; Footswitches, página 6 (página 3 en un build sin Pulsación larga de footswitch)",
     "fx-loop-gate.name": "Puerta de ruido del FX Loop",
     "fx-loop-gate.desc": "Una puerta de ruido sobre lo que vuelve del loop, como la del bloque Input, para que un pedal ruidoso en el loop ya no necesite un bloque Noise Gate.",
     "fx-loop-gate.floc": "Los bloques FX Loop y Return",
@@ -1440,6 +1480,11 @@ var LANGS = {
     "long-press.li3": "<strong>FS6 … FS10</strong> conmutan un footswitch virtual: consulta <a href=\"#virtual-footswitches\">Footswitches virtuales (FS6-10)</a>.",
     "long-press.li4": "Un footswitch con Hold en <strong>Off</strong>, un footswitch momentáneo, un footswitch cuyo comando del Command Center es Tap, o Snpsht o Looper en Prs/Hld, y los modos de footswitch Preset y Snapshot funcionan como en el original. Los demás comandos del Command Center en un footswitch Latching con acción Hold se ejecutan al soltarlo, igual que sus bloques.",
     "long-press.what1": "Qué hace mantener ese footswitch 1 s. FS4 y FS5 son interruptores externos. Por defecto, mantener FS1 activa FS6, y así hasta FS5 y FS10.",
+    "fs-mode-cycle.p1": "El HX Stomp tiene cuatro modos de footswitch, Stomp, Scroll, Preset y Snapshot, y FS Mode&gt; pasa por ellos uno tras otro. Si nunca usas alguno, exclúyelo con <strong>FS Mode Cycle</strong> (Global Settings &gt; Footswitches, página 6): FS Mode&gt; y &lt;FS Mode recorren entonces solo los modos incluidos, y lo mismo hacen los valores 4 y 5 de MIDI CC 71.",
+    "fs-mode-cycle.li1": "<strong>Los valores</strong> nombran los cuatro modos en su orden original, con dos letras cada uno: St Stomp, Sc Scroll, Pr Preset, Sn Snapshot, y -- para un modo excluido. <strong>StScPrSn</strong>, el valor por defecto, recorre los cuatro, como en el original. Con St--PrSn, FS Mode&gt; va Stomp → Preset → Snapshot → Stomp, y &lt;FS Mode en sentido contrario. No hay ningún valor que excluya los cuatro.",
+    "fs-mode-cycle.li2": "<strong>PAGE◀ y PAGE▶</strong> siguen recorriendo los cuatro, y lo que elige un modo directamente (los valores 0–3 de MIDI CC 71, Bank Up/Dn) sigue llegando a un modo excluido. Desde ahí, el siguiente FS Mode&gt; o &lt;FS Mode pasa al siguiente modo incluido.",
+    "fs-mode-cycle.li3": "<strong>Todos los FS Mode&gt; y &lt;FS Mode</strong> siguen este ajuste: en FS3–FS5 Function y, con Pulsación larga de footswitch, en la Function de un footswitch virtual (FS6–FS10). Si solo está incluido el modo actual, avanzar o retroceder no cambia el modo.",
+    "fs-mode-cycle.what1": "Los modos de footswitch que recorren FS Mode&gt;, &lt;FS Mode y los valores 4 y 5 de MIDI CC 71: St Stomp, Sc Scroll, Pr Preset, Sn Snapshot, y -- para un modo excluido. StScPrSn recorre los cuatro, como en el original.",
     "fx-loop-gate.p1": "Una puerta de ruido integrada en los bloques FX Loop y Return, como la que tiene el bloque Input, para que un pedal ruidoso en el loop no necesite su propio bloque Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Actúa sobre lo que vuelve del loop, antes del nivel Return y del Mix del bloque; la señal seca y el Send no pasan por la puerta.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> cada bloque FX Loop y Return cuesta un 0.2% más (0.4% en estéreo), tenga la puerta activada o no. Puede que un preset que ya está en el límite con uno de estos bloques no cargue.",
     "fx-loop-gate.li2": "<strong>Los bloques estéreo</strong> aplican la puerta a cada lado por separado, sin vincularlos.",
@@ -1667,6 +1712,10 @@ var LANGS = {
     "long-press.desc": "No modo Stomp, segurar FS1–FS5 por um segundo faz outra coisa: abre o afinador, pressiona FS4 ou FS5, ou aciona um footswitch virtual (por padrão, FS1 aciona FS6, e assim por diante até FS5 e FS10).",
     "long-press.floc": "FS1–FS5, no modo de footswitch Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, páginas 2 e 3",
+    "fs-mode-cycle.name": "FS Mode Cycle",
+    "fs-mode-cycle.desc": "FS Mode&gt; e &lt;FS Mode, e os valores 4 e 5 do MIDI CC 71, percorrem só os modos de footswitch que você escolher. PAGE◀ e PAGE▶ continuam percorrendo os quatro.",
+    "fs-mode-cycle.floc": "FS Mode&gt; e &lt;FS Mode em FS3–FS5 e FS6–FS10, MIDI CC 71",
+    "fs-mode-cycle.where": "Global Settings &gt; Footswitches, página 6 (página 3 numa build sem Pressão longa nos footswitches)",
     "fx-loop-gate.name": "Noise gate no FX Loop",
     "fx-loop-gate.desc": "Um noise gate no sinal que volta do loop, como o do bloco Input, para que um pedal ruidoso no loop não precise mais de um bloco Noise Gate.",
     "fx-loop-gate.floc": "Os blocos FX Loop e Return",
@@ -1780,6 +1829,11 @@ var LANGS = {
     "long-press.li3": "<strong>FS6 … FS10</strong> acionam um footswitch virtual: veja <a href=\"#virtual-footswitches\">Footswitches virtuais (FS6-10)</a>.",
     "long-press.li4": "Um footswitch com Hold em <strong>Off</strong>, um footswitch momentâneo, um footswitch cujo comando no Command Center é Tap, ou Snpsht ou Looper em Prs/Hld, e os modos de footswitch Preset e Snapshot funcionam como no original. Os outros comandos do Command Center num footswitch Latching com ação de Hold disparam ao soltar, como os blocos dele.",
     "long-press.what1": "O que segurar esse footswitch por 1 s faz. FS4 e FS5 são footswitches externos. Por padrão, segurar FS1 aciona FS6, e assim por diante até FS5 e FS10.",
+    "fs-mode-cycle.p1": "O HX Stomp tem quatro modos de footswitch, Stomp, Scroll, Preset e Snapshot, e FS Mode&gt; passa por eles em sequência. Se você nunca usa alguns deles, exclua-os com <strong>FS Mode Cycle</strong> (Global Settings &gt; Footswitches, página 6): FS Mode&gt; e &lt;FS Mode passam então a percorrer só os modos incluídos, e o mesmo vale para os valores 4 e 5 do MIDI CC 71.",
+    "fs-mode-cycle.li1": "<strong>Os valores</strong> indicam os quatro modos na ordem original, com duas letras cada: St Stomp, Sc Scroll, Pr Preset, Sn Snapshot, e -- para um modo excluído. <strong>StScPrSn</strong>, o padrão, percorre os quatro, como no original. Com St--PrSn, FS Mode&gt; vai Stomp → Preset → Snapshot → Stomp, e &lt;FS Mode no sentido inverso. Não há valor que exclua os quatro.",
+    "fs-mode-cycle.li2": "<strong>PAGE◀ e PAGE▶</strong> continuam percorrendo os quatro, e o que escolhe um modo diretamente (os valores 0–3 do MIDI CC 71, Bank Up/Dn) continua chegando a um modo excluído. A partir dele, o próximo FS Mode&gt; ou &lt;FS Mode segue para o próximo modo incluído.",
+    "fs-mode-cycle.li3": "<strong>Todo FS Mode&gt; e &lt;FS Mode</strong> segue este ajuste: em FS3–FS5 Function e, com Pressão longa nos footswitches, na Function de um footswitch virtual (FS6–FS10). Com só o modo atual incluído, avançar ou voltar não muda o modo.",
+    "fs-mode-cycle.what1": "Os modos de footswitch que FS Mode&gt;, &lt;FS Mode e os valores 4 e 5 do MIDI CC 71 percorrem: St Stomp, Sc Scroll, Pr Preset, Sn Snapshot, e -- para um modo excluído. StScPrSn percorre os quatro, como no original.",
     "fx-loop-gate.p1": "Um noise gate embutido nos blocos FX Loop e Return, como o do bloco Input, para que um pedal ruidoso no loop não precise de um bloco Noise Gate só para ele (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Ele age sobre o que volta do loop, antes do Return level e do Mix do bloco; o sinal seco e o Send não passam pelo gate.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> cada bloco FX Loop e Return custa 0,2% a mais (0,4% em estéreo), com o gate ligado ou desligado. Um preset já no limite com um desses blocos pode não carregar.",
     "fx-loop-gate.li2": "<strong>Blocos estéreo</strong> aplicam o gate em cada lado separadamente, sem vínculo entre eles.",
@@ -2007,6 +2061,10 @@ var LANGS = {
     "long-press.desc": "En mode Stomp, maintenir FS1–FS5 une seconde fait autre chose : ouvrir l'accordeur, appuyer sur FS4 ou FS5, ou actionner un footswitch virtuel (par défaut, FS1 actionne FS6, et ainsi de suite jusqu'à FS5 et FS10).",
     "long-press.floc": "FS1–FS5, en mode de footswitch Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, pages 2 et 3",
+    "fs-mode-cycle.name": "FS Mode Cycle",
+    "fs-mode-cycle.desc": "FS Mode&gt; et &lt;FS Mode, ainsi que les valeurs 4 et 5 du MIDI CC 71, ne parcourent que les modes de footswitch que vous choisissez. PAGE◀ et PAGE▶ parcourent toujours les quatre.",
+    "fs-mode-cycle.floc": "FS Mode&gt; et &lt;FS Mode sur FS3–FS5 et FS6–FS10, MIDI CC 71",
+    "fs-mode-cycle.where": "Global Settings &gt; Footswitches, page 6 (page 3 dans un build sans Appui long sur les footswitchs)",
     "fx-loop-gate.name": "Noise gate de la boucle d'effets",
     "fx-loop-gate.desc": "Un noise gate sur ce qui revient de la boucle, comme celui du bloc Input : une pédale bruyante dans la boucle n'occupe plus de bloc Noise Gate.",
     "fx-loop-gate.floc": "Les blocs FX Loop et Return",
@@ -2120,6 +2178,11 @@ var LANGS = {
     "long-press.li3": "<strong>FS6 … FS10</strong> actionnent un footswitch virtuel : voir <a href=\"#virtual-footswitches\">Footswitchs virtuels (FS6-10)</a>.",
     "long-press.li4": "Un footswitch avec Hold sur <strong>Off</strong>, un footswitch momentané, un footswitch dont la commande du Command Center est Tap, ou Snpsht ou Looper en Prs/Hld, ainsi que les modes de footswitch Preset et Snapshot fonctionnent comme d'origine. Les autres commandes du Command Center sur un footswitch Latching avec une action Hold se déclenchent au relâchement, comme ses blocs.",
     "long-press.what1": "Ce que fait le maintien de ce footswitch pendant 1 s. FS4 et FS5 sont des footswitchs externes. Par défaut, maintenir FS1 actionne FS6, et ainsi de suite jusqu'à FS5 et FS10.",
+    "fs-mode-cycle.p1": "Le HX Stomp a quatre modes de footswitch, Stomp, Scroll, Preset et Snapshot, et FS Mode&gt; les parcourt l'un après l'autre. Si vous n'utilisez jamais certains d'entre eux, excluez-les avec <strong>FS Mode Cycle</strong> (Global Settings &gt; Footswitches, page 6) : FS Mode&gt; et &lt;FS Mode ne parcourent alors que les modes inclus, tout comme les valeurs 4 et 5 du MIDI CC 71.",
+    "fs-mode-cycle.li1": "<strong>Les valeurs</strong> nomment les quatre modes dans leur ordre d'origine, en deux lettres chacun : St Stomp, Sc Scroll, Pr Preset, Sn Snapshot, et -- pour un mode exclu. <strong>StScPrSn</strong>, la valeur par défaut, parcourt les quatre, comme d'origine. Avec St--PrSn, FS Mode&gt; va Stomp → Preset → Snapshot → Stomp, et &lt;FS Mode dans l'autre sens. Aucune valeur n'exclut les quatre.",
+    "fs-mode-cycle.li2": "<strong>PAGE◀ et PAGE▶</strong> parcourent toujours les quatre, et ce qui choisit directement un mode (les valeurs 0–3 du MIDI CC 71, Bank Up/Dn) atteint toujours un mode exclu. De là, le FS Mode&gt; ou &lt;FS Mode suivant passe au mode inclus suivant.",
+    "fs-mode-cycle.li3": "<strong>Chaque FS Mode&gt; et &lt;FS Mode</strong> suit ce réglage : sur FS3–FS5 Function et, avec Appui long sur les footswitchs, sur la Function d'un footswitch virtuel (FS6–FS10). Si seul le mode actuel est inclus, avancer ou reculer ne change pas de mode.",
+    "fs-mode-cycle.what1": "Les modes de footswitch que parcourent FS Mode&gt;, &lt;FS Mode et les valeurs 4 et 5 du MIDI CC 71 : St Stomp, Sc Scroll, Pr Preset, Sn Snapshot, et -- pour un mode exclu. StScPrSn parcourt les quatre, comme d'origine.",
     "fx-loop-gate.p1": "Un noise gate intégré aux blocs FX Loop et Return, comme celui du bloc Input : une pédale bruyante dans la boucle n'a plus besoin de son propre bloc Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Il agit sur ce qui revient de la boucle, avant le niveau Return et le Mix du bloc ; le signal sec et le Send ne passent pas par le gate.",
     "fx-loop-gate.li1": "<strong>DSP :</strong> chaque bloc FX Loop et Return coûte 0,2 % de plus (0,4 % en stéréo), que son gate soit activé ou non. Un preset déjà à la limite avec l'un de ces blocs peut ne pas se charger.",
     "fx-loop-gate.li2": "<strong>Les blocs stéréo</strong> traitent chaque côté séparément, sans les lier.",
@@ -2347,6 +2410,10 @@ var LANGS = {
     "long-press.desc": "Im Stomp-Modus löst einsekündiges Halten von FS1–FS5 etwas anderes aus: Es öffnet den Tuner, drückt FS4 oder FS5 oder schaltet einen virtuellen Fußschalter (standardmäßig schaltet FS1 FS6, bis FS5 und FS10).",
     "long-press.floc": "FS1–FS5 im Fußschaltermodus Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, Seiten 2 und 3",
+    "fs-mode-cycle.name": "FS Mode Cycle",
+    "fs-mode-cycle.desc": "FS Mode&gt; und &lt;FS Mode sowie die Werte 4 und 5 von MIDI CC 71 schalten nur durch die Fußschaltermodi, die du auswählst. PAGE◀ und PAGE▶ schalten weiterhin durch alle vier.",
+    "fs-mode-cycle.floc": "FS Mode&gt; und &lt;FS Mode auf FS3–FS5 und FS6–FS10, MIDI CC 71",
+    "fs-mode-cycle.where": "Global Settings &gt; Footswitches, Seite 6 (Seite 3 in einem Build ohne „Langes Drücken der Fußschalter“)",
     "fx-loop-gate.name": "Noise Gate im FX Loop",
     "fx-loop-gate.desc": "Ein Noise Gate für das, was aus dem Loop zurückkommt, wie das des Input-Blocks, sodass ein rauschendes Pedal im Loop keinen eigenen Noise-Gate-Block mehr braucht.",
     "fx-loop-gate.floc": "Die Blöcke FX Loop und Return",
@@ -2460,6 +2527,11 @@ var LANGS = {
     "long-press.li3": "<strong>FS6 … FS10</strong> schalten einen virtuellen Fußschalter: siehe <a href=\"#virtual-footswitches\">Virtuelle Fußschalter (FS6-10)</a>.",
     "long-press.li4": "Ein Schalter mit Hold auf <strong>Off</strong>, ein Schalter im Momentary-Betrieb, ein Schalter, dessen Command-Center-Befehl Tap oder Snpsht bzw. Looper auf Prs/Hld ist, sowie die Fußschaltermodi Preset und Snapshot funktionieren wie im Original. Andere Command-Center-Befehle auf einem Latching-Schalter mit Hold-Aktion lösen beim Loslassen aus, wie seine Blöcke.",
     "long-press.what1": "Was das Halten dieses Fußschalters für 1 s bewirkt. FS4 und FS5 sind externe Schalter. Standardmäßig hält FS1 FS6 und so weiter bis FS5 und FS10.",
+    "fs-mode-cycle.p1": "Der HX Stomp hat vier Fußschaltermodi, Stomp, Scroll, Preset und Snapshot, und FS Mode&gt; schaltet der Reihe nach durch sie. Nutzt du einige davon nie, nimm sie mit <strong>FS Mode Cycle</strong> heraus (Global Settings &gt; Footswitches, Seite 6): FS Mode&gt; und &lt;FS Mode schalten dann nur durch die enthaltenen Modi, ebenso die Werte 4 und 5 von MIDI CC 71.",
+    "fs-mode-cycle.li1": "<strong>Die Werte</strong> nennen die vier Modi in ihrer Originalreihenfolge, mit je zwei Buchstaben: St Stomp, Sc Scroll, Pr Preset, Sn Snapshot und -- für einen herausgenommenen Modus. <strong>StScPrSn</strong>, der Standardwert, schaltet durch alle vier, wie im Original. Mit St--PrSn geht FS Mode&gt; Stomp → Preset → Snapshot → Stomp und &lt;FS Mode in die andere Richtung. Alle vier herauszunehmen ist nicht vorgesehen.",
+    "fs-mode-cycle.li2": "<strong>PAGE◀ und PAGE▶</strong> schalten weiterhin durch alle vier, und was einen Modus direkt wählt (die Werte 0–3 von MIDI CC 71, Bank Up/Dn), erreicht weiterhin auch einen herausgenommenen Modus. Von dort geht das nächste FS Mode&gt; oder &lt;FS Mode zum nächsten enthaltenen Modus.",
+    "fs-mode-cycle.li3": "<strong>Jedes FS Mode&gt; und &lt;FS Mode</strong> folgt dieser Einstellung: auf FS3–FS5 Function und, mit „Langes Drücken der Fußschalter“, auf der Function eines virtuellen Fußschalters (FS6–FS10). Ist nur der aktuelle Modus enthalten, bleibt der Modus beim Weiterschalten, wie er ist.",
+    "fs-mode-cycle.what1": "Die Fußschaltermodi, durch die FS Mode&gt;, &lt;FS Mode und die Werte 4 und 5 von MIDI CC 71 schalten: St Stomp, Sc Scroll, Pr Preset, Sn Snapshot und -- für einen herausgenommenen Modus. StScPrSn schaltet durch alle vier, wie im Original.",
     "fx-loop-gate.p1": "Ein Noise Gate, eingebaut in die Blöcke FX Loop und Return, wie es auch der Input-Block hat, damit ein rauschendes Pedal im Loop keinen eigenen Noise-Gate-Block braucht (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Es wirkt auf das, was aus dem Loop zurückkommt, vor Return-Pegel und Mix des Blocks; das trockene Signal und der Send werden nicht gegated.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> Jeder FX-Loop- und Return-Block kostet 0,2 % mehr (0,4 % in Stereo), ob sein Gate an oder aus ist. Ein Preset, das mit einem dieser Blöcke schon am Limit ist, lädt eventuell nicht.",
     "fx-loop-gate.li2": "<strong>Stereo-Blöcke</strong> gaten jede Seite für sich, nicht gekoppelt.",
@@ -2687,6 +2759,10 @@ var LANGS = {
     "long-press.desc": "In modalità Stomp, tenere premuto FS1–FS5 per un secondo fa altro: apre l'accordatore, preme FS4 o FS5 o aziona un footswitch virtuale (di default FS1 aziona FS6, fino a FS5 e FS10).",
     "long-press.floc": "FS1–FS5, in modalità footswitch Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, pagine 2 e 3",
+    "fs-mode-cycle.name": "FS Mode Cycle",
+    "fs-mode-cycle.desc": "FS Mode&gt; e &lt;FS Mode, e i valori 4 e 5 di MIDI CC 71, scorrono solo le modalità footswitch che scegli. PAGE◀ e PAGE▶ scorrono ancora tutte e quattro.",
+    "fs-mode-cycle.floc": "FS Mode&gt; e &lt;FS Mode su FS3–FS5 e FS6–FS10, MIDI CC 71",
+    "fs-mode-cycle.where": "Global Settings &gt; Footswitches, pagina 6 (pagina 3 in una build senza Pressione lunga dei footswitch)",
     "fx-loop-gate.name": "Noise gate nell'FX Loop",
     "fx-loop-gate.desc": "Un noise gate su ciò che torna dal loop, come quello del blocco Input, così un pedale rumoroso nel loop non richiede più un blocco Noise Gate.",
     "fx-loop-gate.floc": "I blocchi FX Loop e Return",
@@ -2800,6 +2876,11 @@ var LANGS = {
     "long-press.li3": "<strong>FS6 … FS10</strong> azionano un footswitch virtuale: vedi <a href=\"#virtual-footswitches\">Footswitch virtuali (FS6-10)</a>.",
     "long-press.li4": "Un footswitch con Hold su <strong>Off</strong>, un footswitch momentaneo, un footswitch il cui comando del Command Center è Tap, oppure Snpsht o Looper su Prs/Hld, e le modalità footswitch Preset e Snapshot funzionano come in origine. Gli altri comandi del Command Center su un footswitch Latching con un'azione Hold scattano al rilascio, come i suoi blocchi.",
     "long-press.what1": "Cosa fa tenere premuto quel footswitch per 1 s. FS4 e FS5 sono interruttori esterni. Di default FS1 aziona FS6, e così via fino a FS5 e FS10.",
+    "fs-mode-cycle.p1": "L'HX Stomp ha quattro modalità footswitch, Stomp, Scroll, Preset e Snapshot, e FS Mode&gt; le scorre una dopo l'altra. Se non ne usi mai alcune, escludile con <strong>FS Mode Cycle</strong> (Global Settings &gt; Footswitches, pagina 6): FS Mode&gt; e &lt;FS Mode scorrono allora solo le modalità incluse, e così anche i valori 4 e 5 di MIDI CC 71.",
+    "fs-mode-cycle.li1": "<strong>I valori</strong> indicano le quattro modalità nel loro ordine originale, con due lettere ciascuna: St Stomp, Sc Scroll, Pr Preset, Sn Snapshot, e -- per una modalità esclusa. <strong>StScPrSn</strong>, il predefinito, scorre tutte e quattro, come in origine. Con St--PrSn, FS Mode&gt; va Stomp → Preset → Snapshot → Stomp, e &lt;FS Mode nel verso opposto. Non c'è un valore che le escluda tutte e quattro.",
+    "fs-mode-cycle.li2": "<strong>PAGE◀ e PAGE▶</strong> scorrono ancora tutte e quattro, e ciò che sceglie direttamente una modalità (i valori 0–3 di MIDI CC 71, Bank Up/Dn) raggiunge comunque una modalità esclusa. Da lì, il successivo FS Mode&gt; o &lt;FS Mode passa alla modalità inclusa successiva.",
+    "fs-mode-cycle.li3": "<strong>Ogni FS Mode&gt; e &lt;FS Mode</strong> segue questa impostazione: su FS3–FS5 Function e, con Pressione lunga dei footswitch, sulla Function di un footswitch virtuale (FS6–FS10). Se è inclusa solo la modalità attuale, avanzare o tornare indietro non cambia modalità.",
+    "fs-mode-cycle.what1": "Le modalità footswitch che FS Mode&gt;, &lt;FS Mode e i valori 4 e 5 di MIDI CC 71 scorrono: St Stomp, Sc Scroll, Pr Preset, Sn Snapshot, e -- per una modalità esclusa. StScPrSn scorre tutte e quattro, come in origine.",
     "fx-loop-gate.p1": "Un noise gate integrato nei blocchi FX Loop e Return, come quello del blocco Input, così un pedale rumoroso nel loop non richiede un blocco Noise Gate a parte (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Agisce su ciò che torna dal loop, prima del livello Return e del Mix del blocco; il segnale dry e il Send non passano dal gate.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> ogni blocco FX Loop e Return costa lo 0.2% in più (0.4% in stereo), che il gate sia acceso o spento. Un preset già al limite con uno di questi blocchi potrebbe non caricarsi.",
     "fx-loop-gate.li2": "<strong>I blocchi stereo</strong> applicano il gate a ciascun lato separatamente, senza collegarli.",
@@ -3027,6 +3108,10 @@ var LANGS = {
     "long-press.desc": "Stomp モードでは、FS1–FS5 を 1 秒押し続けると別の動作をします。チューナーを開く、FS4 や FS5 を押す、仮想フットスイッチを切り替える、のいずれかです（初期設定では FS1 で FS6、以下同様に FS5 で FS10 を切り替えます）。",
     "long-press.floc": "FS1–FS5（Stomp フットスイッチ・モード時）",
     "long-press.where": "Global Settings &gt; Footswitches、2 ページ目と 3 ページ目",
+    "fs-mode-cycle.name": "FS Mode Cycle",
+    "fs-mode-cycle.desc": "FS Mode&gt; と &lt;FS Mode、および MIDI CC 71 の 4 と 5 で、選んだフットスイッチ・モードだけを順に切り替えます。PAGE◀ と PAGE▶ はこれまでどおり 4 つすべてを切り替えます。",
+    "fs-mode-cycle.floc": "FS3–FS5 と FS6–FS10 の FS Mode&gt; と &lt;FS Mode、MIDI CC 71",
+    "fs-mode-cycle.where": "Global Settings &gt; Footswitches、6 ページ目（フットスイッチ長押しのないビルドでは 3 ページ目）",
     "fx-loop-gate.name": "FX Loop ノイズゲート",
     "fx-loop-gate.desc": "Input ブロックと同様のノイズゲートを、ループから戻ってくる信号にかけます。ループ内のノイズの多いペダルのために Noise Gate ブロックを使う必要がなくなります。",
     "fx-loop-gate.floc": "FX Loop ブロックと Return ブロック",
@@ -3140,6 +3225,11 @@ var LANGS = {
     "long-press.li3": "<strong>FS6 … FS10</strong> は仮想フットスイッチを切り替えます。<a href=\"#virtual-footswitches\">仮想フットスイッチ (FS6-10)</a> をご覧ください。",
     "long-press.li4": "Hold が <strong>Off</strong> のスイッチ、モーメンタリーのスイッチ、Command Center のコマンドが Tap か Prs/Hld の Snpsht・Looper のスイッチ、Preset と Snapshot のフットスイッチ・モードは純正どおりに動作します。Hold を設定した Latching のスイッチでは、ほかの Command Center のコマンドもブロックと同じく離したときに動きます。",
     "long-press.what1": "そのフットスイッチを 1 s 押し続けたときの動作。FS4 と FS5 は外部スイッチです。初期設定では FS1 の長押しで FS6、以下同様に FS5 で FS10 になります。",
+    "fs-mode-cycle.p1": "HX Stomp には Stomp、Scroll、Preset、Snapshot の 4 つのフットスイッチ・モードがあり、FS Mode&gt; はこれを順に切り替えます。使わないモードがあれば、<strong>FS Mode Cycle</strong>（Global Settings &gt; Footswitches の 6 ページ目）で外せます。外すと、FS Mode&gt; と &lt;FS Mode は残したモードだけを順に切り替えます。MIDI CC 71 の値 4 と 5 も同じです。",
+    "fs-mode-cycle.li1": "<strong>値</strong>は、4 つのモードを純正の順に 2 文字ずつで表します。St は Stomp、Sc は Scroll、Pr は Preset、Sn は Snapshot で、外したモードは -- です。初期設定の <strong>StScPrSn</strong> は、純正どおり 4 つすべてを切り替えます。St--PrSn では、FS Mode&gt; は Stomp → Preset → Snapshot → Stomp の順に進み、&lt;FS Mode はその逆に進みます。4 つすべてを外す値はありません。",
+    "fs-mode-cycle.li2": "<strong>PAGE◀ と PAGE▶</strong> はこれまでどおり 4 つすべてを切り替えます。モードを直接選ぶ操作（MIDI CC 71 の値 0–3、Bank Up/Dn）では、外したモードにも入ります。そこから FS Mode&gt; か &lt;FS Mode を使うと、残したモードのうち次のモードに進みます。",
+    "fs-mode-cycle.li3": "<strong>すべての FS Mode&gt; と &lt;FS Mode</strong> がこの設定に従います。FS3–FS5 Function に割り当てたものも、フットスイッチ長押しのあるビルドで仮想フットスイッチの Function（FS6–FS10）に割り当てたものも対象です。今のモードだけを残した場合、切り替えてもモードはそのままです。",
+    "fs-mode-cycle.what1": "FS Mode&gt;、&lt;FS Mode と MIDI CC 71 の 4 と 5 で切り替えるフットスイッチ・モード。St は Stomp、Sc は Scroll、Pr は Preset、Sn は Snapshot、-- は外したモードです。StScPrSn は純正どおり 4 つすべてを切り替えます。",
     "fx-loop-gate.p1": "Input ブロックと同じように、FX Loop と Return ブロックにノイズゲートを内蔵します。ループ内のノイズの多いペダルのために専用の Noise Gate ブロックを使わずに済みます（<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>）。ゲートはループから戻る信号に、ブロックの Return レベルと Mix の前でかかります。ドライ信号と Send にはかかりません。",
     "fx-loop-gate.li1": "<strong>DSP：</strong>FX Loop と Return ブロックは、ゲートのオン・オフにかかわらず、それぞれ0.2%（ステレオは 0.4%）多く DSP を使います。これらのブロックを含み、すでに上限に近いプリセットは読み込めないことがあります。",
     "fx-loop-gate.li2": "<strong>ステレオ・ブロック</strong>は左右を連動させず、それぞれ個別にゲートします。",
@@ -3367,6 +3457,10 @@ var LANGS = {
     "long-press.desc": "在 Stomp 模式下，按住 FS1–FS5 一秒会执行另一项操作：打开调音器、按下 FS4 或 FS5，或切换一个虚拟脚踏开关（默认 FS1 切换 FS6，依此类推，直到 FS5 切换 FS10）。",
     "long-press.floc": "FS1–FS5，在 Stomp 脚踏开关模式下",
     "long-press.where": "Global Settings &gt; Footswitches，第 2 和第 3 页",
+    "fs-mode-cycle.name": "FS Mode Cycle",
+    "fs-mode-cycle.desc": "FS Mode&gt; 和 &lt;FS Mode，以及 MIDI CC 71 的 4 和 5，只在你选定的脚踏开关模式之间切换。PAGE◀ 和 PAGE▶ 仍在全部四种模式之间切换。",
+    "fs-mode-cycle.floc": "FS3–FS5 和 FS6–FS10 上的 FS Mode&gt; 和 &lt;FS Mode，MIDI CC 71",
+    "fs-mode-cycle.where": "Global Settings &gt; Footswitches，第 6 页（在不含脚踏开关长按的构建中为第 3 页）",
     "fx-loop-gate.name": "FX Loop 噪声门",
     "fx-loop-gate.desc": "为从效果回路返回的信号加上噪声门，与 Input 模块的噪声门相同，这样回路里有噪声较大的单块时，也不必再占用一个 Noise Gate 模块。",
     "fx-loop-gate.floc": "FX Loop 和 Return 模块",
@@ -3480,6 +3574,11 @@ var LANGS = {
     "long-press.li3": "<strong>FS6 … FS10</strong> 切换一个虚拟脚踏开关：参见<a href=\"#virtual-footswitches\">虚拟脚踏开关 (FS6-10)</a>。",
     "long-press.li4": "Hold 设为 <strong>Off</strong> 的开关、瞬时开关、Command Center 命令为 Tap 或设为 Prs/Hld 的 Snpsht、Looper 的开关，以及 Preset 和 Snapshot 脚踏开关模式，均与原厂相同。在设有 Hold 动作的 Latching 开关上，其他 Command Center 命令和它的模块一样在松开时执行。",
     "long-press.what1": "按住该脚踏开关 1 s 时执行的操作。FS4 和 FS5 是外接开关。默认 FS1 按住时触发 FS6，依此类推，直到 FS5 触发 FS10。",
+    "fs-mode-cycle.p1": "HX Stomp 有四种脚踏开关模式：Stomp、Scroll、Preset 和 Snapshot，FS Mode&gt; 依次在它们之间切换。如果有用不到的模式，可以用 <strong>FS Mode Cycle</strong>（Global Settings &gt; Footswitches，第 6 页）把它们去掉：之后 FS Mode&gt; 和 &lt;FS Mode 只在保留的模式之间切换，MIDI CC 71 的值 4 和 5 也是如此。",
+    "fs-mode-cycle.li1": "<strong>各个值</strong>按原厂顺序，用两个字母表示四种模式：St 为 Stomp，Sc 为 Scroll，Pr 为 Preset，Sn 为 Snapshot，-- 表示去掉的模式。默认值 <strong>StScPrSn</strong> 与原厂相同，在全部四种之间切换。设为 St--PrSn 时，FS Mode&gt; 按 Stomp → Preset → Snapshot → Stomp 切换，&lt;FS Mode 则反向切换。没有把四种全部去掉的值。",
+    "fs-mode-cycle.li2": "<strong>PAGE◀ 和 PAGE▶</strong> 仍在全部四种之间切换；直接选择模式的操作（MIDI CC 71 的值 0–3、Bank Up/Dn）也仍能切到去掉的模式。从那里开始，下一次 FS Mode&gt; 或 &lt;FS Mode 会切到下一个保留的模式。",
+    "fs-mode-cycle.li3": "<strong>所有 FS Mode&gt; 和 &lt;FS Mode</strong> 都遵循此设置：既包括 FS3–FS5 Function 上的，也包括在含脚踏开关长按的构建中虚拟脚踏开关 Function（FS6–FS10）上的。只保留当前模式时，切换后模式保持不变。",
+    "fs-mode-cycle.what1": "FS Mode&gt;、&lt;FS Mode 以及 MIDI CC 71 的 4 和 5 依次切换的脚踏开关模式：St 为 Stomp，Sc 为 Scroll，Pr 为 Preset，Sn 为 Snapshot，-- 表示去掉的模式。StScPrSn 与原厂相同，在全部四种之间切换。",
     "fx-loop-gate.p1": "FX Loop 和 Return 模块内置噪声门，就像 Input 模块那样，因此回路中噪声较大的单块不必再单独占用一个 Noise Gate 模块（<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>）。它处理从回路返回的信号，位于模块的 Return 电平和 Mix 之前；干信号和 Send 不经过噪声门。",
     "fx-loop-gate.li1": "<strong>DSP：</strong>无论噪声门开或关，每个 FX Loop 和 Return 模块都会多占用 0.2%（立体声 0.4%）。已到上限且含有这类模块的预设可能无法载入。",
     "fx-loop-gate.li2": "<strong>立体声模块</strong>的左右两侧各自独立处理，互不联动。",
@@ -3707,6 +3806,10 @@ var LANGS = {
     "long-press.desc": "Stomp 모드에서 FS1–FS5를 1초 동안 누르고 있으면 다른 동작을 합니다. 튜너를 열거나, FS4나 FS5를 누르거나, 가상 풋스위치를 전환합니다(기본값은 FS1이 FS6을 전환하고, 같은 식으로 FS5는 FS10까지).",
     "long-press.floc": "Stomp 풋스위치 모드의 FS1–FS5",
     "long-press.where": "Global Settings &gt; Footswitches, 2페이지와 3페이지",
+    "fs-mode-cycle.name": "FS Mode Cycle",
+    "fs-mode-cycle.desc": "고른 풋스위치 모드만 FS Mode&gt;와 &lt;FS Mode, 그리고 MIDI CC 71의 4와 5로 차례로 오갑니다. PAGE◀와 PAGE▶는 여전히 네 모드를 모두 오갑니다.",
+    "fs-mode-cycle.floc": "FS3–FS5와 FS6–FS10의 FS Mode&gt;와 &lt;FS Mode, MIDI CC 71",
+    "fs-mode-cycle.where": "Global Settings &gt; Footswitches, 6페이지(풋스위치 길게 누르기가 없는 빌드에서는 3페이지)",
     "fx-loop-gate.name": "FX Loop 노이즈 게이트",
     "fx-loop-gate.desc": "루프에서 돌아오는 신호에 거는 노이즈 게이트입니다. Input 블록의 게이트와 같아서, 루프에 노이즈가 많은 페달이 있어도 Noise Gate 블록을 따로 쓸 필요가 없습니다.",
     "fx-loop-gate.floc": "FX Loop와 Return 블록",
@@ -3820,6 +3923,11 @@ var LANGS = {
     "long-press.li3": "<strong>FS6 … FS10</strong>은 가상 풋스위치를 전환합니다. <a href=\"#virtual-footswitches\">가상 풋스위치 (FS6-10)</a>를 참고하세요.",
     "long-press.li4": "Hold가 <strong>Off</strong>인 스위치, 모멘터리 스위치, Command Center 명령이 Tap이거나 Prs/Hld로 설정된 Snpsht·Looper인 스위치, 그리고 Preset과 Snapshot 풋스위치 모드는 순정처럼 동작합니다. Hold 동작이 설정된 Latching 스위치에서는 다른 Command Center 명령도 블록처럼 뗄 때 실행됩니다.",
     "long-press.what1": "그 풋스위치를 1 s 동안 누르고 있을 때의 동작. FS4와 FS5는 외부 스위치입니다. 기본값은 FS1이 FS6을 누르고, 같은 식으로 FS5는 FS10을 누릅니다.",
+    "fs-mode-cycle.p1": "HX Stomp에는 Stomp, Scroll, Preset, Snapshot의 네 가지 풋스위치 모드가 있고, FS Mode&gt;는 이를 차례로 바꿉니다. 쓰지 않는 모드가 있다면 <strong>FS Mode Cycle</strong>(Global Settings &gt; Footswitches, 6페이지)에서 빼세요. 그러면 FS Mode&gt;와 &lt;FS Mode는 남은 모드만 차례로 오가고, MIDI CC 71의 값 4와 5도 마찬가지입니다.",
+    "fs-mode-cycle.li1": "<strong>값</strong>은 네 모드를 순정 순서대로 두 글자씩 나타냅니다. St는 Stomp, Sc는 Scroll, Pr은 Preset, Sn은 Snapshot이고, --는 뺀 모드입니다. 기본값인 <strong>StScPrSn</strong>은 순정처럼 네 모드를 모두 오갑니다. St--PrSn이면 FS Mode&gt;는 Stomp → Preset → Snapshot → Stomp 순으로, &lt;FS Mode는 그 반대로 갑니다. 네 모드를 모두 빼는 값은 없습니다.",
+    "fs-mode-cycle.li2": "<strong>PAGE◀와 PAGE▶</strong>는 여전히 네 모드를 모두 오가며, 모드를 직접 고르는 조작(MIDI CC 71의 값 0–3, Bank Up/Dn)으로는 뺀 모드로도 갈 수 있습니다. 거기서 다음 FS Mode&gt;나 &lt;FS Mode는 남은 모드 중 다음 모드로 넘어갑니다.",
+    "fs-mode-cycle.li3": "<strong>모든 FS Mode&gt;와 &lt;FS Mode</strong>가 이 설정을 따릅니다. FS3–FS5 Function에 지정한 것도, 풋스위치 길게 누르기가 있는 빌드에서 가상 풋스위치의 Function(FS6–FS10)에 지정한 것도 마찬가지입니다. 현재 모드만 남기면 넘겨도 모드가 바뀌지 않습니다.",
+    "fs-mode-cycle.what1": "FS Mode&gt;, &lt;FS Mode와 MIDI CC 71의 4와 5가 차례로 오가는 풋스위치 모드. St는 Stomp, Sc는 Scroll, Pr은 Preset, Sn은 Snapshot이고, --는 뺀 모드입니다. StScPrSn은 순정처럼 네 모드를 모두 오갑니다.",
     "fx-loop-gate.p1": "FX Loop와 Return 블록에 Input 블록처럼 노이즈 게이트를 내장해, 루프에 노이즈가 많은 페달이 있어도 Noise Gate 블록을 따로 쓸 필요가 없습니다(<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). 루프에서 돌아오는 신호를 블록의 Return 레벨과 Mix 앞에서 게이트하며, 드라이 신호와 Send는 게이트하지 않습니다.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> FX Loop와 Return 블록은 게이트를 켜든 끄든 각각 0.2%(스테레오는 0.4%) 더 씁니다. 이미 한도에 다다른 프리셋에 이 블록이 있으면 불러오지 못할 수 있습니다.",
     "fx-loop-gate.li2": "<strong>스테레오 블록</strong>은 양쪽을 연동하지 않고 각각 따로 게이트합니다.",
@@ -4047,6 +4155,10 @@ var LANGS = {
     "long-press.desc": "В режиме Stomp удержание FS1–FS5 в течение секунды выполняет другое действие: открывает тюнер, нажимает FS4 или FS5 или переключает виртуальный футсвич (по умолчанию FS1 переключает FS6, и так до FS5 и FS10).",
     "long-press.floc": "FS1–FS5 в режиме футсвичей Stomp",
     "long-press.where": "Global Settings &gt; Footswitches, страницы 2 и 3",
+    "fs-mode-cycle.name": "FS Mode Cycle",
+    "fs-mode-cycle.desc": "FS Mode&gt; и &lt;FS Mode, а также значения 4 и 5 MIDI CC 71 переключают только выбранные вами режимы футсвичей. PAGE◀ и PAGE▶ по-прежнему переключают все четыре.",
+    "fs-mode-cycle.floc": "FS Mode&gt; и &lt;FS Mode на FS3–FS5 и FS6–FS10, MIDI CC 71",
+    "fs-mode-cycle.where": "Global Settings &gt; Footswitches, страница 6 (страница 3 в сборке без функции «Долгое нажатие футсвича»)",
     "fx-loop-gate.name": "Нойз-гейт FX Loop",
     "fx-loop-gate.desc": "Нойз-гейт на сигнале, возвращающемся из петли, как у блока Input, так что шумной педали в петле больше не нужен отдельный блок Noise Gate.",
     "fx-loop-gate.floc": "Блоки FX Loop и Return",
@@ -4160,6 +4272,11 @@ var LANGS = {
     "long-press.li3": "<strong>FS6 … FS10</strong> переключают виртуальный футсвич: см. <a href=\"#virtual-footswitches\">Виртуальные футсвичи (FS6-10)</a>.",
     "long-press.li4": "Кнопка с Hold на <strong>Off</strong>, моментальная кнопка, кнопка, у которой команда Command Center — Tap либо Snpsht или Looper в режиме Prs/Hld, а также режимы футсвичей Preset и Snapshot работают как в стоке. Остальные команды Command Center на кнопке Latching с действием Hold срабатывают при отпускании, как и её блоки.",
     "long-press.what1": "Что делает удержание этого футсвича 1 s. FS4 и FS5 — внешние переключатели. По умолчанию удержание FS1 даёт FS6, и так далее до FS5 и FS10.",
+    "fs-mode-cycle.p1": "У HX Stomp четыре режима футсвичей: Stomp, Scroll, Preset и Snapshot, и FS Mode&gt; переключает их по очереди. Если какие-то из них вам не нужны, исключите их в <strong>FS Mode Cycle</strong> (Global Settings &gt; Footswitches, страница 6): тогда FS Mode&gt; и &lt;FS Mode переключают только оставшиеся режимы, как и значения 4 и 5 MIDI CC 71.",
+    "fs-mode-cycle.li1": "<strong>Значения</strong> обозначают четыре режима в заводском порядке, по две буквы на каждый: St — Stomp, Sc — Scroll, Pr — Preset, Sn — Snapshot, а -- — исключённый режим. <strong>StScPrSn</strong>, значение по умолчанию, переключает все четыре, как в стоке. С St--PrSn FS Mode&gt; идёт Stomp → Preset → Snapshot → Stomp, а &lt;FS Mode — в обратную сторону. Исключить все четыре нельзя.",
+    "fs-mode-cycle.li2": "<strong>PAGE◀ и PAGE▶</strong> по-прежнему переключают все четыре, а то, что выбирает режим напрямую (значения 0–3 MIDI CC 71, Bank Up/Dn), по-прежнему попадает и в исключённый режим. Оттуда следующий FS Mode&gt; или &lt;FS Mode переходит к следующему оставшемуся режиму.",
+    "fs-mode-cycle.li3": "<strong>Каждый FS Mode&gt; и &lt;FS Mode</strong> следует этой настройке: на FS3–FS5 Function и, с функцией «Долгое нажатие футсвича», на Function виртуального футсвича (FS6–FS10). Если оставлен только текущий режим, переключение не меняет режим.",
+    "fs-mode-cycle.what1": "Режимы футсвичей, по которым идут FS Mode&gt;, &lt;FS Mode и значения 4 и 5 MIDI CC 71: St — Stomp, Sc — Scroll, Pr — Preset, Sn — Snapshot, а -- — исключённый режим. StScPrSn переключает все четыре, как в стоке.",
     "fx-loop-gate.p1": "Нойз-гейт, встроенный в блоки FX Loop и Return, как у блока Input, чтобы шумной педали в петле не требовался собственный блок Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Он гейтирует то, что возвращается из петли, до уровня Return и Mix блока; сухой сигнал и Send не гейтируются.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> каждый блок FX Loop и Return стоит на 0.2% больше (0.4% в стерео), включён его гейт или нет. Пресет, уже упёршийся в лимит, с одним из этих блоков может не загрузиться.",
     "fx-loop-gate.li2": "<strong>Стереоблоки</strong> гейтируют каждую сторону отдельно, без связки.",
