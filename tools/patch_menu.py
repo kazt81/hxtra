@@ -1,14 +1,24 @@
 #!/usr/bin/env python3
-"""patch_menu.py - the HXtra sections of Global Settings and the features of tools/features for the HX Stomp 3.80.0 firmware, not the XL.
+"""patch_menu.py - the HXtra sections of Global Settings and the features of tools/features for the HX Stomp and HX Stomp XL 3.80.0
+firmware.
 
 The features say what they add (settings, code, hooks, inputs); this builds their pages, labels, limits and value text, places their
 code and M4 modules in the code cave, and refuses two writes to the same bytes of any entry, so two features that hook one place
-without sharing it fail the build instead of the last one winning."""
+without sharing it fail the build instead of the last one winning.
+
+Each unit's addresses are a MenuLayout: STOMP_MENU (the default) and XL_MENU. Build for the XL by passing its layout:
+menu_entries(load, layout=XL_MENU), patch_menu(l6ia, layout=XL_MENU) or `patch_menu.py --device HX_Stomp_XL`. For another unit, pass
+dataclasses.replace(XL_MENU, field=address, ...). The engine reads only the layout. The module-level addresses (GET_VALUE, SITES,
+STRIP_LOOPS, ... in LAYOUT_GLOBALS) are the HX Stomp's, copied into STOMP_MENU and XL_MENU at import, so setting one would change
+nothing: it raises AttributeError instead. The engine's own M4 modules (strip.s, virtual_settings.s, preset_keys.s) take every
+address from the layout through their generated .inc files, so a unit needs no copies of them."""
 import argparse
 import hashlib
 import os
 import struct
+import sys
 import tempfile
+import types
 from dataclasses import dataclass, replace
 
 import features
@@ -259,6 +269,32 @@ XL_MENU = replace(
     strip_image=0x28e2ade1, strip_pos=0x28e2ae51, strip_loops=XL_STRIP_LOOPS,
     categories={'Ins/Outs': (0, 0x28e41c00), 'Footswitches': (2, 0x28e41bec), 'Displays': (5, 0x28e41bdc)},
     sites={name: (site[0] + XL_MENU_SHIFT, *site[1:4], *(address + XL_MENU_SHIFT for address in site[4:])) for name, site in SITES.items()})
+
+# The globals the layouts above were built from: the engine never reads them again, so a write to one is refused.
+LAYOUT_GLOBALS = frozenset((
+    'STOCK_BASE', 'NAMES_LONG', 'NAMES_SHORT', 'GET_VALUE', 'SETTER', 'SETTER_CONTEXT', 'LIMITS_TAB_LOW', 'LIMITS_TAB_HIGH',
+    'ENUM01_TARGET', 'LIMITS_TAIL', 'TEXT_FN', 'TEXT_FN_CONT', 'STRCPY', 'PRESET_FILE_CALLS', 'PRESET_BUFFER_CALL', 'VIRTUAL_HOOKS',
+    'PRESET_FILE_KEY', 'PRESET_BUFFER_KEY', 'VIRTUAL_ADDRESSES', 'VIRTUAL_ADDRESSES_XL', 'NAV_CMP', 'NAV_WRAP', 'ARRAYS',
+    'STRIP_DIM', 'STRIP_LIT', 'STRIP_X', 'STRIP_LOOPS', 'XL_STRIP_LOOPS', 'STOCK_CATEGORIES', 'SITES',
+    'XL_MENU_SHIFT', 'XL_DATA_SHIFT'))
+
+
+class _LayoutGuard(types.ModuleType):
+    def __setattr__(self, name, value):
+        if name in LAYOUT_GLOBALS:
+            raise AttributeError(f'patch_menu.{name} is not read by the engine (STOMP_MENU and XL_MENU copied it at import), so '
+                                 f'setting it would change nothing. Build for another unit by passing its layout: '
+                                 f'menu_entries(..., layout=XL_MENU), or layout=dataclasses.replace(XL_MENU, ...) for a new one')
+        super().__setattr__(name, value)
+
+    def __delattr__(self, name):
+        if name in LAYOUT_GLOBALS:
+            raise AttributeError(f'patch_menu.{name} cannot be deleted: build for another unit with menu_entries(..., layout=...)')
+        super().__delattr__(name)
+
+
+if getattr(sys.modules.get(__name__), '__dict__', None) is globals():     # also true under runpy, which the setup page's worker uses
+    sys.modules[__name__].__class__ = _LayoutGuard
 
 
 def cmp_imm(r, i):
@@ -661,8 +697,9 @@ class Patch:
         self.segs = pa._parse_e0_segments(self.e0)
         self.layout = layout or STOMP_MENU
         if self.segs[6][3] != self.layout.base:
-            raise SystemExit(f'patch-menu: Entry 0 code is at {self.segs[6][3]:#x}; the selected device layout expects '
-                             f'{self.layout.base:#x}')
+            named = {STOMP_MENU.base: ' (the HX Stomp\'s: layout=STOMP_MENU)', XL_MENU.base: ' (the HX Stomp XL\'s: layout=XL_MENU)'}
+            raise SystemExit(f'patch-menu: Entry 0 code is at {self.segs[6][3]:#x}{named.get(self.segs[6][3], "")}; the selected '
+                             f'device layout expects {self.layout.base:#x}')
         _, _, slen, dst, _ = self.segs[6]
         self.cave = Cave(dst + slen)
         self.owner = 'HXtra'

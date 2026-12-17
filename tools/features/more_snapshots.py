@@ -79,10 +79,17 @@ XL = types.SimpleNamespace(record=0x278, native=4, extra=4, cur=0xa03, prev=0xa0
                            manager_get=0x28d98c35, select=0x28de8dcd, record_init=0x28de718d, redraw=0x28dbb631,
                            cc_done=0x28d9e055, cc_direct=0x28d9e4e7, cc_remainder=0x28d9e397,
                            cc_range=0x28d9e390, cc_range_stock=bytes.fromhex('032940f2a880'),
-                           select_sites=((0x28e2243a, 0x28de8dcc), (0x28dd5940, 0x28de8dcc),
-                                         (0x28deb86c, 0x28de8dcc), (0x28deb890, 0x28de8dcc)),
-                           # after a paste onto the current snapshot and after the snapshot reset: a recall, never a flip
-                           recall_sites=((0x28dd2008, 0x28de8dcc), (0x28dc43be, 0x28de8dcc)),
+                           # the selects that go through snaps_select, which flips the bank for the current snapshot
+                           select_sites=(
+                               (0x28e2243a, 0x28de8dcc),    # HX Edit's snapshot select (editor command 0x58): can flip
+                               (0x28dd5940, 0x28de8dcc),    # a step under panel 12 (0x28dd580c): the next or previous only, never flips
+                           ),
+                           # the Command Center's SNAP (0x28deb86c) and Next/Prev (0x28deb890) stay stock, as on the HX Stomp
+                           cc_snap_sites=((0x28deb86c, 0x28de8dcc), (0x28deb890, 0x28de8dcc)),
+                           recall_sites=(
+                               (0x28dd2008, 0x28de8dcc),    # after a paste onto the current snapshot: stock, a recall, never a flip
+                               (0x28dc43be, 0x28de8dcc),    # after the snapshot reset: stock, a recall, never a flip
+                           ),
                            # 64 controller entries of 7 bytes at a record's +0x28 and 14 footswitch entries of 9 at +0x1e8 (the
                            # add path's mark at +0x266 follows them), with the manager's counts of each
                            controllers=0xa01, switches=0xa02, slots=14,
@@ -94,7 +101,13 @@ XL = types.SimpleNamespace(record=0x278, native=4, extra=4, cur=0xa03, prev=0xa0
                            snapshot_mode_branch=(0x28dd988c, bytes.fromhex('7ff44fae'), 0x28dd952e, 0x28dd9890),
                            next_cur=(0x28dd992a, 0x28de958c), prev_cur=(0x28dd975a, 0x28de958c),
                            load_finish_sites=((0x28df183e, bytes.fromhex('bde8f081')),
-                                              (0x28df1880, bytes.fromhex('bde8f081'))))
+                                              (0x28df1880, bytes.fromhex('bde8f081'))),
+                           # 0x15's parse (0x28df138a) stays stock: the XL's 0x16 read gives the live bank, which a write-back restores
+                           parse_call=(0x28df189a, 0x28dea140),
+                           # one flip for the save's two writers: its first writer call, and the save lock's release both paths reach
+                           save_first=(0x28df877a, 0x28df8174), save_unlock=(0x28df878e, 0x28e2aef8),
+                           # a load that converts the file rewrites it here, its first writer bracketed as every writer once was
+                           convert_first=(0x28df8392, 0x28df8174))
 # 0x28dca844 and 0x28dca876: Snapshot mode's blink tick (0x28dca644), whose second phase sets the lit tile again
 XL_PLAY_SET_CALLS = tuple((site, 0x28e2ade0) for site in (
     0x28dca844, 0x28dca876, 0x28dd5532, 0x28dca91c, 0x28dca93c, 0x28dca94c, 0x28dca95e,
@@ -210,9 +223,13 @@ def apply_xl(p):
             struct.pack_into('<I', record, word * 4, item_index)
         play_variants.append(e7.add_record(record))
     m = p.module(XL_MODULE, inc={'snapshots.inc': snapshots_inc(play_originals, play_variants)})
-    p.preset_key(FILE_KEY, m['snaps_key_write'], m['snaps_key_found'], before=m['snaps_saving'], after=m['snaps_saved'])
+    p.preset_key(FILE_KEY, m['snaps_key_write'], m['snaps_key_found'])
     for site, stock in XL.load_finish_sites:
         p.own_entry(site, stock, 'the XL preset-load snapshot state', m['snaps_xl_load_finish'])
+    p.chain_bl(*XL.parse_call, before=m['snaps_xl_parsing'])
+    p.chain_bl(*XL.save_first, before=m['snaps_saving'])
+    p.chain_bl(*XL.save_unlock, before=m['snaps_saved'])
+    p.chain_bl(*XL.convert_first, before=m['snaps_saving'], after=m['snaps_saved'])
     for site, stock in XL.select_sites:
         p.own_call(site, stock, 'the XL native snapshot selection', m['snaps_select'])
     site, stock = XL.snapshot_button

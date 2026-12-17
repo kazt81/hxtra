@@ -59,6 +59,7 @@ body:
       description: Tick every one you left checked on the setup page (or switched on with build.py). Leave them all empty if you turned them all off.
       options:
         - label: Gain reduction meter (HX_GR)
+        - label: DI Blend on the Output block (HX_DI_BLEND)
         - label: Metronome block (HX_CLICK)
         - label: Noise gate in the FX Loop and Return blocks (HX_FX_GATE)
         - label: Input Sidechain on the Noise Gate block (HX_GATE_SC)
@@ -87,6 +88,7 @@ body:
         - Metronome
         - Hold Sustain block
         - Gain-reduction meter
+        - DI Blend
         - Tuner settings
         - Real block names
         - Custom boot screen

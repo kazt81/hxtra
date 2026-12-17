@@ -489,6 +489,59 @@ def test_xl_other_preset_color_dims_its_footswitch_ring(m4emu):
         assert calls == [('color', 3, expected), ('mode', 3, 1)]
 
 
+def test_xl_tiles_land_after_what_earlier_features_appended(monkeypatch):
+    """xl_add_tiles numbers its tiles from the indices add_item and add_record give, past items and records another feature added."""
+    class Owner:
+        owner = 'test'
+    e7 = pm.Entry(Owner(), 7, struct.pack('<8I', 0, 0, 0x60, 0, 0, 0x60, 100, 0) + bytes(0x40))
+    e8 = pm.Entry(Owner(), 8, struct.pack('<6I', 0, 0, 50, 0x18, 0, 0x18))
+    for _ in range(3):
+        e8.add_item(b'\0\0')
+    for _ in range(2):
+        e7.add_record(bytes(image_store.RECORD))
+    asked = []
+
+    def records(_e7, _e8, first_item, first_record):
+        asked.append((first_item, first_record))
+        record = bytearray(image_store.RECORD)
+        struct.pack_into('<I', record, 8, first_item)
+        return [b'\1\1', b'\2\2'], [bytes(record)] * 2, (0x196, first_record, first_record + 1), ()
+    monkeypatch.setattr(pc, 'xl_tile_records', records)
+    assert pc.xl_add_tiles(e7, e8) == ((0x196, 102, 103), ())
+    assert asked == [(53, 102)]
+    assert e8.items[3:] == [b'\1\1', b'\2\2'] and len(e7.records) == 4
+
+
+@pytest.mark.firmware
+def test_xl_preset_tiles_with_more_snapshots_name_their_own_colour_images():
+    """More Snapshots (XL_ORDER 99) appends its 5..8 tiles first; each coloured tile ID must still resolve to its own colour's pixels."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    load = lambda n: pa.get_entry_swapped(archive, n)
+    patch = pm.Patch(load(0), MODS, IDS, load=load, layout=pm.XL_MENU)
+    for name, module in (('more_snapshots', ms), ('preset_color', pc)):
+        patch.owner = name
+        module.apply(patch)
+    pm.add_preset_keys(patch)
+    patch.finish_chains()
+    output = patch.output()
+    read = reader(patch.entry0())
+    symbols = patch.modules[pc.XL_MODULE]
+    selected = struct.unpack('<20H', read(symbols['selected_icons'], 40))
+    dimmed = struct.unpack('<20H', read(symbols['dim_icons'], 40))
+    e7, e8 = load(7), load(8)
+    items, _, stock_selected, stock_dimmed = pc.xl_tile_records(e7, e8)
+    snapshot_tiles = len(ms.xl_play_tiles(e7, e8)[0])
+    new = [(built, stock) for built, stock in zip(selected + dimmed, stock_selected + stock_dimmed) if built not in pc.XL_SELECTED_TILES]
+    assert len(new) == len(items) == 38
+    for k, (built, stock) in enumerate(new):
+        assert built == stock + snapshot_tiles
+        image = image_store.image_at(output[7], output[8], built)
+        assert output[8][image.offset:image.offset + image.length] == items[k]
+
+
 @pytest.mark.firmware
 def test_build_sends_the_preset_calls_the_home_paint_and_the_key_to_the_module(m4emu, monkeypatch):
     virt, real = {}, pm.Patch.module

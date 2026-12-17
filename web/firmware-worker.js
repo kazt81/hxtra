@@ -72,6 +72,7 @@ var SOURCES = [
   "tools/patch_gate.py",
   "tools/patch_sidechain.py",
   "tools/patch_usbmon.py",
+  "tools/patch_diblend.py",
   "tools/patch_comp.py",
   "tools/m4asm.py",
   "tools/image_store.py",
@@ -84,6 +85,7 @@ var SOURCES = [
   "tools/features/blocks_off.py",
   "tools/features/bpm.py",
   "tools/features/breathing_line.py",
+  "tools/features/di_blend.py",
   "tools/features/dsp_meter.py",
   "tools/features/exp_display.py",
   "tools/features/footswitch_view.py",
@@ -125,6 +127,7 @@ var SOURCES = [
   "src/m4/blocks_off.s",
   "src/m4/bpm.s",
   "src/m4/breathing_line.s",
+  "src/m4/di_blend.s",
   "src/m4/dsp_meter.s",
   "src/m4/exp_display.s",
   "src/m4/footswitch_view.s",
@@ -165,6 +168,7 @@ var SOURCES = [
   "src/sharc/gate_sidechain.asm",
   "src/sharc/usb_monitor.asm",
   "src/sharc/main_send.asm",
+  "src/sharc/di_blend.asm",
 ];
 // The release's M4 code for the features (tools/m4cache.py); a page from a checkout has none, and offers no features.
 var CACHE = { HX_Stomp: "m4cache.json", HX_Stomp_XL: "m4cache-xl.json" };
@@ -386,6 +390,11 @@ async function build(stock, flags, slots, requestedUnit) {
       step(5, "Adding the kernel to the DSP program…",
            ["tools/patch_usbmon.py", "build/nam_lite.l6ia", "build/nam_lite_usbmon.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_usbmon.l6ia", "/repo/build/nam_lite.l6ia");
+    }
+    if (flags.indexOf("HX_DI_BLEND") >= 0) {        // as in build.py: after the steps whose wrappers it chains to
+      step(5, "Adding the kernel to the DSP program…",
+           ["tools/patch_diblend.py", "build/nam_lite.l6ia", "build/nam_lite_diblend.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_diblend.l6ia", "/repo/build/nam_lite.l6ia");
     }
     if (flags.indexOf("HX_GR") >= 0) {
       // last, as in build.py: every step that adds a model rebuilds the tails its knobs live in

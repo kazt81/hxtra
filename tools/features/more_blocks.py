@@ -2,8 +2,8 @@
 (src/m4/more_blocks.s). A general kind takes objects 0..4, then an added one, then a typed one 5..7, so the typed ones stay free for
 amp-class blocks and no amp evicts an effect. A serial preset (its routing byte | 0x10) runs row B after row A: row B's slots are bound
 to the SHARC positions post.0..7 and the split and join members are skipped, and its Merge stays at the end. The Lower Knob on the
-Output block turns a preset serial or parallel, loading the edit buffer again when row B holds blocks, and a serial preset's Output is
-titled Serial Main L/R. The Edit view and the Home view draw both rows, a serial preset as one chain. The Upper Knob steps every cell
+Output block turns a preset serial or parallel in place under stock's mute, the Merge going to the end first when it turns serial,
+and a serial preset's Output is titled Serial Main L/R. The Edit view and the Home view draw both rows, a serial preset as one chain. The Upper Knob steps every cell
 of both rows in a serial preset; in a parallel one with a split, both rows' cells in the columns row B's line is drawn through (from
 the Split's to the Merge's) and stock's one cell in the others. The move mode keeps the selected block in its row. HX Edit's
 whole-preset write is refused while it would drop row B (a block there and two in a column, or a serial preset), and so is its

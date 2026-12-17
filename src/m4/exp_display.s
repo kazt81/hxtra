@@ -62,6 +62,7 @@
 .equ TOGGLED, 92
 .equ CHANGED, 96
 .equ POSITION, 104
+.equ HELD, 108                      @ a byte per controller: a MIDI CC 1/2 moved it since the last load
 
 exp_event:
     ldrb r1, [r0, #1]
@@ -79,6 +80,9 @@ exp_redrive:
     cmp r1, #1
     bhi 1f
     adr.w r0, exp_data
+    add.w r12, r0, r1
+    ldrb.w r2, [r12, #HELD]
+    cbnz r2, 1f                     @ a CC marked since exp_loaded waits for the load's lock, so its value is the last
     ldr r2, [r0, #MS]
     subw r2, r2, #RECENT_MS         @ a re-drive is no event: stamped stale, it makes no side live
 2:  add.w r12, r0, r1, lsl #2
@@ -91,13 +95,34 @@ exp_redrive:
     str r2, [r0, #DIRTY]
 1:  bx lr
 
-exp_loaded:
+exp_midi:                           @ before the MIDI CC 1/2 post 0x28db956c(controller, value)
+    cmp r0, #1
+    bhi 1f
+    adr.w r1, exp_data
+    add r1, r0
+    movs r2, #1
+    strb.w r2, [r1, #HELD]
+1:  bx lr
+
+exp_loaded:                         @ the load gives the parameters stored or re-read values, so a held CC is gone
+    adr.w r0, exp_data
+    movs r3, #0
+    strh.w r3, [r0, #HELD]
     movs r1, #CHANGED
     b 1f
-exp_recalled:
+exp_recalled:                       @ only Snapsht recalls them, by the Position the last paint read
+    adr.w r0, exp_data
+    movs r3, #0
+    ldrb.w r2, [r0, #POSITION]
+    cmp r2, #0
+    it eq
+    strbeq.w r3, [r0, #HELD]
+    ldrb.w r2, [r0, #(POSITION + 1)]
+    cmp r2, #0
+    it eq
+    strbeq.w r3, [r0, #(HELD + 1)]
     movs r1, #(CHANGED + 1)
-1:  adr.w r0, exp_data
-    movs r2, #1
+1:  movs r2, #1
     strb r2, [r0, r1]
     adds r1, #4
     strb r2, [r0, r1]
@@ -632,6 +657,13 @@ state:
     pop {r4-r8, pc}
 8:  cmp r7, #0
     bne 5b
+    add.w r12, r5, r4
+    ldrb.w r0, [r12, #HELD]
+    cbz r0, 6f
+    add.w r12, r5, r4, lsl #2
+    ldr.w r0, [r12, #VAL]
+    cmp r0, #0
+    blt 7f                          @ held: a seed alone is no CC's value
 6:  movs r0, #ABSENT
     movs r1, #0
     pop {r4-r8, pc}
@@ -883,7 +915,7 @@ HXTRA_SETTING_GET
 .ltorg
 .balign 4
 exp_data:
-    .space 108
+    .space 112
 exp_glyphs:                         @ 3x5, bit 14 the top left pixel, rows of 3 bits: E, X, P, 1, 2, -
     .hword 0b111100110100111, 0b101101010101101, 0b110101110100100, 0b010110010010111, 0b111001111100111, 0b000000111000000
 exp_fonts:
