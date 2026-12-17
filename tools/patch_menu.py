@@ -60,6 +60,8 @@ VIRTUAL_HOOKS = {   # name: (function, its stock first instructions)
 # Preset settings stores that take any key up to 0x88: the reload after an over-DSP preset writes float 1.0 over the containers
 PRESET_FILE_KEY = (0x28dea6ba, bytes.fromhex('bbf1880f'))                       # cmp.w r11,#0x88 in the file's settings apply 0x28dea5c8
 PRESET_BUFFER_KEY = (0x28deb3b4, bytes.fromhex('b368079a'), 0x28deb3c2)         # set edit buffer's key and value loads; its next entry
+# HX Edit's globals upload (editor command 0x56) copies every record unfiltered, and a failed re-apply resets all 137 to 1.0f
+GLOBALS_RECEIVED = (0x28e1bf22, 0x28dea09c)     # the upload's receive function: its call of the Global Settings received handler
 VIRTUAL_LABEL_LEN = 36           # the menu asks for 0x21 bytes
 FROM_DEFAULT = 0x80              # in a virtual setting's width byte (a width is at most 32): its field holds value - default
 REMOVED = 0x40                   # in a virtual setting's width byte: it has removed choices, its mask in VIRT_REMOVED_TABLE
@@ -219,6 +221,7 @@ class MenuLayout:
     virtual_addresses: dict
     preset_file_key: tuple
     preset_buffer_key: tuple
+    globals_call: tuple
     preset_calls: tuple
     preset_buffer: tuple
     preset_get: int
@@ -241,7 +244,8 @@ STOMP_MENU = MenuLayout(
     limits_high=LIMITS_TAB_HIGH, enum01=ENUM01_TARGET, limits_tail=LIMITS_TAIL, text_fn=TEXT_FN,
     text_cont=TEXT_FN_CONT, strcpy=STRCPY, get=GET_VALUE, setter=SETTER, context=SETTER_CONTEXT,
     virtual_hooks=VIRTUAL_HOOKS, virtual_addresses=VIRTUAL_ADDRESSES, preset_file_key=PRESET_FILE_KEY,
-    preset_buffer_key=PRESET_BUFFER_KEY, preset_calls=PRESET_FILE_CALLS, preset_buffer=PRESET_BUFFER_CALL,
+    preset_buffer_key=PRESET_BUFFER_KEY, globals_call=GLOBALS_RECEIVED, preset_calls=PRESET_FILE_CALLS,
+    preset_buffer=PRESET_BUFFER_CALL,
     preset_get=0x28d92a98, preset_flag=0x28e026f0, nav_cmp=NAV_CMP, nav_wrap=NAV_WRAP,
     arrays=ARRAYS, strip_dim=STRIP_DIM, strip_lit=STRIP_LIT, strip_x=STRIP_X, strip_image=0x28e24c19,
     strip_pos=0x28e24c69, strip_loops=STRIP_LOOPS, categories=STOCK_CATEGORIES, sites=SITES)
@@ -261,6 +265,7 @@ XL_MENU = replace(
     virtual_addresses=VIRTUAL_ADDRESSES_XL,
     preset_file_key=(PRESET_FILE_KEY[0] + 0x6040, PRESET_FILE_KEY[1]),
     preset_buffer_key=(PRESET_BUFFER_KEY[0] + 0x6040, PRESET_BUFFER_KEY[1], PRESET_BUFFER_KEY[2] + 0x6040),
+    globals_call=(0x28e2238a, 0x28df00dc),
     preset_calls=((0x28df820a, 0x28df0d34, 'pk_serialize'), (0x28df8222, 0x28df0c1c, 'pk_toc'),
                   (0x28df157c, 0x28df59e0, 'pk_section')), preset_buffer=None,
     preset_get=0x28d95248, preset_flag=0x28e08810, nav_cmp=NAV_CMP + XL_MENU_SHIFT, nav_wrap=NAV_WRAP + XL_MENU_SHIFT,
@@ -274,8 +279,8 @@ XL_MENU = replace(
 LAYOUT_GLOBALS = frozenset((
     'STOCK_BASE', 'NAMES_LONG', 'NAMES_SHORT', 'GET_VALUE', 'SETTER', 'SETTER_CONTEXT', 'LIMITS_TAB_LOW', 'LIMITS_TAB_HIGH',
     'ENUM01_TARGET', 'LIMITS_TAIL', 'TEXT_FN', 'TEXT_FN_CONT', 'STRCPY', 'PRESET_FILE_CALLS', 'PRESET_BUFFER_CALL', 'VIRTUAL_HOOKS',
-    'PRESET_FILE_KEY', 'PRESET_BUFFER_KEY', 'VIRTUAL_ADDRESSES', 'VIRTUAL_ADDRESSES_XL', 'NAV_CMP', 'NAV_WRAP', 'ARRAYS',
-    'STRIP_DIM', 'STRIP_LIT', 'STRIP_X', 'STRIP_LOOPS', 'XL_STRIP_LOOPS', 'STOCK_CATEGORIES', 'SITES',
+    'PRESET_FILE_KEY', 'PRESET_BUFFER_KEY', 'GLOBALS_RECEIVED', 'VIRTUAL_ADDRESSES', 'VIRTUAL_ADDRESSES_XL', 'NAV_CMP', 'NAV_WRAP',
+    'ARRAYS', 'STRIP_DIM', 'STRIP_LIT', 'STRIP_X', 'STRIP_LOOPS', 'XL_STRIP_LOOPS', 'STOCK_CATEGORIES', 'SITES',
     'XL_MENU_SHIFT', 'XL_DATA_SHIFT'))
 
 
@@ -1110,14 +1115,17 @@ def add_virtual(p, virt, packing):
     owner, p.owner = p.owner, 'HXtra'
     layout = getattr(p, 'layout', STOMP_MENU)
     hooks = {name: p.own_entry(fn, stock, f'the virtual settings ({name})') for name, (fn, stock) in layout.virtual_hooks.items()}
-    m = p.module('src/m4/virtual_settings.s', inc={'virtual.inc': virtual_inc(virt, packing, {
-        name: hooks[name].stock for name in ('get', 'limits', 'label')}, layout.virtual_addresses, layout.preset_buffer_key)})
+    stocks = {name: hooks[name].stock for name in ('get', 'limits', 'label')} | {'globals': layout.globals_call[1]}
+    m = p.module('src/m4/virtual_settings.s', inc={'virtual.inc': virtual_inc(virt, packing, stocks, layout.virtual_addresses,
+                                                                               layout.preset_buffer_key)})
     for name in layout.virtual_hooks:
         hooks[name].to(m[f'virt_{name}'])
     for (site, stock, *_), handler, what in ((layout.preset_file_key, 'virt_file_key', 'the preset file\'s settings apply'),
                                              (layout.preset_buffer_key, 'virt_buffer_key', 'set edit buffer\'s settings loop')):
         p.expect(site, stock, what)
         p.put(site, bl(site, m[handler]), what + ' (virtual containers)')
+    site, handler = layout.globals_call
+    p.own_call(site, handler, 'the Global Settings received from the computer (virtual containers)', m['virt_globals'])
     p.virt_set = m['virt_set']
     p.owner = owner
     return m

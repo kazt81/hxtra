@@ -10,6 +10,7 @@
 @ stored number, so the choices after it keep theirs: a stored removed number reads the default, a turn steps over it, and virt_set
 @ refuses it. GET_VALUE and the limits give stored numbers, as the menu paints the text and slider from them; only the turn's step
 @ counts knob positions. VIRT_REMOVED assembles that code only into a build that has one.
+@ virt_globals wraps HX Edit's globals upload (0x56): a container the upload leaves as no int gets its record from before back.
 .syntax unified
 .thumb
 .include "virtual.inc"
@@ -252,6 +253,58 @@ virt_buffer_key:                    @ set edit buffer's settings loop, for its k
     it lo
     addlo lr, lr, #BUFFER_KEY_SKIP
     bx lr
+
+.equ GLOBALS_FIRST, RECORDS + CONTAINER_FIRST * RECORD + 8
+
+.thumb_func
+virt_globals:                       @ HX Edit's globals upload (r0 data, r1 length, r2 how) -> the stock handler's r0
+    push {r4, r5, r6, lr}
+    adr.w r4, globals_saved
+    ldr r5, =GLOBALS_FIRST
+    movs r3, #CONTAINER_COUNT
+1:  ldrd r6, r12, [r5], #RECORD     @ each container's {type, value}, before the stock copy can overwrite it
+    strd r6, r12, [r4], #8
+    subs r3, #1
+    bne 1b
+    ldr r3, =GLOBALS_STOCK
+    blx r3
+    mov r6, r0
+    ldr r0, =STORE_LOCK
+    ldr r3, =MUTEX_LOCK
+    blx r3
+    adr.w r4, globals_saved
+    ldr r5, =GLOBALS_FIRST
+    movs r1, #CONTAINER_COUNT
+    movs r2, #0
+1:  ldrb r0, [r5]
+    cmp r0, #INT
+    beq 2f                          @ an int from the upload is kept: a backup taken under HXtra restores HXtra's settings
+    ldrd r0, r3, [r4]               @ a float (a stock backup, or the reset after a failed record) gets its old record back
+    ldrd r12, lr, [r5]
+    cmp r0, r12
+    it eq
+    cmpeq r3, lr
+    beq 2f
+    strd r0, r3, [r5]
+    movs r2, #1
+2:  adds r4, #8
+    adds r5, #RECORD
+    subs r1, #1
+    bne 1b
+    cbz r2, 3f
+    ldr r0, =DIRTY
+    movs r1, #1
+    strb r1, [r0]
+3:  ldr r0, =STORE_LOCK
+    ldr r3, =MUTEX_UNLOCK
+    blx r3
+    mov r0, r6
+    pop {r4, r5, r6, pc}
+
+.ltorg
+.p2align 2
+globals_saved:                      @ the containers' {type, value} from before the upload
+    .space CONTAINER_COUNT * 8
 
 .thumb_func
 virt_set:                           @ (r0 ID, r1 value) -> r0 0, or -3 for an ID that is not a virtual setting: hxtra_setting_set's store
