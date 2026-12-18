@@ -1,5 +1,5 @@
 @ bpm.s - the tempo as text at the top left of the Home screen, in the font and colour its Font Size and Color settings say, and a 30 px dot
-@ lit in that colour while the TAP footswitch's ring is, red on a tap, left or right of the preset number (or both) as Dot Position says.
+@ lit in that colour while the TAP footswitch's ring is, red on a tap, left or right of the preset number as Dot Position says.
 @ Font Size Off hides the tempo and Dot Position Off the dot; with both off nothing is drawn and the Home view is not repainted for it.
 @ The tempo is the Global Setting the stock code uses, Global BPM or Preset BPM as Tempo Select says, as a whole BPM, with " X" while
 @ the tempo screen would show Extrnl. tools/features/bpm.py chains the handlers; only bpm_ledsend is a hook of its own.
@@ -245,7 +245,7 @@ bpm_before:                         @ before the Home paint (framebuffer, Home v
     movs r1, #SETTING_BPM_DOT_MAX
     movs r2, #SETTING_BPM_DOT_DEFAULT
     bl hxtra_setting_get
-    add.w r9, r0, #1                @ the dots shown: 1 left, 2 right, 3 both, 4 (Off) neither
+    add.w r9, r0, #1                @ the dots shown: 1 left, 2 right, 4 (Off, stored 3) neither; the engine never gives 2
     movs r0, #SETTING_BPM_FONT
     movs r1, #SETTING_BPM_FONT_MAX
     movs r2, #SETTING_BPM_FONT_DEFAULT

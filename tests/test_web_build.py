@@ -253,13 +253,14 @@ def test_page_lists_the_dsp_features_and_slot_counts():
     assert sorted([v for _, v in slots] + [0]) == sorted(block3.SLOTS)
 
 
-# the MIDI and Phones blocks' box: ticked, with Phones the 2 NAM defaults wouldn't fit; Hold Sustain fits beside 1 NAM slot or none
-UNTICKED = {'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN'}
+# the MIDI and Phones blocks' box: ticked, with Phones the 2 NAM defaults wouldn't fit; Hold Sustain fits beside 1 NAM slot or none;
+# DI Blend fits beside the defaults but costs a little DSP even while its knob is Off; Distortion Mix as well
+UNTICKED = {'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DI_BLEND', 'HX_DIST_XOVER'}
 
 
 def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():
     # The default (issue #111): 2 NAM slots with the GR meter, the Metronome and the FX Loop gate; every DSP feature but the
-    # Hold Sustain block, which fits beside 1 NAM slot or none
+    # Hold Sustain block, which fits beside 1 NAM slot or none, and Distortion Mix, which changes the distortions' DSP cost
     import block3
     boxes, slots, nam = page_dsp()
     picked = slots[0][1]
@@ -379,17 +380,20 @@ def test_site_root_keeps_the_anchor():
 
 def page_combo(slots, leave_out=(), add=()):
     """The flags of the page's combination with every feature and DSP feature that fits but leave_out, at slots NAM slots; the
-    Hold Sustain block only when add has it (it fits beside 1 NAM slot or none)."""
-    dsp = [f for f in m4cache.web_dsp() if f not in leave_out and (f != 'HX_HOLD_SUSTAIN' or f in add)]
+    boxes unticked at first, the Hold Sustain block (it fits beside 1 NAM slot or none) and Distortion Mix, only when add has
+    them."""
+    dsp = [f for f in m4cache.web_dsp() if f not in leave_out and (f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER') or f in add)]
     while not block3.fits(slots, m4cache.with_riders(dsp)):
         dsp.pop(0)
     return m4cache.web_flags() + m4cache.with_riders(dsp) + [m4cache.slots_flag(slots)]
 
 
-# the default selection, then one of each kind the v1.2.0 cache lacked a module for (issue #163), then the Hold Sustain block
+# the default selection, then one of each kind the v1.2.0 cache lacked a module for (issue #163), then the Hold Sustain
+# block and Distortion Mix (Label Color's module colours the distortions' knobs too)
 PAGE_COMBOS = {"default": (2, ()), "no GR": (2, ("HX_GR",)), "no Metronome": (2, ("HX_CLICK",)),
                "no USB Monitor": (2, ("HX_USB_MONITOR",)), "3 NAM slots": (3, ()), "no NAM, no DSP": (0, tuple(m4cache.web_dsp())),
-               "Hold Sustain": (1, (), ("HX_HOLD_SUSTAIN",))}
+               "Hold Sustain": (1, (), ("HX_HOLD_SUSTAIN",)),
+               "Distortion Mix": (2, (), ("HX_DIST_XOVER",))}
 
 
 def test_page_combos_are_offered():

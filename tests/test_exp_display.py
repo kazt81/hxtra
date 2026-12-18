@@ -11,6 +11,7 @@ import m4cache
 import patch_menu as pm
 import setting_ids
 from features import exp_display as ed, footswitch_view, gr, preset_color
+import patch_amp as pa
 from firmware import assert_virtual, built, menu_entry0, reader, stock_e0, stock_entry
 from test_hxtra import page_table
 
@@ -28,6 +29,7 @@ BIG = Font(2, [15, 8, 13, 13, 14, 13, 14, 13, 14, 14, 13], 3, (5, 25))     # hx2
 SMALL = Font(1, [10, 5] + [10] * 9, 3, (4, 19))                            # hx21_regularFont
 BOX_W, SMALL_FROM = 44, 15
 MS, DIRTY, LASTREQ, SIDES, VAL, STAMP, SEED, DRAWN, SHOWING, CONTENT, TOGGLED, CHANGED = 0, 4, 8, 20, 24, 32, 40, 64, 80, 84, 92, 96
+POSITION, HELD = 104, 108
 FSV_HOLD = {sym: off for _, _, sym, off in footswitch_view.HOLDS}['exp_data']   # Footswitch View's hold: SIDES
 GLYPHS = {'E': ('111', '100', '110', '100', '111'), 'X': ('101', '101', '010', '101', '101'), 'P': ('110', '101', '110', '100', '100'),
           '1': ('010', '110', '010', '010', '111'), '2': ('111', '001', '111', '100', '111'), '-': ('000', '000', '111', '000', '000')}
@@ -214,6 +216,14 @@ class Display:
         self.m.write(EV, bytes([6, ch, 0, 0]) + struct.pack('<f', x))
         self.call('exp_event', EV, 0)
 
+    def midi(self, ch, x):
+        """MIDI CC 1 (ch 0) or CC 2 (ch 1): the post's before-handler, then the listener's handler on the event the post queues."""
+        self.call('exp_midi', ch, round(x * 127))
+        self.event(ch, x)
+
+    def held(self):
+        return tuple(self.m.read(MOD + self.sym['exp_data'] + HELD, 2))
+
     def redrive(self, ctl, x):
         """The preset load's call of the controller setter for controller ctl (1 EXP 1, 2 EXP 2), as its after-handler sees it."""
         self.call('exp_redrive', CTRLS, ctl, 0, f2u(x))
@@ -320,14 +330,17 @@ def test_the_small_font_takes_over_where_the_big_one_would_not_clear_the_band():
 
 
 @pytest.mark.firmware
-def test_build_serves_the_settings_virtually_and_hooks_its_nine_sites():
+def test_build_serves_the_settings_virtually_and_hooks_its_ten_sites():
     e0 = stock_e0()
     new, on = menu_entry0(e0, None, {'HX_EXP_DISPLAY': '1'})
     assert 'exp_display' in [features.name(m) for m in on]
     for s in ed.SETTINGS:
         assert_virtual(new, ed, s)
     read, stock = reader(new), reader(e0)
-    for site in (ed.PEDAL_LIT, ed.HOME_PAINT_LIT, ed.TOP_PAINT_LIT, ed.LED_TICK_CALL, *ed.REDRIVE_CALLS, *ed.RESTORE_CALLS, ed.SELECT):
+    sites = (ed.PEDAL_LIT, ed.HOME_PAINT_LIT, ed.TOP_PAINT_LIT, ed.LED_TICK_CALL, *ed.REDRIVE_CALLS, *ed.RESTORE_CALLS, ed.SELECT,
+             ed.MIDI_POST)
+    assert len(sites) == 10
+    for site in sites:
         assert read(site, 4) != stock(site, 4), hex(site)
 
 
@@ -389,6 +402,7 @@ def test_a_build_with_every_m4_feature_shares_the_hooks(monkeypatch):
         assert chains[site] == ['bl', ed.CONTROLLER_RESTORE, [m['exp_loaded']], [], ['exp_display']]
     kind, stock, _, after, owners = chains[ed.SELECT]
     assert (kind, stock) == ('entry', ed.SELECT_STOCK) and m['exp_recalled'] in after and 'exp_display' in owners
+    assert chains[ed.MIDI_POST] == ['entry', ed.MIDI_POST_STOCK, [m['exp_midi']], [], ['exp_display']]
     assert m['exp_tick'] in chains[ed.LED_TICK_CALL][3]
     assert modules[ed.MODULE][1] == exp_inc(modules[gr.MODULE][0]['data']), "the GR meter's shown and layout words"
 
@@ -411,6 +425,28 @@ def test_more_snapshots_keeps_its_select_calls_beside_the_select_hook(monkeypatc
 def test_a_build_without_the_gr_meter_reads_no_meter(monkeypatch):
     _, modules = chains_of({'HX_EXP_DISPLAY': '1'}, monkeypatch)
     assert modules[ed.MODULE][1] == exp_inc()
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('ch', [0, 1])
+def test_a_midi_cc_marks_its_controller_and_queues_the_stock_event(m4emu, monkeypatch, ch):
+    """The built Entry 0 run at the MIDI CC 1/2 post 0x28db956c(controller, value): the before-handler marks the controller, and
+    the post still queues one {6, controller, -, min(value, 127)/127} through the key queue's put 0x28db88fc."""
+    _, modules = chains_of({'HX_EXP_DISPLAY': '1'}, monkeypatch)
+    e0, _ = menu_entry0(stock_e0(), None, {'HX_EXP_DISPLAY': '1'})
+    _, off, size, base, _ = pa._parse_e0_segments(e0)[6]
+    u = m4emu.M4(e0[off:off + size], base)
+    queued = []
+    u.stub(0x28db88fc, lambda u: queued.append(u.read(u.reg('r0'), 8)))
+    held = modules[ed.MODULE][0]['exp_data'] + HELD
+    for v in (0, 64, 200):
+        u.write(held, b'\0\0')
+        queued.clear()
+        u.call(ed.MIDI_POST, ch, v)
+        assert u.read(held, 2) == bytes([ch == 0, ch == 1]), v
+        assert len(queued) == 1 and queued[0][:2] == bytes([6, ch]), v
+        x = struct.unpack('<f', queued[0][4:])[0]
+        assert x == struct.unpack('<f', struct.pack('<f', min(v, 127) / 127))[0], v
 
 
 # --- the pedal listener's after-handler ---
@@ -466,17 +502,18 @@ def test_redrive_with_no_pedal_stays_absent(d):
 
 
 def test_redrive_under_togglexp_shows_what_the_parameters_got(d):
-    """Position Global with TogglEXP on EXP 2 and one pedal on the tip: the re-drive gives EXP 1 the tip and EXP 2 the empty ring,
-    without the remap, so EXP 2 shows the ring's 0 until the pedal moves, and EXP 1, which the tip no longer drives, is grey."""
+    """Position Global with TogglEXP on EXP 2 and one pedal on the tip: the re-drive, without the remap, reads the tip for EXP 1 and
+    for EXP 2 too, as the read of jack 1 falls back to the tip while the ring has no pedal (0x28db93d0), so EXP 2 shows the tip's
+    value, and EXP 1, which the tip no longer drives, is grey."""
     d.jacks(ring=0)
     d.toggle(2)
     d.pedal(0, 0.6)
     d.word(MS, 10000)
     d.redrive(1, 0.6)
-    d.redrive(2, 0.0)
+    d.redrive(2, 0.6)
     d.paint()
     assert_readout(d, 0, '60', GREY, 'EXP1')
-    assert_readout(d, 1, '0', GREEN, 'EXP2')
+    assert_readout(d, 1, '60', GREEN, 'EXP2')
     assert d.word(SEED + 4) == 0, 'not seeded from the tip: the re-drive gave EXP 2 its value'
 
 
@@ -668,15 +705,33 @@ def test_value_aligns_left_on_the_left_and_right_on_the_right(d):
         assert_readout(d, 1, text, GREEN, 'EXP2')
 
 
-@pytest.mark.parametrize('ch, tip', [(0, 0), (1, 0), (1, 1)])
-def test_midi_alone_is_live_for_3_s_then_absent(d, ch, tip):
-    """MIDI CC 1 and 2 post the same events: with no pedal driving the controller, the side lives on its events alone (EXP 2 too
-    with a pedal on the tip, which drives EXP 1 while TogglEXP is not on EXP 2)."""
-    d.jacks(tip=tip, ring=0)
+@pytest.mark.parametrize('ch, jacks', [(0, {'tip': 0}), (0, {'tip_mode': 1}), (1, {'tip': 0}), (1, {}), (1, {'ring_mode': 1})],
+                         ids=['exp1 no pedal', 'exp1 fs', 'exp2 no pedal', 'exp2 tip pedal', 'exp2 fs'])
+def test_midi_alone_holds_its_side(d, ch, jacks):
+    """With no pedal driving the controller (no pedal, the jack set to a footswitch, or EXP 2 beside a pedal on the tip that drives
+    EXP 1), MIDI CC 1 and 2 leave the parameters at the CC's value: the side keeps it, filled, past 3 s."""
+    d.jacks(**{'ring': 0, **jacks})
     side, colour, label, x0 = (0, RED, 'EXP1', 0) if ch == 0 else (1, GREEN, 'EXP2', 314)
     d.paint()
     assert_bar(d, x0, 0, 116)
     assert_readout(d, side, '--', GREY, label)
+    d.midi(ch, 0.4)
+    assert d.held()[ch] == 1
+    d.paint()
+    assert_bar(d, x0, 0, 116, 40, colour)
+    assert_readout(d, side, '40', colour, label)
+    d.word(MS, d.word(STAMP + 4 * ch) + 60000)
+    d.paint()
+    assert_bar(d, x0, 0, 116, 40, colour)
+    assert_readout(d, side, '40', colour, label)
+
+
+@pytest.mark.parametrize('ch, tip', [(0, 0), (1, 0), (1, 1)])
+def test_an_event_no_cc_posted_is_live_for_3_s_then_absent(d, ch, tip):
+    """An event no MIDI CC posted, such as a pedal's unplugged away from the heel (-0.0) or HXtra's USB input's: with no pedal
+    driving the controller, the side lives on it for 3 s, then shows the grey outline and --."""
+    d.jacks(tip=tip, ring=0)
+    side, colour, label, x0 = (0, RED, 'EXP1', 0) if ch == 0 else (1, GREEN, 'EXP2', 314)
     d.event(ch, 0.4)
     d.paint()
     assert_bar(d, x0, 0, 116, 40, colour)
@@ -690,20 +745,129 @@ def test_midi_alone_is_live_for_3_s_then_absent(d, ch, tip):
     assert_readout(d, side, '--', GREY, label)
 
 
+def test_midi_marks_only_the_two_controllers(d):
+    for ch in (2, 6, 0xffffffff):
+        d.call('exp_midi', ch, 64)
+        assert not d.m.log, 'plain stores: no call, no lock'
+    assert d.held() == (0, 0)
+    d.call('exp_midi', 1, 64)
+    assert d.held() == (0, 1)
+
+
+def test_a_mark_with_no_value_shows_nothing(d):
+    """A CC whose event the display never saw (one the boot drops, before the listener is set) leaves no value: the mark alone, or
+    with only the seed a pedal once gave, shows the grey outline and --."""
+    d.jacks(tip=0, ring=0)
+    d.call('exp_midi', 0, 64)
+    d.paint()
+    assert_readout(d, 0, '--', GREY, 'EXP1')
+    d.word(SEED, f2u(0.5) | 1 << 31)
+    d.paint()
+    assert_bar(d, 0, 0, 116)
+    assert_readout(d, 0, '--', GREY, 'EXP1')
+
+
+@pytest.mark.parametrize('jacks', [{'tip': 0, 'ring': 0}, {'tip_mode': 1, 'ring_mode': 1}], ids=['no pedal', 'fs'])
+@pytest.mark.parametrize('position', [SNAPSHOT, PRESET, GLOBAL])
+def test_a_preset_load_ends_the_hold(d, position, jacks):
+    """A preset load (or an edit buffer read again: HX Edit's reorder, More Blocks' series and parallel) gives the parameters their
+    stored values, or under Global the jack's re-read (Min with no pedal or a footswitch): the CC's value is gone, so is the mark.
+    The next CC holds again."""
+    positions(d, position, position)
+    d.jacks(**jacks)
+    d.word(MS, 1000)
+    d.midi(0, 0.4)
+    d.midi(1, 0.7)
+    d.word(MS, 9000)
+    d.paint()
+    assert_readout(d, 0, '40', RED, 'EXP1')
+    assert_readout(d, 1, '70', GREEN, 'EXP2')
+    d.call('exp_loaded', CTRLS, 0, 0, 0)
+    if position == GLOBAL:
+        d.redrive(1, -0.0)
+        d.redrive(2, -0.0)
+    assert d.held() == (0, 0)
+    d.paint()
+    for side, x0, label in ((0, 0, 'EXP1'), (1, 314, 'EXP2')):
+        assert_bar(d, x0, 0, 116)
+        assert_readout(d, side, '--', GREY, label)
+    d.midi(0, 0.5)
+    d.word(MS, 20000)
+    d.paint()
+    assert_readout(d, 0, '50', RED, 'EXP1')
+    assert_readout(d, 1, '--', GREY, 'EXP2')
+
+
+@pytest.mark.parametrize('redrive_first', [False, True], ids=['event-then-redrive', 'redrive-then-event'])
+@pytest.mark.parametrize('ch', [0, 1])
+def test_a_cc_during_the_load_after_its_mark_cleared_holds_over_the_redrive(d, ch, redrive_first):
+    """The load holds the DSP lock from before exp_loaded until after the re-drive (0x28df235a..0x28df236a); a CC marked in between
+    waits for it in the setter (0x28dde422), so the blocks end at the CC's value, whichever of the listener's record and the re-drive
+    came first."""
+    positions(d, GLOBAL, GLOBAL)
+    d.jacks(tip=0, ring=0)
+    d.paint()
+    d.word(MS, 1000)
+    d.call('exp_loaded', CTRLS, 0, 0, 0)
+    d.call('exp_midi', ch, 127)
+    if redrive_first:
+        d.redrive(ch + 1, -0.0)
+        d.event(ch, 1.0)
+    else:
+        d.event(ch, 1.0)
+        d.redrive(ch + 1, -0.0)
+    d.redrive(2 - ch, -0.0)
+    d.word(MS, 60000)
+    d.paint()
+    side, colour, label, x0 = (0, RED, 'EXP1', 0) if ch == 0 else (1, GREEN, 'EXP2', 314)
+    assert_bar(d, x0, 0, 116, 100, colour)
+    assert_readout(d, side, '100', colour, label)
+    assert_readout(d, 1 - side, '--', GREY, ('EXP2', 'EXP1')[side])
+
+
+@pytest.mark.parametrize('position', [SNAPSHOT, PRESET, GLOBAL])
+@pytest.mark.parametrize('ch', [0, 1])
+def test_a_snapshot_change_ends_the_hold_only_under_snapsht(d, ch, position):
+    """Snapshot select recalls EXP-assigned parameters only under Snapsht (0x28de33f0, 0x28de3348): there the mark goes, under
+    Preset and Global the parameters keep the CC's value and the side keeps it. The Position is the one the last paint read."""
+    other = GLOBAL if position != GLOBAL else PRESET
+    positions(d, *((position, other) if ch == 0 else (other, position)))
+    d.jacks(tip=0, ring=0)
+    d.paint()
+    d.word(MS, 1000)
+    d.midi(0, 0.4)
+    d.midi(1, 0.7)
+    d.word(MS, 9000)
+    d.call('exp_recalled', 0, 0, 0, 0)
+    side, colour, label, text = (0, RED, 'EXP1', '40') if ch == 0 else (1, GREEN, 'EXP2', '70')
+    assert d.held()[ch] == (position != SNAPSHOT) and d.held()[1 - ch] == 1
+    d.paint()
+    if position == SNAPSHOT:
+        assert_readout(d, side, '--', GREY, label)
+    else:
+        assert_readout(d, side, text, colour, label)
+
+
 @pytest.mark.parametrize('tip', [{'tip': 0}, {'tip_mode': 1}], ids=['no pedal', 'fs'])
 @pytest.mark.parametrize('toggle', [1, 2])
 @pytest.mark.parametrize('ch', [0, 1])
-def test_togglexp_with_no_pedal_on_the_tip_leaves_midi_live_then_absent(d, ch, toggle, tip):
+def test_togglexp_with_no_pedal_on_the_tip_leaves_midi_held(d, ch, toggle, tip):
     """A TogglEXP footswitch with no pedal on the tip, or the tip set to a footswitch: no pedal left either controller, so MIDI CC 1
-    and 2 make a side live for 3 s, then absent, as without TogglEXP."""
+    and 2 hold a side as without TogglEXP, and an event no CC posted makes it live for 3 s, then absent."""
     d.jacks(ring=0, **tip)
     d.toggle(toggle)
     side, colour, label, x0 = (0, RED, 'EXP1', 0) if ch == 0 else (1, GREEN, 'EXP2', 314)
     d.word(MS, 1000)
-    d.event(ch, 0.4)
-    d.paint()
-    assert_readout(d, side, '40', colour, label)
+    d.midi(ch, 0.4)
     d.word(MS, 4000)
+    d.paint()
+    assert_bar(d, x0, 0, 116, 40, colour)
+    assert_readout(d, side, '40', colour, label)
+    d.call('exp_loaded', CTRLS, 0, 0, 0)
+    d.event(ch, 0.6)
+    d.paint()
+    assert_readout(d, side, '60', colour, label)
+    d.word(MS, 7000)
     d.paint()
     assert_bar(d, x0, 0, 116)
     assert_readout(d, side, '--', GREY, label)
@@ -744,14 +908,14 @@ def test_togglexp_freezes_the_controller_the_tip_left(d):
 
 def test_midi_moves_the_controller_togglexp_left_live_after_the_toggle(d):
     """With TogglEXP on EXP 1 and one pedal on the tip, MIDI CC 2 still moves EXP 2: live while its events came after the last
-    TogglEXP change and are under 3 s old, then grey with the last of them. The side the tip leaves greys at once, even with
-    its own event under 3 s old."""
+    TogglEXP change and are under 3 s old, then grey with the last of them, held or not. The side the tip leaves greys at once,
+    even with its own event under 3 s old."""
     d.jacks(ring=0)
     d.toggle(1)
     d.pedal(0, 0.3)
     settled(d)
     d.word(MS, 5000)
-    d.event(1, 0.45)
+    d.midi(1, 0.45)
     d.paint()
     assert_readout(d, 1, '45', GREEN, 'EXP2')
     assert_bar(d, 314, 0, 116, 45, GREEN)
@@ -1262,12 +1426,12 @@ def test_turning_stale_draws_the_readout_over_itself(d):
 
 
 def test_midi_alone_turns_stale_then_absent_then_live(d):
-    """With no pedal, MIDI CC 1 moved EXP 1 and a preset load under Preset gave its parameters their stored values: the outline in
-    red with the value, then, 3 s after the CC, the grey outline and --, then the next CC fills it again."""
+    """With no pedal, MIDI CC 1 moved EXP 1 and a preset load under Preset gave its parameters their stored values, ending the hold:
+    the outline in red with the value, then, 3 s after the CC, the grey outline and --, then the next CC fills it again."""
     positions(d, PRESET, PRESET)
     d.jacks(tip=0, ring=0)
     d.word(MS, 1000)
-    d.event(0, 0.4)
+    d.midi(0, 0.4)
     d.call('exp_loaded', CTRLS, 0, 0, 0)
     d.word(MS, 1500)
     d.paint()
@@ -1277,7 +1441,7 @@ def test_midi_alone_turns_stale_then_absent_then_live(d):
     d.paint()
     assert_bar(d, 0, 0, 116)
     assert_readout(d, 0, '--', GREY, 'EXP1')
-    d.event(0, 0.5)
+    d.midi(0, 0.5)
     d.paint()
     assert_bar(d, 0, 0, 116, 50, RED)
     assert_readout(d, 0, '50', RED, 'EXP1')

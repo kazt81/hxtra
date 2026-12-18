@@ -105,12 +105,14 @@ class M4:
         sp = self.reg('sp')
         return [self.u32(sp + 4 * i) for i in range(n)]
 
-    def call(self, fn, *args):
-        """fn(args) (at most 4, in r0-r3) -> r0; checks it returned, and that SP and r4-r11 come back as they went in."""
+    def call(self, fn, *args, regs=None):
+        """fn(args) (at most 4, in r0-r3) -> r0; checks it returned, and that SP and r4-r11 come back as they went in. regs
+        ({'r4': value, ...}) gives some of r4-r11 a value of their own, for code that runs inside a stock function's frame."""
         assert len(args) <= 4, 'call() passes at most 4 arguments, in r0-r3'
         for i, a in enumerate(args):
             self.reg(f'r{i}', a)
         kept = {f'r{i}': 0x1000 + i for i in range(4, 12)}
+        kept.update(regs or {})
         for r, v in kept.items():
             self.reg(r, v)
         self.reg('sp', STACK_TOP)

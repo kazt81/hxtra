@@ -175,7 +175,7 @@ def engine(m4emu, monkeypatch, names):
     settings = {f'{features.name(m)}.{s.key}': s for m in MODS for s in getattr(m, 'SETTINGS', ())}
     virt = [(IDS[n], settings[n]) for n in names]
     packing = {IDS[n]: setting_ids.packing()[IDS[n]] for n in names}
-    monkeypatch.setattr(tvs, 'assemble', lambda addresses: ENGINE_ASSEMBLE(virt, packing, addresses=addresses))
+    monkeypatch.setattr(tvs, 'assemble', lambda *_, addresses: ENGINE_ASSEMBLE(virt, packing, addresses=addresses))
     e = tvs.Engine(m4emu)
     e.set(111, 3, tvs.FLOAT_ONE)
     return e
@@ -228,11 +228,12 @@ def test_label_color_is_built_before_tuner():
     assert lc.ORDER < getattr(tuner, 'ORDER', 100) and tuner.LABEL_COLOR == lc.MODULE
 
 
-def stock_params():
+def stock_params(di_blend_on=False, dist_on=False):
     import patch_amp as pa
     e0 = stock_e0()
     read = reader(e0)
-    return lc.hxtra_params(read, lambda a: struct.unpack('<I', read(a, 4))[0], pa._parse_e0_segments(e0), stock_entry(3))
+    return lc.hxtra_params(read, lambda a: struct.unpack('<I', read(a, 4))[0], pa._parse_e0_segments(e0), stock_entry(3),
+                           di_blend_on, dist_on)
 
 
 @pytest.mark.firmware
@@ -242,6 +243,17 @@ def test_the_table_is_the_gr_compressors_then_metronome():
     assert len(params) == len(patch_comp.COMP_MODELS) + 1, 'no NAM in a stock Entry 3'
     assert dict(params)[119] == 7 and dict(params)[121] == 3, 'Deluxe Comp Mono and Red Squeeze Mono'
     assert params[-1] == (lc.METRONOME, 0)
+
+
+@pytest.mark.firmware
+def test_di_blend_adds_the_outputs_knob():
+    from features import di_blend
+    assert stock_params(True) == stock_params() + [(di_blend.OUT_PRESET, di_blend.KNOB_INDEX)], 'DI Blend (index 3) in its colour'
+
+
+def test_apply_names_di_blend_as_p_values_does():
+    from features import di_blend
+    assert features.name(di_blend) == 'di_blend'     # apply's key into p.values
 
 
 def test_the_metronome_id_is_patch_clicks():
@@ -361,3 +373,19 @@ def test_builds_alongside_every_other_feature():
     env = {f: '1' for m in MODS for f in features.flags(m)}
     _, on = built(env)
     assert {'label_color', 'tuner', 'gr', 'tap_color'} <= set(on)
+
+
+@pytest.mark.firmware
+def test_with_dist_xover_the_distortions_follow_with_their_stock_counts():
+    import patch_amp as pa
+    import patch_dist
+    base = stock_params()
+    params = stock_params(dist_on=True)
+    info = pa.parse_entry3_full(stock_entry(3))
+    names = patch_dist.candidates(info)
+    assert params[:len(base)] == base and len(params) == len(base) + len(names) == len(base) + 61
+    models = {m['name']: m for m in info['models']}
+    assert [n for _, n in params[len(base):]] == [patch_dist.insert_at(models[n]['params']) for n in names]
+    first = dict(zip(names, (n for _, n in params[len(base):])))
+    assert first['HD2_DistTeemahMono'] == 5 and first['HD2_DM4FuzzPi'] == 5
+    assert first[patch_dist.BRONZE] == 4 and first[patch_dist.KILLER_Z] == 5, 'their knobs go before Smart'

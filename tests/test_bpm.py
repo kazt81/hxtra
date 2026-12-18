@@ -26,7 +26,8 @@ def test_settings_values_defaults_and_ids():
     assert s['font'].values == (b'XL', b'L', b'M', b'S', b'Off')
     assert s['color'].values == (b'White', b'Gray', b'Red', b'Orange', b'Yellow', b'Green', b'Cyan', b'Blue', b'Purple',
                                  b'Tempo')
-    assert s['dot'].values == (b'Left', b'Right', b'Both', b'Off')
+    assert s['dot'].values == (b'Left', b'Right', None, b'Off'), 'Both removed: Off keeps its stored 3'
+    assert s['dot'].removed == (2,) and s['dot'].choices == (b'Left', b'Right', b'Off')
     assert [x.label for x in bpm.SETTINGS] == [b'Size\nFont', b'Color', b'Position\nDot'], 'Font over Size, Dot over Position'
     assert (s['font'].default, s['color'].default, s['dot'].default) == (1, 0, 0), 'L, White, Left'
     assert len(FONTS) == s['font'].max and len(COLOURS) == len(s['color'].values)
@@ -257,6 +258,30 @@ def test_xl_pedal_edit_transitions_take_the_view_mutex_first(m4emu):
     assert (bpm.XL.view_mutex, bpm.XL.mutex_lock, bpm.XL.mutex_unlock) == (gr.VIEW_MUTEX, gr.MUTEX_LOCK, gr.MUTEX_UNLOCK)
 
 
+def test_xl_last_turn_is_not_the_beat_period():
+    """The XL beat task keeps its last turn (µs) at 0x281ce1b4; 0x281cdd84 is its period in ms, as tap_command reads it."""
+    from features import tap_command
+    assert bpm.XL.last_turn == 0x281ce1b4
+    assert bpm.XL.last_turn != tap_command.XL.beat_period
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('model', ['stomp', 'xl'])
+def test_last_turn_is_the_word_the_stock_beat_task_turns(model):
+    """In each beat task, r5 is loaded from the last-turn literal, read before the turn and written at it; r10 holds the period."""
+    path = os.environ.get('HX_STOMP_XL_HXF' if model == 'xl' else 'HX_STOMP_HXF')
+    if not path:
+        pytest.skip('the stock .hxf is not set')
+    read = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    task, profile, period = (0x28d9ed30, bpm.XL, 0x281cdd84) if model == 'xl' else (0x28d9bdfc, bpm.STOMP, 0x281ccc44)
+    u32 = lambda address: struct.unpack('<I', read(address, 4))[0]
+    r5_literal = (task + 10 & ~3) + 0xd8
+    assert read(task + 6, 2) == bytes.fromhex('364d')                      # ldr r5, [pc, #0xd8]
+    assert u32(r5_literal) == profile.last_turn
+    assert read(task + 0x2a, 2) == bytes.fromhex('2f68')                   # ldr r7, [r5]: the last turn, after the clock
+    assert u32(r5_literal + 0x10) == period                               # r10's literal: the period, ms
+
+
 def test_xl_bpm_chains_pedal_edits_transitions_but_not_its_paint():
     calls = []
     p = types.SimpleNamespace(layout=pm.XL_MENU, chain_ptr=lambda *a, **k: calls.append(('ptr', a, k)),
@@ -272,7 +297,7 @@ def test_xl_home_paint_formats_and_draws_the_bpm_text(m4emu):
                                    layout=pm.XL_MENU)
     machine = m4emu.M4(code, MOD)
     ids = setting_ids.by_name()
-    settings = {14: 2, 15: bits(120.0), ids['bpm.font']: 1, ids['bpm.color']: 2, ids['bpm.dot']: 2}
+    settings = {14: 2, 15: bits(120.0), ids['bpm.font']: 1, ids['bpm.color']: 2, ids['bpm.dot']: 1}
     calls, misaligned = [], []
 
     def check_stack(m):
@@ -306,7 +331,7 @@ def test_xl_home_paint_formats_and_draws_the_bpm_text(m4emu):
     assert ('text', b'120') in calls
     assert machine.u32(MOD + symbols['bpm_data'] + 20) == 1, 'widget construction is lazy and happens once'
     visible = [call for call in machine.calls(bpm.XL.dot_visible) if call[1] == 1]
-    assert len(visible) == bpm.XL.dots
+    assert len(visible) == bpm.XL.dots // 2, 'Right: its nine rectangles'
     assert len(machine.calls(bpm.XL.dot_init)) == bpm.XL.dots
     assert {call[1] for call in machine.calls(bpm.XL.dot_color)} == {0xff0000}
     settings[ids['bpm.dot']] = 3
@@ -712,8 +737,8 @@ def test_a_build_with_tap_led_color_hands_bpm_its_shown_colour(monkeypatch):
     assert seen['src/m4/bpm.s'][1]['tap.inc'] == '.equ TAP_NOW, 0x0\n'
 
 
-@pytest.mark.parametrize('value, xs', [(0, range(69, 99)), (1, range(221, 251)), (2, [*range(69, 99), *range(221, 251)]),
-                                       (3, []), (None, range(69, 99)), (4, range(69, 99))])
+@pytest.mark.parametrize('value, xs', [(0, range(69, 99)), (1, range(221, 251)), (3, []), (None, range(69, 99)),
+                                       (4, range(69, 99))])     # the engine never gives 2, Both's number
 def test_before_shows_the_dots_bpm_dot_pos_says(m4, value, xs):
     before(m4, dot=value)
     shown = [r[0] for r in m4.called(SET_RECT_VISIBLE) if r[1] == 1]

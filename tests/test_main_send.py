@@ -13,6 +13,7 @@ import ssim
 CTX, IN_SEND, IN_USB = 0x6100, 0x6000, 0x6200     # instances; each writer's 16-sample inputs, ch 0 first
 SEND, USB = 0x7000, 0x7300                         # what reached the stock Send and USB out writers, 16 floats a channel
 SEND_W, CTRL, USB_OUT = 0x90100, 0x90300, 0x90400  # stand-ins for the stock Send writer, control function and USB out's writer
+TR, STACK = 0x90500, 0x3f00                        # the framework's C call of the gain's control function, and the C stack
 SAVED = (0, 1, 2, 3, 4, 0x14, 0x15)                # R0..R4, I4, I5
 
 
@@ -46,7 +47,18 @@ def dsp():
     for k, v in (('ORIG_2AAA', SEND_W), ('ORIG_2AAC', USB_OUT), ('ORIG_CTRL_80', CTRL)):
         src, n = re.subn(r'(\.equ %s,\s*)0x[0-9a-fA-F]+' % k, r'\g<1>%#x' % v, src)
         assert n == 1, k
-    src += f'\n.section pm {CTRL:#x}\n    RTS;\n' + copier(SEND_W, SEND) + copier(USB_OUT, USB)
+    src += f"""
+.section pm {CTRL:#x}
+    I12 = DM(M7, I6);
+    JUMP (M14, I12) (DB);
+    NOP;
+    RFRAME;
+.section pm {TR:#x}
+    CJUMP CTRL_80 (DB);
+    DM(I7, M7) = R2;
+    DM(I7, M7) = PC;
+    RTS;
+""" + copier(SEND_W, SEND) + copier(USB_OUT, USB)
     secs, syms = sasm.assemble(src, 'main_send_test')
     s = ssim.Sim()
     s.load(secs)
@@ -56,8 +68,11 @@ def dsp():
 def set_mode(s, syms, mode):
     """The mode as the M4 sends it: inside USB Input Trim (trim + 1000 * (mode + 1)), through the gain's control function."""
     s.wr(0x5000, f2u(-6.0 + 1000 * (mode + 1)))
+    for m in (0x25, 0x2d):                    # M5..M7, M13..M15 as the C runtime keeps them
+        s.u[m], s.u[m + 1], s.u[m + 2] = 0, 1, 0xffffffff
+    s.u[0x16] = s.u[0x17] = STACK
     s.u[4], s.u[8], s.u[12] = 1, 0x5000, 0x6000
-    s.call(syms['CTRL_80'])
+    s.call(TR)
 
 
 def call(s, syms, entry, ch, inp):
@@ -163,6 +178,8 @@ def test_main_send_follows_usb_monitor():
     dm, pm = 0xe7a00, 0xe5000
     secs, syms = sasm.assemble(pu.dsp_asm(dm, pm), 'usb_monitor.asm')
     um, ms = [s for s in secs if s.kind == 'pm']
-    assert syms['USB_MODE'] == dm and syms['S_I1'] == dm + 17, 'its data right after usb_monitor.asm\'s, the mode word first'
+    alone, _ = sasm.assemble(open(pu.ASM).read().replace('UM_DM_BASE', f'{dm:#x}').replace('UM_PM_BASE', f'{pm:#x}'), 'um')
+    n_dm = sum(len(s.words) for s in alone if s.kind == 'dm')
+    assert syms['USB_MODE'] == dm and syms['S_I1'] == dm + n_dm, 'its data right after usb_monitor.asm\'s, the mode word first'
     assert ms.addr % 2 == 0 and 0 <= ms.addr - (pm + len(um.words)) <= 1, 'its code from the next even one'
     assert pu.dsp_size() == (sum(len(s.words) for s in secs if s.kind == 'dm'), ms.addr + len(ms.words) - pm)

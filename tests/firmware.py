@@ -71,11 +71,16 @@ def built_e0(env, mods=None, ids=None):
 
 def assert_virtual(e0, feature, setting):
     """That Entry 0 e0 serves feature's setting as a virtual setting: GET_VALUE is the engine's, whose table holds the setting's ID,
-    field, max and default as tools/setting_ids.py VIRTUAL gives them, and whose labels hold its label."""
+    field, max and default as tools/setting_ids.py VIRTUAL gives them, and whose labels hold its label; a setting with removed choices
+    also has its mask in the removed-choices table."""
     import setting_ids
     name = f'{features.name(feature)}.{setting.key}'
     (vid, cid, bit, bits), = [(v, c, b, n) for v, c, b, n, who, _ in setting_ids.VIRTUAL if who == name]
     fn, stock = pm.VIRTUAL_HOOKS['get']
     assert reader(e0)(fn, len(stock)) != stock, 'GET_VALUE goes to the engine'
-    assert struct.pack('<HBBBBB', vid, cid, bit, bits, setting.max, setting.default) in e0, f'{name}: no table entry'
+    width = bits | (pm.FROM_DEFAULT if setting.from_default else 0) | (pm.REMOVED if setting.removed else 0)
+    assert struct.pack('<HBBBBB', vid, cid, bit, width, setting.max, setting.default) in e0, f'{name}: no table entry'
+    if setting.removed:
+        mask = sum(1 << n for n in setting.removed)
+        assert struct.pack('<HH', vid, mask) in e0, f'{name}: no removed-choices entry'
     assert setting.label.ljust(pm.VIRTUAL_LABEL_LEN, b'\0') in e0, f'{name}: no label'

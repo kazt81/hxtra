@@ -62,12 +62,23 @@ class Input:
 class Setting:
     key: str
     label: bytes            # b'Section\nName', at most 8 characters before the newline and 9 after it, as the stock labels
-    values: tuple           # the value strings, value 0 first; at most 19 bytes each
+    values: tuple           # the value strings, value 0 first; at most 19 bytes each; None for a removed choice, whose stored
+                            # number the choices after it keep (a virtual setting only: the engine steps over it)
     default: int = 0        # what a reset sets; an unset ID reads 0
+    from_default: bool = False      # the field holds the value less the default, modulo the values: a field a unit never wrote
+                                    # (0, as a container another build wrote holds it) reads the default, not value 0
 
     @property
     def max(self):
         return len(self.values) - 1
+
+    @property
+    def removed(self):
+        return tuple(i for i, v in enumerate(self.values) if v is None)
+
+    @property
+    def choices(self):
+        return tuple(v for v in self.values if v is not None)
 
 
 def name(feature):

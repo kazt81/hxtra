@@ -1,5 +1,6 @@
 """tools/patch_menu.py's HXtra engine, tools/features and tools/setting_ids.py: IDs claimed once, settings that fit the menu,
 writes that may not overlap, shared hooks, and the generated hxtra.inc."""
+import dataclasses
 import os
 import struct
 import types
@@ -153,6 +154,46 @@ def test_xl_menu_layout_matches_stock():
     assert {name: names.index(name.encode()) for name in pm.ICONS} == pm.ICONS
 
 
+# What older HXtra let a downstream XL port set before the engine took a layout
+OLD_XL_GLOBALS = ('STOCK_BASE', 'NAMES_LONG', 'NAMES_SHORT', 'GET_VALUE', 'SETTER', 'SETTER_CONTEXT', 'LIMITS_TAB_LOW',
+                  'LIMITS_TAB_HIGH', 'ENUM01_TARGET', 'LIMITS_TAIL', 'TEXT_FN', 'TEXT_FN_CONT', 'STRCPY', 'PRESET_FILE_CALLS',
+                  'VIRTUAL_HOOKS', 'NAV_CMP', 'NAV_WRAP', 'ARRAYS', 'STRIP_DIM', 'STRIP_LIT', 'STRIP_X', 'STRIP_LOOPS',
+                  'STOCK_CATEGORIES', 'SITES')
+
+
+@pytest.mark.parametrize('name', OLD_XL_GLOBALS)
+def test_setting_an_old_layout_global_fails_loudly(name):
+    assert hasattr(pm, name), 'a downstream guard checks the name exists, then sets it'
+    before = getattr(pm, name)
+    with pytest.raises(AttributeError, match=rf'patch_menu\.{name} is not read by the engine.*layout=XL_MENU'):
+        setattr(pm, name, 0)
+    with pytest.raises(AttributeError, match=rf'patch_menu\.{name} cannot be deleted'):
+        delattr(pm, name)
+    assert getattr(pm, name) is before
+
+
+def test_every_global_a_layout_copied_is_guarded():
+    values = [getattr(layout, f.name) for layout in (pm.STOMP_MENU, pm.XL_MENU) for f in dataclasses.fields(pm.MenuLayout)]
+    copied = {name for name, v in vars(pm).items() if name.isupper() and isinstance(v, (int, dict, tuple)) and not isinstance(v, bool)
+              and any(v is x or (type(v) is type(x) and v == x) for x in values)}
+    assert copied <= pm.LAYOUT_GLOBALS
+    assert set(OLD_XL_GLOBALS) <= pm.LAYOUT_GLOBALS <= set(vars(pm))
+
+
+def test_other_globals_stay_settable(monkeypatch):
+    monkeypatch.setattr(pm, 'ROOT', '/elsewhere')
+    monkeypatch.setitem(pm.ICONS, 'Icon_Demo', 1)
+    assert pm.ROOT == '/elsewhere' and pm.ICONS['Icon_Demo'] == 1
+
+
+@pytest.mark.parametrize('base, hint', [(pm.XL_MENU.base, 'layout=XL_MENU'), (pm.STOMP_MENU.base, 'layout=STOMP_MENU')])
+def test_a_layout_for_another_unit_names_the_right_one(monkeypatch, base, hint):
+    monkeypatch.setattr(pm.pa, '_parse_e0_segments', lambda e0: [(0, 0, 0x8000, base, 0x8000)] * 7)
+    other = pm.STOMP_MENU if base == pm.XL_MENU.base else pm.XL_MENU
+    with pytest.raises(SystemExit, match=rf'Entry 0 code is at {base:#x} .*{hint}.*expects {other.base:#x}'):
+        pm.Patch(bytes(16), [], {}, layout=other)
+
+
 BASE = 0x28d8fa80
 
 
@@ -292,7 +333,7 @@ def test_each_feature_is_a_category_with_its_title_and_icon():
         assert struct.unpack('<3H', read(page_table(read, 7, site), 6)) == tuple(
             ids[f'breathing_line.{k}'] for k in ('color', 'motion', 'speed'))
         assert struct.unpack('<3H', read(page_table(read, 7, site) + 6, 6)) == (
-            ids['breathing_line.thickness'], pm.EMPTY_SLOT, pm.EMPTY_SLOT)
+            ids['breathing_line.thickness'], ids['breathing_line.views'], pm.EMPTY_SLOT)
 
 
 def test_stock_uses_finds_reads_writes_and_loops():

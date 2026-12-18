@@ -1,7 +1,7 @@
-@ long_press.s - long-press footswitch actions: in Stomp mode, a latching stomp footswitch 1..5 with a Hold action set, no looper and no
-@ Command Center Snpsht or Looper on Prs/Hld or Tap acts on release when tapped (its press is held back and replayed on the click) and
-@ runs the action when held for 1 s: the tuner, a press of FS4/FS5, or a press of a virtual footswitch FS6..FS10, which runs its
-@ FS6..FS10 Function: as Stomp it toggles the blocks assigned to MIDI CC 20..24
+@ long_press.s - long-press footswitch actions: a latching stomp footswitch 1..5 with a Hold action set, no looper and no Command
+@ Center Snpsht or Looper on Prs/Hld or Tap acts on release when tapped (its press is held back and replayed on the click) and runs
+@ the action when held for 1 s: the tuner, a press of FS4/FS5, a press of a virtual footswitch FS6..FS10, which runs its FS6..FS10
+@ Function, or one of those functions itself (Hold values 10..15): as Stomp it toggles the blocks assigned to MIDI CC 20..24
 @ (Bypass Assign > MIDI In, where they read FS6..FS10 under the label FootswIn), GlobalEQ opens Global EQ, and any other function
 @ runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
@@ -88,6 +88,8 @@ lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the
     bl action_of
     cmp r0, #1
     beq tuner
+    cmp r0, #DIRECT_FIRST
+    bhs direct_switch
     cmp r0, #VIRTUAL
     bhs virtual_switch
     cmp r0, #1
@@ -102,6 +104,12 @@ other_switch:
 virtual_switch:
     subs r0, #VIRTUAL
     bl virtual_press
+    b out
+direct_switch:
+    subs r0, #DIRECT_FIRST
+    adr.w r1, direct_functions
+    ldrb r0, [r1, r0]
+    bl run_function                 @ r1 is no footswitch here: no direct value is Stomp or TogglEXP (tests/test_long_press.py)
     b out
 tuner:
     bl open_tuner
@@ -170,7 +178,7 @@ replay:                             @ r0 a footswitch code: its press, then its 
     pop {r7, pc}
 
 virtual_press:                      @ r0 virtual footswitch 0..4: its function, for footswitch r7 (r5 the handler's object)
-    push {r4, r9, r10, lr}
+    push {r4, lr}
     mov r4, r0
     adr r3, function_ids
     ldrh.w r0, [r3, r4, lsl #1]
@@ -178,6 +186,12 @@ virtual_press:                      @ r0 virtual footswitch 0..4: its function, 
     adr r2, function_defaults
     ldrb r2, [r2, r4]
     bl hxtra_setting_get
+    mov r1, r4
+    pop.w {r4, lr}
+
+run_function:                       @ r0 an FS6..FS10 Function value, r1 the virtual footswitch whose CC Stomp and TogglEXP toggle,
+    push {r4, r9, r10, lr}          @ for footswitch r7 (r5 the handler's object)
+    mov r4, r1
     cmp r0, #TUNER
     beq vp_tuner
     cmp r0, #GLOBAL_EQ
@@ -364,7 +378,7 @@ stated:
     add sp, #8
     pop {r4-r8, pc}
 
-action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (1 Tuner, 2 FS4, 3 FS5, 4..8 FS6..FS10), or 0 where the stock behaviour stays
+action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (1 Tuner, 2 FS4, 3 FS5, 4..8 FS6..FS10, 10..15 a function), or 0 where the stock behaviour stays
     push {r4, r5, lr}
     sub sp, #12                     @ GET_VALUE's out, the value at +4
     mov r4, r0
@@ -376,6 +390,8 @@ action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (
     bl hxtra_setting_get
     movs r5, r0
     beq none
+    cmp r4, #3                      @ FS4/FS5: stock sends codes 15/16 to the dispatch in every footswitch mode (0x28dd1a1e)
+    bhs mode_ok
     movs r0, #21                    @ Footswitch Mode: 2 and 3 are the preset and snapshot modes
     mov r1, sp
     ldr r3, =0x28e1f845
@@ -568,6 +584,9 @@ hold_defaults:
 function_ids:
     .hword SETTING_LONG_PRESS_FS6_FUNCTION, SETTING_LONG_PRESS_FS7_FUNCTION, SETTING_LONG_PRESS_FS8_FUNCTION
     .hword SETTING_LONG_PRESS_FS9_FUNCTION, SETTING_LONG_PRESS_FS10_FUNCTION
+.balign 4
+direct_functions:                   @ Hold values 10..15 as FS6..FS10 Function values
+    DIRECT_FUNCTIONS
 .balign 4
 function_defaults:
     .byte SETTING_LONG_PRESS_FS6_FUNCTION_DEFAULT, SETTING_LONG_PRESS_FS7_FUNCTION_DEFAULT, SETTING_LONG_PRESS_FS8_FUNCTION_DEFAULT

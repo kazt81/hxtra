@@ -5,7 +5,7 @@ import types
 
 import patch_amp as pa
 import patch_menu as pm
-from features import Setting, tap_color
+from features import Setting, di_blend, tap_color
 from setting_ids import VIRTUAL_IDS
 
 FLAG = 'HX_LABEL_COLOR'
@@ -42,8 +42,10 @@ XL = types.SimpleNamespace(layout=pm.XL_MENU, label_call=0x28dd4412, label_colou
                            page=PAGE + pm.XL_MENU_SHIFT)
 
 
-def hxtra_params(e0_read, e0_u32, segs, e3):
-    """[(preset ID, first HXtra parameter index)]: GR knobs after each compressor's own; all of NAM's and the Metronome's."""
+def hxtra_params(e0_read, e0_u32, segs, e3, di_blend_on=False, dist_on=False):
+    """[(preset ID, first HXtra parameter index)]: GR knobs after each compressor's own; all of NAM's and the Metronome's; the
+    Output's DI Blend knob (index 3, after the select the UI hides) in a build with it; with Distortion Mix, the distortions'
+    new knobs."""
     import patch_comp
     A = pa.e0_device(segs)
     tab1 = e0_u32(A.TAB1_BASE_PTRS[0])
@@ -58,6 +60,13 @@ def hxtra_params(e0_read, e0_u32, segs, e3):
         out.append((pid[models[NAM]['words'][2]], 0))
     if METRONOME not in pid.values():
         out.append((METRONOME, 0))
+    if dist_on:                                      # tools/patch_dist.py runs later: these counts are still stock
+        import patch_dist
+        names = patch_dist.MODELS or patch_dist.candidates({'models': list(models.values())})
+        out += [(pid[models[n]['words'][2]], patch_dist.insert_at(models[n]['params'])) for n in names
+                if n in models and models[n]['words'][2] in pid]
+    if di_blend_on:
+        out.append((di_blend.OUT_PRESET, di_blend.KNOB_INDEX))
     return out
 
 
@@ -72,7 +81,8 @@ def label_inc(params, profile=STOMP):
 
 def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
-    params = hxtra_params(p.read, p.u32, p.segs, p.entry(3).read(0, len(p.entry(3).data)))
+    params = hxtra_params(p.read, p.u32, p.segs, p.entry(3).read(0, len(p.entry(3).data)), 'di_blend' in p.values,
+                           'dist_xover' in p.values)
     m = p.module(MODULE, inc={'label.inc': label_inc(params, profile)})
     p.own_call(profile.label_call, profile.label_colour, 'the Global Settings label colour', m['label_colour'])
     p.own_call(profile.param_call, profile.param_label, 'the Edit view parameter label', m['label_param'])

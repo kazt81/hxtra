@@ -72,7 +72,13 @@ var SOURCES = [
   "tools/patch_gate.py",
   "tools/patch_sidechain.py",
   "tools/patch_usbmon.py",
+  "tools/patch_diblend.py",
   "tools/patch_comp.py",
+  "tools/patch_dist.py",
+  "tools/patch_autogain.py",
+  "tools/patch_teemah.py",
+  "tools/e4_compact.py",
+  "tools/space_report.py",
   "tools/m4asm.py",
   "tools/image_store.py",
   "tools/patch_splash.py",
@@ -84,6 +90,9 @@ var SOURCES = [
   "tools/features/blocks_off.py",
   "tools/features/bpm.py",
   "tools/features/breathing_line.py",
+  "tools/features/cc_snap_lit.py",
+  "tools/features/di_blend.py",
+  "tools/features/dist_xover.py",
   "tools/features/dsp_meter.py",
   "tools/features/exp_display.py",
   "tools/features/footswitch_view.py",
@@ -113,6 +122,7 @@ var SOURCES = [
   "tools/features/volume_off.py",
   "tools/kit_patch_amp.py",
   "tools/sharc/entry4_blob.py",
+  "tools/sharc/pmap.py",
   "tools/sharc/nam_lite.py",
   "tools/sharc/nam_multi.py",
   "tools/sharc/nam_multi_kernel.asm",
@@ -125,6 +135,9 @@ var SOURCES = [
   "src/m4/blocks_off.s",
   "src/m4/bpm.s",
   "src/m4/breathing_line.s",
+  "src/m4/cc_snap_lit.s",
+  "src/m4/di_blend.s",
+  "src/m4/dist_xover.s",
   "src/m4/dsp_meter.s",
   "src/m4/exp_display.s",
   "src/m4/footswitch_view.s",
@@ -165,6 +178,8 @@ var SOURCES = [
   "src/sharc/gate_sidechain.asm",
   "src/sharc/usb_monitor.asm",
   "src/sharc/main_send.asm",
+  "src/sharc/dist_xover.asm",
+  "src/sharc/di_blend.asm",
 ];
 // The release's M4 code for the features (tools/m4cache.py); a page from a checkout has none, and offers no features.
 var CACHE = { HX_Stomp: "m4cache.json", HX_Stomp_XL: "m4cache-xl.json" };
@@ -387,11 +402,29 @@ async function build(stock, flags, slots, requestedUnit) {
            ["tools/patch_usbmon.py", "build/nam_lite.l6ia", "build/nam_lite_usbmon.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_usbmon.l6ia", "/repo/build/nam_lite.l6ia");
     }
+    if (flags.indexOf("HX_DIST_XOVER") >= 0) {      // as in build.py: after every step that adds a model, before patch_comp
+      step(5, "Adding the Distortion Mix knobs…",
+           ["tools/patch_dist.py", "build/nam_lite.l6ia", "build/nam_lite_dist.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_dist.l6ia", "/repo/build/nam_lite.l6ia");
+      step(5, "Adding the Auto-Gain setting's DSP code…",
+           ["tools/patch_autogain.py", "build/nam_lite.l6ia", "build/nam_lite_ag.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_ag.l6ia", "/repo/build/nam_lite.l6ia");
+    }
+    if (flags.indexOf("HX_DI_BLEND") >= 0) {        // as in build.py: after the steps whose wrappers it chains to
+      step(5, "Adding the kernel to the DSP program…",
+           ["tools/patch_diblend.py", "build/nam_lite.l6ia", "build/nam_lite_diblend.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_diblend.l6ia", "/repo/build/nam_lite.l6ia");
+    }
     if (flags.indexOf("HX_GR") >= 0) {
       // last, as in build.py: every step that adds a model rebuilds the tails its knobs live in
       step(5, "Adding the kernel to the DSP program…",
            ["tools/patch_comp.py", "build/nam_lite.l6ia", "build/nam_lite_comp.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_comp.l6ia", "/repo/build/nam_lite.l6ia");
+    }
+    if (flags.indexOf("HX_DIST_XOVER") >= 0) {      // as in build.py: last on Entry 4, then the space used to the log
+      step(5, "Packing the model library…", ["tools/e4_compact.py", "build/nam_lite.l6ia", "build/nam_lite_e4.l6ia",
+                                             "--report", "0x" + E3_MAX.toString(16)]);
+      p.FS.rename("/repo/build/nam_lite_e4.l6ia", "/repo/build/nam_lite.l6ia");
     }
     var verify = ["tools/l6ia_verify.py", "build/nam_lite.l6ia"];
     if (unit === "HX_Stomp")

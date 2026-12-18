@@ -230,9 +230,13 @@ UNARY = {0x23: float, 0x24: int, 0x25: lambda x: int(x != 0), 0x26: lambda x: x,
 SELECT = {0x2a: 2, 0x2b: 2, 0x35: 4, 0x36: 4, 0x37: 8, 0x38: 8}
 
 
+# op 0x2 readers of HXtra's message keys and the value they hold until a post: Auto-Gain's (patch_dist.AG_KEY) 0.0, Off
+POSTED = {(1, 201, 1): 0.0}
+
+
 def evaluate(e, knobs):
     """The value an expression (model_report's 'expr') settles to with knob slot -> value.
-    None where an op is not modelled (0x2 readers, 0x17, 0x39 and other rare ones)."""
+    None where an op is not modelled (stock 0x2 readers, 0x17, 0x39 and other rare ones)."""
     if e is None:
         return None
     if 'knob' in e:
@@ -242,6 +246,8 @@ def evaluate(e, knobs):
     op = int(e['op'], 16)
     data = [v - (1 << 32) if isinstance(v, int) and v >= 1 << 31 else v for v in e.get('data') or []]
     ins = {int(k): evaluate(v, knobs) for k, v in e['ins'].items()}
+    if op == 0x2:                                   # a message reader: only HXtra's own keys have a known value
+        return POSTED.get(tuple(data))
     if op == 0x3:                                   # 9-point curve over 0..1, linear between points
         x = ins.get(0)
         if x is None:
