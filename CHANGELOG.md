@@ -1,6 +1,12 @@
 # Changelog
 
-Major changes, newest first. The repository has no version numbers, so each entry is dated and names its commit. Status labels follow the README: "ran on" means a person ran that build on that unit.
+HXtra has version numbers. Each release is a git tag with its notes on [GitHub Releases](https://github.com/wisemandenny/hxtra/releases): v1.0.0, v1.1.0, v1.1.1, v1.2.0 and v1.2.1, with v2.0.0 next. A tag is the exact source of that release's firmware build and setup page.
+
+**Building on HXtra?** Pin a release tag (for example `git checkout v1.2.1`), not a date or a branch: `main` moves with every release and `next` with every merge.
+
+## Before the releases: NAM A2 Lite history
+
+These entries come from the upstream NAM A2 Lite project, before HXtra had version numbers, so each is dated and names its commit. Status labels follow its README of the time: "ran on" means a person ran that build on that unit.
 
 ## 2026-11-06
 

@@ -14,7 +14,7 @@
 .equ CUR, SNAP_CUR                  @ the current snapshot
 .equ PREV, SNAP_PREV                @ the one before it
 .equ BUSY, SNAP_BUSY                @ set while select must not run; select returns 0 then
-.equ REDRAW, SNAP_REDRAW            @ (full, partial): the UI repaints; the layout code ends with (0, 1)
+.equ REDRAW, SNAP_REDRAW            @ (first list, second list): Play is on the first (0x281f5d7c), so (1, 0), as stock's label update
 .equ FILE_KEY, 0x64                 @ bank B's key in the preset file (src/m4/preset_keys.s); stock uses 0..12
 .equ FILE_LEN, 8 + EXTRA * REC      @ its bin16: extension header plus extra records
 .equ WRAP, 5                        @ in snaps_data: the select on its way is a next or previous past the bank's end
@@ -202,8 +202,8 @@ snaps_ready:
     adr.w r1, snaps_temp
     bl snaps_copy
     strb.w r8, [r4, #PREV]
-    movs r0, #0
-    movs r1, #1
+    movs r0, #1
+    movs r1, #0
     ldr r3, =REDRAW
     blx r3
     mov r0, r10
@@ -344,6 +344,17 @@ snaps_flip_now:                     @ (manager): a flip on the current snapshot;
     bl snaps_flip
     strb.w r6, [r4, #BUSY]
     pop {r4-r6, pc}
+
+.thumb_func
+snaps_xl_parsing:                   @ before a load's parse, even one that fails: no stale bank to flip into; key 0x64 waits for the end
+    adr.w r0, snaps_data
+    movs r1, #0
+    strb r1, [r0]
+    strb r1, [r0, #1]
+    strb r1, [r0, #4]
+    strb r1, [r0, #WRAP]
+    strh r1, [r0, #MARKED]
+    bx lr
 
 .thumb_func
 snaps_xl_load_finish:               @ XL preset-load epilogue: commit a staged extra bank only on success
@@ -657,6 +668,19 @@ snaps_send:
     pop {r0, r1}
     it eq
     bxeq r12
+    bx lr
+
+.thumb_func
+snaps_cc69_out:                     @ select's CC 69 out (index): 5..8 send 4..7 as CC 69 in takes them; a save's flips send none
+    adr.w r1, snaps_data
+    ldrb r2, [r1, #SAVING]
+    cbnz r2, snaps_cc69_out_none
+    ldrb r2, [r1]                   @ byte 0 already names the bank snaps_cross selects in
+    movs r3, #NATIVE
+    mla r0, r2, r3, r0
+    ldr r12, =SNAP_CC69_POST
+    bx r12
+snaps_cc69_out_none:
     bx lr
 
 snaps_record:                       @ (index) -> its record in the manager (r4)

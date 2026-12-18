@@ -94,6 +94,8 @@
 .equ HOTKEY_SEND, 0x28de58f5        @ Hotkey,
 .equ COMMAND_FIRE, 0x28de5cd5       @ NoteOn through the fire function,
 .equ TOGGLE_SEND, 0x28de5869        @ and CC Togl's CC
+.equ CC69_POST, 0x28df0685          @ (index): the event the MIDI task sends out as CC 69 = index (0x28d958f6); select's last call
+.equ CROSSING, 16                   @ in snaps_data: snaps_cross's select runs, before byte 0 flips to the bank it selects in
 .equ OPEN, 13                       @ in snaps_data: 1 the file being read was saved in bank B, 2 and its parse went through with no
                                     @ select of 1..3 asked for during the load after it, ASKED + 0..2 CC 69's 3..5 asked for during the
                                     @ load, for snaps_load_end; 0 otherwise
@@ -384,10 +386,14 @@ snaps_ready:
     add.w r0, r4, #4
     ldr r3, =UNLOCK
     blx r3
+    movs r0, #1
+    strb r0, [r6, #CROSSING]
     mov r0, r4
     mov r1, r5
     bl snaps_quiet
     mov r10, r0
+    movs r0, #0
+    strb r0, [r6, #CROSSING]
     add.w r0, r4, #4
     ldr r3, =LOCK
     blx r3
@@ -636,6 +642,20 @@ snaps_send:
     pop {r0, r1}
     it eq
     bxeq r12
+    bx lr
+
+snaps_cc69_out:                     @ select's CC 69 out (index): 4..6 send 3..5 as CC 69 in takes them; a save's flips send none
+    adr.w r1, snaps_data
+    ldrb r2, [r1, #SAVING]
+    cbnz r2, snaps_cc69_out_none
+    ldrb r2, [r1]
+    ldrb r3, [r1, #CROSSING]
+    eors r2, r3
+    add.w r2, r2, r2, lsl #1
+    add r0, r2
+    ldr r12, =CC69_POST
+    bx r12
+snaps_cc69_out_none:
     bx lr
 
 snaps_match_entries:                @ (to, from, count, size): entry i from from where its first byte differs
@@ -980,7 +1000,8 @@ snaps_saved_done:
 .balign 4
 snaps_data:                         @ 0 bank B live, 1 snaps_shadow holds bank B, 2 SAVING, 3 cameras to redraw, 4 VIEW,
     .byte 0, 0, 0, 0, 0, 0, 0, 0    @ 5 WRAP, 6 bank B read from a file, 7 RELAYOUT, 8 PREV6, 9 DSP_HELD, 10 HELD, 11 REPOST,
-    .byte NONE, 0, 0, 0, 0, 0, 0, 0 @ 12 LEDS, 13 OPEN, 14..15 MARKED
+    .byte NONE, 0, 0, 0, 0, 0, 0, 0 @ 12 LEDS, 13 OPEN, 14..15 MARKED, 16 CROSSING, 17..19 spare
+    .byte 0, 0, 0, 0
 
 snaps_lights:                       @ after a serializer's flip: each block's footswitch ring as its state now. The footswitch lists
     push {r4-r7, lr}                @ hear of a block select switched only once D is let go (0x28ddb116 sets lit and colour from the

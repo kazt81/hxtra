@@ -1,10 +1,10 @@
-"""Long press: in Stomp mode, holding a stomp footswitch 1..5 for 1 s opens the tuner, presses FS4/FS5, presses a virtual
-footswitch VFS1..VFS5 or moves to the next Stomp bank; a tap still toggles its blocks, on release (src/m4/long_press.s). VFS1..VFS5
-Function give each virtual footswitch a stock footswitch function; as Stomp it toggles the blocks assigned to MIDI CC 20..24, and
-GlobalEQ opens Global EQ. Stomp banks B and C come with no setting, in a preset that assigns anything to their CCs: in bank B a tap
-of FS1..FS5 toggles FS6..FS10 (MIDI CC 82..86) and a hold set to VFS1..VFS5 toggles VFS6..VFS10 (CC 87..91), and bank C has FS11..FS15
-and VFS11..VFS15 (CC 92..101). FS4/FS5 Function get FlexBnk> after TogglEXP: a press then moves to the next bank as the hold does, in
-Stomp and Scroll mode."""
+"""Long press: holding a stomp footswitch 1..5 for 1 s opens the tuner, presses FS4/FS5, presses a virtual footswitch VFS1..VFS5, runs
+PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode> or GlobalEQ itself or moves to the next Stomp bank; a tap still toggles its blocks,
+on release (src/m4/long_press.s). VFS1..VFS5 Function give each virtual footswitch a stock footswitch function; as Stomp it toggles
+the blocks assigned to MIDI CC 20..24, and GlobalEQ opens Global EQ. Stomp banks B and C come with no setting, in a preset that
+assigns anything to their CCs: in bank B a tap of FS1..FS5 toggles FS6..FS10 (MIDI CC 82..86) and a hold set to VFS1..VFS5 toggles
+VFS6..VFS10 (CC 87..91), and bank C has FS11..FS15 and VFS11..VFS15 (CC 92..101). FS4/FS5 Function get FlexBnk> after TogglEXP: a
+press then moves to the next bank as the hold does, in Stomp and Scroll mode."""
 from dataclasses import replace
 
 from features import Extra, Setting, more_snapshots
@@ -17,7 +17,9 @@ XL_PORTED = True
 MODULE = 'src/m4/long_press.s'
 XL_MODULE = 'src/m4/long_press_xl.s'
 FLEXBNK = b'FlexBnk>'
-VALUES = (b'Off', b'Tuner', b'FS4', b'FS5', b'VFS1', b'VFS2', b'VFS3', b'VFS4', b'VFS5', FLEXBNK)
+# Hold values 10..15 run these VFS1..VFS5 Function values without a virtual footswitch.
+DIRECT = (b'PresetUp', b'PresetDn', b'SnpshtUp', b'SnpshtDn', b'FS Mode>', b'GlobalEQ')
+VALUES = (b'Off', b'Tuner', b'FS4', b'FS5', b'VFS1', b'VFS2', b'VFS3', b'VFS4', b'VFS5', FLEXBNK) + DIRECT
 VIRTUAL_CC = 20                     # VFS1..VFS5 are MIDI CC 20..24 (undefined in the MIDI spec), as Bypass Assign > MIDI In sets them
 BANK_CC = 82                        # banks B..C: ten CCs each from here, FS(5b+1)..FS(5b+5) then VFS(5b+1)..VFS(5b+5) for bank b = 1..2
 # FS1..FS5 Hold default to VFS1..VFS5 (values 4..8): virtual settings read their default until first set. FlexBnk> (9) came later.
@@ -105,6 +107,12 @@ XL_STOCK_CHECKS = (
 )
 
 
+def long_press_inc():
+    """long_press.inc: DIRECT_FIRST and DIRECT_FUNCTIONS for Hold values 10..15."""
+    functions = ', '.join(str(FUNCTIONS[0].values.index(v)) for v in DIRECT)
+    return f'.equ DIRECT_FIRST, {VALUES.index(DIRECT[0])}\n.macro DIRECT_FUNCTIONS\n    .byte {functions}\n.endm\n'
+
+
 def xl_long_press_inc(snapshot_cc69=0):
     return f'.equ XL_SNAP_CC69, {(snapshot_cc69 | 1) if snapshot_cc69 else 0:#x}\n'
 
@@ -131,7 +139,7 @@ def apply(p):
     if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base:
         return apply_xl(p)
     hook = p.own_entry(HANDLER, HANDLER_STOCK, 'the footswitch event handler')
-    m = p.module(MODULE)
+    m = p.module(MODULE, inc={'long_press.inc': long_press_inc()})
     p.expect(SWITCH, SWITCH_STOCK, 'the footswitch dispatch\'s switch on the function')
     p.expect(TOGGLE_EXP, TOGGLE_EXP_STOCK, 'the footswitch dispatch\'s TogglEXP')
     p.expect(MIDI_IN_FIRST, MIDI_IN_FIRST_STOCK, 'the MIDI In knob\'s first CC')

@@ -408,9 +408,37 @@ def test_the_edit_buffer_write_raises_the_flag_around_its_rebuild(m4emu, callbac
     assert m.read(flag, 1)[0] == 0, 'lowered once it returns'
 
 
+@pytest.mark.firmware
+@pytest.mark.parametrize('callbacks', [1, 0])
+def test_hx_edits_load_through_more_blocks_raises_the_flag_too(m4emu, callbacks):
+    """With More Blocks built in too, 0x15's load goes through its mb_hx_load, which passes a load that keeps row B to the stock
+    0x28df03a8: the hooks in it hold the MIDI block's looks while the preset is rebuilt."""
+    from features import more_blocks
+    e0 = built_e0({'HX_MIDI_BLOCK': '1', 'HX_MORE_BLOCKS': '1'}, MODS)
+    read = reader(e0)
+    m = m4emu.M4(read(EDIT_WRITE, EDIT_WRITE_END - EDIT_WRITE), EDIT_WRITE)
+    stock_end = pa._parse_e0_segments(stock_e0())[6]
+    _, _, slen, dst, _ = pa._parse_e0_segments(e0)[6]
+    cave = stock_end[3] + stock_end[2]
+    m.load(cave, read(cave, dst + slen - cave))
+    code, sym = assemble(m4emu)
+    stub = branch_target(mb.LOADED_POST, read(mb.LOADED_POST, 4))
+    flag = branch_target(stub + 6, read(stub + 6, 4)) - sym['midi_block_loaded'] + sym['md_data'] + WRITING
+    seen = []
+    m.stub(CALLBACKS_SET, lambda m: m.reg('r0', callbacks))
+    m.stub(MEMSET, lambda m: m.write(m.reg('r0'), bytes([m.reg('r1') & 0xff]) * m.reg('r2')))
+    m.stub(mb.GROUP_POST, lambda m: m.reg('r0', 0))
+    m.stub(REBUILD, lambda m: (seen.append(m.read(flag, 1)[0]), m.reg('r0', 0)))
+    hx_load = branch_target(more_blocks.HX_LOAD_CALL, read(more_blocks.HX_LOAD_CALL, 4))
+    assert cave <= hx_load < dst + slen, '0x15\'s load call goes to More Blocks'
+    m.call(hx_load, 0x28a00000, 0x100)
+    assert seen == [callbacks], 'raised while it rebuilds'
+    assert m.read(flag, 1)[0] == 0, 'lowered once it returns'
+
+
 MIDI_BUILT_MD5 = {
     'HX_MIDI_BLOCK': '663163e03ade0d3f37deb05fb330654e',
-    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': '8b031491556e83c03bd9dffaf64db41d',  # beside every DSP option
+    'HX_MIDI_BLOCK HX_CLICK HX_FX_GATE HX_GATE_SC HX_GR HX_USB_MONITOR HX_NAM_SLOTS=1': 'f8f2672488db3eff94456320febd17bf',  # beside every DSP option
 }
 
 

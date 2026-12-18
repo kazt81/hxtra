@@ -346,3 +346,293 @@ def test_xl_removal_and_select_sends_are_hooked():
     assert branch_target(stub + 6, read(stub + 6, 4)) == module['snaps_removing']
     for site, _target, handler in ms.XL.sends:
         assert branch_target(site, read(site, 4)) == module[handler]
+    assert branch_target(ms.XL_CC69_OUT_CALL, read(ms.XL_CC69_OUT_CALL, 4)) == module['snaps_cc69_out']
+
+
+@pytest.mark.parametrize('bank', [0, 1])
+@pytest.mark.parametrize('saving', [0, 1])
+@pytest.mark.parametrize('index', range(4))
+def test_xl_cc_69_out_sends_5_to_8_as_4_to_7(m4emu, bank, saving, index):
+    """Select's CC 69 out gets 4 more in bank B, as CC 69 in reads 4..7; a save's flips send none."""
+    code, symbols = m4emu.assemble(ms.XL_MODULE, MODS, IDS,
+                                   inc={'snapshots.inc': ms.snapshots_inc()}, layout=pm.XL_MENU)
+    machine = m4emu.M4(code, MATCH_AT)
+    sent = []
+    machine.stub(ms.XL_CC69_POST, lambda m: sent.append(m.reg('r0')))
+    machine.u8(MATCH_AT + symbols['snaps_data'], bank)
+    machine.u8(MATCH_AT + symbols['snaps_data'] + 2, saving)
+    machine.call(MATCH_AT + symbols['snaps_cc69_out'], index)
+    assert sent == ([] if saving else [index + 4 * bank])
+
+
+@pytest.mark.parametrize('start', [0, 1])
+def test_xl_flip_selects_with_byte_0_on_the_bank_it_selects_in(m4emu, start):
+    """The XL's cross flips byte 0 before its select, so the select's CC 69 out reads the incoming bank."""
+    seen = []
+    machine, symbols = match_machine(m4emu, lambda m: (seen.append(m.read(data, 1)[0]), m.reg('r0', 1)))
+    data = MATCH_AT + symbols['snaps_data']
+    machine.u8(data, start)
+    flip(machine, symbols)
+    assert seen == [start ^ 1]
+
+
+@pytest.mark.firmware
+def test_xl_cc_69_out_hook_follows_the_stock_code():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    read = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    assert branch_target(ms.XL_CC69_OUT_CALL, read(ms.XL_CC69_OUT_CALL, 4)) == ms.XL_CC69_POST
+    assert read(ms.XL_CC69_OUT_CALL - 2, 2) == bytes.fromhex('5846'), 'mov r0, fp: the index'
+    assert read(ms.XL_CC69_POST + 0x1c, 4) == bytes.fromhex('40f60253'), 'movw r3, #0xd02'
+    assert read(0x28d98470, 2) == bytes.fromhex('2a79') and read(0x28d98480, 2) == bytes.fromhex('4523'), (
+        'ldrb r2, [r5, #4]; movs r3, #0x45')
+
+
+def test_xl_every_way_to_a_snapshot_sends_its_own_cc_69_value(m4emu):
+    """The lit one again, a press within bank B, CC 69's values and next across the banks send 0..3 for 1..4 and 4..7 for 5..8; a
+    save's two flips send nothing, in either bank."""
+    posts = []
+
+    def select(m):
+        posts.append((m.reg('r1'), m.read(data, 3)))
+        m.u8(MATCH_MANAGER + ms.XL.cur, m.reg('r1'))
+        m.reg('r0', 1)
+
+    machine, symbols = match_machine(m4emu, select)
+    data = MATCH_AT + symbols['snaps_data']
+    sent = []
+    machine.stub(ms.XL_CC69_POST, lambda m: sent.append(m.reg('r0')))
+    machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', MATCH_MANAGER))
+    machine.stub(ms.XL.cc_done)
+
+    def run(sym, *args):
+        posts.clear()
+        machine.call(MATCH_AT + symbols[sym], *args)
+        kept = machine.read(data, 3)
+        sent.clear()
+        for index, state in posts:
+            machine.write(data, state)
+            machine.call(MATCH_AT + symbols['snaps_cc69_out'], index)
+        machine.write(data, kept)
+        return list(sent)
+
+    steps = ((('snaps_select', MATCH_MANAGER, 0), [4]), (('snaps_select', MATCH_MANAGER, 2), [6]),
+             (('snaps_xl_cc69', 69, 1), [1]), (('snaps_xl_cc69', 69, 7), [7]), (('snaps_xl_cc69', 69, 8), [0]),
+             (('snaps_saving',), []), (('snaps_saved',), []), (('snaps_select', MATCH_MANAGER, 0), [4]),
+             (('snaps_saving',), []), (('snaps_saved',), []), (('snaps_select', MATCH_MANAGER, 1), [5]))
+    for i, ((sym, *args), expected) in enumerate(steps):
+        assert run(sym, *args) == expected, f'step {i}'
+
+
+def test_xl_bank_flip_repaints_play_on_redraws_first_list(m4emu):
+    """XL Play (the main view 0x2812b5e8) registers on REDRAW's first list, so a flip asks for (1, 0), as stock's label update does."""
+    code, symbols = m4emu.assemble(ms.XL_MODULE, MODS, IDS,
+                                   inc={'snapshots.inc': ms.snapshots_inc()}, layout=pm.XL_MENU)
+    address, manager = 0x28e60000, 0x28470000
+    machine = m4emu.M4(code, address)
+    selected, redraws = [], []
+    machine.stub(ms.XL.select, lambda m: (selected.append(m.reg('r1')), m.reg('r0', 1)))
+    machine.stub(ms.XL.redraw, lambda m: redraws.append((m.reg('r0'), m.reg('r1'))))
+    machine.u8(manager + ms.XL.cur, 2)
+    machine.u8(manager + ms.XL.busy, 0)
+    machine.u8(address + symbols['snaps_data'] + 1, 1)      # bank B already waiting in snaps_shadow
+    machine.call(address + symbols['snaps_select'], manager, 2)
+    assert selected == [2]
+    assert redraws == [(1, 0)]
+    assert machine.read(address + symbols['snaps_data'], 1) == b'\x01'
+
+
+@pytest.mark.firmware
+def test_xl_play_is_registered_on_redraws_first_list():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    read = reader(pa.get_entry_swapped(archive, 0))
+    redraw = ms.XL.redraw & ~1
+    u32 = lambda address: struct.unpack('<I', read(address, 4))[0]
+    assert (u32(0x28d99a3c), u32(0x28d99a44)) == (0x2812b5e8, 0x28dcc98d)     # the main view and its paint, as registered
+    assert branch_target(0x28d9983e, read(0x28d9983e, 4)) == 0x28dbb6bc       # by the first list's registration
+    assert [u32(redraw + 0x40), u32(0x28dbb230)] == [0x281f5778, 0x281f5d7c]  # REDRAW's first flag, and the list it walks
+    assert u32(0x28dbb714) == 0x281f5d7c                                    # the list head that registration appends to
+    assert read(0x28dcc8dc, 4) == bytes.fromhex('00210120')                  # stock's label update ends REDRAW(1, 0)
+    assert branch_target(0x28dcc8e0, read(0x28dcc8e0, 4)) == redraw
+
+
+def xl_machine(m4emu, patch):
+    """The built XL Entry 0 in unicorn, every segment of it."""
+    e0 = patch.entry0()
+    segments = [s for s in pa._parse_e0_segments(e0) if 0x28000000 <= s[3] < 0x29000000]
+    machine = m4emu.M4(bytes(e0[segments[0][1]:segments[0][1] + segments[0][2]]), segments[0][3])
+    for segment in segments[1:]:
+        machine.load(segment[3], bytes(e0[segment[1]:segment[1] + segment[2]]))
+    return machine, reader(e0)
+
+
+@pytest.mark.firmware
+def test_xl_load_parse_resets_the_bank_state_even_when_it_fails(m4emu):
+    """The section loop's parser call (0x28df189a) drops bank B before the parse; HX Edit's 0x15 parse (0x28df138a) stays stock."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, _ = xl_snapshot_patch(path)
+    machine, read = xl_machine(m4emu, patch)
+    data = patch.modules[ms.XL_MODULE]['snaps_data']
+    site, parser = ms.XL.parse_call
+    assert read(parser, 4) == bytes.fromhex('2de9f04f')
+    assert branch_target(0x28df138a, read(0x28df138a, 4)) == parser
+    seen = []
+    machine.stub(parser, lambda m: (seen.append(m.read(data, 12)), m.reg('r0', 0xffffffff)))
+    machine.write(data, bytes([1, 1, 0, 0, 1, 1, 1, 0, 0xff, 0x3f, 0, 0]))     # bank B live, a staged key 0x64, slots marked
+    assert machine.call(branch_target(site, read(site, 4)), 0x28470000, 0x11, 0x12, 1) == 0xffffffff
+    assert seen == [bytes([0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0])]
+    assert machine.calls(parser) == [(0x28470000, 0x11, 0x12, 1)]
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('first_fails', [False, True])
+def test_xl_save_in_bank_b_flips_once_around_both_writers(m4emu, first_fails):
+    """A save flips to bank A before its first writer (0x28df877a) and back before its lock release (0x28df878e), once for both."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, _ = xl_snapshot_patch(path)
+    machine, read = xl_machine(m4emu, patch)
+    module = patch.modules[ms.XL_MODULE]
+    data, shadow = module['snaps_data'], module['snaps_shadow']
+    manager, stream, lock = 0x28470000, 0x28490000, 0x284a0000
+    (first, writer1), (unlock_at, unlock) = ms.XL.save_first, ms.XL.save_unlock
+    assert read(0x28df8786, 4) == pm.bl(0x28df8786, 0x28df8260)              # the second writer's call stays stock
+    marks = lambda base: [machine.read(base + i * ms.XL.record + 0x274, 1)[0] for i in range(4)]
+    seen, selects = [], []
+    machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', manager))
+    machine.stub(ms.XL.select, lambda m: (selects.append(m.reg('r1')), m.u8(manager + ms.XL.cur, m.reg('r1')), m.reg('r0', 1)))
+    machine.stub(ms.XL.redraw)
+    machine.stub(writer1, lambda m: (seen.append(('first', m.read(data, 3), marks(manager + 0xc))),
+                                     m.reg('r0', 0xffffffff if first_fails else 1)))
+    machine.stub(0x28df8260, lambda m: seen.append(('second', m.read(data, 3), marks(manager + 0xc))))
+    machine.stub(unlock, lambda m: seen.append(('unlock', m.read(data, 3), marks(manager + 0xc))))
+    for i in range(4):
+        machine.u8(manager + 0xc + i * ms.XL.record + 0x274, 0xbb)
+        machine.u8(shadow + i * ms.XL.record + 0x274, 0xaa)
+    machine.u8(manager + ms.XL.cur, 2)
+    machine.u8(manager + ms.XL.busy, 1)
+    machine.write(data, bytes([1, 1]))
+    result = machine.call(branch_target(first, read(first, 4)), stream, stream + 4)
+    if result != 0xffffffff:
+        machine.call(0x28df8260, stream, stream + 4)
+    machine.call(branch_target(unlock_at, read(unlock_at, 4)), lock)
+    in_a = (bytes([0, 1, 1]), [0xaa] * 4)
+    assert seen == [('first', *in_a)] + ([] if first_fails else [('second', *in_a)]) + [('unlock', bytes([1, 1, 0]), [0xbb] * 4)]
+    assert selects == [2, 2]                                                 # one flip there and one back, not one per writer
+    assert [call[0] for call in machine.calls(unlock)] == [lock]
+    assert machine.read(manager + ms.XL.busy, 1) == b'\x01'
+
+
+@pytest.mark.firmware
+def test_xl_save_hooks_sit_on_one_save_lock_and_the_convert_path_keeps_its_bracket():
+    """The bracket's two sites share the save's lock (0x28df86da..0x28df878e); a converting load's first writer keeps a flip."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, _ = xl_snapshot_patch(path)
+    read = reader(patch.entry0())
+    lock_literal = lambda at: (at + 4 & ~3) + (read(at, 2)[0] << 2)
+    assert read(0x28df86da, 4) == pm.bl(0x28df86da, 0x28e2ae80)
+    assert lock_literal(0x28df86d6) == lock_literal(0x28df878c) == 0x28df8804
+    for site in (0x28df8786, 0x28df83a8):                                   # the second writer's calls stay stock
+        assert read(site, 4) == pm.bl(site, 0x28df8260)
+    for site, stock in (ms.XL.save_first, ms.XL.save_unlock, ms.XL.convert_first):
+        assert branch_target(site, read(site, 4)) != stock                  # each one led through a chain cave
+    assert read(0x28df0904, 4) == bytes.fromhex('2de9f041')                  # the second serializer's entry stays stock
+
+
+@pytest.mark.firmware
+def test_xl_save_in_bank_b_sends_no_cc_69_through_the_built_hooks(m4emu):
+    """A save in bank B through the built image's save_first and save_unlock chains: both flips' selects send no CC 69; a select
+    after does."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, _ = xl_snapshot_patch(path)
+    machine, read = xl_machine(m4emu, patch)
+    data = patch.modules[ms.XL_MODULE]['snaps_data']
+    manager, stream, lock = 0x28470000, 0x28490000, 0x284a0000
+    (first, writer1), (unlock_at, unlock) = ms.XL.save_first, ms.XL.save_unlock
+    cc69_out = branch_target(ms.XL_CC69_OUT_CALL, read(ms.XL_CC69_OUT_CALL, 4))
+    selects, sent = [], []
+    machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', manager))
+    machine.stub(ms.XL.select, lambda m: (selects.append((m.reg('r1'), m.read(data, 3))), m.u8(manager + ms.XL.cur, m.reg('r1')),
+                                          m.reg('r0', 1)))
+    machine.stub(ms.XL.redraw)
+    machine.stub(writer1, lambda m: m.reg('r0', 1))
+    machine.stub(0x28df8260)
+    machine.stub(unlock)
+    machine.stub(ms.XL_CC69_POST, lambda m: sent.append(m.reg('r0')))
+    machine.u8(manager + ms.XL.cur, 2)
+    machine.write(data, bytes([1, 1]))
+    machine.call(branch_target(first, read(first, 4)), stream, stream + 4)
+    machine.call(0x28df8260, stream, stream + 4)
+    machine.call(branch_target(unlock_at, read(unlock_at, 4)), lock)
+    assert [index for index, _ in selects] == [2, 2]
+    kept = machine.read(data, 3)
+    for index, state in selects + [(2, kept)]:
+        machine.write(data, state)
+        machine.call(cc69_out, index)
+    assert sent == [6]                                                       # only the select after the save, as snapshot 7
+
+def command_center_snap(m4emu, path, cur, bank_b, command):
+    """The built image's Command Center snapshot action 0x28deb83c(cc, slot 0, released) for a slot whose command is command
+    (3 + n: SNAP n + 1; 1 Next, 2 Prev): (select's (manager, index) calls, snaps_data's first two bytes after, the redraws)."""
+    patch, _ = xl_snapshot_patch(path)
+    machine, read = xl_machine(m4emu, patch)
+    data = patch.modules[ms.XL_MODULE]['snaps_data']
+    manager, cc = 0x28470000, 0x28490000
+    machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', manager))
+    machine.stub(0x28de958c, lambda m: m.reg('r0', m.read(manager + ms.XL.cur, 1)[0]))       # the current snapshot's read
+    machine.stub(ms.XL.select, lambda m: m.reg('r0', 1))
+    machine.stub(ms.XL.redraw)
+    machine.u8(manager + ms.XL.cur, cur)
+    machine.u8(manager + ms.XL.busy, 1)
+    machine.write(data, bytes([int(bank_b), 1]))
+    machine.u8(cc + 0x84 + 3, command)
+    machine.call(0x28deb83c, cc, 0, 0)
+    return ([(r0, r1) for r0, r1, _, _ in machine.calls(ms.XL.select)], machine.read(data, 2),
+            len(machine.calls(ms.XL.redraw)))
+
+
+@pytest.mark.firmware
+def test_xl_command_center_snapshot_selects_stay_stock():
+    """SNAP n (0x28deb86c) and Next/Prev (0x28deb890) are the stock tail calls of select, as on the HX Stomp: no bank flip."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, load = xl_snapshot_patch(path)
+    stock, built = reader(load(0)), reader(patch.entry0())
+    for site, select in ms.XL.cc_snap_sites:
+        assert built(site, 4) == stock(site, 4) and branch_target(site, stock(site, 4)) == select
+    assert not set(ms.XL.cc_snap_sites) & set(ms.XL.select_sites)
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('bank_b', [False, True])
+def test_xl_command_center_snap_on_the_current_snapshot_stays_in_the_bank(m4emu, bank_b):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    selects, data, redraws = command_center_snap(m4emu, path, cur=1, bank_b=bank_b, command=3 + 1)
+    assert selects == [(0x28470000, 1)]                            # stock reselects snapshot 2 (or 6)
+    assert data == bytes([int(bank_b), 1]) and redraws == 0         # no flip, no cross's repaint
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('command, index', [(3 + 3, 3), (1, 2), (2, 0)])
+def test_xl_command_center_snap_in_bank_b_selects_there_as_before(m4emu, command, index):
+    """With bank B live, SNAP 4 selects 8 and Next/Prev step within 5–8, as they did through snaps_select."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    selects, data, redraws = command_center_snap(m4emu, path, cur=1, bank_b=True, command=command)
+    assert selects == [(0x28470000, index)]
+    assert data == bytes([1, 1]) and redraws == 0

@@ -210,7 +210,8 @@ def test_every_case_has_a_name_and_a_description():
     names = [n for n, _, _ in dt.CASES]
     assert len(names) == len(set(names)) and all(what for _, what, _ in dt.CASES)
     assert {'harness', 'bpm', 'tap_color', 'breathing_line', 'dsp_meter', 'real_names', 'tuner', 'long_press', 'more_snapshots',
-            'more_snapshots_tap', 'metronome', 'metronome_bypass', 'nam', 'gr', 'global_eq', 'preset_color'} <= set(names)
+            'more_snapshots_tap', 'metronome', 'metronome_bypass', 'nam', 'gr', 'global_eq', 'preset_color',
+            'cc_snap_lit'} <= set(names)
 
 
 def test_teal_is_the_volume_blocks_ring_lit_or_dim_and_not_white_or_grey():
@@ -340,6 +341,14 @@ def test_cases_that_add_blocks_skip_on_a_preset_with_unsaved_changes():
     u = unit(HOME)
     u.start = u.saved()
     assert u.preset() == (0, 7)
+
+
+def test_cc_snap_lit_skips_before_it_renames_or_selects_on_a_preset_with_unsaved_changes():
+    u = unit(HOME, modified=(True,))
+    u.start = u.saved()
+    u.s.ctl.snap_select = u.s.ctl.snap_rename = lambda *a: pytest.fail('the case changed the preset before it could reload it')
+    with pytest.raises(dt.Skip, match='unsaved changes'):
+        dict((n, fn) for n, _, fn in dt.CASES)['cc_snap_lit'](u)
 
 
 def test_list_and_unknown_cases(capsys):
