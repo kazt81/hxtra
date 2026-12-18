@@ -6,7 +6,9 @@ again flips between 1-3 and 4-6. In 4-6 the snapshot icon at the top right and t
 has a bank B, the next and previous snapshot footswitches and MIDI CC 69 run through all six: next on 3 goes to 4, next on 6 to 1,
 previous on 1 to 6, previous on 4 to 3. MIDI CC 69's values 0..2 select snapshots 1..3 and 3..5 snapshots 4..6, from either bank. In
 4-6 the preset list's Knob 2 shows 4, 5 or 6 and CC69:003..005, so they are renamed there as 1-3 are, and a cleared name is SNAPSHOT 4..6.
-On the HX Stomp XL (src/m4/more_snapshots_xl.s) the lit snapshot footswitch pressed again flips between 1-4 and 5-8."""
+MIDI out's CC 69 sends 3..5 for snapshots 4..6, as CC 69 in takes them, and a save in bank B sends none.
+On the HX Stomp XL (src/m4/more_snapshots_xl.s) the lit snapshot footswitch pressed again flips between 1-4 and 5-8, and 5-8
+send 4..7."""
 import usb_commands
 import struct
 import types
@@ -75,6 +77,9 @@ LIST_PAINT_LIT, LIST_PAINT = 0x28d96e0c, 0x28dd0095
 LIST_CC_CALL, TEXT_SET = 0x28dcfb44, 0x28e24bc0
 # Clear Snapshot Name 0x28de38c8(manager, k)'s call that writes k + 1 into the default name "SNAPSHOT n"
 CLEAR_NUMBER_CALL, NUMBER_TEXT = 0x28de38e6, 0x28daaf6c
+# Select's last call, every recall's: it posts event {2, 0x0d, index}, which the MIDI task sends out as CC 69 = index (0x28d958f6)
+CC69_OUT_CALL, CC69_POST = 0x28de32de, 0x28df0684
+XL_CC69_OUT_CALL, XL_CC69_POST = 0x28de911a, 0x28df66c0
 XL = types.SimpleNamespace(record=0x278, native=4, extra=4, cur=0xa03, prev=0xa04, busy=0xc81,
                            manager_get=0x28d98c35, select=0x28de8dcd, record_init=0x28de718d, redraw=0x28dbb631,
                            cc_done=0x28d9e055, cc_direct=0x28d9e4e7, cc_remainder=0x28d9e397,
@@ -132,6 +137,7 @@ def snapshots_inc(play_originals=(), play_variants=()):
               'SNAP_RECORD_INIT': XL.record_init, 'SNAP_REDRAW': XL.redraw,
               'SNAP_CC_DONE': XL.cc_done, 'SNAP_CC_DIRECT': XL.cc_direct, 'SNAP_CC_REMAINDER': XL.cc_remainder,
               'SNAP_CONTROLLERS': XL.controllers, 'SNAP_SWITCHES': XL.switches, 'SNAP_SLOTS': XL.slots,
+              'SNAP_CC69_POST': XL_CC69_POST | 1,
               **{f'SNAP_{handler[11:].upper()}_SEND': target | 1 for _, target, handler in XL.sends}}
     text = ''.join(f'.equ {name}, {value:#x}\n' for name, value in values.items())
     play_originals = play_originals or (0,) * 24
@@ -247,6 +253,7 @@ def apply_xl(p):
     p.chain_entry(fn, stock, before=m['snaps_removing'])
     for site, stock, handler in XL.sends:
         p.own_call(site, stock, f"the XL select's Command Center send at {site:#x}", m[handler])
+    p.own_call(XL_CC69_OUT_CALL, XL_CC69_POST, "the XL select's MIDI CC 69 out", m['snaps_cc69_out'])
     for (site, stock), handler in ((XL_PLAY_LOOKUP, 'snaps_xl_play_lookup'), (XL_PLAY_LOOKUP_MEDIUM, 'snaps_xl_play_lookup_medium')):
         p.expect(site, stock, 'the XL Play snapshot tile lookup')
         p.put(site, pm.bl(site, m[handler]), 'the XL Play snapshot tile lookup')
@@ -278,6 +285,7 @@ def apply(p):
     p.chain_entry(REMOVE, REMOVE_STOCK, before=m['snaps_removing'])
     for site, stock, handler in SENDS:
         p.own_call(site, stock, f"select's Command Center send at {site:#x}", m[handler])
+    p.own_call(CC69_OUT_CALL, CC69_POST, "select's MIDI CC 69 out", m['snaps_cc69_out'])
     p.chain_ptr(TOP_PAINT_LIT, TOP_PAINT, after=m['snaps_paint'])
     p.chain_ptr(HOME_PAINT_LIT, HOME_PAINT, after=m['snaps_home_paint'])
     p.own_call(EVENT_CALL, SELECTED_BLOCK, "the footswitch event handler's call of the selected block's getter", m['snaps_event'])

@@ -670,6 +670,19 @@ snaps_send:
     bxeq r12
     bx lr
 
+.thumb_func
+snaps_cc69_out:                     @ select's CC 69 out (index): 5..8 send 4..7 as CC 69 in takes them; a save's flips send none
+    adr.w r1, snaps_data
+    ldrb r2, [r1, #SAVING]
+    cbnz r2, snaps_cc69_out_none
+    ldrb r2, [r1]                   @ byte 0 already names the bank snaps_cross selects in
+    movs r3, #NATIVE
+    mla r0, r2, r3, r0
+    ldr r12, =SNAP_CC69_POST
+    bx r12
+snaps_cc69_out_none:
+    bx lr
+
 snaps_record:                       @ (index) -> its record in the manager (r4)
     mov.w r1, #REC
     mla r0, r0, r1, r4
