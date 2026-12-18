@@ -364,7 +364,7 @@ def test_with_long_press_the_screen_reads_the_live_bank_through_long_press(m4emu
     from features import long_press
     e0 = built_e0({'HX_FOOTSWITCH_VIEW': '1', 'HX_LONG_PRESS': '1'})
     _, sym = m4emu.assemble('src/m4/long_press.s', MODS, setting_ids.by_name(),
-                            inc={'long_press.inc': long_press.long_press_inc(False)})
+                            inc={'long_press.inc': long_press.long_press_inc()})
     read, _ = built({'HX_FOOTSWITCH_VIEW': '1', 'HX_LONG_PRESS': '1'})
     module = branch_target(long_press.STOMP_TAIL, read(long_press.STOMP_TAIL, 4)) - sym['lp_stomp']
     for name in ('lp_view_cc', 'lp_badge'):

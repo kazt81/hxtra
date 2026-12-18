@@ -18,6 +18,7 @@ PEDAL_LIT, PEDAL_LISTENER = 0x28d96d7c, 0x28d947d1
 REDRIVE_CALLS, CONTROLLER_SET = (0x28de12ba, 0x28de1282), 0x28dde408
 RESTORE_CALLS, CONTROLLER_RESTORE = (0x28deb2aa, 0x28deb8fe), 0x28de0f24    # a preset load's controller restore, from a buffer or a file
 SELECT, SELECT_STOCK = 0x28de2f90, bytes.fromhex('2de9 f04f')                # snapshot select; push.w {r4-r11,lr}
+MIDI_POST, MIDI_POST_STOCK = 0x28db956c, bytes.fromhex('7f29 28bf 7f21')    # MIDI CC 1/2: cmp r1,#127; it hs; movhs r1,#127
 LED_TICK_CALL, LED_SLEEP = 0x28db7f44, 0x28e24c58
 HOME_PAINT_LIT, HOME_PAINT = 0x28d96e28, 0x28dc8d39
 TOP_PAINT_LIT, TOP_PAINT = 0x28d96d90, 0x28dca359
@@ -95,6 +96,7 @@ def apply(p):
     for site in RESTORE_CALLS:
         p.chain_bl(site, CONTROLLER_RESTORE, before=m['exp_loaded'])  # before: the restore's re-drive under Global clears its mark
     p.chain_entry(SELECT, SELECT_STOCK, after=m['exp_recalled'])
+    p.chain_entry(MIDI_POST, MIDI_POST_STOCK, before=m['exp_midi'])
     p.chain_bl(LED_TICK_CALL, LED_SLEEP, after=m['exp_tick'])
     p.chain_ptr(HOME_PAINT_LIT, HOME_PAINT, before=m['exp_home_before'], after=m['exp_home_after'])
     p.chain_ptr(TOP_PAINT_LIT, TOP_PAINT, before=m['exp_top_before'], after=m['exp_top_after'])

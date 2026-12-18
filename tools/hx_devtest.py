@@ -756,7 +756,7 @@ def until_home(u, timeout=3.0):
 @steadied
 def t_global_eq(u):
     from features import long_press
-    holds = [v.decode() for v in long_press.VALUES]
+    holds = [v.decode() for v in long_press.HOLDS[0].choices]
     u.home()
     tap = u.find(TAP, TAP_LABELS)               # a hold of TAP opens the tuner, so the case holds another footswitch
     tap = int(tap.cx // (hm.W / 3)) if tap else None
@@ -1100,6 +1100,84 @@ def t_more_snapshots_tap(u):
         u.global_settings('Footswitches')
         u.dial(label_knob(u, 'BankSel'), was, sel)
         u.home()
+
+
+LIT_NAMES = ('Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot')    # snapshots 1..6, named so Vision reads FS1's label
+LIT_CALLS = (1, 2, 0)               # the bank's snapshot each one's FS1 Press calls: 1 -> 2 -> 3 -> 1
+FS1_LABEL = (0, 130, 106, 60)       # Home's FS1 label column
+SLOT_TITLE = (0, 118, 320, 34)      # the Command Center's selected slot, "Instant 1" .. "Footswitch 5", "EXP 1"
+COMMAND = re.compile(r'^(com-?)?mand$')    # the Command knob's label, drawn on two lines, "Com-" and "mand"
+
+
+def turn_to(u, knob, want, steps=40):
+    """Turns knob 1..3 a click at a time until its value matches want (a compiled pattern on the normalised value), right first,
+    then left: a Command Center value takes about 3 clicks."""
+    for way in (1, -1):
+        for _ in range(steps):
+            if want.search(norm(u.value(knob))):
+                return
+            u.turn(f'knob{knob}', way, settle=0.3)
+    raise Fail(f'knob {knob} never read {want.pattern!r}; it reads {u.value(knob)!r}')
+
+
+def command_center_fs1(u):
+    """The Menu's Command Center on its Footswitch 1 slot, the Upper Knob a slot a click (a single many-click turn stalled the run)."""
+    u.home()
+    u.both_pages()
+    u.see('menu', (0, 120, 160, 30), what='the Menu')
+    tiles = (0, 150, 320, 90)
+    for _ in range(3):
+        if u.find('command', tiles):
+            break
+        u.press('page_right')
+    else:
+        raise Fail('no Command Center in the Menu')
+    u.press(knob_under(u.see('command', tiles).cx), settle=0.6)
+    want = re.compile(r'footswitch1$')
+    for way in (1, -1):
+        for _ in range(16):
+            if u.find(want, SLOT_TITLE):
+                return
+            u.turn('knob4', way, settle=0.3)
+    raise Fail(f'no Footswitch 1 slot in the Command Center; it shows {u.read()}')
+
+
+def set_fs1_snapshot(u, n):
+    """In the snapshot playing, FS1's Command Center command becomes Snpsht with Press calling the bank's snapshot n (1..3)."""
+    command_center_fs1(u)
+    turn_to(u, label_knob(u, COMMAND), re.compile(r'snpsht'))
+    turn_to(u, label_knob(u, 'Press'), re.compile(rf'snap{n}$'))
+    u.home()
+
+
+@case('cc_snap_lit', 'Lit Snapshot Switches: FS1 with a Command Center Snpsht cycling 1 -> 2 -> 3 shows the snapshot playing on '
+      'its label, in 1..3 and in 4..6')
+def t_cc_snap_lit(u):
+    start = u.preset()                  # the Command Center, the names and bank B all go with a reload of the saved preset
+    ctl = u.s.ctl
+    try:
+        for bank in (0, 3):
+            for i in range(bank, bank + 3):
+                ctl.snap_select(i)      # 3 makes bank B
+                ctl.snap_rename(i, LIT_NAMES[i])
+                u.s.wait(0.5)
+                set_fs1_snapshot(u, LIT_CALLS[i - bank] + 1)
+            ctl.snap_select(bank)
+            u.s.wait(0.5)
+            u.home()
+            i = bank
+            for _ in range(4):
+                u.see(LIT_NAMES[i], FS1_LABEL, what=f'{LIT_NAMES[i]} (snapshot {i + 1}, playing) on FS1\'s label')
+                nxt = bank + LIT_CALLS[i - bank]
+                if u.find(LIT_NAMES[nxt], FS1_LABEL):
+                    raise Fail(f'FS1\'s label shows {LIT_NAMES[nxt]}, the snapshot its press calls, as stock does')
+                foot_tap(u, 'fs1', settle=0.8)
+                now = ctl.snap_banks()['current']
+                if now != nxt:
+                    raise Fail(f'FS1 selected snapshot {now + 1}, not {nxt + 1}: the press must work as stock')
+                i = nxt
+    finally:
+        u.reload(start)
 
 
 @case('metronome', 'Metronome: Volume/Pan > Metronome > Metronome adds the block, Time 1/4, Level -14.0 dB, Accent Off')

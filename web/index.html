@@ -253,6 +253,11 @@
   details.faq + details.faq { border-top: 1px solid var(--line); }
   details.faq summary { cursor: pointer; font-weight: 600; }
   details.faq p, details.faq ul { margin: 8px 0 4px; color: var(--muted); font-size: 15px; }
+  details.faq ol.how { margin: 8px 0 4px; font-size: 15px; }
+  details.faq pre {
+    margin: 8px 0 4px; padding: 10px; border-radius: 8px; overflow: auto;
+    background: var(--bg); border: 1px solid var(--line); font: 12px/1.45 var(--font-mono); white-space: pre;
+  }
 
   footer { color: var(--muted); font-size: 13px; display: grid; gap: 4px; }
   footer a { color: inherit; }
@@ -384,7 +389,7 @@
               ></span
             ></label>
           </div>
-        <small data-i18n="s1.c1s"></small>
+        <small data-i18n="device.stompReady"></small>
         </fieldset>
     <div class="checks" id="checks">
       <label><input type="checkbox"><span><span data-i18n="s1.c2"></span>
@@ -421,6 +426,11 @@
         <div class="feat" data-dsp="HX_GR" hidden><label><input type="checkbox" checked> <span data-i18n="feat.gr"></span></label>
           <ul data-i18n="feat.grS"></ul>
           <a class="more" href="features.html#gr-meter" target="_blank" rel="noopener" data-i18n="feat.more"></a>
+          <p class="cost"></p>
+        </div>
+        <div class="feat" data-dsp="HX_DI_BLEND" hidden><label><input type="checkbox"> <span data-i18n="feat.di"></span></label>
+          <ul data-i18n="feat.diS"></ul>
+          <a class="more" href="features.html#di-blend" target="_blank" rel="noopener" data-i18n="feat.more"></a>
           <p class="cost"></p>
         </div>
         <div class="feat" data-dsp="HX_CLICK" hidden><label><input type="checkbox" checked> <span data-i18n="feat.click"></span></label>
@@ -523,6 +533,20 @@
         <li data-i18n="ram.note3"></li>
         <li data-i18n="ram.note4"></li>
       </ul>
+      <details class="faq"><summary data-i18n="ram.win.title"></summary>
+        <ol class="how">
+          <li data-i18n="ram.win.li1"></li>
+          <li data-i18n="ram.win.li2"></li>
+          <li data-i18n="ram.win.li3"></li>
+          <li data-i18n="ram.win.li4"></li>
+          <li data-i18n="ram.win.li5"></li>
+        </ol></details>
+      <details class="faq"><summary data-i18n="ram.linux.title"></summary>
+        <p data-i18n="ram.linux.p1"></p>
+        <pre translate="no">SUBSYSTEM=="usb", ATTR{idVendor}=="0e41", ATTR{idProduct}=="4246", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="0e41", ATTR{idProduct}=="4253", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="1fc9", ATTR{idProduct}=="000c", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="1209", ATTR{idProduct}=="0001", TAG+="uaccess"</pre></details>
       <div class="row-actions">
         <button class="btn primary" id="ramGo" type="button" data-i18n="ram.go"></button>
         <button class="btn primary" id="ramNext" type="button" hidden data-i18n="ram.continue"></button>
@@ -630,6 +654,7 @@
     <ol class="how">
       <li data-i18n="rec.li1"></li>
       <li data-i18n="rec.li2"></li>
+      <li data-i18n="rec.xl" hidden></li>
       <li data-i18n="rec.li3"></li>
       <li data-i18n="rec.li4"></li>
     </ol>
@@ -700,6 +725,8 @@ var EN = {
   "dsp.full2": "Needs {cost} bytes of DSP program space, {left} left: untick another feature or pick fewer NAM blocks.",
   "feat.gr": "<b>Gain reduction meter</b>",
   "feat.grS": "\n            <li>Shows how hard a compressor is working, on the Home screen and in its Edit view.</li>\n            <li>Adds Mtr Size, Mtr Pos and Mtr Dir knobs to six compressors; Mtr Size starts Off.</li>\n          ",
+  "feat.di": "<b>DI Blend</b>",
+  "feat.diS": "\n            <li>Adds a DI Blend knob to path A's Output block, next to Pan and Level: it mixes the unprocessed input under the processed sound, like a second DI track. Off (the default) or −120 to +12 dB.</li>\n            <li>Follows Output Level and goes to Main L/R, the phones and USB 1/2, with no delay against the processed sound. With Path A Out on Send/USB or USB Only it stays silent: path A is not on Main then.</li>\n            <li>Saved with the preset; presets without it load with DI Blend Off.</li>\n          ",
   "feat.click": "<b>Metronome block</b>",
   "feat.clickS": "\n            <li>Adds Volume/Pan › Metronome, with Time, Level, Accent and Thru knobs.</li>\n          ",
   "feat.hold": "<b>Hold Sustain block</b>",
@@ -716,7 +743,6 @@ var EN = {
   "nav.5": "Load NAM captures",
   "s1.title": "Get ready",
   "s1.c1": "I have an <b>HX Stomp</b>.",
-  "s1.c1s": "HXtra is made for the HX Stomp ONLY. HX Stomp XL, HX Effects, Helix Floor, Helix LT, Helix Rack are UNSUPPORTED.",
   "s1.c2": "I installed <b>HX Edit</b> and <b>Line 6 Updater</b> on this computer.",
   "s1.c2s": "Both are free from Line 6 with a free account. <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12240\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12239\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a> installs the firmware; <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12926\" target=\"_blank\" rel=\"noopener\">HX Edit</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12927\" target=\"_blank\" rel=\"noopener\">HX Edit</a> imports NAM captures.",
   "s1.c3": "I backed up my presets and IRs in HX Edit.",
@@ -743,7 +769,15 @@ var EN = {
   "ram.note": "Knobs can react slowly in a RAM run; an installed firmware doesn't do that.",
   "ram.note2": "Every HXtra feature was tried this way on a real HX Stomp.",
   "ram.note3": "On Windows the browser may not see the HX Stomp, because Line 6's driver holds it.",
-  "ram.note4": "On Windows, if the list is empty when the browser asks for the RAM loader, Windows has no driver for it yet. Click <b>Cancel</b>, open <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, pick the device with USB ID <b>1209 0001</b> (turn on Options › List All Devices if it isn't listed), choose <b>WinUSB</b> and click <b>Install Driver</b>. Then click <b>Run from RAM</b> again. Each computer needs this once.",
+  "ram.note4": "On Windows, if the list is empty when the browser asks for the RAM loader, Windows has no driver for it yet: install one with Zadig, as below. Each computer needs this once.",
+  "ram.win.title": "Windows: install the RAM loader's driver with Zadig",
+  "ram.win.li1": "When the browser asks for the RAM loader and its list is empty, click <b>Cancel</b>. Leave the HX Stomp on: the RAM loader waits until you turn it off.",
+  "ram.win.li2": "Download and open <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, then turn on <b>Options › List All Devices</b>.",
+  "ram.win.li3": "Pick the device whose <b>USB ID</b> reads <b>1209 0001</b>, and check both numbers before going on. <b>Never replace the driver of any other device</b>: not the HX Stomp's own (its USB ID starts with 0E41), not update mode's (1FC9 000C), nothing else on the computer.",
+  "ram.win.li4": "Leave the driver set to <b>WinUSB</b> and click <b>Install Driver</b> (it reads <b>Replace Driver</b> if the device already has one). Wait until Zadig reports success.",
+  "ram.win.li5": "Click <b>Run from RAM</b> again and pick the RAM loader in the list: the run carries on from there.",
+  "ram.linux.title": "Linux: give the browser access with a udev rule",
+  "ram.linux.p1": "Save these lines as <code>/etc/udev/rules.d/70-hxtra.rules</code>, run <code>sudo udevadm control --reload-rules</code>, then unplug and reconnect the HX Stomp. They cover the running unit, update mode and the RAM loader.",
   "ram.go": "Run from RAM",
   "ram.continue": "Continue",
   "ram.log": "Technical details",
@@ -790,6 +824,7 @@ var EN = {
   "rec.sub": "If the HX Stomp stops at the boot screen, or you just want the normal firmware back.",
   "rec.li1": "Turn the HX Stomp off.",
   "rec.li2": "<b>Hold the Page › button while you turn it on.</b> It starts in update mode with a dark screen.",
+  "rec.xl": "Line 6 Updater shows an <b>NXP - DFU</b> device and asks which unit it is: choose <b>HX Stomp XL</b>.",
   "rec.li3": "In Line 6 Updater, choose <b>Choose File</b> and pick the <b>stock</b> file from step 1 (<code>HX_Stomp_v3.80.0_0x103966115.hxf</code>).",
   "rec.li4": "Use <b>HX Edit</b> to restore the backup file you made in step 1 (<b>File &gt; Restore From Backup...</b>).",
   "faq.title": "Questions",
@@ -900,7 +935,6 @@ var LANGS = {
     "nav.5": "Cargar capturas NAM",
     "s1.title": "Prepárate",
     "s1.c1": "Tengo un <b>HX Stomp</b>.",
-    "s1.c1s": "HXtra está hecho SOLO para el HX Stomp. HX Stomp XL, HX Effects, Helix Floor, Helix LT, Helix Rack son NO COMPATIBLES.",
     "s1.c2": "Instalé <b>HX Edit</b> y <b>Line 6 Updater</b> en este ordenador.",
     "s1.c2s": "Ambos son gratuitos en Line 6 con una cuenta gratuita. <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12240\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12239\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a> instala el firmware; <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12926\" target=\"_blank\" rel=\"noopener\">HX Edit</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12927\" target=\"_blank\" rel=\"noopener\">HX Edit</a> importa las capturas NAM.",
     "s1.c3": "He hecho una copia de seguridad de mis presets e IR en HX Edit.",
@@ -927,7 +961,15 @@ var LANGS = {
     "ram.note": "En una sesión desde RAM los knobs pueden responder con retraso; un firmware instalado no lo hace.",
     "ram.note2": "Todas las funciones de HXtra se probaron así en un HX Stomp real.",
     "ram.note3": "En Windows puede que el navegador no vea el HX Stomp, porque el driver de Line 6 lo ocupa.",
-    "ram.note4": "En Windows, si la lista está vacía cuando el navegador pide el cargador RAM, Windows aún no tiene driver para él. Pulsa <b>Cancelar</b>, abre <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, elige el dispositivo con ID USB <b>1209 0001</b> (activa Options › List All Devices si no aparece), elige <b>WinUSB</b> y pulsa <b>Install Driver</b>. Después vuelve a pulsar <b>Ejecutar desde RAM</b>. Hace falta una vez por ordenador.",
+    "ram.note4": "En Windows, si la lista está vacía cuando el navegador pide el cargador RAM, Windows aún no tiene driver para él: instálalo con Zadig, como se explica abajo. Hace falta una vez por ordenador.",
+    "ram.win.title": "Windows: instala el driver del cargador RAM con Zadig",
+    "ram.win.li1": "Cuando el navegador pida el cargador RAM y su lista esté vacía, pulsa <b>Cancelar</b>. Deja el HX Stomp encendido: el cargador RAM espera hasta que lo apagues.",
+    "ram.win.li2": "Descarga y abre <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, y activa <b>Options › List All Devices</b>.",
+    "ram.win.li3": "Elige el dispositivo cuyo <b>USB ID</b> sea <b>1209 0001</b>, y comprueba los dos números antes de seguir. <b>Nunca reemplaces el driver de otro dispositivo</b>: ni el del propio HX Stomp (su ID USB empieza por 0E41), ni el del modo de actualización (1FC9 000C), ni nada más del ordenador.",
+    "ram.win.li4": "Deja el driver en <b>WinUSB</b> y pulsa <b>Install Driver</b> (pone <b>Replace Driver</b> si el dispositivo ya tiene uno). Espera a que Zadig indique que ha terminado bien.",
+    "ram.win.li5": "Vuelve a pulsar <b>Ejecutar desde RAM</b> y elige el cargador RAM en la lista: la ejecución sigue desde ahí.",
+    "ram.linux.title": "Linux: da acceso al navegador con una regla udev",
+    "ram.linux.p1": "Guarda estas líneas como <code>/etc/udev/rules.d/70-hxtra.rules</code>, ejecuta <code>sudo udevadm control --reload-rules</code> y desconecta y vuelve a conectar el HX Stomp. Cubren la unidad en marcha, el modo de actualización y el cargador RAM.",
     "ram.go": "Ejecutar desde RAM",
     "ram.continue": "Continuar",
     "ram.log": "Detalles técnicos",
@@ -974,6 +1016,7 @@ var LANGS = {
     "rec.sub": "Si el HX Stomp se queda en la pantalla de inicio, o simplemente quieres recuperar el firmware normal.",
     "rec.li1": "Apaga el HX Stomp.",
     "rec.li2": "<b>Mantén pulsado el botón Page › (página a la derecha) mientras lo enciendes.</b> Arranca en modo de actualización con la pantalla oscura.",
+    "rec.xl": "Line 6 Updater muestra un dispositivo <b>NXP - DFU</b> y pregunta qué unidad es: elige <b>HX Stomp XL</b>.",
     "rec.li3": "En Line 6 Updater, elige <b>Choose File</b> y selecciona el archivo <b>original</b> del paso 1 (<code>HX_Stomp_v3.80.0_0x103966115.hxf</code>).",
     "rec.li4": "Usa <b>HX Edit</b> para restaurar la copia de seguridad que hiciste en el paso 1 (<b>File &gt; Restore From Backup...</b>).",
     "faq.title": "Preguntas",
@@ -1074,6 +1117,8 @@ var LANGS = {
     "dsp.full2": "Necesita {cost} bytes de espacio de programa DSP y quedan {left}: desmarca otra función o elige menos bloques NAM.",
     "feat.gr": "<b>Medidor de reducción de ganancia</b>",
     "feat.grS": "\n            <li>Muestra cuánto está trabajando un compresor, en la pantalla de inicio y en su vista Edit.</li>\n            <li>Añade los controles Mtr Size, Mtr Pos y Mtr Dir a seis compresores; Mtr Size empieza en Off.</li>\n          ",
+    "feat.di": "<b>DI Blend</b>",
+    "feat.diS": "\n            <li>Añade un control DI Blend al bloque Output del path A, junto a Pan y Level: mezcla la señal de entrada sin procesar bajo el sonido procesado, como una segunda pista DI. Off (el valor por defecto) o de −120 a +12 dB.</li>\n            <li>Sigue a Output Level y va a Main L/R, a los auriculares y a USB 1/2, sin retardo respecto al sonido procesado. Con Path A Out en Send/USB o USB Only queda en silencio: el path A no va entonces a Main.</li>\n            <li>Se guarda con el preset; los presets que no lo tienen se cargan con DI Blend en Off.</li>\n          ",
     "feat.click": "<b>Bloque de metrónomo</b>",
     "feat.clickS": "\n            <li>Añade Volume/Pan › Metronome, con los controles Time, Level, Accent y Thru.</li>\n          ",
     "feat.hold": "<b>Bloque Hold Sustain</b>",
@@ -1107,7 +1152,6 @@ var LANGS = {
     "nav.5": "Carregar capturas NAM",
     "s1.title": "Preparação",
     "s1.c1": "Tenho um <b>HX Stomp</b>.",
-    "s1.c1s": "O HXtra foi feito SOMENTE para o HX Stomp. HX Stomp XL, HX Effects, Helix Floor, Helix LT, Helix Rack NÃO SÃO SUPORTADOS.",
     "s1.c2": "Instalei o <b>HX Edit</b> e o <b>Line 6 Updater</b> neste computador.",
     "s1.c2s": "Os dois são gratuitos na Line 6 com uma conta gratuita. O <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12240\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12239\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a> instala o firmware; o <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12926\" target=\"_blank\" rel=\"noopener\">HX Edit</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12927\" target=\"_blank\" rel=\"noopener\">HX Edit</a> importa as capturas NAM.",
     "s1.c3": "Fiz backup dos meus presets e IRs no HX Edit.",
@@ -1134,7 +1178,15 @@ var LANGS = {
     "ram.note": "Numa sessão da RAM os knobs podem responder com atraso; um firmware instalado não faz isso.",
     "ram.note2": "Todos os recursos do HXtra foram testados assim num HX Stomp real.",
     "ram.note3": "No Windows o navegador pode não ver o HX Stomp, porque o driver da Line 6 o ocupa.",
-    "ram.note4": "No Windows, se a lista estiver vazia quando o navegador pedir o carregador RAM, o Windows ainda não tem driver para ele. Clique em <b>Cancelar</b>, abra o <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, escolha o dispositivo com ID USB <b>1209 0001</b> (ative Options › List All Devices se ele não aparecer), escolha <b>WinUSB</b> e clique em <b>Install Driver</b>. Depois clique em <b>Rodar da RAM</b> de novo. Isso é necessário uma vez por computador.",
+    "ram.note4": "No Windows, se a lista estiver vazia quando o navegador pedir o carregador RAM, o Windows ainda não tem driver para ele: instale um com o Zadig, como abaixo. Isso é necessário uma vez por computador.",
+    "ram.win.title": "Windows: instale o driver do carregador RAM com o Zadig",
+    "ram.win.li1": "Quando o navegador pedir o carregador RAM e a lista estiver vazia, clique em <b>Cancelar</b>. Deixe o HX Stomp ligado: o carregador RAM espera até você desligá-lo.",
+    "ram.win.li2": "Baixe e abra o <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a> e ative <b>Options › List All Devices</b>.",
+    "ram.win.li3": "Escolha o dispositivo cujo <b>USB ID</b> é <b>1209 0001</b> e confira os dois números antes de continuar. <b>Nunca substitua o driver de outro dispositivo</b>: nem o do próprio HX Stomp (o ID USB começa com 0E41), nem o do modo de atualização (1FC9 000C), nem nada mais no computador.",
+    "ram.win.li4": "Deixe o driver em <b>WinUSB</b> e clique em <b>Install Driver</b> (aparece <b>Replace Driver</b> se o dispositivo já tiver um). Espere o Zadig informar que deu certo.",
+    "ram.win.li5": "Clique em <b>Rodar da RAM</b> de novo e escolha o carregador RAM na lista: a execução continua dali.",
+    "ram.linux.title": "Linux: dê acesso ao navegador com uma regra udev",
+    "ram.linux.p1": "Salve estas linhas como <code>/etc/udev/rules.d/70-hxtra.rules</code>, rode <code>sudo udevadm control --reload-rules</code> e depois desconecte e reconecte o HX Stomp. Elas cobrem a unidade ligada, o modo de atualização e o carregador RAM.",
     "ram.go": "Rodar da RAM",
     "ram.continue": "Continuar",
     "ram.log": "Detalhes técnicos",
@@ -1181,6 +1233,7 @@ var LANGS = {
     "rec.sub": "Se o HX Stomp travar na tela de abertura, ou se você só quiser o firmware normal de volta.",
     "rec.li1": "Desligue o HX Stomp.",
     "rec.li2": "<b>Segure o botão Page › (página à direita) enquanto liga.</b> Ele inicia em modo de atualização, com a tela apagada.",
+    "rec.xl": "O Line 6 Updater mostra um dispositivo <b>NXP - DFU</b> e pergunta qual unidade é: escolha <b>HX Stomp XL</b>.",
     "rec.li3": "No Line 6 Updater, clique em <b>Choose File</b> e escolha o arquivo <b>original</b> do passo 1 (<code>HX_Stomp_v3.80.0_0x103966115.hxf</code>).",
     "rec.li4": "Use o <b>HX Edit</b> para restaurar o backup que você fez no passo 1 (<b>File &gt; Restore From Backup...</b>).",
     "faq.title": "Perguntas",
@@ -1281,6 +1334,8 @@ var LANGS = {
     "dsp.full2": "Precisa de {cost} bytes de espaço de programa DSP e restam {left}: desmarque outra função ou escolha menos blocos NAM.",
     "feat.gr": "<b>Medidor de redução de ganho</b>",
     "feat.grS": "\n            <li>Mostra o quanto um compressor está trabalhando, na tela inicial e na sua tela Edit.</li>\n            <li>Adiciona os controles Mtr Size, Mtr Pos e Mtr Dir a seis compressores; Mtr Size começa em Off.</li>\n          ",
+    "feat.di": "<b>DI Blend</b>",
+    "feat.diS": "\n            <li>Adiciona um controle DI Blend ao bloco Output do path A, ao lado de Pan e Level: ele mistura a entrada sem processamento por baixo do som processado, como uma segunda faixa DI. Off (o padrão) ou de −120 a +12 dB.</li>\n            <li>Segue o Output Level e vai para Main L/R, os fones e USB 1/2, sem atraso em relação ao som processado. Com Path A Out em Send/USB ou USB Only ele fica em silêncio: o path A não vai para Main nesse caso.</li>\n            <li>É salvo com o preset; presets sem ele são carregados com DI Blend em Off.</li>\n          ",
     "feat.click": "<b>Bloco de metrônomo</b>",
     "feat.clickS": "\n            <li>Adiciona Volume/Pan › Metronome, com os controles Time, Level, Accent e Thru.</li>\n          ",
     "feat.hold": "<b>Bloco Hold Sustain</b>",
@@ -1314,7 +1369,6 @@ var LANGS = {
     "nav.5": "Charger les captures NAM",
     "s1.title": "Préparation",
     "s1.c1": "J'ai un <b>HX Stomp</b>.",
-    "s1.c1s": "HXtra est conçu UNIQUEMENT pour le HX Stomp. HX Stomp XL, HX Effects, Helix Floor, Helix LT, Helix Rack ne sont PAS PRIS EN CHARGE.",
     "s1.c2": "J'ai installé <b>HX Edit</b> et <b>Line 6 Updater</b> sur cet ordinateur.",
     "s1.c2s": "Les deux sont gratuits chez Line 6 avec un compte gratuit. <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12240\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12239\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a> installe le firmware ; <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12926\" target=\"_blank\" rel=\"noopener\">HX Edit</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12927\" target=\"_blank\" rel=\"noopener\">HX Edit</a> importe les captures NAM.",
     "s1.c3": "J'ai sauvegardé mes presets et mes IR dans HX Edit.",
@@ -1341,7 +1395,15 @@ var LANGS = {
     "ram.note": "En RAM, les potentiomètres peuvent réagir avec du retard ; un firmware installé ne le fait pas.",
     "ram.note2": "Chaque fonction de HXtra a été essayée ainsi sur un vrai HX Stomp.",
     "ram.note3": "Sous Windows, le navigateur peut ne pas voir le HX Stomp, car le pilote Line 6 l'occupe.",
-    "ram.note4": "Sous Windows, si la liste est vide quand le navigateur demande le chargeur RAM, Windows n'a pas encore de pilote pour lui. Cliquez sur <b>Annuler</b>, ouvrez <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, choisissez l'appareil d'ID USB <b>1209 0001</b> (activez Options › List All Devices s'il n'apparaît pas), choisissez <b>WinUSB</b> et cliquez sur <b>Install Driver</b>. Puis cliquez de nouveau sur <b>Lancer en RAM</b>. Il faut le faire une fois par ordinateur.",
+    "ram.note4": "Sous Windows, si la liste est vide quand le navigateur demande le chargeur RAM, Windows n'a pas encore de pilote pour lui : installez-en un avec Zadig, comme ci-dessous. Il faut le faire une fois par ordinateur.",
+    "ram.win.title": "Windows : installer le pilote du chargeur RAM avec Zadig",
+    "ram.win.li1": "Quand le navigateur demande le chargeur RAM et que sa liste est vide, cliquez sur <b>Annuler</b>. Laissez le HX Stomp allumé : le chargeur RAM attend jusqu'à ce que vous l'éteigniez.",
+    "ram.win.li2": "Téléchargez et ouvrez <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, puis activez <b>Options › List All Devices</b>.",
+    "ram.win.li3": "Choisissez l'appareil dont l'<b>USB ID</b> est <b>1209 0001</b>, et vérifiez les deux nombres avant de continuer. <b>Ne remplacez jamais le pilote d'un autre appareil</b> : ni celui du HX Stomp lui-même (son ID USB commence par 0E41), ni celui du mode mise à jour (1FC9 000C), ni rien d'autre sur l'ordinateur.",
+    "ram.win.li4": "Laissez le pilote sur <b>WinUSB</b> et cliquez sur <b>Install Driver</b> (le bouton affiche <b>Replace Driver</b> si l'appareil en a déjà un). Attendez que Zadig indique la réussite.",
+    "ram.win.li5": "Cliquez de nouveau sur <b>Lancer en RAM</b> et choisissez le chargeur RAM dans la liste : le lancement reprend à partir de là.",
+    "ram.linux.title": "Linux : donner l'accès au navigateur avec une règle udev",
+    "ram.linux.p1": "Enregistrez ces lignes sous <code>/etc/udev/rules.d/70-hxtra.rules</code>, lancez <code>sudo udevadm control --reload-rules</code>, puis débranchez et rebranchez le HX Stomp. Elles couvrent l'appareil en marche, le mode mise à jour et le chargeur RAM.",
     "ram.go": "Lancer en RAM",
     "ram.continue": "Continuer",
     "ram.log": "Détails techniques",
@@ -1388,6 +1450,7 @@ var LANGS = {
     "rec.sub": "Si le HX Stomp reste bloqué sur l'écran de démarrage, ou si vous voulez simplement revenir au firmware normal.",
     "rec.li1": "Éteignez le HX Stomp.",
     "rec.li2": "<b>Maintenez le bouton Page › (page suivante) en l'allumant.</b> Il démarre en mode mise à jour, écran noir.",
+    "rec.xl": "Line 6 Updater affiche un appareil <b>NXP - DFU</b> et demande de quel appareil il s'agit : choisissez <b>HX Stomp XL</b>.",
     "rec.li3": "Dans Line 6 Updater, cliquez sur <b>Choose File</b> et choisissez le fichier <b>d'origine</b> de l'étape 1 (<code>HX_Stomp_v3.80.0_0x103966115.hxf</code>).",
     "rec.li4": "Utilisez <b>HX Edit</b> pour restaurer la sauvegarde faite à l'étape 1 (<b>File &gt; Restore From Backup...</b>).",
     "faq.title": "Questions",
@@ -1488,6 +1551,8 @@ var LANGS = {
     "dsp.full2": "Il faut {cost} octets d'espace programme DSP, il en reste {left} : décochez une autre fonction ou choisissez moins de blocs NAM.",
     "feat.gr": "<b>Indicateur de réduction de gain</b>",
     "feat.grS": "\n            <li>Montre à quel point un compresseur travaille, sur l'écran d'accueil et dans sa vue Edit.</li>\n            <li>Ajoute les potentiomètres Mtr Size, Mtr Pos et Mtr Dir à six compresseurs ; Mtr Size est sur Off au départ.</li>\n          ",
+    "feat.di": "<b>DI Blend</b>",
+    "feat.diS": "\n            <li>Ajoute un réglage DI Blend au bloc Output du path A, à côté de Pan et Level : il mélange l’entrée non traitée sous le son traité, comme une seconde piste DI. Off (par défaut) ou de −120 à +12 dB.</li>\n            <li>Suit Output Level et va vers Main L/R, le casque et USB 1/2, sans retard par rapport au son traité. Avec Path A Out sur Send/USB ou USB Only, il reste muet : le path A ne va alors pas vers Main.</li>\n            <li>Enregistré avec le preset ; les presets qui ne l’ont pas se chargent avec DI Blend sur Off.</li>\n          ",
     "feat.click": "<b>Bloc métronome</b>",
     "feat.clickS": "\n            <li>Ajoute Volume/Pan › Metronome, avec les potentiomètres Time, Level, Accent et Thru.</li>\n          ",
     "feat.hold": "<b>Bloc Hold Sustain</b>",
@@ -1521,7 +1586,6 @@ var LANGS = {
     "nav.5": "NAM-Captures laden",
     "s1.title": "Vorbereitung",
     "s1.c1": "Ich habe einen <b>HX Stomp</b>.",
-    "s1.c1s": "HXtra ist NUR für den HX Stomp gemacht. HX Stomp XL, HX Effects, Helix Floor, Helix LT, Helix Rack werden NICHT UNTERSTÜTZT.",
     "s1.c2": "Ich habe <b>HX Edit</b> und <b>Line 6 Updater</b> auf diesem Computer installiert.",
     "s1.c2s": "Beide gibt es kostenlos bei Line 6 mit einem kostenlosen Konto. <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12240\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12239\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a> installiert die Firmware, <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12926\" target=\"_blank\" rel=\"noopener\">HX Edit</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12927\" target=\"_blank\" rel=\"noopener\">HX Edit</a> importiert NAM-Captures.",
     "s1.c3": "Ich habe meine Presets und IRs in HX Edit gesichert.",
@@ -1548,7 +1612,15 @@ var LANGS = {
     "ram.note": "Im RAM-Betrieb können die Regler verzögert reagieren; eine installierte Firmware tut das nicht.",
     "ram.note2": "Jede HXtra-Funktion wurde auf diese Weise an einem echten HX Stomp ausprobiert.",
     "ram.note3": "Unter Windows sieht der Browser den HX Stomp eventuell nicht, weil der Line-6-Treiber ihn belegt.",
-    "ram.note4": "Unter Windows: Ist die Liste leer, wenn der Browser nach dem RAM-Lader fragt, hat Windows noch keinen Treiber dafür. Klicke auf <b>Abbrechen</b>, öffne <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, wähle das Gerät mit der USB-ID <b>1209 0001</b> (schalte Options › List All Devices ein, falls es fehlt), wähle <b>WinUSB</b> und klicke auf <b>Install Driver</b>. Klicke dann erneut auf <b>Aus RAM starten</b>. Das ist pro Computer einmal nötig.",
+    "ram.note4": "Unter Windows: Ist die Liste leer, wenn der Browser nach dem RAM-Lader fragt, hat Windows noch keinen Treiber dafür. Installiere ihn mit Zadig wie unten beschrieben. Das ist pro Computer einmal nötig.",
+    "ram.win.title": "Windows: den Treiber für den RAM-Lader mit Zadig installieren",
+    "ram.win.li1": "Wenn der Browser nach dem RAM-Lader fragt und seine Liste leer ist, klicke auf <b>Abbrechen</b>. Lass den HX Stomp eingeschaltet: Der RAM-Lader wartet, bis du ihn ausschaltest.",
+    "ram.win.li2": "Lade <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a> herunter, öffne es und schalte <b>Options › List All Devices</b> ein.",
+    "ram.win.li3": "Wähle das Gerät, dessen <b>USB ID</b> <b>1209 0001</b> lautet, und prüfe beide Zahlen, bevor du weitermachst. <b>Ersetze nie den Treiber eines anderen Geräts</b>: nicht den des HX Stomp selbst (seine USB-ID beginnt mit 0E41), nicht den des Update-Modus (1FC9 000C) und nichts anderes am Computer.",
+    "ram.win.li4": "Lass den Treiber auf <b>WinUSB</b> und klicke auf <b>Install Driver</b> (dort steht <b>Replace Driver</b>, wenn das Gerät schon einen hat). Warte, bis Zadig den Erfolg meldet.",
+    "ram.win.li5": "Klicke erneut auf <b>Aus RAM starten</b> und wähle den RAM-Lader in der Liste: Der Start geht dort weiter.",
+    "ram.linux.title": "Linux: dem Browser mit einer udev-Regel Zugriff geben",
+    "ram.linux.p1": "Speichere diese Zeilen als <code>/etc/udev/rules.d/70-hxtra.rules</code>, führe <code>sudo udevadm control --reload-rules</code> aus und stecke den HX Stomp dann ab und wieder an. Sie decken das laufende Gerät, den Update-Modus und den RAM-Lader ab.",
     "ram.go": "Aus RAM starten",
     "ram.continue": "Weiter",
     "ram.log": "Technische Details",
@@ -1595,6 +1667,7 @@ var LANGS = {
     "rec.sub": "Wenn der HX Stomp am Startbildschirm hängen bleibt oder du einfach die normale Firmware zurückhaben willst.",
     "rec.li1": "Schalte den HX Stomp aus.",
     "rec.li2": "<b>Halte die Taste Page › (Seite rechts) gedrückt, während du ihn einschaltest.</b> Er startet im Update-Modus mit dunklem Display.",
+    "rec.xl": "Line 6 Updater zeigt ein Gerät <b>NXP - DFU</b> und fragt, welches Gerät es ist: Wähle <b>HX Stomp XL</b>.",
     "rec.li3": "Wähle in Line 6 Updater <b>Choose File</b> und nimm die <b>Original</b>-Datei aus Schritt 1 (<code>HX_Stomp_v3.80.0_0x103966115.hxf</code>).",
     "rec.li4": "Stelle mit <b>HX Edit</b> das Backup wieder her, das du in Schritt 1 gemacht hast (<b>File &gt; Restore From Backup...</b>).",
     "faq.title": "Fragen",
@@ -1695,6 +1768,8 @@ var LANGS = {
     "dsp.full2": "Braucht {cost} Bytes DSP-Programmspeicher, {left} frei: Entferne den Haken bei einer anderen Funktion oder wähle weniger NAM-Blöcke.",
     "feat.gr": "<b>Gain-Reduction-Anzeige</b>",
     "feat.grS": "\n            <li>Zeigt, wie stark ein Kompressor arbeitet, auf dem Home-Bildschirm und in seiner Edit-Ansicht.</li>\n            <li>Fügt sechs Kompressoren die Regler Mtr Size, Mtr Pos und Mtr Dir hinzu; Mtr Size steht anfangs auf Off.</li>\n          ",
+    "feat.di": "<b>DI Blend</b>",
+    "feat.diS": "\n            <li>Fügt dem Output-Block von Path A einen DI-Blend-Regler hinzu, neben Pan und Level: Er mischt das unbearbeitete Eingangssignal unter den bearbeiteten Klang, wie eine zweite DI-Spur. Off (Standard) oder −120 bis +12 dB.</li>\n            <li>Folgt Output Level und geht an Main L/R, den Kopfhörer und USB 1/2, ohne Verzögerung gegenüber dem bearbeiteten Klang. Steht Path A Out auf Send/USB oder USB Only, bleibt er stumm: Path A geht dann nicht auf Main.</li>\n            <li>Wird mit dem Preset gespeichert; Presets ohne ihn laden mit DI Blend Off.</li>\n          ",
     "feat.click": "<b>Metronom-Block</b>",
     "feat.clickS": "\n            <li>Fügt Volume/Pan › Metronome hinzu, mit den Reglern Time, Level, Accent und Thru.</li>\n          ",
     "feat.hold": "<b>Hold-Sustain-Block</b>",
@@ -1728,7 +1803,6 @@ var LANGS = {
     "nav.5": "Carica le catture NAM",
     "s1.title": "Preparazione",
     "s1.c1": "Ho un <b>HX Stomp</b>.",
-    "s1.c1s": "HXtra è fatto SOLO per l'HX Stomp. HX Stomp XL, HX Effects, Helix Floor, Helix LT, Helix Rack sono NON SUPPORTATI.",
     "s1.c2": "Ho installato <b>HX Edit</b> e <b>Line 6 Updater</b> su questo computer.",
     "s1.c2s": "Sono entrambi gratuiti da Line 6 con un account gratuito. <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12240\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12239\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a> installa il firmware; <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12926\" target=\"_blank\" rel=\"noopener\">HX Edit</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12927\" target=\"_blank\" rel=\"noopener\">HX Edit</a> importa le catture NAM.",
     "s1.c3": "Ho fatto il backup di preset e IR in HX Edit.",
@@ -1755,7 +1829,15 @@ var LANGS = {
     "ram.note": "In RAM le manopole possono rispondere in ritardo; un firmware installato non lo fa.",
     "ram.note2": "Ogni funzione di HXtra è stata provata così su un vero HX Stomp.",
     "ram.note3": "Su Windows il browser potrebbe non vedere l'HX Stomp, perché lo occupa il driver Line 6.",
-    "ram.note4": "Su Windows, se l'elenco è vuoto quando il browser chiede il caricatore RAM, Windows non ha ancora un driver per esso. Fai clic su <b>Annulla</b>, apri <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, scegli il dispositivo con ID USB <b>1209 0001</b> (attiva Options › List All Devices se non compare), scegli <b>WinUSB</b> e fai clic su <b>Install Driver</b>. Poi fai di nuovo clic su <b>Avvia dalla RAM</b>. Serve una volta per computer.",
+    "ram.note4": "Su Windows, se l'elenco è vuoto quando il browser chiede il caricatore RAM, Windows non ha ancora un driver per esso: installalo con Zadig, come spiegato sotto. Serve una volta per computer.",
+    "ram.win.title": "Windows: installa il driver del caricatore RAM con Zadig",
+    "ram.win.li1": "Quando il browser chiede il caricatore RAM e il suo elenco è vuoto, fai clic su <b>Annulla</b>. Lascia acceso l'HX Stomp: il caricatore RAM aspetta finché non lo spegni.",
+    "ram.win.li2": "Scarica e apri <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, poi attiva <b>Options › List All Devices</b>.",
+    "ram.win.li3": "Scegli il dispositivo il cui <b>USB ID</b> è <b>1209 0001</b>, e controlla entrambi i numeri prima di andare avanti. <b>Non sostituire mai il driver di un altro dispositivo</b>: né quello dell'HX Stomp stesso (il suo ID USB inizia con 0E41), né quello della modalità aggiornamento (1FC9 000C), né altro sul computer.",
+    "ram.win.li4": "Lascia il driver su <b>WinUSB</b> e fai clic su <b>Install Driver</b> (diventa <b>Replace Driver</b> se il dispositivo ne ha già uno). Attendi che Zadig segnali che è andato a buon fine.",
+    "ram.win.li5": "Fai di nuovo clic su <b>Avvia dalla RAM</b> e scegli il caricatore RAM nell'elenco: l'avvio riprende da lì.",
+    "ram.linux.title": "Linux: dai accesso al browser con una regola udev",
+    "ram.linux.p1": "Salva queste righe come <code>/etc/udev/rules.d/70-hxtra.rules</code>, esegui <code>sudo udevadm control --reload-rules</code>, poi scollega e ricollega l'HX Stomp. Coprono l'unità in funzione, la modalità aggiornamento e il caricatore RAM.",
     "ram.go": "Avvia dalla RAM",
     "ram.continue": "Continua",
     "ram.log": "Dettagli tecnici",
@@ -1802,6 +1884,7 @@ var LANGS = {
     "rec.sub": "Se l'HX Stomp si blocca sulla schermata di avvio, o se vuoi semplicemente tornare al firmware normale.",
     "rec.li1": "Spegni l'HX Stomp.",
     "rec.li2": "<b>Tieni premuto il pulsante Page › (Pagina a destra) mentre lo accendi.</b> Si avvia in modalità aggiornamento con lo schermo spento.",
+    "rec.xl": "Line 6 Updater mostra un dispositivo <b>NXP - DFU</b> e chiede quale unità sia: scegli <b>HX Stomp XL</b>.",
     "rec.li3": "In Line 6 Updater, scegli <b>Choose File</b> e seleziona il file <b>originale</b> del passaggio 1 (<code>HX_Stomp_v3.80.0_0x103966115.hxf</code>).",
     "rec.li4": "Usa <b>HX Edit</b> per ripristinare il backup che hai fatto nel passaggio 1 (<b>File &gt; Restore From Backup...</b>).",
     "faq.title": "Domande",
@@ -1902,6 +1985,8 @@ var LANGS = {
     "dsp.full2": "Servono {cost} byte di spazio programma DSP, ne restano {left}: togli la spunta a un'altra funzione o scegli meno blocchi NAM.",
     "feat.gr": "<b>Indicatore di riduzione del guadagno</b>",
     "feat.grS": "\n            <li>Mostra quanto lavora un compressore, nella schermata Home e nella sua vista Edit.</li>\n            <li>Aggiunge le manopole Mtr Size, Mtr Pos e Mtr Dir a sei compressori; Mtr Size parte da Off.</li>\n          ",
+    "feat.di": "<b>DI Blend</b>",
+    "feat.diS": "\n            <li>Aggiunge un controllo DI Blend al blocco Output del path A, accanto a Pan e Level: mescola l'ingresso non elaborato sotto il suono elaborato, come una seconda traccia DI. Off (il valore predefinito) oppure da −120 a +12 dB.</li>\n            <li>Segue Output Level e va a Main L/R, alle cuffie e a USB 1/2, senza ritardo rispetto al suono elaborato. Con Path A Out su Send/USB o USB Only resta muto: in quel caso il path A non va a Main.</li>\n            <li>Viene salvato con il preset; i preset che non lo hanno si caricano con DI Blend su Off.</li>\n          ",
     "feat.click": "<b>Blocco metronomo</b>",
     "feat.clickS": "\n            <li>Aggiunge Volume/Pan › Metronome, con le manopole Time, Level, Accent e Thru.</li>\n          ",
     "feat.hold": "<b>Blocco Hold Sustain</b>",
@@ -1935,7 +2020,6 @@ var LANGS = {
     "nav.5": "NAM キャプチャーの読み込み",
     "s1.title": "準備",
     "s1.c1": "<b>HX Stomp</b> を持っている。",
-    "s1.c1s": "HXtra は HX Stomp 専用です。HX Stomp XL, HX Effects, Helix Floor, Helix LT, Helix Rack は非対応です。",
     "s1.c2": "このコンピューターに <b>HX Edit</b> と <b>Line 6 Updater</b> をインストールした。",
     "s1.c2s": "どちらも無料の Line 6 アカウントがあれば無料で入手できます。<a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12240\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12239\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a> でファームウェアをインストールし、<a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12926\" target=\"_blank\" rel=\"noopener\">HX Edit</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12927\" target=\"_blank\" rel=\"noopener\">HX Edit</a> で NAM キャプチャーを読み込みます。",
     "s1.c3": "HX Edit でプリセットと IR をバックアップした。",
@@ -1962,7 +2046,15 @@ var LANGS = {
     "ram.note": "RAM 起動中はノブの反応が遅れることがあります。インストールしたファームウェアでは起きません。",
     "ram.note2": "HXtra のすべての機能を、この方法で実機の HX Stomp で試しています。",
     "ram.note3": "Windows では Line 6 のドライバーが占有するため、ブラウザから HX Stomp が見えないことがあります。",
-    "ram.note4": "Windows で、ブラウザが RAM ローダーを尋ねたときに一覧が空なら、Windows にまだそのドライバーがありません。<b>キャンセル</b> をクリックし、<a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a> を開いて USB ID <b>1209 0001</b> のデバイスを選び（表示されない場合は Options › List All Devices をオン）、<b>WinUSB</b> を選んで <b>Install Driver</b> をクリックします。その後、もう一度 <b>RAM で起動</b> をクリックしてください。コンピューターごとに一度だけ必要です。",
+    "ram.note4": "Windows で、ブラウザが RAM ローダーを尋ねたときに一覧が空なら、Windows にまだそのドライバーがありません。下の手順で Zadig を使ってインストールしてください。コンピューターごとに一度だけ必要です。",
+    "ram.win.title": "Windows：Zadig で RAM ローダーのドライバーをインストール",
+    "ram.win.li1": "ブラウザが RAM ローダーを尋ね、一覧が空のときは <b>キャンセル</b> をクリックします。HX Stomp の電源は入れたままにしてください。RAM ローダーは電源を切るまで待っています。",
+    "ram.win.li2": "<a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a> をダウンロードして開き、<b>Options › List All Devices</b> をオンにします。",
+    "ram.win.li3": "<b>USB ID</b> が <b>1209 0001</b> のデバイスを選び、先に進む前に両方の数字を確認します。<b>ほかのデバイスのドライバーは絶対に置き換えないでください</b>：HX Stomp 本体のもの（USB ID が 0E41 で始まる）も、アップデート・モードのもの（1FC9 000C）も、コンピューターのほかの機器のものも対象外です。",
+    "ram.win.li4": "ドライバーは <b>WinUSB</b> のままにして <b>Install Driver</b> をクリックします（デバイスにすでにドライバーがある場合は <b>Replace Driver</b> と表示されます）。Zadig が成功を知らせるまで待ちます。",
+    "ram.win.li5": "もう一度 <b>RAM で起動</b> をクリックし、一覧で RAM ローダーを選びます。そこから続きが実行されます。",
+    "ram.linux.title": "Linux：udev ルールでブラウザにアクセス権を与える",
+    "ram.linux.p1": "次の行を <code>/etc/udev/rules.d/70-hxtra.rules</code> として保存し、<code>sudo udevadm control --reload-rules</code> を実行してから、HX Stomp を抜いて挿し直します。動作中の本体、アップデート・モード、RAM ローダーの 3 つをカバーします。",
     "ram.go": "RAM で起動",
     "ram.continue": "続ける",
     "ram.log": "技術的な詳細",
@@ -2009,6 +2101,7 @@ var LANGS = {
     "rec.sub": "HX Stomp が起動画面で止まってしまった場合や、通常のファームウェアに戻したい場合。",
     "rec.li1": "HX Stomp の電源を切ります。",
     "rec.li2": "<b>Page › ボタンを押したまま電源を入れます。</b>画面が暗い状態のアップデートモードで起動します。",
+    "rec.xl": "Line 6 Updater に <b>NXP - DFU</b> デバイスが表示され、どの機種かを尋ねられます。<b>HX Stomp XL</b> を選んでください。",
     "rec.li3": "Line 6 Updater で <b>Choose File</b> を選び、手順1の<b>純正</b>ファイル(<code>HX_Stomp_v3.80.0_0x103966115.hxf</code>)を指定します。",
     "rec.li4": "<b>HX Edit</b> で、ステップ 1 で作成したバックアップファイルを復元します（<b>File &gt; Restore From Backup...</b>）。",
     "faq.title": "よくある質問",
@@ -2109,6 +2202,8 @@ var LANGS = {
     "dsp.full2": "DSP プログラム領域が {cost} バイト必要ですが、残りは {left} です。ほかの機能のチェックを外すか、NAM ブロックを減らしてください。",
     "feat.gr": "<b>ゲインリダクション・メーター</b>",
     "feat.grS": "\n            <li>コンプレッサーのかかり具合を、ホーム画面とそのブロックの Edit 画面に表示します。</li>\n            <li>6 種類のコンプレッサーに Mtr Size、Mtr Pos、Mtr Dir のノブを追加します。Mtr Size の初期値は Off です。</li>\n          ",
+    "feat.di": "<b>DI Blend</b>",
+    "feat.diS": "\n            <li>Path A の Output ブロックに、Pan と Level の隣に DI Blend ノブを追加します。処理前の入力を処理後の音の下にミックスします。2 本目の DI トラックのようなものです。Off（初期値）、または −120〜+12 dB。</li>\n            <li>Output Level に連動し、Main L/R、ヘッドホン、USB 1/2 に出力されます。処理後の音との遅延はありません。Path A Out が Send/USB または USB Only のときは、Path A が Main に出ないため無音になります。</li>\n            <li>プリセットと一緒に保存されます。このノブを持たないプリセットは DI Blend が Off の状態で読み込まれます。</li>\n          ",
     "feat.click": "<b>メトロノーム・ブロック</b>",
     "feat.clickS": "\n            <li>Volume/Pan › Metronome を追加します。Time、Level、Accent、Thru のノブがあります。</li>\n          ",
     "feat.hold": "<b>Hold Sustain ブロック</b>",
@@ -2142,7 +2237,6 @@ var LANGS = {
     "nav.5": "载入 NAM 采样",
     "s1.title": "准备工作",
     "s1.c1": "我有一台 <b>HX Stomp</b>。",
-    "s1.c1s": "HXtra 仅适用于 HX Stomp。HX Stomp XL, HX Effects, Helix Floor, Helix LT, Helix Rack 均不受支持。",
     "s1.c2": "我已在这台电脑上安装 <b>HX Edit</b> 和 <b>Line 6 Updater</b>。",
     "s1.c2s": "有免费的 Line 6 账号即可免费下载两者。<a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12240\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12239\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a> 用来安装固件，<a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12926\" target=\"_blank\" rel=\"noopener\">HX Edit</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12927\" target=\"_blank\" rel=\"noopener\">HX Edit</a> 用来导入 NAM 采样。",
     "s1.c3": "我已经在 HX Edit 里备份了 preset 和 IR。",
@@ -2169,7 +2263,15 @@ var LANGS = {
     "ram.note": "从 RAM 运行时旋钮可能反应变慢；安装后的固件不会这样。",
     "ram.note2": "HXtra 的每项功能都已通过这种方式在真实的 HX Stomp 上试过。",
     "ram.note3": "在 Windows 上，由于 Line 6 驱动占用了 HX Stomp，浏览器可能看不到它。",
-    "ram.note4": "在 Windows 上，如果浏览器请求 RAM 加载器时列表为空，说明 Windows 还没有它的驱动。点击 <b>取消</b>，打开 <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>，选择 USB ID 为 <b>1209 0001</b> 的设备（如未列出，请打开 Options › List All Devices），选择 <b>WinUSB</b> 并点击 <b>Install Driver</b>。然后再次点击 <b>从 RAM 运行</b>。每台电脑只需做一次。",
+    "ram.note4": "在 Windows 上，如果浏览器请求 RAM 加载器时列表为空，说明 Windows 还没有它的驱动：请按下面的步骤用 Zadig 安装。每台电脑只需做一次。",
+    "ram.win.title": "Windows：用 Zadig 安装 RAM 加载器的驱动",
+    "ram.win.li1": "当浏览器请求 RAM 加载器而列表为空时，点击 <b>取消</b>。让 HX Stomp 保持开机：RAM 加载器会一直等待，直到你关机。",
+    "ram.win.li2": "下载并打开 <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>，然后打开 <b>Options › List All Devices</b>。",
+    "ram.win.li3": "选择 <b>USB ID</b> 为 <b>1209 0001</b> 的设备，继续之前请核对这两个数字。<b>切勿替换任何其他设备的驱动</b>：不要替换 HX Stomp 本身的（其 USB ID 以 0E41 开头），也不要替换更新模式的（1FC9 000C），电脑上的其他设备也一样。",
+    "ram.win.li4": "驱动保持为 <b>WinUSB</b>，点击 <b>Install Driver</b>（如果该设备已有驱动，按钮会显示为 <b>Replace Driver</b>）。等待 Zadig 提示成功。",
+    "ram.win.li5": "再次点击 <b>从 RAM 运行</b>，在列表中选择 RAM 加载器：运行会从这里继续。",
+    "ram.linux.title": "Linux：用 udev 规则给浏览器访问权限",
+    "ram.linux.p1": "把下面几行保存为 <code>/etc/udev/rules.d/70-hxtra.rules</code>，运行 <code>sudo udevadm control --reload-rules</code>，然后拔下并重新连接 HX Stomp。它们涵盖运行中的设备、更新模式和 RAM 加载器。",
     "ram.go": "从 RAM 运行",
     "ram.continue": "继续",
     "ram.log": "技术细节",
@@ -2216,6 +2318,7 @@ var LANGS = {
     "rec.sub": "如果 HX Stomp 卡在开机画面，或者你只是想换回普通固件。",
     "rec.li1": "关闭 HX Stomp。",
     "rec.li2": "<b>按住 Page ›（向右翻页）键的同时开机。</b>它会以黑屏状态进入更新模式。",
+    "rec.xl": "Line 6 Updater 会显示一个 <b>NXP - DFU</b> 设备并询问是哪台设备：请选择 <b>HX Stomp XL</b>。",
     "rec.li3": "在 Line 6 Updater 中点 <b>Choose File</b>，选择第 1 步的<b>原厂</b>文件（<code>HX_Stomp_v3.80.0_0x103966115.hxf</code>）。",
     "rec.li4": "用 <b>HX Edit</b> 恢复你在第 1 步中创建的备份文件（<b>File &gt; Restore From Backup...</b>）。",
     "faq.title": "常见问题",
@@ -2316,6 +2419,8 @@ var LANGS = {
     "dsp.full2": "需要 {cost} 字节 DSP 程序空间，只剩 {left}：取消勾选其他功能，或选择更少的 NAM 模块。",
     "feat.gr": "<b>增益衰减表</b>",
     "feat.grS": "\n            <li>在主屏幕和压缩器的 Edit 界面显示压缩器的压缩程度。</li>\n            <li>为六款压缩器添加 Mtr Size、Mtr Pos 和 Mtr Dir 旋钮；Mtr Size 默认为 Off。</li>\n          ",
+    "feat.di": "<b>DI Blend</b>",
+    "feat.diS": "\n            <li>在 Path A 的 Output 模块上添加 DI Blend 旋钮，位于 Pan 和 Level 旁边：它把未经处理的输入混在处理后的声音之下，就像第二条 DI 音轨。Off（默认）或 −120 至 +12 dB。</li>\n            <li>跟随 Output Level，送往 Main L/R、耳机和 USB 1/2，与处理后的声音之间没有延迟。Path A Out 设为 Send/USB 或 USB Only 时，Path A 不送往 Main，因此不发声。</li>\n            <li>随预设保存；没有该旋钮的预设载入时 DI Blend 为 Off。</li>\n          ",
     "feat.click": "<b>节拍器模块</b>",
     "feat.clickS": "\n            <li>新增 Volume/Pan › Metronome，带 Time、Level、Accent 和 Thru 旋钮。</li>\n          ",
     "feat.hold": "<b>Hold Sustain 模块</b>",
@@ -2349,7 +2454,6 @@ var LANGS = {
     "nav.5": "NAM 캡처 불러오기",
     "s1.title": "준비",
     "s1.c1": "<b>HX Stomp</b>를 가지고 있어요.",
-    "s1.c1s": "HXtra는 HX Stomp 전용입니다. HX Stomp XL, HX Effects, Helix Floor, Helix LT, Helix Rack는 지원되지 않습니다.",
     "s1.c2": "이 컴퓨터에 <b>HX Edit</b>와 <b>Line 6 Updater</b>를 설치했어요.",
     "s1.c2s": "무료 Line 6 계정이 있으면 둘 다 무료로 받을 수 있습니다. <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12240\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12239\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a>로 펌웨어를 설치하고, <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12926\" target=\"_blank\" rel=\"noopener\">HX Edit</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12927\" target=\"_blank\" rel=\"noopener\">HX Edit</a>로 NAM 캡처를 가져옵니다.",
     "s1.c3": "HX Edit에서 프리셋과 IR을 백업했어요.",
@@ -2376,7 +2480,15 @@ var LANGS = {
     "ram.note": "RAM 실행 중에는 노브 반응이 늦을 수 있습니다. 설치한 펌웨어에서는 그렇지 않습니다.",
     "ram.note2": "HXtra의 모든 기능은 이 방법으로 실제 HX Stomp에서 시험했습니다.",
     "ram.note3": "Windows에서는 Line 6 드라이버가 HX Stomp를 점유해 브라우저가 보지 못할 수 있습니다.",
-    "ram.note4": "Windows에서 브라우저가 RAM 로더를 물을 때 목록이 비어 있다면 Windows에 아직 드라이버가 없는 것입니다. <b>취소</b>를 클릭하고 <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>를 열어 USB ID <b>1209 0001</b> 장치를 고른 뒤(보이지 않으면 Options › List All Devices를 켜세요) <b>WinUSB</b>를 선택하고 <b>Install Driver</b>를 클릭하세요. 그런 다음 <b>RAM에서 실행</b>을 다시 클릭하세요. 컴퓨터마다 한 번만 하면 됩니다.",
+    "ram.note4": "Windows에서 브라우저가 RAM 로더를 물을 때 목록이 비어 있다면 Windows에 아직 드라이버가 없는 것입니다. 아래 단계대로 Zadig로 설치하세요. 컴퓨터마다 한 번만 하면 됩니다.",
+    "ram.win.title": "Windows: Zadig로 RAM 로더 드라이버 설치",
+    "ram.win.li1": "브라우저가 RAM 로더를 묻는데 목록이 비어 있으면 <b>취소</b>를 클릭하세요. HX Stomp는 켜 둔 채로 두세요. RAM 로더는 전원을 끌 때까지 기다립니다.",
+    "ram.win.li2": "<a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>를 내려받아 열고 <b>Options › List All Devices</b>를 켜세요.",
+    "ram.win.li3": "<b>USB ID</b>가 <b>1209 0001</b>인 장치를 고르고, 다음으로 넘어가기 전에 두 숫자를 모두 확인하세요. <b>다른 장치의 드라이버는 절대 바꾸지 마세요</b>: HX Stomp 자체의 드라이버(USB ID가 0E41로 시작)도, 업데이트 모드의 드라이버(1FC9 000C)도, 컴퓨터의 다른 어떤 장치도 안 됩니다.",
+    "ram.win.li4": "드라이버를 <b>WinUSB</b>로 둔 채 <b>Install Driver</b>를 클릭하세요(장치에 이미 드라이버가 있으면 <b>Replace Driver</b>로 표시됩니다). Zadig가 성공을 알릴 때까지 기다리세요.",
+    "ram.win.li5": "<b>RAM에서 실행</b>을 다시 클릭하고 목록에서 RAM 로더를 고르세요. 실행이 거기서부터 이어집니다.",
+    "ram.linux.title": "Linux: udev 규칙으로 브라우저에 접근 권한 주기",
+    "ram.linux.p1": "아래 줄을 <code>/etc/udev/rules.d/70-hxtra.rules</code>로 저장하고 <code>sudo udevadm control --reload-rules</code>를 실행한 다음, HX Stomp를 뽑았다가 다시 연결하세요. 실행 중인 장치, 업데이트 모드, RAM 로더를 모두 다룹니다.",
     "ram.go": "RAM에서 실행",
     "ram.continue": "계속",
     "ram.log": "기술 정보",
@@ -2423,6 +2535,7 @@ var LANGS = {
     "rec.sub": "HX Stomp가 시작 화면에서 멈추거나, 그냥 일반 펌웨어로 돌아가고 싶을 때.",
     "rec.li1": "HX Stomp 전원을 끄세요.",
     "rec.li2": "<b>Page ›(오른쪽 페이지) 버튼을 누른 채로 전원을 켜세요.</b> 화면이 꺼진 상태로 업데이트 모드로 시작합니다.",
+    "rec.xl": "Line 6 Updater에 <b>NXP - DFU</b> 장치가 나타나고 어떤 기기인지 묻습니다. <b>HX Stomp XL</b>을 고르세요.",
     "rec.li3": "Line 6 Updater에서 <b>Choose File</b>을 누르고 1단계의 <b>순정</b> 파일(<code>HX_Stomp_v3.80.0_0x103966115.hxf</code>)을 고르세요.",
     "rec.li4": "<b>HX Edit</b>에서 1단계에서 만든 백업 파일을 복원합니다(<b>File &gt; Restore From Backup...</b>).",
     "faq.title": "자주 묻는 질문",
@@ -2523,6 +2636,8 @@ var LANGS = {
     "dsp.full2": "DSP 프로그램 공간이 {cost}바이트 필요한데 {left}만 남았습니다. 다른 기능의 체크를 해제하거나 NAM 블록을 줄이세요.",
     "feat.gr": "<b>게인 리덕션 미터</b>",
     "feat.grS": "\n            <li>컴프레서가 얼마나 작동하는지 홈 화면과 해당 블록의 Edit 화면에 보여 줍니다.</li>\n            <li>컴프레서 6종에 Mtr Size, Mtr Pos, Mtr Dir 노브를 추가합니다. Mtr Size는 처음에 Off입니다.</li>\n          ",
+    "feat.di": "<b>DI Blend</b>",
+    "feat.diS": "\n            <li>Path A의 Output 블록에 Pan과 Level 옆으로 DI Blend 노브를 추가합니다. 처리되지 않은 입력을 처리된 소리 아래에 섞습니다. 두 번째 DI 트랙과 같습니다. Off(기본값) 또는 −120~+12 dB.</li>\n            <li>Output Level을 따라가며 Main L/R, 헤드폰, USB 1/2로 나갑니다. 처리된 소리와의 지연은 없습니다. Path A Out이 Send/USB 또는 USB Only이면 Path A가 Main으로 가지 않으므로 소리가 나지 않습니다.</li>\n            <li>프리셋과 함께 저장됩니다. 이 노브가 없는 프리셋은 DI Blend가 Off인 상태로 불러옵니다.</li>\n          ",
     "feat.click": "<b>메트로놈 블록</b>",
     "feat.clickS": "\n            <li>Volume/Pan › Metronome을 추가합니다. Time, Level, Accent, Thru 노브가 있습니다.</li>\n          ",
     "feat.hold": "<b>Hold Sustain 블록</b>",
@@ -2556,7 +2671,6 @@ var LANGS = {
     "nav.5": "Загрузка захватов NAM",
     "s1.title": "Подготовка",
     "s1.c1": "У меня <b>HX Stomp</b>.",
-    "s1.c1s": "HXtra создана ТОЛЬКО для HX Stomp. HX Stomp XL, HX Effects, Helix Floor, Helix LT, Helix Rack НЕ ПОДДЕРЖИВАЮТСЯ.",
     "s1.c2": "У меня на этом компьютере установлены <b>HX Edit</b> и <b>Line 6 Updater</b>.",
     "s1.c2s": "Обе программы бесплатно доступны у Line 6 с бесплатной учётной записью. <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12240\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12239\" target=\"_blank\" rel=\"noopener\">Line 6 Updater</a> устанавливает прошивку, <a class=\"os-mac\" href=\"https://line6.com/software/readeula.html?rid=12926\" target=\"_blank\" rel=\"noopener\">HX Edit</a><a class=\"os-win\" href=\"https://line6.com/software/readeula.html?rid=12927\" target=\"_blank\" rel=\"noopener\">HX Edit</a> импортирует захваты NAM.",
     "s1.c3": "Я сделал резервную копию пресетов и IR в HX Edit.",
@@ -2583,7 +2697,15 @@ var LANGS = {
     "ram.note": "При запуске из RAM ручки могут откликаться с задержкой; у установленной прошивки этого нет.",
     "ram.note2": "Каждая функция HXtra была опробована так на настоящем HX Stomp.",
     "ram.note3": "В Windows браузер может не видеть HX Stomp, потому что его занимает драйвер Line 6.",
-    "ram.note4": "В Windows: если список пуст, когда браузер просит выбрать загрузчик RAM, у Windows ещё нет для него драйвера. Нажмите <b>Отмена</b>, откройте <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, выберите устройство с USB ID <b>1209 0001</b> (включите Options › List All Devices, если его нет в списке), выберите <b>WinUSB</b> и нажмите <b>Install Driver</b>. Затем снова нажмите <b>Запустить из RAM</b>. Это нужно один раз на каждом компьютере.",
+    "ram.note4": "В Windows: если список пуст, когда браузер просит выбрать загрузчик RAM, у Windows ещё нет для него драйвера. Установите его с помощью Zadig, как описано ниже. Это нужно один раз на каждом компьютере.",
+    "ram.win.title": "Windows: установка драйвера загрузчика RAM через Zadig",
+    "ram.win.li1": "Когда браузер просит выбрать загрузчик RAM, а список пуст, нажмите <b>Отмена</b>. Не выключайте HX Stomp: загрузчик RAM ждёт, пока вы его не выключите.",
+    "ram.win.li2": "Скачайте и откройте <a href=\"https://zadig.akeo.ie\" target=\"_blank\" rel=\"noopener\">Zadig</a>, затем включите <b>Options › List All Devices</b>.",
+    "ram.win.li3": "Выберите устройство, у которого <b>USB ID</b> равен <b>1209 0001</b>, и проверьте оба числа, прежде чем продолжить. <b>Никогда не заменяйте драйвер другого устройства</b>: ни самого HX Stomp (его USB ID начинается с 0E41), ни режима обновления (1FC9 000C), ни чего-либо ещё на компьютере.",
+    "ram.win.li4": "Оставьте драйвер <b>WinUSB</b> и нажмите <b>Install Driver</b> (кнопка называется <b>Replace Driver</b>, если у устройства уже есть драйвер). Дождитесь, пока Zadig сообщит об успехе.",
+    "ram.win.li5": "Снова нажмите <b>Запустить из RAM</b> и выберите загрузчик RAM в списке: запуск продолжится с этого места.",
+    "ram.linux.title": "Linux: доступ для браузера через правило udev",
+    "ram.linux.p1": "Сохраните эти строки как <code>/etc/udev/rules.d/70-hxtra.rules</code>, выполните <code>sudo udevadm control --reload-rules</code>, затем отключите и снова подключите HX Stomp. Они охватывают работающее устройство, режим обновления и загрузчик RAM.",
     "ram.go": "Запустить из RAM",
     "ram.continue": "Продолжить",
     "ram.log": "Технические подробности",
@@ -2630,6 +2752,7 @@ var LANGS = {
     "rec.sub": "Если HX Stomp зависает на загрузочном экране или вы просто хотите вернуть обычную прошивку.",
     "rec.li1": "Выключите HX Stomp.",
     "rec.li2": "<b>Удерживайте кнопку Page › (страница вправо) при включении.</b> Он запустится в режиме обновления с тёмным экраном.",
+    "rec.xl": "Line 6 Updater показывает устройство <b>NXP - DFU</b> и спрашивает, что это за устройство: выберите <b>HX Stomp XL</b>.",
     "rec.li3": "В Line 6 Updater нажмите <b>Choose File</b> и выберите <b>стоковый</b> файл из шага 1 (<code>HX_Stomp_v3.80.0_0x103966115.hxf</code>).",
     "rec.li4": "Восстановите в <b>HX Edit</b> резервную копию, сделанную на шаге 1 (<b>File &gt; Restore From Backup...</b>).",
     "faq.title": "Вопросы",
@@ -2730,6 +2853,8 @@ var LANGS = {
     "dsp.full2": "Нужно {cost} байт памяти программ DSP, осталось {left}: снимите отметку с другой функции или выберите меньше блоков NAM.",
     "feat.gr": "<b>Индикатор компрессии (gain reduction)</b>",
     "feat.grS": "\n            <li>Показывает, насколько сильно работает компрессор, на главном экране и в его окне Edit.</li>\n            <li>Добавляет шести компрессорам ручки Mtr Size, Mtr Pos и Mtr Dir; Mtr Size по умолчанию Off.</li>\n          ",
+    "feat.di": "<b>DI Blend</b>",
+    "feat.diS": "\n            <li>Добавляет регулятор DI Blend в блок Output path A, рядом с Pan и Level: он подмешивает необработанный вход под обработанный звук, как вторую DI-дорожку. Off (по умолчанию) или от −120 до +12 dB.</li>\n            <li>Следует за Output Level и идёт на Main L/R, наушники и USB 1/2, без задержки относительно обработанного звука. Если Path A Out стоит на Send/USB или USB Only, он молчит: path A тогда не идёт на Main.</li>\n            <li>Сохраняется вместе с пресетом; пресеты без него загружаются с DI Blend в положении Off.</li>\n          ",
     "feat.click": "<b>Блок метронома</b>",
     "feat.clickS": "\n            <li>Добавляет Volume/Pan › Metronome с ручками Time, Level, Accent и Thru.</li>\n          ",
     "feat.hold": "<b>Блок Hold Sustain</b>",
@@ -2759,10 +2884,6 @@ var LANG_NAMES = {
   function t(key, vars) {
     var d = LANGS[lang] || {};
     var s = d[key] != null ? d[key] : EN[key];
-    if (key === "s1.c1s") {
-      key = "device.stompReady";
-      s = d[key] || EN[key];
-    }
     if (device === "HX_Stomp_XL" && key === "feat.none")
       s = d["device.xlNoCache"] || EN["device.xlNoCache"];
     if (device === "HX_Stomp_XL" && key.indexOf("device.") !== 0) {
@@ -2949,6 +3070,8 @@ var LANG_NAMES = {
     document.querySelector('[data-i18n="s3.li7"]').hidden = noNam;
     document.querySelector('[data-i18n="ram.note2"]').hidden =
       device === "HX_Stomp_XL";
+    document.querySelector('[data-i18n="rec.xl"]').hidden =
+      device !== "HX_Stomp_XL";
     ["nav6", "nav7", "convert-captures", "play-nam"].forEach(function (id) {
       $(id).classList.toggle("off", !noNam && !namOn.checked);
     });

@@ -1,0 +1,3 @@
+# m4asm.key hashes these raw bytes: a CRLF checkout would miss the m4cache
+src/m4/*.s text eol=lf
+src/m4/*.inc text eol=lf

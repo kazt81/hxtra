@@ -537,7 +537,7 @@ def test_builds_alongside_every_other_feature():
 # HX Stomp Entry 0 with Tap Command as before the XL port: its XL code sits under .if XL_TAP_COMMAND, so re-pin only on purpose
 STOMP_E0_MD5 = {
     ('HX_CC_TAP',): '76ed4566893b2ab11535bf705e5e1283',
-    ('HX_CC_TAP', 'HX_TAP_COLOR'): '2d427397969c31e7b400728214801aa1',
+    ('HX_CC_TAP', 'HX_TAP_COLOR'): 'a18f5ed8ace67feec7428fc393eb21bd',
 }
 
 
@@ -573,7 +573,7 @@ def test_with_long_press_the_tap_command_reads_the_live_bank_through_long_press(
     from firmware import branch_target, built, built_e0
     env = {'HX_CC_TAP': '1', 'HX_LONG_PRESS': '1'}
     e0 = bytes(built_e0(env))
-    _, sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc={'long_press.inc': long_press.long_press_inc(False)})
+    _, sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc={'long_press.inc': long_press.long_press_inc()})
     read, _ = built(env)
     module = branch_target(long_press.STOMP_TAIL, read(long_press.STOMP_TAIL, 4)) - sym['lp_stomp']
     assert struct.pack('<I', (module + sym['lp_bank_live']) | 1) in e0

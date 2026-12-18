@@ -253,8 +253,9 @@ def test_page_lists_the_dsp_features_and_slot_counts():
     assert sorted([v for _, v in slots] + [0]) == sorted(block3.SLOTS)
 
 
-# the MIDI and Phones blocks' box: ticked, with Phones the 2 NAM defaults wouldn't fit; Hold Sustain fits beside 1 NAM slot or none
-UNTICKED = {'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN'}
+# the MIDI and Phones blocks' box: ticked, with Phones the 2 NAM defaults wouldn't fit; Hold Sustain fits beside 1 NAM slot or none;
+# DI Blend fits beside the defaults but costs a little DSP even while its knob is Off
+UNTICKED = {'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DI_BLEND'}
 
 
 def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():

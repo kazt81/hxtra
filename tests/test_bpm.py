@@ -258,6 +258,30 @@ def test_xl_pedal_edit_transitions_take_the_view_mutex_first(m4emu):
     assert (bpm.XL.view_mutex, bpm.XL.mutex_lock, bpm.XL.mutex_unlock) == (gr.VIEW_MUTEX, gr.MUTEX_LOCK, gr.MUTEX_UNLOCK)
 
 
+def test_xl_last_turn_is_not_the_beat_period():
+    """The XL beat task keeps its last turn (µs) at 0x281ce1b4; 0x281cdd84 is its period in ms, as tap_command reads it."""
+    from features import tap_command
+    assert bpm.XL.last_turn == 0x281ce1b4
+    assert bpm.XL.last_turn != tap_command.XL.beat_period
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('model', ['stomp', 'xl'])
+def test_last_turn_is_the_word_the_stock_beat_task_turns(model):
+    """In each beat task, r5 is loaded from the last-turn literal, read before the turn and written at it; r10 holds the period."""
+    path = os.environ.get('HX_STOMP_XL_HXF' if model == 'xl' else 'HX_STOMP_HXF')
+    if not path:
+        pytest.skip('the stock .hxf is not set')
+    read = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    task, profile, period = (0x28d9ed30, bpm.XL, 0x281cdd84) if model == 'xl' else (0x28d9bdfc, bpm.STOMP, 0x281ccc44)
+    u32 = lambda address: struct.unpack('<I', read(address, 4))[0]
+    r5_literal = (task + 10 & ~3) + 0xd8
+    assert read(task + 6, 2) == bytes.fromhex('364d')                      # ldr r5, [pc, #0xd8]
+    assert u32(r5_literal) == profile.last_turn
+    assert read(task + 0x2a, 2) == bytes.fromhex('2f68')                   # ldr r7, [r5]: the last turn, after the clock
+    assert u32(r5_literal + 0x10) == period                               # r10's literal: the period, ms
+
+
 def test_xl_bpm_chains_pedal_edits_transitions_but_not_its_paint():
     calls = []
     p = types.SimpleNamespace(layout=pm.XL_MENU, chain_ptr=lambda *a, **k: calls.append(('ptr', a, k)),

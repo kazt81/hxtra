@@ -1,16 +1,18 @@
-@ long_press.s - long-press footswitch actions: in Stomp mode, a latching stomp footswitch 1..5 with a Hold action set, no looper and no
-@ Command Center Snpsht or Looper on Prs/Hld or Tap acts on release when tapped (its press is held back and replayed on the click) and
-@ runs the action when held for 1 s: the tuner, a press of FS4/FS5, the next Stomp bank, or a press of a virtual footswitch VFS1..VFS5,
-@ which runs its VFS1..VFS5 Function: as Stomp it toggles the blocks assigned to MIDI CC 20..24 (Bypass Assign > MIDI In, where they
-@ read VFS1..VFS5 under the label FootswIn), GlobalEQ opens Global EQ, and any other function runs in the stock dispatch's code, as
-@ footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner. Stomp banks B..C, which a preset has
-@ once it assigns anything to their CCs, change only a stomp footswitch's tap and a hold on VFS1..VFS5: in bank b a tap of FS k toggles
-@ FS(5b+k) and the hold VFS(5b+j), virtual footswitches on ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp; the looper,
-@ momentary and Command Center checks above are bank A's. FlexBnk> and MIDI CC 71's 11 move on through bank A and the banks the preset
-@ assigns a block or a parameter to, 6..8 pick bank A..C in Stomp mode, and a preset load opens the bank it was saved in. In Preset
-@ and Snapshot mode, where no bank shows, the switches act in bank A and FlexBnk> does nothing; the bank stays for Stomp and Scroll.
-@ With More snapshots built (SNAP_BANKS), in Snapshot mode FS4/FS5's FlexBnk> and CC 71's 11 hand the stock MIDI CC handler CC 69's
-@ SNAP_NEXT, which More snapshots takes as its next bank.
+@ long_press.s - long-press footswitch actions: a latching stomp footswitch 1..5 with a Hold action set, no looper and no Command
+@ Center Snpsht or Looper on Prs/Hld or Tap acts on release when tapped (its press is held back and replayed on the click) and runs
+@ the action when held for 1 s: the tuner, a press of FS4/FS5, the next Stomp bank, a press of a virtual footswitch VFS1..VFS5, which
+@ runs its VFS1..VFS5 Function, or one of those functions itself (Hold values 10..15): as Stomp it toggles the blocks assigned to MIDI
+@ CC 20..24 (Bypass Assign > MIDI In, where they read VFS1..VFS5 under the label FootswIn), GlobalEQ opens Global EQ, and any other
+@ function runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves
+@ the tuner. Stomp banks B..C, which a preset has once it assigns anything to their CCs, change only a stomp footswitch's tap and a
+@ hold on VFS1..VFS5: in bank b a tap of FS k toggles FS(5b+k) and the hold VFS(5b+j), virtual footswitches on ten MIDI CCs per bank
+@ from CC 82 (toggle_slot), always as Stomp; the looper, momentary and Command Center checks above are bank A's. FlexBnk> and MIDI CC
+@ 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..8 pick bank A..C in Stomp mode, and a
+@ preset load opens the bank it was saved in. In Preset and Snapshot mode, where no bank shows, the switches act in bank A and
+@ FlexBnk> does nothing, held or pressed; the bank stays for Stomp and Scroll. With More snapshots built (SNAP_BANKS), in Snapshot
+@ mode FS4/FS5's FlexBnk>, held or pressed, and CC 71's 11 hand the stock MIDI CC handler CC 69's SNAP_NEXT, which More snapshots
+@ takes as its next bank. FS1..FS3 hold only outside Preset and Snapshot mode, FS4/FS5 in every mode but on FlexBnk>, which holds in
+@ Snapshot mode with SNAP_BANKS.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
@@ -118,6 +120,8 @@ lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the
     beq tuner
     cmp r0, #BANK_NEXT
     beq bank_switch
+    cmp r0, #DIRECT_FIRST
+    bhs direct_switch
     cmp r0, #VIRTUAL
     bhs virtual_switch
     cmp r0, #1
@@ -135,18 +139,21 @@ virtual_switch:
     b out
 bank_switch:                        @ in the handler, as the stock toggle lays its labels out: at once, not on the next tick
 .if SNAP_BANKS
-    bl snapshot_mode
+    bl snapshot_mode                @ action_of holds FlexBnk> in Snapshot mode only for More snapshots' banks, never in Preset mode
     cbz r0, stomp_bank_switch
     bl snap_bank_next
     b out
 stomp_bank_switch:
 .endif
-    bl hidden_mode                  @ nothing in Preset and Snapshot mode, as its tap
-    cmp r0, #0
-    bne out
     bl bank_next
     mov r0, r5
     bl redo_now
+    b out
+direct_switch:
+    subs r0, #DIRECT_FIRST
+    adr.w r1, direct_functions
+    ldrb r0, [r1, r0]
+    bl run_function                 @ r1 is no footswitch here: no direct value is Stomp or TogglEXP (tests/test_long_press.py)
     b out
 tuner:
     bl open_tuner
@@ -230,7 +237,7 @@ vfs_bank:
     pop {r4, pc}
 
 virtual_press:                      @ r0 virtual footswitch 0..4: its function, for footswitch r7 (r5 the handler's object)
-    push {r4, r9, r10, lr}
+    push {r4, lr}
     mov r4, r0
     adr r3, function_ids
     ldrh.w r0, [r3, r4, lsl #1]
@@ -238,6 +245,12 @@ virtual_press:                      @ r0 virtual footswitch 0..4: its function, 
     adr r2, function_defaults
     ldrb r2, [r2, r4]
     bl hxtra_setting_get
+    mov r1, r4
+    pop.w {r4, lr}
+
+run_function:                       @ r0 an FS6..FS10 Function value, r1 the virtual footswitch whose CC Stomp and TogglEXP toggle,
+    push {r4, r9, r10, lr}          @ for footswitch r7 (r5 the handler's object)
+    mov r4, r1
     cmp r0, #TUNER
     beq vp_tuner
     cmp r0, #GLOBAL_EQ
@@ -439,7 +452,7 @@ stated:
     add sp, #8
     pop {r4-r8, pc}
 
-action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (1 Tuner, 2 FS4, 3 FS5, 4..8 VFS1..VFS5, 9 FlexBnk>), or 0 where the stock
+action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (1 Tuner, 2 FS4, 3 FS5, 4..8 VFS1..VFS5, 9 FlexBnk>, 10..15 a function), or 0 where the stock
                                     @ behaviour stays: a momentary footswitch, or one with a looper, keeps its stock press in bank A only
     push {r4, r5, lr}
     sub sp, #12                     @ GET_VALUE's out, the value at +4
@@ -452,6 +465,11 @@ action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (
     bl hxtra_setting_get
     movs r5, r0
     beq none
+    cmp r4, #3                      @ FS4/FS5: stock sends codes 15/16 to the dispatch in every footswitch mode (0x28dd1a1e)
+    blo mode_gate
+    cmp r5, #BANK_NEXT              @ but FlexBnk>, which does nothing in Preset and Snapshot mode, holds only outside them
+    bne mode_ok
+mode_gate:
     movs r0, #21                    @ Footswitch Mode: 2 and 3 are the preset and snapshot modes
     mov r1, sp
     ldr r3, =0x28e1f845
@@ -1296,6 +1314,9 @@ hold_defaults:
 function_ids:
     .hword SETTING_LONG_PRESS_FS6_FUNCTION, SETTING_LONG_PRESS_FS7_FUNCTION, SETTING_LONG_PRESS_FS8_FUNCTION
     .hword SETTING_LONG_PRESS_FS9_FUNCTION, SETTING_LONG_PRESS_FS10_FUNCTION
+.balign 4
+direct_functions:                   @ Hold values 10..15 as FS6..FS10 Function values
+    DIRECT_FUNCTIONS
 .balign 4
 function_defaults:
     .byte SETTING_LONG_PRESS_FS6_FUNCTION_DEFAULT, SETTING_LONG_PRESS_FS7_FUNCTION_DEFAULT, SETTING_LONG_PRESS_FS8_FUNCTION_DEFAULT

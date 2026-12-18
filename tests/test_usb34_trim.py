@@ -15,7 +15,9 @@ import pytest
 
 import block3
 import patch_amp as pa
+import patch_diblend as pd
 import patch_phones as pp
+import patch_sidechain as psc
 import patch_usbmon as pu
 import sasm
 import ssim
@@ -892,7 +894,16 @@ def test_a_build_s_level_gain_reads_k_30_through_its_registry_row(every_dsp_feat
         assert [built.pm.get(sec.addr + i) for i in range(len(sec.words))] == sec.words, 'the symbols are where the build has the code'
     assert ph is None or pp.usb_syms(env)['CTRL_T34'] == syms['CTRL_T34'], 'phones_block.asm jumps to the CTRL_T34 the build has'
     assert row[0] == pu.GAIN
-    assert row[4:6] == ([ph['CTRL_80'], ph['ENTRY_80']] if ph else [syms['CTRL_80'], pu.GAIN_PROC])
+    level = [ph['CTRL_80'], ph['ENTRY_80']] if ph else [syms['CTRL_80'], pu.GAIN_PROC]
+    if env.get(pd.FLAG):
+        # DI Blend's control function is outermost and hands everything outside its band on to the wrapper above
+        sc = sasm.assemble(psc.dsp_asm(*block3.place(psc.FLAG, env)), 'gate_sidechain.asm')[1]
+        dsecs, di = sasm.assemble(pd.dsp_asm(*block3.place(pd.FLAG, env), (ph or syms)['ENTRY_2AAC'], sc['ENTRY_2390'], None,
+                                             level[0], pd.mode_word(env)), 'di_blend.asm')
+        for sec in (s for s in dsecs if s.kind == 'pm'):
+            assert [built.pm.get(sec.addr + i) for i in range(len(sec.words))] == sec.words, 'DI Blend chained as the build has it'
+        level[0] = di['CTRL_80']
+    assert row[4:6] == level
     seen = []
     s = ssim.Sim(hle={pu.GAIN_CTRL: lambda s: seen.append((s.u[4], s.u[8], s.rd(s.u[8]))) or c_return(s)})
     s.pm.update(built.pm)

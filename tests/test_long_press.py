@@ -28,6 +28,7 @@ FS_MODE = 21
 PRESS, RELEASE, CLICK, HOLD = 1, 2, 3, 5
 TUNER, FS4, FS5 = 1, 2, 3
 FS6 = 4                             # FS6..FS10: 4..8
+DIRECT = 10                         # Hold values 10..15: PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode>, GlobalEQ
 GET_CONTROLLERS, CONTROLLERS, LOCK, UNLOCK = 0x28d9608c, 0x28480000, 0x28e24c00, 0x28e24bb0
 TONE_OF, TONE, GET_BYPASS, CONTROL = 0x28d92a98, 0x28490000, 0x28e04514, 0x28dde408
 ON, OFF = 0x3f800000, 0
@@ -249,9 +250,10 @@ def test_hold_settings():
     assert long_press.SETTINGS[:5] == long_press.HOLDS
     for n, s in zip((1, 2, 3, 4, 5), long_press.HOLDS):
         assert (s.key, s.label, s.default) == (f'fs{n}', f'Function\nFS{n} Hold'.encode(), n + 3), 'FS1..FS5 Hold default to VFS1..VFS5'
-        assert s.values == (b'Off', b'Tuner', b'FS4', b'FS5', b'VFS1', b'VFS2', b'VFS3', b'VFS4', b'VFS5', b'FlexBnk>'), \
+        assert s.values == (b'Off', b'Tuner', b'FS4', b'FS5', b'VFS1', b'VFS2', b'VFS3', b'VFS4', b'VFS5', b'FlexBnk>',
+                            b'PresetUp', b'PresetDn', b'SnpshtUp', b'SnpshtDn', b'FS Mode>', b'GlobalEQ'), \
             'values only ever added at the end: a unit keeps the number'
-        assert s.max < 16, 'a 4-bit field'
+        assert s.max == 15, 'the fields in container 108 are 4 bits'
         assert all(len(v) <= 8 for v in s.values)
     assert HOLD_IDS == [0xd2, 0xd3, 0xd4, 0xd5, 0xd6], 'a unit keeps a setting\'s value by ID: never move it once a build has used it'
     assert long_press.FLAG == 'HX_LONG_PRESS' and long_press.VIRTUAL_CC == 20
@@ -630,11 +632,20 @@ def test_each_footswitch_has_its_own_hold_action(h):
     assert h.run(*held(12)) == ([(15, PRESS), (15, RELEASE), (12, RELEASE)], 0)
 
 
+@pytest.mark.parametrize('n, code', [(1, 12), (2, 13), (3, 14)])
 @pytest.mark.parametrize('mode', [2, 3])
-def test_preset_and_snapshot_modes_stay_stock(h, mode):
-    h.hold_action(1, TUNER)
+def test_fs1_to_fs3_stay_stock_in_preset_and_snapshot_mode(h, mode, n, code):
+    h.hold_action(n, TUNER)
     h.settings[FS_MODE] = mode
-    assert h.run(*held(12), *tap(12)) == (held(12) + tap(12), 0)
+    assert h.run(*held(code), *tap(code)) == (held(code) + tap(code), 0)
+
+
+@pytest.mark.parametrize('function', [1, 7, 14])
+def test_fs4_that_is_not_a_stomp_stays_stock_in_snapshot_mode(h, function):
+    h.hold_action(4, TUNER)
+    h.settings[FS_MODE] = 3
+    h.function(3, function)
+    assert h.run(*held(15)) == (held(15), 0)
 
 
 @pytest.mark.parametrize('function', [1, 5, 14])
@@ -763,8 +774,11 @@ def test_a_footswitch_with_no_hold_action_skips_the_walk(h):
 
 
 @pytest.mark.parametrize('n, code', [(4, 15), (5, 16)])
-def test_external_footswitches_4_and_5_have_hold_actions(h, n, code):
+@pytest.mark.parametrize('mode', [0, 1, 2, 3])
+def test_external_footswitches_4_and_5_have_hold_actions_in_every_mode(h, mode, n, code):
+    """Stock sends codes 15/16 to the dispatch in every footswitch mode, as FS4/FS5 keep their function in each."""
     h.hold_action(n, TUNER)
+    h.settings[FS_MODE] = mode
     assert h.run(*held(code)) == ([(code, RELEASE)], 1)
     assert h.run(*tap(code)) == ([(code, RELEASE), (code, PRESS), (code, RELEASE)], 0)
 
@@ -913,6 +927,56 @@ def test_a_stored_function_out_of_range_reads_stomp(h):
     h.hold_action(1, FS6)
     h.virtual_function(6, GLOBAL_EQ + 1)
     assert h.hold(12) == [('control', CONTROLLERS, 8, 20, ON)]
+    assert h.cases == []
+
+
+def test_the_direct_values_are_fs6_function_values():
+    """long_press.inc's table: Hold value 10 + i runs FS6..FS10 Function value DIRECT_FUNCTIONS[i], the same name."""
+    inc = long_press.long_press_inc()
+    assert '.equ DIRECT_FIRST, 10' in inc and '.byte 4, 5, 6, 7, 8, 12' in inc
+    names = long_press.FUNCTIONS[0].values
+    assert [names[i] for i in (4, 5, 6, 7, 8, 12)] == list(long_press.DIRECT) == list(long_press.VALUES[10:])
+
+
+def test_no_direct_value_is_stomp_or_toggl_exp():
+    """direct_switch enters run_function with r1 the table address, not a virtual footswitch: only Stomp and TogglEXP read r1."""
+    line = next(s for s in long_press.long_press_inc().splitlines() if s.strip().startswith('.byte'))
+    table = [int(v) for v in line.split(None, 1)[1].split(',')]
+    assert STOMP not in table and TOGGLE_EXP not in table
+    for f in long_press.FUNCTIONS:
+        assert f.values[STOMP].startswith(b'Stomp') and f.values[TOGGLE_EXP] == b'TogglEXP'
+        assert not {f.values[STOMP], f.values[TOGGLE_EXP]} & set(long_press.DIRECT)
+
+
+@pytest.mark.parametrize('value, function', [(DIRECT, PRESET_UP), (DIRECT + 1, PRESET_UP + 1), (DIRECT + 2, SNAPSHOT_DN - 1),
+                                             (DIRECT + 3, SNAPSHOT_DN), (DIRECT + 4, FS_MODE_UP)])
+@pytest.mark.parametrize('n, code', [(1, 12), (4, 15)])
+def test_a_direct_value_runs_its_function_as_a_press_and_release_of_the_held_footswitch(h, value, function, n, code):
+    """As a virtual footswitch on that function does, with no FS6..FS10 Function read: those stay on Stomp."""
+    h.hold_action(n, value)
+    assert h.hold(code) == []
+    assert h.cases == [('switch', n - 1, function + 1, 1), ('switch', n - 1, function + 1, 0)]
+    assert h.m.read(OBJ + 0x78 + n - 1, 1) == b'\0'
+    assert h.seen == [(1, code, RELEASE)]
+    assert not [v for v, *_ in h.m.calls(pm.GET_VALUE) if v in FUNCTION_IDS]
+
+
+def test_a_direct_global_eq_opens_global_eq(h):
+    h.hold_action(3, DIRECT + 5)
+    h.node(0, kind=2, cc=22, block=4)
+    assert h.run(*held(14)) == ([(14, RELEASE)], 0)
+    assert h.requests() == [('view', GLOBAL_EQ_VIEW), ('panel', 8)]
+    assert h.cases == [] and not h.m.calls(CONTROL)
+
+
+def test_a_direct_value_keeps_the_hold_rules(h):
+    """Only a stomp footswitch takes a hold, in Stomp and Scroll mode: the direct values change what a hold does, not when."""
+    h.hold_action(1, DIRECT + 4)
+    h.settings[FS_MODE] = 2
+    assert h.run(*held(12)) == (held(12), 0)
+    h.settings[FS_MODE] = 0
+    h.function(0, 1)
+    assert h.run(*held(12)) == (held(12), 0)
     assert h.cases == []
 
 
@@ -1365,6 +1429,38 @@ def test_in_preset_and_snapshot_mode_the_switches_act_in_bank_a_and_the_bank_sta
     h.settings[FS_MODE] = 0
     assert stomp(h, 3, 1) == ([], [(85, ON)])
     assert h.m.call(CODE + h.sym['lp_bank_live']) == 1
+
+
+@pytest.mark.parametrize('n, code', [(4, 15), (5, 16)])
+@pytest.mark.parametrize('mode, snap_banks', [(2, False), (2, True), (3, False)])
+def test_fs4_and_fs5_on_flexbnk_have_no_hold_in_preset_and_snapshot_mode(m4emu, mode, snap_banks, n, code):
+    """FlexBnk> does nothing where no bank shows, so its hold is no hold: every event reaches stock at once, as with Hold Off. With
+    More snapshots built, Snapshot mode's FlexBnk> steps its banks instead (test_in_snapshot_mode_fs4s_and_fs5s_bank_next_*)."""
+    h = Handler(m4emu, snap_banks=snap_banks)
+    use_banks(h, 1)
+    h.hold_action(n, BANK_NEXT)
+    h.settings[FS_MODE] = mode
+    assert h.run(*held(code), *tap(code)) == (held(code) + tap(code), 0)
+    assert live_bank(h) == 0
+
+
+@pytest.mark.parametrize('n, code', [(4, 15), (5, 16)])
+@pytest.mark.parametrize('mode', [0, 1])
+def test_fs4_and_fs5_on_flexbnk_step_the_bank_in_stomp_and_scroll_mode(h, mode, n, code):
+    use_banks(h, 1)
+    h.hold_action(n, BANK_NEXT)
+    h.settings[FS_MODE] = mode
+    assert h.run(*held(code)) == ([(code, RELEASE)], 0) and live_bank(h) == 1
+    assert h.run(*tap(code)) == ([(code, RELEASE), (code, PRESS), (code, RELEASE)], 0), 'its tap: the press, on the click'
+
+
+def test_a_flexbnk_hold_that_reaches_preset_mode_gives_the_press_back(h):
+    use_banks(h, 1)
+    h.hold_action(4, BANK_NEXT)
+    assert h.run((15, PRESS)) == ([], 0)
+    h.settings[FS_MODE] = 2
+    assert h.run((15, HOLD), (15, RELEASE)) == ([(15, PRESS), (15, RELEASE), (15, RELEASE)], 0)
+    assert live_bank(h) == 0
 
 
 @pytest.mark.parametrize('mode', [2, 3])
@@ -1820,13 +1916,20 @@ def test_in_snapshot_mode_fs4s_bank_next_takes_any_function(h, function):
     assert h.snap_calls == [(69, 14)]
 
 
-@pytest.mark.parametrize('n, code, action', [(1, 12, BANK_NEXT), (2, 13, BANK_NEXT), (3, 14, BANK_NEXT), (4, 15, TUNER),
-                                             (5, 16, FS6)])
-def test_in_snapshot_mode_only_fs4s_and_fs5s_bank_next_leave_stock(h, n, code, action):
-    """FS1..FS3's holds are More snapshots' own bank picks; other Hold actions stay as Snapshot mode has them."""
+@pytest.mark.parametrize('n, code', [(1, 12), (2, 13), (3, 14)])
+def test_in_snapshot_mode_fs1_to_fs3s_bank_next_leave_stock(h, n, code):
+    """FS1..FS3's holds are More snapshots' own bank picks."""
+    h.settings[FS_MODE] = SNAPSHOT_MODE
+    h.hold_action(n, BANK_NEXT)
+    assert h.run(*held(code)) == (held(code), 0) and h.snap_calls == []
+
+
+@pytest.mark.parametrize('n, code, action', [(4, 15, TUNER), (5, 16, FS6)])
+def test_in_snapshot_mode_fs4s_and_fs5s_other_holds_act_with_no_bank_step(h, n, code, action):
+    """FS4/FS5 hold in every footswitch mode; only FlexBnk> steps More snapshots' banks."""
     h.settings[FS_MODE] = SNAPSHOT_MODE
     h.hold_action(n, action)
-    assert h.run(*held(code)) == (held(code), 0) and h.snap_calls == []
+    assert h.run(*held(code))[0] == [(code, RELEASE)] and h.snap_calls == []
 
 
 def test_in_preset_mode_fs4s_bank_next_stays_stock(h):
