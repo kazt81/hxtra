@@ -9,8 +9,8 @@
 @ from CC 82 (toggle_slot), always as Stomp; the looper, momentary and Command Center checks above are bank A's. FlexBnk> and MIDI CC
 @ 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..8 pick bank A..C in Stomp mode, and a
 @ preset load opens the bank it was saved in. In Preset and Snapshot mode, where no bank shows, the switches act in bank A and
-@ FlexBnk> does nothing; the bank stays for Stomp and Scroll. FS1..FS3 hold only outside Preset and Snapshot mode, FS4/FS5 in every
-@ mode.
+@ FlexBnk> does nothing, held or pressed; the bank stays for Stomp and Scroll. FS1..FS3 hold only outside Preset and Snapshot mode,
+@ FS4/FS5 in every mode but on FlexBnk>.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
@@ -135,10 +135,7 @@ virtual_switch:
     subs r0, #VIRTUAL
     bl vfs_press
     b out
-bank_switch:                        @ in the handler, as the stock toggle lays its labels out: at once, not on the next tick; nothing
-    bl hidden_mode                  @ in Preset and Snapshot mode, as its tap
-    cmp r0, #0
-    bne out
+bank_switch:                        @ in the handler, as the stock toggle lays its labels out: at once, not on the next tick
     bl bank_next
     mov r0, r5
     bl redo_now
@@ -460,7 +457,10 @@ action_of:                          @ r0 footswitch 0..4 -> r0 its Hold action (
     movs r5, r0
     beq none
     cmp r4, #3                      @ FS4/FS5: stock sends codes 15/16 to the dispatch in every footswitch mode (0x28dd1a1e)
-    bhs mode_ok
+    blo mode_gate
+    cmp r5, #BANK_NEXT              @ but FlexBnk>, which does nothing in Preset and Snapshot mode, holds only outside them
+    bne mode_ok
+mode_gate:
     movs r0, #21                    @ Footswitch Mode: 2 and 3 are the preset and snapshot modes
     mov r1, sp
     ldr r3, =0x28e1f845

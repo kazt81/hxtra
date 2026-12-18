@@ -1403,6 +1403,36 @@ def test_in_preset_and_snapshot_mode_the_switches_act_in_bank_a_and_the_bank_sta
     assert h.m.call(CODE + h.sym['lp_bank_live']) == 1
 
 
+@pytest.mark.parametrize('n, code', [(4, 15), (5, 16)])
+@pytest.mark.parametrize('mode', [2, 3])
+def test_fs4_and_fs5_on_flexbnk_have_no_hold_in_preset_and_snapshot_mode(h, mode, n, code):
+    """FlexBnk> does nothing where no bank shows, so its hold is no hold: every event reaches stock at once, as with Hold Off."""
+    use_banks(h, 1)
+    h.hold_action(n, BANK_NEXT)
+    h.settings[FS_MODE] = mode
+    assert h.run(*held(code), *tap(code)) == (held(code) + tap(code), 0)
+    assert live_bank(h) == 0
+
+
+@pytest.mark.parametrize('n, code', [(4, 15), (5, 16)])
+@pytest.mark.parametrize('mode', [0, 1])
+def test_fs4_and_fs5_on_flexbnk_step_the_bank_in_stomp_and_scroll_mode(h, mode, n, code):
+    use_banks(h, 1)
+    h.hold_action(n, BANK_NEXT)
+    h.settings[FS_MODE] = mode
+    assert h.run(*held(code)) == ([(code, RELEASE)], 0) and live_bank(h) == 1
+    assert h.run(*tap(code)) == ([(code, RELEASE), (code, PRESS), (code, RELEASE)], 0), 'its tap: the press, on the click'
+
+
+def test_a_flexbnk_hold_that_reaches_preset_mode_gives_the_press_back(h):
+    use_banks(h, 1)
+    h.hold_action(4, BANK_NEXT)
+    assert h.run((15, PRESS)) == ([], 0)
+    h.settings[FS_MODE] = 2
+    assert h.run((15, HOLD), (15, RELEASE)) == ([(15, PRESS), (15, RELEASE), (15, RELEASE)], 0)
+    assert live_bank(h) == 0
+
+
 @pytest.mark.parametrize('mode', [2, 3])
 def test_a_save_in_preset_or_snapshot_mode_keeps_the_bank(h, mode):
     set_bank(h, 2)
