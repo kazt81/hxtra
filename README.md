@@ -86,9 +86,11 @@ HXtra's settings and block knobs have teal labels, so you can tell them from the
 
 *Global Settings › Breathing Line*
 
-- **Color** (White, Red, Green, Blue, Fire, Ice, Sunset, Ocean, Aurora, Neon, Rainbow): the colour or gradient of the line across the middle of the Home screen.
+- **Color** (White, Red, Green, Blue, Fire, Ice, Sunset, Ocean, Aurora, Neon, Rainbow): the colour or gradient of the divider.
 - **Type** (Off, Steady, Breathe, Cylon, Comet, Heart, Sparkle): how it moves; Off gives back the stock line.
 - **Speed** (1–10, Tempo): the speed of the animation. 1 = 8s/cycle, 10 = 0.8s/cycle; Tempo follows the tempo.
+- **Size** (Normal, S, M, L, XL): the line's thickness. S–XL add 1–4 pixels to the stock line; these sizes differ from the GR meter's.
+- **Views** (Home on Stomp, Play on XL, Edit, Both): where the line appears. Stomp defaults to Home; XL defaults to Both.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#breathing-line"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
@@ -123,7 +125,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 - Shows where EXP 1 and EXP 2 are on the Home screen: a bar at each edge of the screen, from 0 at the bottom to 100 just under the line across the middle, and above that line, beside the signal flow, EXP1 or EXP2 over the value from 0 to 100, in the pedal's colour (EXP 1 red, EXP 2 green, as TogglEXP lights them).
 - **Home EXP Left** and **Home EXP Right** (Off, EXP 1, EXP 2): what each side shows; both Off to start with, so the Home screen stays stock until you turn a side on.
-- The value is the one your blocks get, so MIDI CC 1 and 2 move it too. With EXP 1 or EXP 2 Position saved per preset or per snapshot (Global Settings › EXP Pedals), changing preset, or snapshot when it is per snapshot, gives your blocks the saved position: the bar then shows only its outline until you move the pedal, while the value shows where the pedal is. The outline is about your blocks: a Command Center EXP MIDI CC has no saved position, and a preset change sends nothing for it. With TogglEXP and one pedal, the side the pedal no longer moves turns grey and keeps its last value. With no pedal and nothing from MIDI in the last 3 seconds, a side shows an empty bar and --.
+- The value is the one your blocks get, so MIDI CC 1 and 2 move it too. With EXP 1 or EXP 2 Position saved per preset or per snapshot (Global Settings › EXP Pedals), changing preset, or snapshot when it is per snapshot, gives your blocks the saved position: the bar then shows only its outline until you move the pedal, while the value shows where the pedal is. The outline is about your blocks: a Command Center EXP MIDI CC has no saved position, and a preset change sends nothing for it. With TogglEXP and one pedal, the side the pedal no longer moves turns grey and keeps its last value. With no pedal (or its jack set to a footswitch), a side moved by MIDI CC 1 or 2 keeps the last value, as your blocks do, until you change preset (or snapshot, when that Position is saved per snapshot); otherwise it shows an empty bar and --.
 - With the gain reduction meter on the Home screen, the bars and values move aside for it.
 
 ### <img src="docs/assets/icons/long-press.svg" width="28" height="28" align="top" alt=""> Virtual Footswitches (FS6-10)
@@ -141,7 +143,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 *Global Settings › Footswitches*
 
-- **FS1 … FS5 Hold** (Off, Tuner, FS4, FS5, FS6 … FS10): what holding that footswitch for a second does in Stomp mode. FS6 … FS10 are virtual footswitches: assign blocks to them in Bypass Assign.
+- **FS1 … FS5 Hold** (Off, Tuner, FS4, FS5, FS6 … FS10, PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ): what holding that footswitch for a second does while it's a Stomp switch, for FS1 … FS3 only outside Preset and Snapshot mode and for FS4 and FS5 in every footswitch mode. FS6 … FS10 are virtual footswitches: assign blocks to them in Bypass Assign. PresetUp … GlobalEQ run that function themselves, as an FS6 … FS10 Function set to it would, with no virtual footswitch.
 - **FS6 … FS10 Function** (Tuner, Stomp, Bank Up, Bank Dn, PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, &lt;FS Mode, AllBypas, TogglEXP, GlobalEQ): what that virtual footswitch does, as FS3 … FS5 Function do for the real ones. Stomp, the default, toggles its blocks; GlobalEQ opens Global EQ, and any footswitch press goes back to Home.
 - **Switch a virtual footswitch**: hold the footswitch whose Hold is set to that FS. By default, holding FS1 switches FS6, and so on up to FS5 and FS10.
 
@@ -162,11 +164,20 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 - **Snapshot BankSel** (Hold, Tap): Hold, the default, works as above. With Tap, press the lit snapshot footswitch again to flip between 1–3 and 4–6.
 - Next and previous snapshot (SnpshtUp, SnpshtDn, MIDI CC 69) step through every snapshot the preset has: on Hold, next on 3 goes to 4, on 6 to 7 and on 9 back to 1; on Tap they stay within 1–6.
 - MIDI CC 69 selects any of the nine directly: values 0–7 for snapshots 1–8, as on the Helix, and 10 for 9. On Hold, 11, 12 and 13 point the footswitches at 1–3, 4–6 or 7–9.
+- With the snapshot CC send on in Global Settings, selecting a snapshot sends MIDI CC 69 out with the same values, so other gear can tell 4–9 from 1–3 (on the HX Stomp XL, 5–8 send 4–7). A save sends none. A preset saved on snapshot 4–9 sends its CC 69 when it loads; on 1–3 it sends none, as stock does.
 - On the HX Stomp, a preset opens on the snapshot it was saved on, 4–9 included (the HX Stomp XL still opens in 1–4). One saved in 4–9 with an earlier HXtra opens in 1–3 until you save it again.
 - In Hold, a snapshot change from MIDI CC 69 or HX Edit switches the sound but leaves the footswitches on the bank they show; hold a footswitch to move them.
 - The Command Center's Snpsht selects within the bank you hear, as HX Edit's snapshot buttons do: SNAP 1 selects 4 in 4–6 and 7 in 7–9, and its Next and Prev stay within the bank. With Tap, SNAP on the lit snapshot flips between 1–3 and 4–6, as the lit footswitch does: on 4, SNAP 1 selects 1.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#more-snapshots"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
+
+### <img src="docs/assets/icons/snapshots.svg" width="104" height="32" align="top" alt=""> Lit Snapshot Switches
+
+*Stomp mode: footswitches with a Command Center Snpsht command, on the HX Stomp and HX Stomp XL. No settings*
+
+- A footswitch whose Snpsht Press value differs from snapshot to snapshot steps through them (for example 1 → 2 → 3 → 1). Stock lights it for the snapshot its next press calls, dimmed. HXtra lights its LED and label for the snapshot that is playing, in that snapshot's colour, whenever that switch calls it.
+- A switch with one snapshot on Press and another on Release (Prs/Rel, Prs/Hld) is lit while either plays; stock lights it only for the Press one.
+- While a snapshot the switch never calls is playing, it looks as stock. Only the display changes: presses, holds, HX Edit and saves work as before.
 
 ### <img src="docs/assets/icons/tap-command.svg" width="28" height="28" align="top" alt=""> Tap Command
 
@@ -300,6 +311,14 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 - The block counts 8.0% toward the DSP limit, whether it is on or off, and fits in a build with 1 NAM A2 Lite block or none.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#hold-sustain"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
+
+### <img src="docs/assets/icons/di-blend.svg" width="28" height="28" align="top" alt=""> DI Blend
+
+*DI Blend knob on path A's Output block, next to Pan and Level*
+
+- Mixes the unprocessed input under the processed sound, like a second DI track: Off (the default) or −120 to +12 dB, saved with the preset.
+- Follows Output Level, and goes to Main L/R, the phones and USB 1/2 with no delay against the processed sound. With Path A Out on Send/USB or USB Only it stays silent.
+- Not tried with HX Edit yet: an edit there that writes the whole preset back may drop the knob. HX Stomp only.
 
 ### <img src="docs/assets/icons/nam.svg" width="28" height="28" align="top" alt=""> NAM A2 Lite
 
@@ -435,6 +454,7 @@ HXtra itself doesn't: it runs on the processor that drives the screen and footsw
 - **Compressor Gain Reduction Meter**, on the compressors that have it
 - **Metronome**, while the block is in a preset
 - **Hold Sustain**, while the block is in a preset
+- **DI Blend**, a little all the time, and a little more while the knob is not Off
 - **FX Loop Noise Gate**, on each FX Loop and Return block
 - **Noise Gate Input Sidechain**, on each Noise Gate block
 - **USB & Send Routing**, to move path A's output, and to trim USB 3/4's playback on the Send jacks while USB In 3/4 Trim is not at 0 dB
@@ -450,7 +470,7 @@ If you hear crackling, leave those out on the setup page.
 <td valign="top">
 
 ### <img src="docs/assets/icons/faq-choose.svg" width="28" height="28" align="top" alt=""> Can I choose which features I get?
-Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (3, 2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks (one box) and Hold Sustain. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
+Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (3, 2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks (one box), Hold Sustain and DI Blend. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
 
 &nbsp;
 

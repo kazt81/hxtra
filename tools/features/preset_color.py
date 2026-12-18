@@ -43,11 +43,12 @@ XL = {
 }
 
 
-def xl_tile_records(e7, e8):
-    """Return XL's appended selected/dim tile records, pixels, and per-style index maps."""
+def xl_tile_records(e7, e8, first_item=None, first_record=None):
+    """Return XL's appended selected/dim tile records, pixels, and per-style index maps. first_item and first_record are the indices
+    the first appended item and record will get (by default the stock counts, as with no other feature appending before)."""
     items, records = [], []
-    first_record = struct.unpack_from('<I', e7, 0x18)[0]
-    first_item = struct.unpack_from('<I', e8, 8)[0]
+    first_record = struct.unpack_from('<I', e7, 0x18)[0] if first_record is None else first_record
+    first_item = struct.unpack_from('<I', e8, 8)[0] if first_item is None else first_item
 
     def variants(source_index, colors, include_original):
         source = image_store.image_at(e7, e8, source_index)
@@ -75,6 +76,19 @@ def xl_tile_records(e7, e8):
     return items, records, tuple(selected), tuple(dimmed)
 
 
+def xl_add_tiles(e7, e8):
+    """Append the XL tiles to Entries 7 and 8 (pm.Entry) after whatever earlier features appended; -> (selected, dimmed) IDs."""
+    first_item = struct.unpack_from('<I', e8.data, 8)[0] + len(e8.items)
+    first_record = struct.unpack_from('<I', e7.data, 0x18)[0] + len(e7.records)
+    items, records, selected, dimmed = xl_tile_records(e7.data, e8.data, first_item, first_record)
+    item_indices = [e8.add_item(item) for item in items]
+    record_indices = [e7.add_record(record) for record in records]
+    if item_indices != list(range(first_item, first_item + len(items))) or \
+            record_indices != list(range(first_record, first_record + len(records))):
+        raise SystemExit('patch-menu: the XL Preset Play tiles did not land at the indices their records and IDs name')
+    return selected, dimmed
+
+
 def xl_include(preset_lit, selected, dimmed):
     selected_words = ', '.join(f'{value:#x}' for value in selected)
     dim_words = ', '.join(f'{value:#x}' for value in dimmed)
@@ -86,12 +100,7 @@ def xl_include(preset_lit, selected, dimmed):
 def apply(p):
     m = p.module(MODULE)
     if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base:
-        e7, e8 = p.entry(7), p.entry(8)
-        items, records, selected, dimmed = xl_tile_records(e7.data, e8.data)
-        for item in items:
-            e8.add_item(item)
-        for record in records:
-            e7.add_record(record)
+        selected, dimmed = xl_add_tiles(p.entry(7), p.entry(8))
         xl = p.module(XL_MODULE, inc={
             'xl_preset_color.inc': xl_include(m['preset_lit'], selected, dimmed)})
         p.own_call(XL['ring'][0], XL['ring'][1], 'the XL Preset ring colour', xl['preset_ring_xl'])

@@ -112,6 +112,9 @@
 .equ PARSED, 4                      @ in OPEN, with the file's bank
 .equ ASKED, 0x10                    @ in OPEN, with the snapshot
 .equ MARK, 9                        @ in snaps_file_head and snaps_file_head_c: their first spare byte, the bank live at the save
+.equ CC69_POST, 0x28df0685          @ (index): the event the MIDI task sends out as CC 69 = index (0x28d958f6); select's last call
+.equ CROSSING, 14                   @ in snaps_data: while snaps_cross's select runs, 1 + the bank it selects in; byte 0 is still
+                                    @ the bank being left
 .equ QUIET, 0x28d99729              @ (1 or 0): one more or one less (not below 0) on stock's count 0x281caa8c, which while above 0
                                     @ drops the editor's event posts 0x28d99820 and 0x28d99888, the ones that wait for a free block
 .equ SELECTED, 0x28d99889           @ (): the editor's event 0x2102, which select posts last, after it lets D go (0x28de32d8)
@@ -816,10 +819,15 @@ snaps_owned:
     add.w r0, r4, #4
     ldr r3, =UNLOCK
     blx r3
+    ldr r0, [sp]                    @ the bank coming in, for select's CC 69 out
+    adds r0, #1
+    strb r0, [r6, #CROSSING]
     mov r0, r4
     mov r1, r5
     bl snaps_quiet
     mov r10, r0
+    movs r0, #0
+    strb r0, [r6, #CROSSING]
     add.w r0, r4, #4
     ldr r3, =LOCK
     blx r3
@@ -1109,6 +1117,25 @@ snaps_send:
     pop {r0, r1}
     it eq
     bxeq r12
+    bx lr
+
+snaps_cc69_out:                     @ select's CC 69 out (index): the value CC 69 in takes, 3..5 for 4..6, 6 and 7 for 7 and 8, 10
+    adr.w r1, snaps_data            @ for 9 (8 is next); a save's flips send none
+    ldrb r2, [r1, #SAVING]
+    cbnz r2, snaps_cc69_out_none
+    ldrb r2, [r1]
+    ldrb r3, [r1, #CROSSING]
+    cbz r3, snaps_cc69_out_bank
+    subs r2, r3, #1
+snaps_cc69_out_bank:
+    add.w r2, r2, r2, lsl #1
+    add r0, r2
+    cmp r0, #8
+    it eq
+    moveq r0, #10
+    ldr r12, =CC69_POST
+    bx r12
+snaps_cc69_out_none:
     bx lr
 
 snaps_match_entries:                @ (to, from, count, size): entry i from from where its first byte differs
@@ -1499,8 +1526,8 @@ snaps_saved_done:
 
 .balign 4
 snaps_data:                         @ 0 the live bank, 1 MADE_B, 2 SAVING, 3 cameras to redraw, 4 VIEW, 5 WRAP, 6 bank B read from
-    .byte 0, 0, 0, 0, 0, 0, 0, 0    @ a file, 7 RELAYOUT, 8 PREV9, 9 DSP_HELD, 10 HELD, 11 REPOST, 12 LEDS, 13 OPEN, 14..15 spare,
-    .byte NONE, 0, 0, 0, 0, 0, 0, 0 @ 16 MADE_C, 17 SPARE, 18 FILE_C, 19..23 spare, 24..29 MARKED (A, B, C), 30..31 spare
+    .byte 0, 0, 0, 0, 0, 0, 0, 0    @ a file, 7 RELAYOUT, 8 PREV9, 9 DSP_HELD, 10 HELD, 11 REPOST, 12 LEDS, 13 OPEN, 14 CROSSING,
+    .byte NONE, 0, 0, 0, 0, 0, 0, 0 @ 15 spare, 16 MADE_C, 17 SPARE, 18 FILE_C, 19..23 spare, 24..29 MARKED (A, B, C), 30..31 spare
     .byte 0, 2, 0, 0, 0, 0, 0, 0
     .byte 0, 0, 0, 0, 0, 0, 0, 0
 

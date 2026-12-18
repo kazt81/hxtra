@@ -46,7 +46,7 @@ XL = types.SimpleNamespace(
     redraw_first=1, xl=True, dots=18,
     get=0x28e25c71, redraw=0x28dbb631, external=0,
     ring_id=7, ring_slot=0, fs_functions=0x28128d7a,
-    clock=0x28da93ad, last_turn=0x281cdd84,
+    clock=0x28da93ad, last_turn=0x281ce1b4,
     led_send=0x28d9bc64, led_send_stock=bytes.fromhex('00b5 234b'), led_send_literal=0x28d9bcf4,
     led_send_literal_value=0x281ca1cc, led_send_rest=0x28d9bc69,
     tap_core=0x28d9eed4, tap_core_stock=bytes.fromhex('10b5 86b0'),

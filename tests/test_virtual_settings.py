@@ -109,6 +109,16 @@ def test_virtual_inc_assembles_the_wide_window_only_with_a_setting_wider_than_th
     assert 'VIRT_WIDE' not in pm.virtual_inc(narrow, PACKING, {})              # 129 values: a range of STEP_RANGE
 
 
+def test_virtual_inc_gives_the_containers_and_set_edit_buffers_skip():
+    inc = pm.virtual_inc(VIRT, PACKING, {})
+    assert '.equ CONTAINER_FIRST, 105\n' in inc and '.equ CONTAINER_COUNT, 12\n' in inc
+    assert '.equ BUFFER_KEY_SKIP, 10\n' in inc         # from after the bl to the loop's next entry
+    xl = pm.XL_MENU
+    assert xl.preset_file_key == (0x28df06fa, pm.PRESET_FILE_KEY[1])
+    assert xl.preset_buffer_key == (0x28df13f4, pm.PRESET_BUFFER_KEY[1], 0x28df1402)
+    assert '.equ BUFFER_KEY_SKIP, 10\n' in pm.virtual_inc(VIRT, PACKING, {}, pm.VIRTUAL_ADDRESSES_XL, xl.preset_buffer_key)
+
+
 def test_virtual_inc_uses_the_device_addresses():
     addresses = {**pm.VIRTUAL_ADDRESSES, 'RECORDS': 0x28460000}
     inc = pm.virtual_inc(VIRT, PACKING, {}, addresses)
@@ -120,12 +130,13 @@ def test_virtual_inc_uses_the_device_addresses():
 
 CODE, TABLE, VIEW, DST, OUT, LIMITS = 0x28e60000, 0x28e70000, 0x28e71000, 0x28e72000, 0x28e73000, 0x28e74000
 GET_STOCK, LIMITS_STOCK, LABEL_STOCK, TRAMPOLINE, DELTA = 0x28d90000, 0x28d90100, 0x28d90200, 0x28e78000, 0x28e79000
+GLOBALS_STOCK = 0x28d90300
 
 
 def assemble(virt=VIRT, packing=PACKING, stocks=None, addresses=pm.VIRTUAL_ADDRESSES):
     if not os.path.exists(m4asm.CLANG):
         pytest.skip('no clang')
-    stocks = stocks or {'get': GET_STOCK, 'limits': LIMITS_STOCK, 'label': LABEL_STOCK}
+    stocks = stocks or {'get': GET_STOCK, 'limits': LIMITS_STOCK, 'label': LABEL_STOCK, 'globals': GLOBALS_STOCK}
     with tempfile.TemporaryDirectory() as d:
         for name, text in (('hxtra.inc', pm.hxtra_inc(MODS, setting_ids.by_name())),
                            ('virtual.inc', pm.virtual_inc(virt, packing, stocks, addresses))):
@@ -188,6 +199,54 @@ class Engine:
         self.m.log.clear()
         self.m.call(TRAMPOLINE, VIEW, slot, TABLE, page)
         return [at for at, _ in self.m.log]
+
+
+FILE_KEY = pm.PRESET_FILE_KEY[0]
+BUFFER_KEY, BUFFER_NEXT = pm.PRESET_BUFFER_KEY[0], pm.PRESET_BUFFER_KEY[2]
+ENTRY, KEY_TRAMPOLINE = 0x28e75000, 0x28e76000
+KEYS = [0, 16, 98, 104, 105, 111, 112, 116, 117, 134, 0x88, 0x89, 0xff]
+
+
+def file_key_skips(m4emu, e, key):
+    """virt_file_key in place of the cmp r11,#0x88 before the stock bhi that skips a key's store: does the bhi skip it?"""
+    a = pm.Asm(KEY_TRAMPOLINE)
+    a.h(0xe92d, 0x4810)                 # push {r4,r11,lr}
+    a.h(0x4683)                         # mov r11,r0
+    a.bl(e.va('virt_file_key'))
+    a.h(0xf04f, 0x0000, 0xd900, 0x2001)  # mov.w r0,#0 (flags kept); bls 1f; movs r0,#1
+    a.h(0xe8bd, 0x8810)                 # 1: pop {r4,r11,pc}
+    e.m.load(KEY_TRAMPOLINE, a.bytes())
+    return e.m.call(KEY_TRAMPOLINE, key) == 1
+
+
+@pytest.mark.parametrize('key', KEYS)
+def test_file_key_skips_a_container_and_what_stock_skips(m4emu, key):
+    assert file_key_skips(m4emu, Engine(m4emu), key) == (key > 0x88 or 105 <= key <= 116)
+
+
+def buffer_key(m4emu, e, key, value):
+    """virt_buffer_key as the loop's bl at BUFFER_KEY calls it: (where it went back to, r3, r2)."""
+    m = e.m
+    for at in (BUFFER_KEY + 4, BUFFER_NEXT):
+        m.stub(at, code=pm.thumb_bw(at, m4emu.RETURN))
+    m.write(ENTRY, struct.pack('<3I', 0, 0, key))
+    sp = m4emu.STACK_TOP - 0x40
+    m.u32(sp + 0x1c, value)
+    for r, v in (('r6', ENTRY), ('sp', sp), ('lr', (BUFFER_KEY + 4) | 1), ('r3', 0), ('r2', 0)):
+        m.reg(r, v)
+    m.log.clear()
+    m.stray = None
+    m.uc.emu_start(e.va('virt_buffer_key') | 1, m4emu.RETURN, count=100)
+    assert m.stray is None and m.reg('pc') == m4emu.RETURN and m.reg('sp') == sp
+    [(at, _)] = m.log
+    return at, m.reg('r3'), m.reg('r2')
+
+
+@pytest.mark.parametrize('key', KEYS)
+def test_buffer_key_loads_the_entry_and_skips_only_a_containers_store(m4emu, key):
+    at, r3, r2 = buffer_key(m4emu, Engine(m4emu), key, 0x12345678)
+    assert (r3, r2) == (key, 0x12345678)
+    assert at == (BUFFER_NEXT if 105 <= key <= 116 else BUFFER_KEY + 4)
 
 
 def test_get_reads_defaults_while_the_container_is_unset(m4emu):
@@ -292,6 +351,86 @@ def test_device_settings_addresses_control_store_and_navigation(m4emu, addresses
                      ('SETTINGS_CTX', 'STEP_MATH', 'MUTEX_LOCK', 'MUTEX_UNLOCK', 'CHANGED', 'TURN_EXIT')]
     assert e.m.calls(addresses['MUTEX_LOCK'] & ~1)[0][0] == addresses['STORE_LOCK']
     assert e.turn(2, 1) == [addresses['TURN_STUB'] & ~1]
+
+
+# HX Edit's globals upload (editor command 0x56): the stock handler copies every record and, when a re-apply fails, resets all 137
+
+TEMPO = 15                          # a float setting: an int for it fails the stock store write, and the handler resets every record
+TEMPO_DEFAULT = 0x42f00000          # 120.0
+UPLOAD = (0x28e7a000, 704, 5)       # the handler's data, length and how, as the receive function calls it
+BEFORE = {105: (2, 0), 106: (2, 0x393), 108: (2, 0x87654), 110: (3, FLOAT_ONE), 111: (2, 0xa), 116: (3, FLOAT_ONE)}
+
+
+def upload(m4emu, addresses, writes, result=0):
+    """virt_globals around a stock handler that writes {record: (type, word)}: (r0, the handler's calls, the engine, its log)."""
+    e = Engine(m4emu, addresses)
+    for cid in setting_ids.CONTAINERS:
+        e.set(cid, *BEFORE.get(cid, (3, FLOAT_ONE)))
+    e.set(TEMPO, 3, 0x42958000)
+
+    def handler(m):
+        for rid, (kind, word) in writes.items():
+            e.set(rid, kind, word)
+        m.reg('r0', result)
+    e.m.stub(GLOBALS_STOCK, handler)
+    e.m.write(addresses['DIRTY'], b'\0')
+    e.m.log.clear()
+    r0 = e.m.call(e.va('virt_globals'), *UPLOAD)
+    return r0, e.m.calls(GLOBALS_STOCK), e, [at for at, _ in e.m.log]
+
+
+STOMP_AND_XL = pytest.mark.parametrize('addresses', [pm.VIRTUAL_ADDRESSES, pm.VIRTUAL_ADDRESSES_XL], ids=['stomp', 'xl'])
+
+
+@STOMP_AND_XL
+def test_globals_upload_of_floats_keeps_the_containers(m4emu, addresses):
+    """A stock backup holds 105..116 as Variax string levels, 1.0: each container gets its record from before back."""
+    r0, calls, e, log = upload(m4emu, addresses, {cid: (3, FLOAT_ONE) for cid in setting_ids.CONTAINERS})
+    assert r0 == 0 and [regs[:3] for regs in calls] == [UPLOAD]
+    for cid in setting_ids.CONTAINERS:
+        assert e.container(cid) == BEFORE.get(cid, (3, FLOAT_ONE)), cid
+    assert e.m.read(addresses['DIRTY'], 1) == b'\1'
+    assert log == [GLOBALS_STOCK, addresses['MUTEX_LOCK'] & ~1, addresses['MUTEX_UNLOCK'] & ~1]
+    assert e.m.calls(addresses['MUTEX_LOCK'])[0][0] == addresses['STORE_LOCK']
+
+
+@STOMP_AND_XL
+def test_globals_upload_that_resets_every_record_keeps_the_containers_not_the_stock_ones(m4emu, addresses):
+    """An int tempo fails the re-apply and the stock reset puts every record back to its default: the containers come back, the stock
+    settings stay at their defaults, and the handler's error goes back to the receive function."""
+    reset = {cid: (3, FLOAT_ONE) for cid in setting_ids.CONTAINERS} | {TEMPO: (3, TEMPO_DEFAULT)}
+    r0, _, e, _ = upload(m4emu, addresses, reset, result=0xfffffffd)
+    assert r0 == 0xfffffffd
+    for cid in setting_ids.CONTAINERS:
+        assert e.container(cid) == BEFORE.get(cid, (3, FLOAT_ONE)), cid
+    assert e.container(TEMPO) == (3, TEMPO_DEFAULT)
+
+
+@STOMP_AND_XL
+def test_globals_upload_of_ints_sets_the_containers(m4emu, addresses):
+    """A backup taken under HXtra holds the containers as ints: they are HXtra's settings, and the upload sets them."""
+    ints = {105: (2, 0x11), 107: (2, 0x1234), 111: (2, 0x5), 116: (2, 0x3000000)}
+    r0, _, e, log = upload(m4emu, addresses, ints)
+    assert r0 == 0
+    for cid in setting_ids.CONTAINERS:
+        assert e.container(cid) == ints.get(cid, BEFORE.get(cid, (3, FLOAT_ONE))), cid
+    assert e.m.read(addresses['DIRTY'], 1) == b'\0'                  # nothing put back: the stock store write marks its own
+
+
+@STOMP_AND_XL
+def test_globals_upload_that_changes_nothing_leaves_the_unsaved_flag(m4emu, addresses):
+    r0, _, e, log = upload(m4emu, addresses, {})
+    assert r0 == 0 and e.m.read(addresses['DIRTY'], 1) == b'\0'
+    for cid in setting_ids.CONTAINERS:
+        assert e.container(cid) == BEFORE.get(cid, (3, FLOAT_ONE)), cid
+    assert log == [GLOBALS_STOCK, addresses['MUTEX_LOCK'] & ~1, addresses['MUTEX_UNLOCK'] & ~1]
+
+
+@STOMP_AND_XL
+def test_globals_upload_mixed_keeps_ints_and_undoes_floats(m4emu, addresses):
+    r0, _, e, _ = upload(m4emu, addresses, {106: (3, FLOAT_ONE), 109: (2, 0xa36), 111: (0, 0), 113: (1, 1)})
+    assert e.container(106) == (2, 0x393) and e.container(109) == (2, 0xa36)
+    assert e.container(111) == (2, 0xa) and e.container(113) == (3, FLOAT_ONE)
 
 
 def test_turn_of_a_wide_field_keeps_the_others(m4emu):
@@ -558,6 +697,71 @@ def test_stock_store_write_refuses_the_containers_and_the_variax_block(m4emu):
         assert m.read(DIRTY, 1) == (b'\0' if refused else b'\1')
 
 
+FILE_KEY_STORED = 0x28dea668          # the file's settings apply goes back here for its next key, stored or skipped
+
+
+def run_file_key(m4emu, m, key, kind, value):
+    """The file's settings apply (0x28dea5c8) from its key check to its next key, for one parsed key, type and value."""
+    sp = m4emu.STACK_TOP - 0x80
+    m.write(sp + 0x10, struct.pack('<BxxxI', kind, value))
+    for r, v in (('r11', key), ('r6', RECORDS), ('sp', sp)):
+        m.reg(r, v)
+    m.stray = None
+    m.uc.emu_start(FILE_KEY | 1, FILE_KEY_STORED, count=100)
+    assert m.stray is None and m.reg('pc') == FILE_KEY_STORED
+
+
+def run_buffer_loop(m4emu, m, entries):
+    """Set edit buffer's settings loop (0x28deb394..0x28deb3c8) over (key, value) entries, the parse stubbed to give each value."""
+    m.stub(0x28de8ff4, lambda m: m.write(m.stack_args(1)[0], struct.pack('<BxxxI', 1, m.reg('r0'))))
+    for i, (key, value) in enumerate(entries):
+        m.write(ENTRY + 32 * i, struct.pack('<8I', 0, 0, key, 0, value, 0, 0, 0))
+    for r, v in (('r6', ENTRY), ('r8', len(entries)), ('r9', RECORDS), ('sp', m4emu.STACK_TOP - 0x80)):
+        m.reg(r, v)
+    m.stray = None
+    m.uc.emu_start(0x28deb394 | 1, 0x28deb3c8, count=10_000)
+    assert m.stray is None and m.reg('pc') == 0x28deb3c8
+
+
+KEPT = struct.pack('<BxxxI', 2, 0x00000aa5)
+FLOAT_DEFAULT = struct.pack('<BxxxI', 3, FLOAT_ONE)
+
+
+@pytest.mark.firmware
+def test_a_preset_carrying_container_keys_leaves_every_container_as_it_was(m4emu):
+    """Stock stores a preset's settings by key up to 0x88, so the reload after an over-DSP preset, which carries float 1.0 on the
+    containers, put every virtual setting there back to its default; a build with virtual settings skips the containers in both
+    stores (a stored preset's load and set edit buffer) and still stores every other key."""
+    for built in (False, True):
+        m = Built(m4emu, demo_build()).m if built else stock_m4(m4emu)
+        keys = (16, 98, 0x88, *setting_ids.CONTAINERS, 0x89)
+        for key in keys:
+            m.write(record(key) + 8, KEPT)
+        for key in keys:
+            run_file_key(m4emu, m, key, 3, FLOAT_ONE)
+        for key in keys:
+            skipped = key == 0x89 or built and key in setting_ids.CONTAINERS
+            assert m.read(record(key) + 8, 8) == (KEPT if skipped else FLOAT_DEFAULT), (built, key)
+        for cid in setting_ids.CONTAINERS:
+            m.write(record(cid) + 8, KEPT)
+        run_buffer_loop(m4emu, m, [(16, 0x42f00000)] + [(cid, FLOAT_ONE) for cid in setting_ids.CONTAINERS] + [(98, 1)])
+        assert m.u32(record(16) + 0xc) == 0x42f00000 and m.u32(record(98) + 0xc) == 1
+        for cid in setting_ids.CONTAINERS:
+            assert m.read(record(cid) + 8, 8) == (KEPT if built else struct.pack('<BxxxI', 2, FLOAT_ONE)), (built, cid)
+
+
+@pytest.mark.firmware
+def test_xl_preset_settings_stores_are_the_stomp_ones():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    read = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    stomp = reader(stock_e0())
+    (file_site, _), (buffer_site, _, _) = pm.XL_MENU.preset_file_key, pm.XL_MENU.preset_buffer_key
+    assert read(file_site - 8, 0x24) == stomp(FILE_KEY - 8, 0x24)
+    assert read(buffer_site - 0x14, 0x24) == stomp(BUFFER_KEY - 0x14, 0x24)
+
+
 STOCK_SETTINGS_FUNCTIONS = {   # unit: (stock file variable, get, GET_VALUE, store write, limits, label, step, class, mutex lock, unlock)
     'HX Stomp': ('HX_STOMP_HXF', 0x28e1ef64, pm.GET_VALUE, 0x28e1f0d8, 0x28e20280, 0x28d97634, 0x28e20158, 0x28e20250, MUTEX_LOCK,
                  MUTEX_UNLOCK),
@@ -593,6 +797,9 @@ def test_stock_owned_sites_are_as_expected():
     read = reader(stock_e0())
     for fn, stock in pm.VIRTUAL_HOOKS.values():
         assert read(fn, len(stock)) == stock
+    assert read(FILE_KEY, 4) == pm.PRESET_FILE_KEY[1] and read(BUFFER_KEY, 4) == pm.PRESET_BUFFER_KEY[1]
+    assert read(FILE_KEY + 8, 2) == bytes.fromhex('d1d8')     # bhi: the key's store skipped
+    assert read(BUFFER_NEXT - 2, 2) == bytes.fromhex('da60')  # str r2,[r3,#0xc]: the store the skip jumps over
     assert read(0x28e1efd8, 2) == bytes.fromhex('882c')      # the store's get stops at 0x88: 105..116 have records
     assert read(0x28de9ae6, 2) == bytes.fromhex('892a')      # the Globals loader wants exactly 137 main-store records
     assert branch_target(0x28e1cbda, read(0x28e1cbda, 4)) == 0x28de967c    # HX Edit's globals message has the main store...
@@ -734,6 +941,78 @@ def test_build_owns_the_four_settings_functions():
     for name, (fn, stock) in pm.VIRTUAL_HOOKS.items():
         assert branch_target(fn, read(fn, 4)) > 0x28e3f000, name     # a b.w into the code cave
     assert read(pm.NAMES_LONG + pm.NAME_LEN * 0x88, 14) == b'Cabs\nLink Dual'     # no label slot written for a virtual ID
+
+
+GLOBALS_SITES = {   # unit: (stock file variable, the upload's call of the handler, the handler, its reset call, the reset, the menu's)
+    'HX Stomp': ('HX_STOMP_HXF', 0x28e1bf22, 0x28dea09c, 0x28dea272, 0x28e20328, 0x28dcf306),
+    'HX Stomp XL': ('HX_STOMP_XL_HXF', 0x28e2238a, 0x28df00dc, 0x28df02b2, 0x28e26754, 0x28dd4db6),
+}
+
+
+def unit_e0(var):
+    path = os.environ.get(var)
+    if not path:
+        pytest.skip(f'{var} is not set')
+    return pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0)
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('unit', GLOBALS_SITES)
+def test_stock_globals_upload_copies_unfiltered_and_resets_every_record(unit):
+    """HX Edit's globals upload (0x56) reaches the handler from one call; the handler's re-apply skips 105..116, but its copy does
+    not, and a failed re-apply calls the reset of every record, which the menu's Factory Settings calls too (left stock)."""
+    var, site, handler, reset_call, reset, menu_call = GLOBALS_SITES[unit]
+    read = reader(unit_e0(var))
+    layout = pm.STOMP_MENU if unit == 'HX Stomp' else pm.XL_MENU
+    assert layout.globals_call == (site, handler)
+    assert branch_target(site, read(site, 4)) == handler
+    assert branch_target(reset_call, read(reset_call, 4)) == reset
+    assert branch_target(menu_call, read(menu_call, 4)) == reset
+    skip = handler + 0xd2
+    assert read(skip, 4) == bytes.fromhex('a4f16903')                 # sub.w r3,r4,#0x69: the re-apply skips 105..116
+    assert read(skip + 6, 2) == bytes.fromhex('0b2b')                 # cmp r3,#0xb
+
+
+def built_globals(m4emu, unit):
+    """The built Entry 0 of a demo build for unit in unicorn, with the locks stubbed: (m, the call's new target)."""
+    var, site, handler, *_ = GLOBALS_SITES[unit]
+    if unit == 'HX Stomp':
+        e0, layout = demo_build(), pm.STOMP_MENU
+    else:
+        archive = pa.load_l6ia_from_any(os.environ.get(var) or pytest.skip(f'{var} is not set'))[0]
+        demo = types.ModuleType('features.demo')
+        demo.SETTINGS = (POS, DIR, WIDE)
+        entries, _ = pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), [splash, demo], {},
+                                     {'demo.pos': 0xcc, 'demo.dir': 0xcd, 'demo.wide': 0xce}, virtual=PACKING, layout=pm.XL_MENU)
+        e0, layout = entries[0], pm.XL_MENU
+    _, poff, slen, va, _ = pa._parse_e0_segments(e0)[6]
+    m = m4emu.M4(e0[poff:poff + slen], va)
+    for name in ('MUTEX_LOCK', 'MUTEX_UNLOCK'):
+        m.stub(layout.virtual_addresses[name] & ~1)
+    return m, layout.virtual_addresses, branch_target(site, reader(e0)(site, 4))
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('unit', GLOBALS_SITES)
+def test_built_globals_upload_runs_the_handler_through_the_guard(m4emu, unit):
+    """In a build with virtual settings the call goes to virt_globals, which calls the stock handler with its arguments and puts back
+    the containers it leaves as floats, keeping the ints."""
+    _, site, handler, *_ = GLOBALS_SITES[unit]
+    m, addresses, target = built_globals(m4emu, unit)
+    assert target != handler
+    at = lambda cid: addresses['RECORDS'] + 40 * cid + 8
+    for cid in setting_ids.CONTAINERS:
+        m.write(at(cid), struct.pack('<BxxxI', 2, 0x100 + cid))
+
+    def upload(m):
+        assert (m.reg('r0'), m.reg('r1'), m.reg('r2')) == UPLOAD
+        for cid in setting_ids.CONTAINERS:
+            m.write(at(cid), struct.pack('<BxxxI', *((2, 0x200 + cid) if cid % 2 else (3, FLOAT_ONE))))
+        m.reg('r0', 0xfffffffd)
+    m.stub(handler, upload)
+    assert m.call(target, *UPLOAD) == 0xfffffffd and m.calls(handler)
+    for cid in setting_ids.CONTAINERS:
+        assert m.read(at(cid), 8) == struct.pack('<BxxxI', 2, (0x200 if cid % 2 else 0x100) + cid), cid
 
 
 @pytest.mark.firmware

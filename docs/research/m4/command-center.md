@@ -76,4 +76,5 @@ Every other FS type (MIDI CC, BankPC, MMC, Snpsht, Looper) and the EXP slots are
 ## Use in HXtra
 
 - [Tap command](../features/tap-command.md) (#108): a Tap FS command stored as type 9.
+- [Lit Snapshot Switches](../features/cc-snap-lit.md) (#341): the Snpsht case of the LED and the Home label shows the playing snapshot when the switch calls it.
 - [Long press](../features/long-press.md): a footswitch whose slot holds Tap, or Snpsht or Looper on Prs/Hld, keeps stock's events, so the hold above and Tap's press stay as they are.

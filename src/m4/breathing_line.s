@@ -1,4 +1,4 @@
-@ breathing_line.s - the Home screen's divider (the line between the signal flow and the knobs) animated: Type's pattern in
+@ breathing_line.s - the Home/Play or Edit divider (the line between the signal flow and the knobs) animated: Type's pattern in
 @ Color's colours at Speed. After each Home paint the line is filled straight into the framebuffer in 4 px strips over the
 @ stock segments, each strip as tall as the stock segment under it (the selected one is 2 px) and skipped where that one is hidden;
 @ the LED task's 1 ms tick asks for a repaint every FRAME_MS while it runs. tools/features/breathing_line.py chains the handlers.
@@ -66,9 +66,17 @@ bl_request_redraw:
     ldr r3, =LINE_REDRAW
     bx r3
 .else
+    adr.w r2, bl_data
+    ldr r2, [r2, #28]
+    cbnz r2, bl_redraw_stomp_edit
     movs r0, #0
     movs r1, #1
-    ldr r3, =0x28db8509
+    b bl_request_redraw_stomp
+bl_redraw_stomp_edit:
+    movs r0, #1
+    movs r1, #1
+bl_request_redraw_stomp:
+    ldr r3, =LINE_REDRAW
     bx r3
 .endif
 bl_frame:
@@ -88,17 +96,25 @@ bl_paint_edit:
 bl_paint_view:                      @ r2: Play/Home (0) or Edit (1)
 .else
 bl_paint_play:
+    movs r2, #0
+    b bl_paint_view
+bl_paint_edit:
+    movs r2, #1
+bl_paint_view:
 .endif
     push {r4-r11, lr}
     sub sp, #20                     @ the fill's stack arguments: 0 height, 4 colour, 8 anchor
-.if LINE_XL
     str r2, [sp, #16]
-.endif
     mov r4, r0
     adr.w r9, bl_data
-.if LINE_XL
-    str r2, [r9, #28]
-.endif
+    ldr r0, [r9, #28]
+    ldr r1, [sp, #16]
+    cmp r0, r1
+    beq bl_same_paint_view
+    bl bl_forget_thick           @ a new framebuffer view cannot use pixels saved by the previous one
+    ldr r0, [sp, #16]
+    str r0, [r9, #28]
+bl_same_paint_view:
     ldr r0, [r9, #4]
     movw r1, #HOME_GONE_MS
     cmp r0, r1
@@ -119,17 +135,66 @@ bl_booting:
     movs r2, #SETTING_BREATHING_LINE_MOTION_DEFAULT
     bl hxtra_setting_get
     movs r6, r0
+    movs r0, #SETTING_BREATHING_LINE_VIEWS
+    movs r1, #SETTING_BREATHING_LINE_VIEWS_MAX
+    movs r2, #SETTING_BREATHING_LINE_VIEWS_DEFAULT
+    bl hxtra_setting_get
+    ldr r1, [sp, #16]
+    cbnz r1, bl_check_edit_view
+.if LINE_XL
+    cmp r0, #2
+.else
+    cmp r0, #1
+.endif
+    beq bl_view_disabled
+    b bl_view_selected
+bl_check_edit_view:
+.if LINE_XL
+    cmp r0, #1
+    beq bl_view_disabled
+.else
+    cmp r0, #1
+    beq bl_view_selected
+    cmp r0, #2
+    bne bl_view_disabled
+.endif
+bl_view_selected:
     ldr r1, [r9, #24]
     movw r2, #START_MS
     cmp r1, r2
     it ls
     movls r6, #0                    @ too soon after boot: the line holds still, as at Type Off
+    b bl_view_checked
+bl_view_disabled:
+    movs r6, #0
+bl_view_checked:
 .if GR_SHOWN
-    ldr r1, =GR_SHOWN               @ a compressor's meter shows: the line holds still, as at Type Off
+.if GR_EDIT_DRAWN
+    ldr r1, [sp, #16]
+    cbz r1, bl_check_home_gr
+    ldr r1, =GR_EDIT_DRAWN
     ldr r1, [r1]
     cmp r1, #0
-    it ne
-    movne r6, #0
+    beq bl_gr_ready
+    b bl_check_gr_position
+bl_check_home_gr:
+.endif
+    ldr r1, =GR_SHOWN
+    ldr r1, [r1]
+    cmp r1, #0
+    beq bl_gr_ready
+.if GR_LAYOUT
+    ldr r1, =GR_LAYOUT
+    ldr r1, [r1]
+.if GR_EDIT_DRAWN
+bl_check_gr_position:
+.endif
+    ubfx r1, r1, #8, #8
+    cmp r1, #0
+    bne bl_gr_ready
+.endif
+    movs r6, #0
+bl_gr_ready:
 .endif
     cmp r6, #0
     bne bl_animate
@@ -201,13 +266,18 @@ bl_same_cycle:
 .if LINE_XL
     ldr r0, [sp, #16]
     cbnz r0, bl_xl_edit_divider
+    ldr r0, =LINE_PANEL
+    ldrb r0, [r0]
+    cbz r0, bl_xl_play_open
+    b.w bl_render_done              @ a panel such as the Menu or the Command Center is up over Play
+bl_xl_play_open:
     ldr.w r11, =LINE_PLAY_SEGMENTS
-    bl bl_valid_divider
+    bl bl_valid_geometry            @ Play never shows the divider itself: a closed panel's hide-all leaves it hidden
     cbnz r0, bl_xl_play_base_valid
     b.w bl_render_done
 bl_xl_play_base_valid:
     ldr.w r11, =LINE_SELECTED
-    bl bl_valid_overlay
+    bl bl_valid_overlay_geometry
     cbnz r0, bl_xl_play_overlay
     movs r10, #0
     b bl_xl_play_ready
@@ -248,16 +318,27 @@ bl_strip:
     bhs bl_xl_widget_ready
     mov r11, r10
 bl_xl_widget_ready:
+    ldr r0, [sp, #16]
+    cbz r0, bl_strip_shown
 .else
+    ldr r0, [sp, #16]
+    cbnz r0, bl_stomp_edit_widget
     movs r0, #STRIPS_A_SEGMENT
     udiv r0, r5, r0
     movs r1, #0x1c
     ldr.w r11, =LINE_PLAY_SEGMENTS
     mla r11, r0, r1, r11
+    b bl_segment_ready
+bl_stomp_edit_widget:
+    adr.w r11, bl_stomp_edit_segment
 .endif
+bl_segment_ready:
     ldrb.w r0, [r11, #0x15]         @ visible
     cmp r0, #0
     beq bl_next
+.if LINE_XL
+bl_strip_shown:
+.endif
     mov r0, r6
     mov r1, r5
     mov r2, r8
@@ -272,6 +353,7 @@ bl_xl_widget_ready:
     ldr r1, [sp, #12]
     adds r0, r0, r1
     str r0, [sp]
+.if LINE_XL
     cbz r1, bl_draw_strip
     mov r3, r0
     mov r1, r5
@@ -285,6 +367,26 @@ bl_thick_y_ready:
     mov r0, r4
     ldr r12, [sp, #4]
     bl bl_save_thick
+.else
+    ldr r0, [sp, #16]
+    cbz r0, bl_save_home_extra
+    ldr r3, [sp]
+    mov r1, r5
+    ldr.w r2, [r11, #8]
+    mov r0, r4
+    ldr r12, [sp, #4]
+    bl bl_save_thick
+    b bl_draw_strip
+bl_save_home_extra:
+    ldr r1, [sp, #12]
+    cbz r1, bl_draw_strip
+    ldr r3, [sp]
+    mov r1, r5
+    ldr.w r2, [r11, #8]
+    mov r0, r4
+    ldr r12, [sp, #4]
+    bl bl_save_thick
+.endif
 bl_draw_strip:
     movs r0, #6                     @ x at the left edge, y at the top, as the stock segments are placed
     str r0, [sp, #8]
@@ -346,6 +448,8 @@ bl_next_node:
     blx r3
     mov r0, r4
     bl bl_clear_thick
+    ldr r0, [r9, #28]
+    cbnz r0, bl_restore_stomp_unlock
     ldr r0, =LINE_PLAY_SEGMENTS
     movs r1, #4
     movs r2, #1
@@ -355,10 +459,24 @@ bl_dirty:
     adds r0, #0x1c
     subs r1, #1
     bne bl_dirty
+bl_restore_stomp_unlock:
     ldr r3, =0x28e24ae9
     blx r3
     pop {r4, pc}
 .endif
+
+bl_forget_thick:                    @ discard saved pixels without restoring them into this view's framebuffer
+    adr.w r0, bl_thick_saved
+    movs r1, #0
+    str r1, [r0]
+    adr.w r0, bl_thick_data
+    movs r2, #STRIPS
+bl_forget_strip:
+    strb r1, [r0, #2]
+    adds r0, #56
+    subs r2, #1
+    bne bl_forget_strip
+    bx lr
 
 bl_clear_thick:
     push {r4-r11, lr}
@@ -460,6 +578,7 @@ bl_save_row:
 bl_valid_divider:                   @ r11 a candidate XL divider widget -> r0 1 when it is visible and has stock divider geometry
     ldrb r0, [r11, #0x15]
     cbz r0, bl_not_divider
+bl_valid_geometry:                  @ the same, visible or not
     ldrb r0, [r11, #0x14]
     cmp r0, #6
     bne bl_not_divider
@@ -485,6 +604,7 @@ bl_not_divider:
 bl_valid_overlay:                   @ r11 the selected Play rectangle -> r0 1 when it fits inside the 320 px divider
     ldrb r0, [r11, #0x15]
     cbz r0, bl_not_overlay
+bl_valid_overlay_geometry:          @ the same, visible or not
     ldrb r0, [r11, #0x14]
     cmp r0, #6
     bne bl_not_overlay
@@ -893,12 +1013,19 @@ bl_schemes:                         @ Color's three stops but Rainbow's; a plain
     .word 0x0018ff, 0x0090ff, 0x00ffd0  @ Ocean: deep blue, blue, aqua
     .word 0x00ff70, 0x00b0ff, 0x9a00ff  @ Aurora: green, sky blue, violet
     .word 0xff00d0, 0x5000ff, 0x00f0ff  @ Neon: magenta, indigo, cyan
+.balign 4
+bl_stomp_edit_segment:              @ the free two-pixel divider band in the Stomp Edit view
+    .space 8
+    .word LINE_STOMP_EDIT_Y
+    .space 4
+    .word 2
+    .space 1
+    .byte 1
+    .space 6
 bl_data:                            @ 0 running (0 no, 1 yes, 2 one more paint for the stock line), 4 ms since the last Home paint,
     .word 0, 0, 0, 0, 0, 0, 0      @ 8 ms into the frame, 12 the clock at the last paint (µs), 16 the phase (2^32 a cycle), 20 cycles,
                                     @ 24 1 + ms since the first Home paint, up to START_MS + 1 (0 before it)
-.if LINE_XL
     .word 0                        @ 28 the last view painter (Play/Home 0, Edit 1)
-.endif
 bl_sine:                            @ 128 + 127.5 sin(2 pi i / 256), rounded
     .byte 128, 131, 134, 137, 140, 143, 146, 149, 152, 155, 158, 162, 165, 167, 170, 173
     .byte 176, 179, 182, 185, 188, 190, 193, 196, 198, 201, 203, 206, 208, 211, 213, 215

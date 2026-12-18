@@ -27,7 +27,7 @@ SINE = [round(127.5 + 127.5 * math.sin(2 * math.pi * a / 256)) for a in range(25
 
 def test_settings_values_defaults_and_ids():
     s = {x.key: x for x in bl.SETTINGS}
-    assert [x.label for x in bl.SETTINGS] == [b'Color', b'Type', b'Speed', b'Thick'], 'one line: a 2-line label shows its name above its page'
+    assert [x.label for x in bl.SETTINGS] == [b'Color', b'Type', b'Speed', b'Size', b'Views\nShow Line']
     assert s['color'].values == (b'White', b'Red', b'Green', b'Blue', b'Fire', b'Ice', b'Sunset', b'Ocean', b'Aurora', b'Neon',
                                  b'Rainbow')
     assert s['color'].values[s['color'].default] == b'Rainbow' and len(s['color'].values) == len(SCHEMES) + 1
@@ -35,14 +35,18 @@ def test_settings_values_defaults_and_ids():
     assert s['motion'].values[s['motion'].default] == b'Breathe'
     assert s['speed'].values == tuple(str(n).encode() for n in range(1, 11)) + (b'Tempo',)
     assert s['speed'].values[s['speed'].default] == b'4'
-    assert s['thickness'].values == (b'Normal', b'+1 px', b'+2 px', b'+3 px', b'+4 px')
+    assert s['thickness'].values == (b'Normal', b'S', b'M', b'L', b'XL')
     assert s['thickness'].default == 0
+    assert s['views'].values == (b'Home', b'Edit', b'Both') and s['views'].default == 0
+    xl_settings = {setting.key: setting for setting in pm.feature_settings(bl, pm.XL_MENU)}
+    assert xl_settings['views'].values == (b'Both', b'Play', b'Edit') and xl_settings['views'].default == 0
     ids = setting_ids.by_name()
     assert (ids['breathing_line.color'], ids['breathing_line.motion'], ids['breathing_line.speed'],
-            ids['breathing_line.thickness']) == (0xd7, 0xd8, 0xd9, 0xf7)
+            ids['breathing_line.thickness'], ids['breathing_line.views']) == (0xd7, 0xd8, 0xd9, 0xf7, 0xfa)
     fields = {who: (cid, bit, bits) for _, cid, bit, bits, who, _ in setting_ids.VIRTUAL}
     assert [fields[f'breathing_line.{k}'] for k in ('color', 'motion', 'speed', 'thickness')] == [
         (109, 0, 4), (109, 4, 4), (109, 8, 4), (109, 12, 4)]
+    assert fields['breathing_line.views'] == (109, 16, 4)
     assert bl.FLAG == 'HX_BREATHING_LINE'
 
 
@@ -57,9 +61,10 @@ def breathing_line_paint_hooks(layout, calls=None):
     return paint_hooks
 
 
-def test_stomp_breathing_line_keeps_its_home_paint_hook():
+def test_stomp_breathing_line_hooks_home_and_edit_paints():
     calls = []
-    assert breathing_line_paint_hooks(pm.STOMP_MENU, calls) == [(bl.HOME_PAINT_LIT, bl.HOME_PAINT)]
+    assert set(breathing_line_paint_hooks(pm.STOMP_MENU, calls)) == {
+        (bl.HOME_PAINT_LIT, bl.HOME_PAINT), (bl.EDIT_PAINT_LIT, bl.EDIT_PAINT)}
     assert [c[0] for c in calls] == [bl.LED_TICK_CALL], 'the HX Stomp shows a frame at once: its paint loop is left alone'
 
 
@@ -95,6 +100,36 @@ def test_xl_pedal_edit_transitions_take_the_view_mutex_first(m4emu):
     m.call(sync_cave)
     assert [(fn, regs[0]) for fn, regs in m.log] == [
         (gr.MUTEX_LOCK & ~1, gr.VIEW_MUTEX), (gr.WIDGET_LOCK, 0), (gr.VIEW_SYNC, 0), (gr.MUTEX_UNLOCK & ~1, gr.VIEW_MUTEX)]
+
+
+def test_stomp_edit_view_is_opt_in_and_uses_the_free_divider_band(line):
+    assert line.paint(view='edit', motion=1, color=0, speed=0) == []
+    fills = line.paint(view='edit', views=1, motion=1, color=0, speed=0)
+    assert len(fills) == 80
+    assert [fill[1] for fill in fills] == list(range(0, 320, 4))
+    assert {(fill[2], fill[4]) for fill in fills} == {(120, 2)}
+    assert len(line.paint(view='edit', views=2, motion=1, color=0, speed=0)) == 80
+    assert line.paint(view='play', views=1, motion=1, color=0, speed=0) == []
+    assert len(line.paint(view='play', views=2, motion=1, color=0, speed=0)) == 80
+
+
+def test_stomp_edit_animation_requests_both_edit_paint_lists(line):
+    line.paint(view='edit', views=1, motion=2, color=0, speed=0)
+    for _ in range(25):
+        line.call('bl_tick')
+    assert [args[:2] for args in line.m.calls(bl.STOMP.redraw)] == [(1, 1)]
+
+
+@pytest.mark.parametrize('thickness', [0, 3])
+def test_stomp_edit_off_restores_the_free_divider_band(line, thickness):
+    line.m.stub(FILL, model_fill)
+    fb, screen = FBS[0], background()
+    line.m.write(fb, screen)
+    shown = line.paint(fb=fb, view='edit', views=1, motion=1, color=0, speed=0, thickness=thickness)
+    assert line.m.read(fb, FB_BYTES) == drawn(screen, shown)
+    assert line.paint(fb=fb, view='edit', views=0, motion=1, color=0, speed=0) == []
+    assert line.m.read(fb, FB_BYTES) == screen
+    assert not any(line.dirty(k) for k in range(4))
 
 
 # --- the build, on the stock firmware ---
@@ -147,8 +182,52 @@ def test_xl_build_hooks_edit_divider_and_tick():
     for site, original in [*((s, gr.WIDGET_LOCK) for s in gr.PEDAL_LOCKS), *((s, gr.VIEW_SYNC) for s in gr.PEDAL_SYNCS)]:
         assert branch_target(site, stock(site, 4)) == original
         assert branch_target(site, read(site, 4)) != original
-    for setting in bl.SETTINGS:
+    for setting in pm.feature_settings(bl, pm.XL_MENU):
         assert_virtual(entries[0], bl, setting)
+    assert b''.join(pm.padded(v) for v in (b'Normal', b'S', b'M', b'L', b'XL')) in entries[0]
+
+
+@pytest.mark.firmware
+def test_xl_existing_breathing_settings_keep_both_views(m4emu):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    entries, _ = pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), features.load(),
+                                 {'HX_BREATHING_LINE': '1'}, setting_ids.by_name(), layout=pm.XL_MENU)
+    _, poff, slen, va, _ = pa._parse_e0_segments(entries[0])[6]
+    m = m4emu.M4(entries[0][poff:poff + slen], va)
+    record = pm.XL_MENU.virtual_addresses['RECORDS'] + 40 * 109
+    m.write(record + 8, struct.pack('<BxxxI', 2, 0x432a))
+    out = 0x28f10000
+    assert m.call(pm.XL_MENU.get, IDS['views'], out) == 0
+    assert struct.unpack('<BxxxI', m.read(out, 8)) == (2, 0)
+    assert bl.XL_SETTINGS[-1].values[0] == b'Both'
+
+
+
+XL_HIDE_HEADER, XL_SHOW_DIVIDER = 0x28dc8aa4, 0x28dc9150    # stock: every header widget hidden; the divider's setVisible
+
+
+@pytest.mark.firmware
+def test_xl_stock_menu_hides_the_divider_and_panel_0_is_no_panel():
+    """What the Play gate rests on: the byte the stock current-panel test reads, set_panel(0) storing 0 there, the Menu's
+    hide-all on show and on close, and the Command Center's panel 13 showing the divider again."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    stock = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    word = lambda va: struct.unpack('<I', stock(va, 4))[0]
+    panels = 0x28e2b474
+    assert word(0x28d98d08) == bl.XL.panel
+    assert word(panels) == 0
+    assert word(0x28d9749c) == bl.XL.panel
+    assert word(0x28dc9158) == bl.XL.play_segments
+    assert branch_target(0x28dc9154, stock(0x28dc9154, 4)) == 0x28e2afc0
+    assert word(panels + 4 * 2) == 0x2812a344
+    assert branch_target(0x28dd408c, stock(0x28dd408c, 4)) == XL_HIDE_HEADER
+    assert branch_target(0x28dd40b2, stock(0x28dd40b2, 4)) == XL_HIDE_HEADER
+    assert branch_target(0x28dc0cdc, stock(0x28dc0cdc, 4)) == XL_SHOW_DIVIDER
 
 @pytest.mark.firmware
 def test_build_serves_the_settings_virtually_and_hooks_the_paint_and_the_tick():
@@ -157,9 +236,10 @@ def test_build_serves_the_settings_virtually_and_hooks_the_paint_and_the_tick():
     assert 'breathing_line' in [features.name(m) for m in on]
     for s in bl.SETTINGS:
         assert_virtual(new, bl, s)
+    assert b''.join(pm.padded(v) for v in (b'Normal', b'S', b'M', b'L', b'XL')) in new
     read, stock = reader(new), reader(e0)
     assert read(bl.HOME_PAINT_LIT, 4) != stock(bl.HOME_PAINT_LIT, 4)
-    assert read(bl.EDIT_PAINT_LIT, 4) == stock(bl.EDIT_PAINT_LIT, 4)
+    assert read(bl.EDIT_PAINT_LIT, 4) != stock(bl.EDIT_PAINT_LIT, 4)
     assert read(bl.LED_TICK_CALL, 4) != stock(bl.LED_TICK_CALL, 4)
 
 
@@ -174,10 +254,14 @@ def test_a_build_with_the_gr_meter_hands_the_line_its_shown_word(monkeypatch):
         return seen[path][0]
     monkeypatch.setattr(pm.Patch, 'module', module)
     menu_entry0(stock_e0(), None, {'HX_BREATHING_LINE': '1', 'HX_GR': '1'})
-    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == f'.equ GR_SHOWN, {seen[gr.MODULE][0]["data"] + gr.SHOWN:#x}\n'
+    data = seen[gr.MODULE][0]['data']
+    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == (
+        f'.equ GR_SHOWN, {data + gr.SHOWN:#x}\n.equ GR_LAYOUT, {data + gr.LAYOUT:#x}\n'
+        f'.equ GR_EDIT_DRAWN, {data + gr.DRAWN:#x}\n')
     seen.clear()
     menu_entry0(stock_e0(), None, {'HX_BREATHING_LINE': '1'})
-    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == '.equ GR_SHOWN, 0x0\n'
+    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == (
+        '.equ GR_SHOWN, 0x0\n.equ GR_LAYOUT, 0x0\n.equ GR_EDIT_DRAWN, 0x0\n')
 
 
 @pytest.mark.firmware
@@ -196,7 +280,8 @@ def test_xl_build_with_gr_hands_the_line_its_middle_divider_word(monkeypatch):
     pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), features.load(),
                     {'HX_BREATHING_LINE': '1', 'HX_GR': '1'}, setting_ids.by_name(), layout=pm.XL_MENU)
     gr_module = seen[gr.MODULE][0]
-    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == f'.equ GR_SHOWN, {gr_module["gr_line_middle"]:#x}\n'
+    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == (
+        f'.equ GR_SHOWN, {gr_module["gr_line_middle"]:#x}\n.equ GR_LAYOUT, 0x0\n.equ GR_EDIT_DRAWN, 0x0\n')
 
 
 PAINT_SEMAPHORE = 0x281f5764         # what the XL repaint request gives and the paint loop takes
@@ -341,7 +426,7 @@ def colour(scheme, strip, t16, lvl):
 MOD = 0x28e60000
 SEGMENTS, NODES = 0x2812a594, 0x2812b000
 REDRAW, GET_VALUE, CLOCK, LOCK, UNLOCK, FILL = 0x28db8508, 0x28e1f844, 0x28da6458, 0x28e24970, 0x28e24ae8, 0x100017e8
-IDS = {'color': 0xd7, 'motion': 0xd8, 'speed': 0xd9, 'thickness': 0xf7}
+IDS = {'color': 0xd7, 'motion': 0xd8, 'speed': 0xd9, 'thickness': 0xf7, 'views': 0xfa}
 START_MS = 2000                     # the line starts this long after the first Home paint
 _code = {}
 
@@ -386,7 +471,7 @@ class Line:
         return self.m.read(NODES + 0x28 * k + 0x24, 1)[0]
 
     def get_value(self, m):
-        m.write(m.reg('r1'), struct.pack('<II', 2, self.settings.get(m.reg('r0'), 0)))
+        m.write(m.reg('r1'), struct.pack('<II', 2, self.settings.get(m.reg('r0'), m.reg('r2'))))
         m.reg('r0', 0)
 
     def call(self, sym, *args):
@@ -414,25 +499,29 @@ class Line:
     def expected_redraw(self):
         if self.profile is bl.XL:
             return (1, 1) if self.data(7) == 0 else (1, 0)
-        return (1, 0) if self.data(7) == 1 else (0, 1)
+        return (1, 1) if self.data(7) == 1 else (0, 1)
 
 
 @pytest.fixture
 def line(m4emu):
     if 'line' not in _code:
         _code['line'] = m4emu.assemble('src/m4/breathing_line.s', features.load(), setting_ids.by_name(),
-                                       inc={'gr.inc': '.equ GR_SHOWN, 0\n', 'breathing.inc': bl.line_inc()})
+                                       inc={'gr.inc': '.equ GR_SHOWN, 0\n.equ GR_LAYOUT, 0\n.equ GR_EDIT_DRAWN, 0\n',
+                                            'breathing.inc': bl.line_inc()})
     return Line(m4emu, *_code['line'])
 
 
 GR_SHOWN = 0x28e7f000               # the GR meter's shown word, in a build with both
+GR_LAYOUT = GR_SHOWN + gr.LAYOUT - gr.SHOWN
 
 
 @pytest.fixture
 def line_gr(m4emu):
     if 'line_gr' not in _code:
         _code['line_gr'] = m4emu.assemble('src/m4/breathing_line.s', features.load(), setting_ids.by_name(),
-                                          inc={'gr.inc': f'.equ GR_SHOWN, {GR_SHOWN:#x}\n', 'breathing.inc': bl.line_inc()})
+                                      inc={'gr.inc': f'.equ GR_SHOWN, {GR_SHOWN:#x}\n.equ GR_LAYOUT, {GR_LAYOUT:#x}\n'
+                                                     f'.equ GR_EDIT_DRAWN, {GR_SHOWN + gr.DRAWN - gr.SHOWN:#x}\n',
+                                          'breathing.inc': bl.line_inc()})
     return Line(m4emu, *_code['line_gr'])
 
 
@@ -440,7 +529,8 @@ def line_gr(m4emu):
 def line_xl(m4emu):
     if 'line_xl' not in _code:
         _code['line_xl'] = m4emu.assemble('src/m4/breathing_line.s', features.load(), setting_ids.by_name(),
-                                          inc={'gr.inc': '.equ GR_SHOWN, 0\n', 'breathing.inc': bl.line_inc(bl.XL)},
+                                      inc={'gr.inc': '.equ GR_SHOWN, 0\n.equ GR_LAYOUT, 0\n.equ GR_EDIT_DRAWN, 0\n',
+                                          'breathing.inc': bl.line_inc(bl.XL)},
                                           layout=pm.XL_MENU)
     return Line(m4emu, *_code['line_xl'], profile=bl.XL)
 
@@ -478,6 +568,59 @@ def test_xl_play_animation_requests_both_display_lists(line_xl):
     for _ in range(25):
         line_xl.call('bl_tick')
     assert [args[:2] for args in line_xl.m.calls(bl.XL.redraw)] == [(1, 1)]
+
+
+def hide_xl_divider(line):
+    for k in range(2):
+        line.m.u8(bl.XL.play_segments + 0x1c * k + 0x15, 0)
+
+
+def test_xl_play_draws_over_the_divider_a_closed_panel_left_hidden(line_xl):
+    """#384: the Menu's hide-all hides the divider and Play never shows it again; with no panel up the line still draws."""
+    hide_xl_divider(line_xl)
+    fills = line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play')
+    assert len(fills) == 80
+    assert {(fill[2], fill[4]) for fill in fills if fill[1] < 240} == {(156, 1)}
+    assert {(fill[2], fill[4]) for fill in fills if fill[1] >= 240} == {(155, 2)}
+
+
+def test_xl_play_still_needs_the_divider_geometry(line_xl):
+    hide_xl_divider(line_xl)
+    line_xl.m.u32(bl.XL.play_segments + 12, 319)
+    assert line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play') == []
+
+
+@pytest.mark.parametrize('panel', [2, 11, 13])
+def test_xl_play_draws_nothing_while_a_panel_is_up(line_xl, panel):
+    """The Menu (2) and the Command Center's panels (11, 13) own the screen over Play; 13 even shows the divider again."""
+    line_xl.m.u8(bl.XL.panel, panel)
+    assert line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play') == []
+
+
+def test_xl_play_line_comes_back_when_the_panel_closes(line_xl):
+    """Repaints go on under a panel, so the first Play paint after it closes draws the line without a VIEW press."""
+    line_xl.m.u8(bl.XL.panel, 2)
+    hide_xl_divider(line_xl)
+    line_xl.paint(fb=0x28d1f650, motion=2, color=0, speed=0, view='play')
+    for _ in range(25):
+        line_xl.call('bl_tick')
+    assert [args[:2] for args in line_xl.m.calls(bl.XL.redraw)] == [(1, 1)]
+    line_xl.m.u8(bl.XL.panel, 0)
+    assert len(line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0, view='play')) == 80
+
+
+def test_xl_edit_draws_under_its_home_panel_but_not_over_a_hidden_divider(line_xl):
+    """Edit's own layouts show the divider, so there hidden still means not drawn; the panel gate is Play's alone."""
+    line_xl.m.u8(bl.XL.panel, 1)
+    assert len(line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0)) == 80
+    hide_xl_divider(line_xl)
+    assert line_xl.paint(fb=0x28d1f650, motion=1, color=0, speed=0) == []
+
+
+def test_only_the_xl_line_reads_the_panel():
+    """The HX Stomp's line is built from the same source: its build stays as it was."""
+    assert f'LINE_PANEL, {bl.XL.panel:#x}' in bl.line_inc(bl.XL)
+    assert 'LINE_PANEL' not in bl.line_inc()
 
 
 LCD_UP, LCD_PENDING, LCD_WRITTEN = bl.LCD, bl.LCD + bl.LCD_FLIP, bl.LCD + bl.LCD_FLIP + 1
@@ -723,17 +866,28 @@ def test_off_draws_nothing_and_hands_the_line_back_to_the_stock_segments(line):
     assert not any(line.dirty(k) for k in range(4))
 
 
-def test_line_holds_still_while_a_gr_meter_shows(line_gr):
-    """User decision: the line yields to a compressor's meter, as at Type Off, and runs again once the meter is off."""
-    line_gr.m.u32(GR_SHOWN, 0)
-    assert len(line_gr.paint(motion=3)) == 80 and line_gr.data(0) == 1
+def test_line_yields_only_to_a_middle_gr_meter(line_gr):
     line_gr.m.u32(GR_SHOWN, 1)
+    line_gr.m.u32(GR_LAYOUT, 4 << 8)  # Right: the meter does not overlap the divider
+    assert len(line_gr.paint(motion=3)) == 80 and line_gr.data(0) == 1
+    line_gr.m.u32(GR_LAYOUT, 0)       # Middle: the meter replaces the divider
     assert line_gr.paint(motion=3) == []
     assert all(line_gr.dirty(k) for k in range(4)) and line_gr.data(0) == 2, 'the stock segments back, for the meter'
     assert line_gr.paint(motion=3) == [] and line_gr.data(0) == 0
     assert ticks(line_gr, 100) == 0, 'no repaints while it holds'
     line_gr.m.u32(GR_SHOWN, 0)
     assert len(line_gr.paint(motion=3)) == 80 and line_gr.data(0) == 1
+
+
+def test_stomp_edit_yields_only_to_a_drawn_middle_gr_meter(line_gr):
+    line_gr.m.u32(GR_SHOWN, 1)
+    line_gr.m.u32(GR_LAYOUT, 0x8a000000)
+    line_gr.m.u32(GR_SHOWN + gr.DRAWN - gr.SHOWN, 0)
+    assert len(line_gr.paint(view='edit', views=1, motion=1)) == 80
+    line_gr.m.u32(GR_SHOWN + gr.DRAWN - gr.SHOWN, 0x8a000000)
+    assert line_gr.paint(view='edit', views=1, motion=1) == []
+    line_gr.m.u32(GR_SHOWN + gr.DRAWN - gr.SHOWN, 0x8a000400)
+    assert len(line_gr.paint(view='edit', views=1, motion=1)) == 80
 
 
 @pytest.mark.parametrize('fixture', ['line', 'line_xl'])
@@ -760,6 +914,15 @@ def test_thickness_applies_in_play_view(request, fixture, view):
     if fixture == 'line_xl':
         assert {fill[2] for fill in fills if fill[1] < selected_start} == {156}
         assert {fill[2] for fill in fills if fill[1] >= selected_start} == {155}
+
+
+def test_xl_view_selector_preserves_both_as_the_default(line_xl):
+    assert len(line_xl.paint(motion=1, color=0, speed=0, view='play')) == 80
+    assert len(line_xl.paint(motion=1, color=0, speed=0, view='edit')) == 80
+    assert len(line_xl.paint(motion=1, color=0, speed=0, view='play', views=0)) == 80
+    assert len(line_xl.paint(motion=1, color=0, speed=0, view='edit', views=0)) == 80
+    assert line_xl.paint(motion=1, color=0, speed=0, view='play', views=2) == []
+    assert line_xl.paint(motion=1, color=0, speed=0, view='edit', views=1) == []
 
 
 FBS = [0x28a00000 + 0x25800 * k for k in range(3)]   # the UI loop's 3 framebuffers, 320 columns of 240 pixels, bottom-up
@@ -891,6 +1054,26 @@ def test_saved_pixels_are_dropped_after_a_home_gap(line):
     line.m.write(FBS[s.k % 3], fresh)
     line.set_data(1, HOME_GONE_MS)
     assert s.paint(motion=1, color=0, speed=0, thickness=0) == drawn(fresh, s.fills)
+
+
+@pytest.mark.parametrize(('fixture', 'old_view', 'new_view', 'old_setting'), [
+    ('line', 'play', 'edit', 0),
+    ('line', 'edit', 'play', 1),
+    ('line_xl', 'play', 'edit', 1),
+    ('line_xl', 'edit', 'play', 2),
+])
+def test_switching_views_discards_pixels_saved_by_the_previous_view(request, fixture, old_view, new_view, old_setting):
+    line = request.getfixturevalue(fixture)
+    line.m.stub(FILL, model_fill)
+    previous_fb, current_fb = FBS[:2]
+    previous = background()
+    line.m.write(previous_fb, previous)
+    line.paint(fb=previous_fb, view=old_view, views=old_setting, motion=1, color=0, speed=0, thickness=3)
+
+    current = drawn(background(), line.fills)
+    line.m.write(current_fb, current)
+    assert line.paint(fb=current_fb, view=new_view, views=old_setting, motion=1, color=0, speed=0, thickness=3) == []
+    assert line.m.read(current_fb, FB_BYTES) == current, 'the previous view must not restore its saved pixels here'
 
 
 def ticks(line, n):

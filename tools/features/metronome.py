@@ -35,13 +35,17 @@ ASSIGN_CATEGORY, BLOCK_CATEGORY = 0x28dd84d8, 0x28e0f064
 LED_COLOUR, LED_COLOUR_STOCK = 0x28db7e1c, bytes.fromhex('0438 1228')     # subs r0, #4; cmp r0, #0x12
 STOMP = types.SimpleNamespace(add_switch=ADD_SWITCH, categories=CATEGORIES,
                               assign=ASSIGN_CATEGORY, block_category=BLOCK_CATEGORY, led_colour=LED_COLOUR)
+# The XL Stomp tile painter 0x28dcbe54 indexes 0x18-record tables (4-switch, 6-switch pictures; text colours) by this getter's category
+TILE_CATEGORY, TILE_CALLS, TILE_TABLES, TILE_RECORDS = 0x28e15514, (0x28dcc14a, 0x28dcc1e8), (0x28e411f4, 0x28e412b4, 0x28e41374), 0x18
 XL = types.SimpleNamespace(
     add_switch=0x28d97da2, categories=0x28e2e5a8, assign=0x28de06c0,
-    block_category=0x28e1548c, led_colour=0x28dbaf14)
+    block_category=0x28e1548c, led_colour=0x28dbaf14, tile_category=TILE_CATEGORY, tile_calls=TILE_CALLS)
 
 
 def metronome_inc(profile=STOMP):
-    return f'.equ BLOCK_CATEGORY, {profile.block_category | 1:#x}\n'
+    xl = profile is XL
+    return (f'.equ BLOCK_CATEGORY, {profile.block_category | 1:#x}\n.equ METRONOME_XL, {int(xl)}\n'
+            f'.equ TILE_CATEGORY, {TILE_CATEGORY | 1 if xl else 0:#x}\n')
 
 # The two created-off lists end with `movw r2, #0x8a8; cmp r3, r2; beq` (r3 the name index); the code after each makes the block on.
 NO_NAME = 0xffff
@@ -77,6 +81,8 @@ def apply(p):
     a.movw_movt(12, hook.stock | 1)
     a.bw(m['metronome_led_colour'])
     hook.to(p.add(a.bytes()))
+    for site in getattr(profile, 'tile_calls', ()):
+        p.own_call(site, profile.tile_category, "the Stomp tile's block category", m['metronome_tile_cat'])
     for last, site, stock, off, off_stock in CREATED_OFF if profile is STOMP else ():    # HX Stomp only, as blocks_off
         what = f'the created-off test after the list at {last:#x}'
         p.expect(last, LIST_END, f'the last name test of the list before {site:#x}')

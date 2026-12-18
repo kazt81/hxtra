@@ -112,12 +112,14 @@ def test_menu_lists_every_language():
 
 
 def test_compatibility_message_names_both_units_for_each_selection():
+    # t() rewrites "HX Stomp" as "HX Stomp XL" for the XL, except in device.* keys
+    assert '<small data-i18n="device.stompReady"></small>' in PAGE
     function = PAGE.split("function t(key, vars)", 1)[1].split("function setLang", 1)[0]
     source = ('const [EN, LANGS] = JSON.parse(require("fs").readFileSync(0, "utf8")); '
               'let lang, device; function t(key, vars)' + function +
               'const result = {}; for (lang of ["en", ...Object.keys(LANGS)]) { '
               'result[lang] = []; for (device of ["HX_Stomp", "HX_Stomp_XL"]) '
-              'result[lang].push(t("s1.c1s")); } process.stdout.write(JSON.stringify(result));')
+              'result[lang].push(t("device.stompReady")); } process.stdout.write(JSON.stringify(result));')
     result = subprocess.run(["node", "-e", source], input=json.dumps([EN, LANGS]),
                             text=True, capture_output=True, check=True)
     for lang, messages in json.loads(result.stdout).items():

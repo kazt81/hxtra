@@ -162,6 +162,11 @@ def main():
     if os.environ.get("HX_USB_MONITOR"):
         run(py, "tools/patch_usbmon.py", image, titled)
         os.replace(titled, image)
+    if os.environ.get("HX_DI_BLEND"):
+        # after patch_phones, patch_sidechain and patch_usbmon: it wraps what they leave in the registry, 0x80's control
+        # function outermost
+        run(py, "tools/patch_diblend.py", image, titled)
+        os.replace(titled, image)
     if os.environ.get("HX_GR"):
         # last: every step that adds a model rebuilds the Entry 3 and 4 tails the knobs live in
         run(py, "tools/patch_comp.py", image, titled)

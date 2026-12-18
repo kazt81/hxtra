@@ -8,7 +8,7 @@ The repository's tools and the build switches. Status tags as in [conventions.md
 | `tools/block3.py` | The Block 3 room each NAM slot count leaves, each DSP feature's cost and place in it; the Entry 2 room and costs. |
 | `tools/l6ia.py`, `tools/l6ia_verify.py`, `tools/hxf.py` | Container parse/rebuild/verify/pack. |
 | `tools/patch_amp.py` | Add models, IR titles, NAM's Model as a whole number (`model-int`), SHARC kernel, `--wrap-prim`. |
-| `tools/patch_menu.py` | The feature categories of Global Settings and the engine that builds in the features of `tools/features/`. |
+| `tools/patch_menu.py` | The feature categories of Global Settings and the engine that builds in the features of `tools/features/`. Each unit's addresses are a `MenuLayout`, `STOMP_MENU` (the default) or `XL_MENU`: build for the HX Stomp XL with `menu_entries(load, layout=XL_MENU)`, `patch_menu(l6ia, layout=XL_MENU)` or `--device HX_Stomp_XL`, and for another unit with `layout=dataclasses.replace(XL_MENU, ...)`. The old module-level addresses (`LAYOUT_GLOBALS`: `GET_VALUE`, `SITES`, `STRIP_LOOPS`, ...) are the HX Stomp's and are only read into the layouts at import, so setting or deleting one raises `AttributeError` instead of quietly building with HX Stomp addresses. The engine's M4 modules take their addresses from the layout, so a port needs no copies of them. [verified offline] |
 | `tools/features/` | One module a feature: settings, flag, inputs, hooks. |
 | `tools/image_store.py` | Reads the image store: Entry 7's image and font records, Entry 8's items. |
 | `tools/setting_ids.py` | The Global Settings IDs HXtra uses, one line each; `free` lists candidates. |
