@@ -36,13 +36,13 @@ SLOTS = (3, 2, 1, 0)
 # (switch, the tool whose dsp_size() gives its (data words, instructions)), from the top of the room down
 FEATURES = (('HX_CLICK', 'patch_click'), ('HX_FX_GATE', 'patch_gate'), ('HX_GR', 'patch_comp'), ('HX_USB_MONITOR', 'patch_usbmon'),
             ('HX_GATE_SC', 'patch_sidechain'), ('HX_MIDI_BLOCK', 'patch_midi'), ('HX_PHONES_BLOCK', 'patch_phones'),
-            ('HX_HOLD_SUSTAIN', 'patch_hold_sustain'), ('HX_DI_BLEND', 'patch_diblend'))
+            ('HX_HOLD_SUSTAIN', 'patch_hold_sustain'), ('HX_DIST_XOVER', 'patch_autogain'), ('HX_DI_BLEND', 'patch_diblend'))
 # Entry 2, the DSP boot stream: its partition, the build's bytes with no DSP feature by NAM slot count, and the bytes each
 # feature's LDR blocks add (measured; tests/test_block3.py's firmware tests build them)
 ENTRY2_MAX = 0x80000
 ENTRY2_BASE = {3: 512260, 2: 512188, 1: 512164, 0: 490648}
 ENTRY2 = {'HX_CLICK': 908, 'HX_FX_GATE': 980, 'HX_GR': 3300, 'HX_USB_MONITOR': 1344, 'HX_GATE_SC': 1068, 'HX_MIDI_BLOCK': 236,
-          'HX_PHONES_BLOCK': 2236, 'HX_HOLD_SUSTAIN': 9772, 'HX_DI_BLEND': 1292}
+          'HX_PHONES_BLOCK': 2236, 'HX_HOLD_SUSTAIN': 9772, 'HX_DIST_XOVER': 676, 'HX_DI_BLEND': 1292}
 ENTRY2_SHARED = 256         # what USB monitoring leaves out beside the Phones block: the registry rows its wrappers take (the Level
 #                             gain's, USB out's: 44 bytes each) and CTRL_80's 28 instructions (168) of its code's LDR block
 # A feature whose code is smaller beside another's: {switch: the other's}. The Phones block's Level gain control function takes USB

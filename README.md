@@ -143,9 +143,10 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 *Global Settings › Footswitches*
 
-- **FS1 … FS5 Hold** (Off, Tuner, FS4, FS5, VFS1 … VFS5, FlexBnk&gt;, PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ): what holding that footswitch for a second does while it's a Stomp switch, for FS1 … FS3 only outside Preset and Snapshot mode and for FS4 and FS5 in every footswitch mode. VFS1 … VFS5 are virtual footswitches: assign blocks to them in Bypass Assign. PresetUp … GlobalEQ run that function themselves, as a VFS1 … VFS5 Function set to it would, with no virtual footswitch. FlexBnk&gt; steps to the next Stomp bank (see Stomp Banks below).
+- **FS1 … FS5 Hold** (Off, Tuner, FS4, FS5, VFS1 … VFS5, FlexBnk&gt;, PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ): what holding that footswitch for Hold Time (a second by default) does while it's a Stomp switch, for FS1 … FS3 only outside Preset and Snapshot mode and for FS4 and FS5 in every footswitch mode. VFS1 … VFS5 are virtual footswitches: assign blocks to them in Bypass Assign. PresetUp … GlobalEQ run that function themselves, as a VFS1 … VFS5 Function set to it would, with no virtual footswitch. FlexBnk&gt; steps to the next Stomp bank (see Stomp Banks below).
 - **VFS1 … VFS5 Function** (Tuner, Stomp V1 … V5, Bank Up, Bank Dn, PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, &lt;FS Mode, AllBypas, TogglEXP, GlobalEQ): what that virtual footswitch does, as FS3 … FS5 Function do for the real ones. Stomp Vn, the default, toggles its blocks; GlobalEQ opens Global EQ, and any footswitch press goes back to Home.
 - **Switch a virtual footswitch**: hold the footswitch whose Hold is set to that VFS. By default, holding FS1 switches VFS1, and so on up to FS5 and VFS5.
+- **Hold Time** (0.4 s … 1.0 s): how long a footswitch is held before its hold acts. Every footswitch hold follows it, the stock ones too (the tuner on TAP, the looper's undo); 1.0 s is stock.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#long-press"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
@@ -325,6 +326,16 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#gate-sidechain"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
+### <img src="docs/assets/icons/dist-xover.svg" width="28" height="28" align="top" alt=""> Distortion Mix
+
+*Frequency, Mode and Mix knobs on the mono distortions, and Global Settings › Distortion › Auto-Gain; a DSP box on the setup page*
+
+- **Frequency** (Off, 20 … 1000 Hz): the drive hears only the input above it, so the lows of a bass stay clean under a distorted top.
+- **Mode**: the clean signal mixed back in carries the full range (Full) or only what is below Frequency (Xover).
+- **Mix** (0 … 100 %): from the clean input alone to the drive alone. Named Blend on Megaphone and Bitcrusher.
+- **Auto-Gain** (Off by default): On turns the drive down by as much as it adds, so Mix keeps an even loudness; Off leaves the block's own level.
+- At the defaults (Frequency Off, Mix 100 %, Auto-Gain Off) each block sounds as on stock firmware, and counts 1% more toward the DSP limit.
+
 ### <img src="docs/assets/icons/hold-sustain.svg" width="28" height="28" align="top" alt=""> Hold Sustain
 
 *New block: Pitch/Synth › Mono › Hold Sustain*
@@ -462,6 +473,7 @@ One person chose every feature and decided how each should look, feel and behave
 - A preset that uses a block your build leaves out, such as the Metronome or a Noise Gate with Input Sidechain On, opens with no blocks on that build and on stock firmware. Don't save it there: it is still stored as it was, and opens again on a build with that feature.
 - A preset with more than 8 blocks opens with no blocks on stock firmware and on older HXtra releases, and a serial one plays as parallel there. HX Edit's exports and backups of these presets haven't been checked.
 - HX Edit opens, exports and imports HXtra presets, but its exports (`.hlx`) and backups (`.hxb`) hold snapshots 1–3 only.
+- A preset saved with a Distortion Mix distortion in it probably opens with no blocks on a build without Distortion Mix and on stock firmware (not tested yet). Don't save it there: it is still stored as it was, and opens again on a build with Distortion Mix.
 - HX Edit drops the Metronome block: its exports hold the block with no values, and importing one leaves that slot empty. Add the Metronome again after an import.
 - Presets made with an older release of [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite) won't load their NAM blocks in HXtra, so add NAM to those presets again. Presets from its current release open as they are.
 
@@ -479,6 +491,7 @@ HXtra itself doesn't: it runs on the processor that drives the screen and footsw
 - **Metronome**, while the block is in a preset
 - **Hold Sustain**, while the block is in a preset
 - **DI Blend**, a little all the time, and a little more while the knob is not Off
+- **Distortion Mix**, 1% on each mono distortion block, when ticked on the setup page, and a little for the Auto-Gain setting
 - **FX Loop Noise Gate**, on each FX Loop and Return block
 - **Noise Gate Input Sidechain**, on each Noise Gate block
 - **USB & Send Routing**, to move path A's output, and to trim USB 3/4's playback on the Send jacks while USB In 3/4 Trim is not at 0 dB
@@ -494,7 +507,7 @@ If you hear crackling, leave those out on the setup page.
 <td valign="top">
 
 ### <img src="docs/assets/icons/faq-choose.svg" width="28" height="28" align="top" alt=""> Can I choose which features I get?
-Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (3, 2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks (one box), Hold Sustain and DI Blend. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
+Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (3, 2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks (one box), Hold Sustain, DI Blend and Distortion Mix. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
 
 &nbsp;
 
@@ -537,7 +550,7 @@ Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite bl
 - With the breathing line on, the BPM beat dot sometimes draws half lit.
 - Tapping the tempo doesn't yet move the Metronome's beat onto your taps.
 - With HX Edit connected, snapshots 4–6 can chop any block that differs from snapshots 1–3, which sounds like a buzz on a reverb. Each time HX Edit reads the preset, the HX Stomp briefly switches to 1–3 and back. Quit HX Edit completely (closing its window isn't enough) before playing on snapshots 4–6.
-- A preset made before 1.2 (on stock firmware or an earlier HXtra) that is close to the DSP limit may open empty. With FX Loop Noise Gate in your build, each FX Loop and Return block counts 0.2% more (0.4% stereo); with Input Sidechain, each Noise Gate block counts 0.1% more (0.2% stereo). To fix it, remove a block from the preset on stock firmware, or untick those features on the setup page.
+- A preset made before 1.2 (on stock firmware or an earlier HXtra) that is close to the DSP limit may open empty. With FX Loop Noise Gate in your build, each FX Loop and Return block counts 0.2% more (0.4% stereo); with Input Sidechain, each Noise Gate block counts 0.1% more (0.2% stereo). With Distortion Mix, each mono distortion block counts 1% more. To fix it, remove a block from the preset on stock firmware, or untick those features on the setup page.
 - After loading a preset that's over the DSP limit (it loads empty), Path A Out acts as Main L/R until you change Path A Out (turn it away and back).
 
 Found something else? [Open an issue](https://github.com/wisemandenny/hxtra/issues/new/choose).

@@ -1167,7 +1167,7 @@ def cc71(h, m4emu, value):
 
 
 def test_stomp_banks_have_no_setting_and_two_banks_past_a():
-    assert long_press.SETTINGS == long_press.HOLDS + long_press.FUNCTIONS
+    assert long_press.SETTINGS == long_press.HOLDS + long_press.FUNCTIONS + (long_press.HOLD_TIME,)
     assert not any(name.startswith('long_press.bank') for name in IDS)
     assert long_press.BANK_CC == 82 and long_press.BANK_CC + 10 * 2 - 1 == 101, 'banks B..C on CC 82..101, short of 120..127'
 
@@ -1773,6 +1773,7 @@ def test_without_the_flag_the_handler_stays_stock():
     read, on = built({})
     assert 'long_press' not in on
     assert read(long_press.HANDLER, 4) == long_press.HANDLER_STOCK
+    assert read(long_press.HOLD_CMP, 4) == long_press.HOLD_CMP_STOCK, 'every hold stays at the stock 1 s'
     assert read(long_press.MIDI_IN_FIRST, 2) == long_press.MIDI_IN_FIRST_STOCK
     for site in long_press.CC_TEXT_CALLS:
         assert read(site, 4) == pm.bl(site, long_press.ITOA)
@@ -1853,3 +1854,182 @@ def test_a_touch_on_a_switch_that_is_not_a_stomp_selects_as_stock(h, function):
     set_bank(h, 1)
     h.function(0, function)
     assert node_of(h, 'lp_touch_node', 0) == STOCK_NODE
+
+
+# Hold Time (src/m4/hold_time.inc)
+HOLD_TIME_ID = IDS['long_press.hold_time']
+HOLD_TIMES_US = (400000, 500000, 600000, 700000, 800000, 900000, 1000000)
+STOCK_LIMIT = 0xf423f
+XPSR_C, XPSR_Z = 1 << 29, 1 << 30
+# The LED task's 1 ms sleep call: that task's stack is 256 bytes (docs/research/m4/tempo-and-leds.md), and Hold Time stays off it.
+LED_TICK_CALL, LED_SLEEP = 0x28db7f44, 0x28e24c58
+
+
+def test_hold_time_setting():
+    s = long_press.HOLD_TIME
+    assert long_press.SETTINGS[-1] is s and long_press.XL_SETTINGS[-1] is s, 'last, so the other settings keep their pages'
+    assert (s.key, s.label, s.default, s.from_default) == ('hold_time', b'Time\nHold', 6, True)
+    assert s.values == (b'0.4 s', b'0.5 s', b'0.6 s', b'0.7 s', b'0.8 s', b'0.9 s', b'1.0 s')
+    assert s.values[s.default] == b'1.0 s', 'the default is the stock hold time'
+    assert HOLD_TIME_ID == 0xfc and setting_ids.packing()[HOLD_TIME_ID] == (108, 20, 4)
+    assert not setting_ids.virtual_problems()
+
+
+def test_xl_hold_time_takes_codes_17_to_26():
+    assert '.equ HOLD_FIRST_CODE, 17\n.equ HOLD_CODES, 10\n' in long_press.xl_long_press_inc()
+
+
+@pytest.mark.firmware
+def test_xl_build_puts_hold_time_in_its_key_task():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    load = lambda n: pa.get_entry_swapped(archive, n)
+    patch = pm.Patch(load(0), MODS, IDS, load=load, layout=pm.XL_MENU)
+    patch.owner = 'long_press'
+    long_press.apply(patch)
+    patch.finish_chains()
+    module = patch.modules['src/m4/long_press_xl.s']
+    assert patch.read(long_press.XL_HOLD_CMP, 4) == pm.bl(long_press.XL_HOLD_CMP, module['lp_hold_cmp'])
+    assert patch.read(long_press.XL_HOLD_LIMIT, 4) == STOCK_LIMIT.to_bytes(4, 'little')
+
+
+def test_hold_time_include_names_the_footswitch_codes():
+    assert '.equ HOLD_FIRST_CODE, 12\n.equ HOLD_CODES, 5\n' in long_press.long_press_inc()
+
+
+def hold_cmp(h, key, counter, elapsed):
+    """lp_hold_cmp as the key task's loop runs it: r0 the key's counter, r7 the time since the last pass, r4 the key, r8 the stock limit
+    -> (r0, whether the stock bls stays under the limit), with r1-r3 and r12 checked kept."""
+    m = h.m
+    regs = dict(r0=counter, r7=elapsed, r4=key, r8=STOCK_LIMIT, r1=0x11, r2=0x22, r3=0x33, r12=0x44)
+    for r, v in regs.items():
+        m.reg(r, v)
+    m.reg('sp', 0x28f00000)
+    m.reg('lr', 0x28ff0001)
+    m.stray = None
+    m.uc.emu_start((CODE + h.sym['lp_hold_cmp']) | 1, 0x28ff0000, count=1000)
+    assert m.stray is None and m.reg('sp') == 0x28f00000
+    assert [m.reg(r) for r in ('r1', 'r2', 'r3', 'r12', 'r4', 'r7', 'r8')] == [0x11, 0x22, 0x33, 0x44, key, elapsed, STOCK_LIMIT]
+    from unicorn import arm_const as A
+    xpsr = m.uc.reg_read(A.UC_ARM_REG_XPSR)
+    return m.reg('r0'), not (xpsr & XPSR_C) or bool(xpsr & XPSR_Z)
+
+
+def fires_at(h, key, step=10000):
+    """The time a held key's hold fires, in 10 ms passes, as the key task counts."""
+    counter = 0
+    for _ in range(300):
+        counter, under = hold_cmp(h, key, counter, step)
+        if not under:
+            return counter
+    raise AssertionError('no hold in 3 s')
+
+
+def set_hold_time(h, value):
+    if value is None:
+        h.settings.pop(HOLD_TIME_ID, None)
+    else:
+        h.settings[HOLD_TIME_ID] = value
+    h.run((12, PRESS))
+
+
+def test_before_any_press_every_hold_is_the_stock_1_s(h):
+    for key in (0, 9, 12, 14, 16):
+        assert fires_at(h, key) == 1000000
+
+
+@pytest.mark.parametrize('value', range(7))
+def test_footswitch_holds_fire_at_hold_time(h, value):
+    set_hold_time(h, value)
+    for key in range(12, 17):
+        assert fires_at(h, key) == HOLD_TIMES_US[value], f'footswitch code {key}'
+
+
+@pytest.mark.parametrize('key', [0, 5, 8, 9, 10, 11, 17])
+def test_other_keys_keep_the_stock_1_s(h, key):
+    set_hold_time(h, 0)
+    assert fires_at(h, key) == 1000000, 'knobs, buttons and the touch caps keep the stock hold'
+
+
+def test_hold_time_compares_as_the_stock_compare(h):
+    set_hold_time(h, 0)
+    assert hold_cmp(h, 12, 399990, 9) == (399999, True)
+    assert hold_cmp(h, 12, 399990, 10) == (400000, False)
+    assert hold_cmp(h, 0, 999990, 9) == (999999, True)
+    assert hold_cmp(h, 0, 999990, 10) == (1000000, False)
+
+
+@pytest.mark.parametrize('stored', [None, 7, 15])
+def test_unset_or_out_of_range_hold_time_reads_1_s(h, stored):
+    set_hold_time(h, 0)
+    set_hold_time(h, stored)
+    assert fires_at(h, 12) == 1000000
+
+
+def test_any_footswitch_press_reads_hold_time_and_other_events_dont(h):
+    h.settings[HOLD_TIME_ID] = 2
+    h.run((9, PRESS), (12, RELEASE), (12, CLICK), (0, PRESS))
+    assert fires_at(h, 12) == 1000000, 'only a footswitch press reads the setting'
+    h.run((16, PRESS))
+    assert fires_at(h, 12) == 600000, 'the external FS5\'s press too'
+
+
+def test_a_press_still_reaches_the_stock_handler_after_reading_hold_time(h):
+    h.settings[HOLD_TIME_ID] = 0
+    assert h.run(*tap(12)) == ([(12, PRESS), (12, RELEASE), (12, CLICK)], 0)
+
+
+class XlHolds:
+    """long_press_xl.s under the emulator, its Holds Off: xl_hold_event fed key events, and its lp_hold_cmp."""
+
+    def __init__(self, m4emu):
+        code, self.sym = m4emu.assemble('src/m4/long_press_xl.s', MODS, IDS, inc={
+            'long_press_xl.inc': long_press.xl_long_press_inc()}, layout=pm.XL_MENU)
+        self.m = m4emu.M4(code, CODE)
+        hold_ids = [IDS[f'long_press.fs{n}'] for n in range(1, 6)] + [IDS[f'long_press.fs{n}_hold'] for n in (6, 7, 8)]
+        self.settings, self.seen = {21: 0, **{pid: 0 for pid in hold_ids}}, []
+        self.m.stub(pm.XL_MENU.get, self._get)
+        self.m.stub(0x28d98ce4, lambda m: m.reg('r0', 0))
+        self.m.stub(long_press.XL_HANDLER + 4, lambda m: self.seen.append(m.read(m.reg('r0'), 2)), code=bytes.fromhex('bde8f083'))
+
+    def _get(self, m):
+        pid, output = m.reg('r0'), m.reg('r1')
+        if pid not in self.settings:
+            m.reg('r0', -1)
+            return
+        m.u8(output, 2)
+        m.u32(output + 4, self.settings[pid])
+        m.reg('r0', 0)
+
+    def event(self, code, kind):
+        self.m.write(EVENT, bytes([1, code, 0, 0]) + struct.pack('<I', kind))
+        self.m.call(CODE + self.sym['xl_hold_event'], EVENT, OBJ, 0)
+
+
+def test_xl_footswitch_holds_follow_hold_time_from_a_press_through_xl_hold_event(m4emu):
+    xl = XlHolds(m4emu)
+    assert all(fires_at(xl, key) == 1000000 for key in (9, 17, 26)), 'stock before any press'
+    xl.settings[HOLD_TIME_ID] = 1
+    for code, kind in ((9, PRESS), (12, PRESS), (17, RELEASE), (17, CLICK), (17, HOLD)):
+        xl.event(code, kind)
+    assert fires_at(xl, 17) == 1000000, 'a touch, an HX Stomp code, and footswitch events but the press read nothing'
+    xl.event(26, PRESS)
+    for key in range(17, 27):
+        assert fires_at(xl, key) == 500000, f'footswitch code {key}'
+    for key in (0, 9, 11, 12, 16, 27):
+        assert fires_at(xl, key) == 1000000, f'code {key} keeps the stock 1 s'
+    xl.settings[HOLD_TIME_ID] = 0
+    xl.event(17, PRESS)
+    assert fires_at(xl, 20) == 400000
+    assert [bytes(s) for s in xl.seen if s[1] == 17][-1] == bytes([1, 17]), 'the press still reaches the stock handler'
+
+
+@pytest.mark.firmware
+def test_build_puts_hold_time_in_the_key_task_and_leaves_the_led_tick_stock():
+    read, _ = built({'HX_LONG_PRESS': '1'})
+    target = branch_target(long_press.HOLD_CMP, read(long_press.HOLD_CMP, 4))
+    assert read(target, 2) == bytes.fromhex('3844'), 'lp_hold_cmp starts with the add it replaces'
+    assert read(long_press.HOLD_LIMIT, 4) == STOCK_LIMIT.to_bytes(4, 'little'), 'the stock limit stays for the other keys'
+    assert read(LED_TICK_CALL, 4) == pm.bl(LED_TICK_CALL, LED_SLEEP), 'nothing of long_press runs in the LED task'

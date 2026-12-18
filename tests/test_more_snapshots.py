@@ -3476,12 +3476,12 @@ def test_build_sends_the_snapshot_footswitch_to_the_module_and_wraps_load_and_sa
 
 
 @pytest.mark.firmware
-@pytest.mark.parametrize('env, page', [({}, 2), ({'HX_LONG_PRESS': '1'}, 5), ({'HX_LOOPER': '1'}, 3),
+@pytest.mark.parametrize('env, page', [({}, 2), ({'HX_LONG_PRESS': '1'}, 6), ({'HX_LOOPER': '1'}, 3),
                                        ({'HX_LONG_PRESS': '1', 'HX_LOOPER': '1'}, 6)],
                          ids=['alone', 'with long press', 'with the looper', 'with long press and the looper'])
 def test_build_serves_snapshot_bank_sel_from_footswitches(env, page):
-    """A virtual setting in Global Settings > Footswitches: after FS5 Function, after long press's ten and after the looper's two,
-    whose pages stay put; the features page gives the page with both."""
+    """A virtual setting in Global Settings > Footswitches: after FS5 Function, after long press's eleven (Hold Time last) and after
+    the looper's two; the features page gives the page with both."""
     e0 = built_e0({'HX_MORE_SNAPSHOTS': '1', **env})
     assert_virtual(e0, ms, ms.SETTINGS[0])
     ids = [17, 97, 98, 99, *([IDS[f'long_press.{s.key}'] for s in long_press.SETTINGS] if 'HX_LONG_PRESS' in env else []),

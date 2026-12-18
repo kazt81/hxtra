@@ -1,7 +1,7 @@
 @ more_snapshots.s - snapshots 4 to 6: a second bank on the snapshot footswitches. Bank A (snapshots 1-3) and bank B (4-6) share
 @ the snapshot manager's three 0x260-byte records; the other bank waits in snaps_shadow, and a cross swaps the two and recalls the
 @ footswitch's snapshot through the stock select. Snapshot BankSel picks how the footswitches cross: Hold (the default) holds back
-@ their presses and selects on the click, in the bank a 1 s hold of FS1 (A) or FS2 (B) points them at, which only a hold, their own
+@ their presses and selects on the click, in the bank a hold of FS1 (A) or FS2 (B) points them at, which only a hold, their own
 @ select and a preset load change; Tap flips on the lit one pressed again. A preset saved in bank B opens there: key 0x64 marks it,
 @ and the load's end crosses once (snaps_load_end). tools/features/more_snapshots.py places the hooks.
 @ A cross, and the reads that decide one, run under the DSP model's lock D, which stock select and HX Edit's Get edit buffer take
@@ -61,7 +61,7 @@
 .equ SELECTED_BLOCK, 0x28df0281     @ the stock call the event hook stands in for: (out) -> the selected block
 .equ PRESS, 1                       @ a key event's types
 .equ CLICK, 3                       @ a release before a hold, posted after the release
-.equ HOLD, 5                        @ after 1 s
+.equ HOLD, 5                        @ after Hold Time
 .equ FS1_CODE, 12                   @ codes 12..14 are footswitches 1..3 (9..11 touches on their caps)
 .equ PENDING, 0x4f                  @ the handler's object: a press waits for its 30-tick timer
 .equ PENDING_FS, 0x50               @ the footswitch it is (a word)
@@ -1322,7 +1322,7 @@ snaps_back:                         @ -> r0 1 and r1 its index when Reselect Sna
 snaps_back_done:
     pop {r3, pc}
 
-snaps_hold:                         @ (k) a 1 s hold of footswitch k in Hold mode: FS1 points the footswitches at bank A, FS2 at
+snaps_hold:                         @ (k) a hold of footswitch k in Hold mode: FS1 points the footswitches at bank A, FS2 at
     cmp r0, #2                      @ bank B, FS3 at nothing; the labels and the rings (on the next tick) show that bank, none lit
     it hs                           @ unless it is the live one
     bxhs lr

@@ -1,16 +1,16 @@
 @ long_press.s - long-press footswitch actions: a latching stomp footswitch 1..5 with a Hold action set, no looper and no Command
 @ Center Snpsht or Looper on Prs/Hld or Tap acts on release when tapped (its press is held back and replayed on the click) and runs
-@ the action when held for 1 s: the tuner, a press of FS4/FS5, the next Stomp bank, a press of a virtual footswitch VFS1..VFS5, which
-@ runs its VFS1..VFS5 Function, or one of those functions itself (Hold values 10..15): as Stomp it toggles the blocks assigned to MIDI
-@ CC 20..24 (Bypass Assign > MIDI In, where they read VFS1..VFS5 under the label FootswIn), GlobalEQ opens Global EQ, and any other
-@ function runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves
-@ the tuner. Stomp banks B..C, which a preset has once it assigns anything to their CCs, change only a stomp footswitch's tap and a
-@ hold on VFS1..VFS5: in bank b a tap of FS k toggles FS(5b+k) and the hold VFS(5b+j), virtual footswitches on ten MIDI CCs per bank
-@ from CC 82 (toggle_slot), always as Stomp; the looper, momentary and Command Center checks above are bank A's. FlexBnk> and MIDI CC
-@ 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..8 pick bank A..C in Stomp mode, and a
-@ preset load opens the bank it was saved in. In Preset and Snapshot mode, where no bank shows, the switches act in bank A and
-@ FlexBnk> does nothing, held or pressed; the bank stays for Stomp and Scroll. FS1..FS3 hold only outside Preset and Snapshot mode,
-@ FS4/FS5 in every mode but on FlexBnk>.
+@ the action when held for Hold Time (1 s by default): the tuner, a press of FS4/FS5, the next Stomp bank, a press of a virtual
+@ footswitch VFS1..VFS5, which runs its VFS1..VFS5 Function, or one of those functions itself (Hold values 10..15): as Stomp it toggles
+@ the blocks assigned to MIDI CC 20..24 (Bypass Assign > MIDI In, where they read VFS1..VFS5 under the label FootswIn), GlobalEQ opens
+@ Global EQ, and any other function runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press
+@ goes Home, as one leaves the tuner. Stomp banks B..C, which a preset has once it assigns anything to their CCs, change only a stomp
+@ footswitch's tap and a hold on VFS1..VFS5: in bank b a tap of FS k toggles FS(5b+k) and the hold VFS(5b+j), virtual footswitches on
+@ ten MIDI CCs per bank from CC 82 (toggle_slot), always as Stomp; the looper, momentary and Command Center checks above are bank A's.
+@ FlexBnk> and MIDI CC 71's 11 move on through bank A and the banks the preset assigns a block or a parameter to, 6..8 pick bank A..C
+@ in Stomp mode, and a preset load opens the bank it was saved in. In Preset and Snapshot mode, where no bank shows, the switches act
+@ in bank A and FlexBnk> does nothing, held or pressed; the bank stays for Stomp and Scroll. FS1..FS3 hold only outside Preset and
+@ Snapshot mode, FS4/FS5 in every mode but on FlexBnk>.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
@@ -92,6 +92,10 @@ lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the
     cmp r7, #SWITCHES
     bhs touch
     adr.w r8, pending
+    ldr r0, [r4, #4]
+    cmp r0, #PRESS                  @ every footswitch hold starts with its press, so the key task's compare has Hold Time in time
+    it eq
+    bleq hold_read
     ldr r0, [r4, #4]
     bl global_eq_exit
     cmp r0, #0
@@ -1279,5 +1283,7 @@ bank_key:                           @ key BANK_KEY: a positive fixint, then bin8
 no_function:                        @ lp_functions' function for FS4/FS5 on FlexBnk>
     .byte 0
 .balign 4
+
+.include "hold_time.inc"
 
 HXTRA_SETTING_GET
