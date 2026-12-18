@@ -1981,6 +1981,18 @@ def test_a_press_still_reaches_the_stock_handler_after_reading_hold_time(h):
     assert h.run(*tap(12)) == ([(12, PRESS), (12, RELEASE), (12, CLICK)], 0)
 
 
+@pytest.mark.parametrize('n, code', [(4, 15), (5, 16)])
+@pytest.mark.parametrize('mode', [2, 3])
+def test_fs4_and_fs5_on_flexbnk_in_preset_and_snapshot_mode_read_hold_time_for_their_stock_hold(h, mode, n, code):
+    """No hold of their own there, so the press goes to stock at once, and it still reads Hold Time for the stock hold."""
+    use_banks(h, 1)
+    h.hold_action(n, BANK_NEXT)
+    h.settings[FS_MODE] = mode
+    h.settings[HOLD_TIME_ID] = 0
+    assert h.run((code, PRESS)) == ([(code, PRESS)], 0)
+    assert fires_at(h, code) == 400000
+
+
 class XlHolds:
     """long_press_xl.s under the emulator, its Holds Off: xl_hold_event fed key events, and its lp_hold_cmp."""
 
