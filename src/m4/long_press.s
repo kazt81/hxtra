@@ -1,7 +1,8 @@
 @ long_press.s - long-press footswitch actions: a latching stomp footswitch 1..5 with a Hold action set, no looper and no Command
-@ Center Snpsht or Looper on Prs/Hld or Tap acts on release when tapped (its press is held back and replayed on the click) and runs
-@ the action when held for 1 s: the tuner, a press of FS4/FS5, a press of a virtual footswitch FS6..FS10, which runs its FS6..FS10
-@ Function, or one of those functions itself (Hold values 10..15): as Stomp it toggles the blocks assigned to MIDI CC 20..24
+@ Center Snpsht or Looper on Prs/Hld or Tap (FS1..FS3 outside Preset and Snapshot mode, FS4/FS5 in every mode) acts on release
+@ when tapped (its press is held back and replayed on the click) and runs the action when held for Hold Time (1 s by default): the
+@ tuner, a press of FS4/FS5, a press of a virtual footswitch FS6..FS10, which runs its FS6..FS10 Function, or one of those
+@ functions itself (Hold values 10..15): as Stomp it toggles the blocks assigned to MIDI CC 20..24
 @ (Bypass Assign > MIDI In, where they read FS6..FS10 under the label FootswIn), GlobalEQ opens Global EQ, and any other function
 @ runs in the stock dispatch's code, as footswitch 1..5's would. In Global EQ, any footswitch press goes Home, as one leaves the tuner.
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
@@ -64,6 +65,10 @@ lp_event:                           @ r0 event {1 key, code, -, -, type}, r1 the
     cmp r7, #SWITCHES
     bhs touch
     adr.w r8, pending
+    ldr r0, [r4, #4]
+    cmp r0, #PRESS                  @ every footswitch hold starts with its press, so the key task's compare has Hold Time in time
+    it eq
+    bleq hold_read
     ldr r0, [r4, #4]
     bl global_eq_exit
     cmp r0, #0
@@ -598,5 +603,7 @@ latched:                            @ per virtual footswitch 0..4: 1 when the la
     .space 8
 exiting:                            @ per footswitch 0..4: its press left Global EQ
     .space 8
+
+.include "hold_time.inc"
 
 HXTRA_SETTING_GET

@@ -1,5 +1,5 @@
 @ looper.s - the 1 Switch Looper's footswitch. With Looper Stop>Ply on Release, a press on a stopped loop opens the double-press
-@ window as stock does but holds its play back: the release plays the loop as the stock press would have, and a 1 s hold instead
+@ window as stock does but holds its play back: the release plays the loop as the stock press would have, and a hold instead
 @ stops and clears it as the stock hold does after a double press, so nothing plays. With Looper DblPress on Release, a release
 @ that finds the loop playing (not that of the press that stopped) sets the double-press window to the 21 ticks the stock release
 @ gives the overdub it arms, so the window closes in the very tick that posts the overdub, and a second press before it stops.

@@ -254,13 +254,13 @@ def test_page_lists_the_dsp_features_and_slot_counts():
 
 
 # the MIDI and Phones blocks' box: ticked, with Phones the 2 NAM defaults wouldn't fit; Hold Sustain fits beside 1 NAM slot or none;
-# DI Blend fits beside the defaults but costs a little DSP even while its knob is Off
-UNTICKED = {'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DI_BLEND'}
+# DI Blend fits beside the defaults but costs a little DSP even while its knob is Off; Distortion Mix as well
+UNTICKED = {'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DI_BLEND', 'HX_DIST_XOVER'}
 
 
 def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():
     # The default (issue #111): 2 NAM slots with the GR meter, the Metronome and the FX Loop gate; every DSP feature but the
-    # Hold Sustain block, which fits beside 1 NAM slot or none
+    # Hold Sustain block, which fits beside 1 NAM slot or none, and Distortion Mix, which changes the distortions' DSP cost
     import block3
     boxes, slots, nam = page_dsp()
     picked = slots[0][1]
@@ -380,17 +380,20 @@ def test_site_root_keeps_the_anchor():
 
 def page_combo(slots, leave_out=(), add=()):
     """The flags of the page's combination with every feature and DSP feature that fits but leave_out, at slots NAM slots; the
-    Hold Sustain block only when add has it (it fits beside 1 NAM slot or none)."""
-    dsp = [f for f in m4cache.web_dsp() if f not in leave_out and (f != 'HX_HOLD_SUSTAIN' or f in add)]
+    boxes unticked at first, the Hold Sustain block (it fits beside 1 NAM slot or none) and Distortion Mix, only when add has
+    them."""
+    dsp = [f for f in m4cache.web_dsp() if f not in leave_out and (f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER') or f in add)]
     while not block3.fits(slots, m4cache.with_riders(dsp)):
         dsp.pop(0)
     return m4cache.web_flags() + m4cache.with_riders(dsp) + [m4cache.slots_flag(slots)]
 
 
-# the default selection, then one of each kind the v1.2.0 cache lacked a module for (issue #163), then the Hold Sustain block
+# the default selection, then one of each kind the v1.2.0 cache lacked a module for (issue #163), then the Hold Sustain
+# block and Distortion Mix (Label Color's module colours the distortions' knobs too)
 PAGE_COMBOS = {"default": (2, ()), "no GR": (2, ("HX_GR",)), "no Metronome": (2, ("HX_CLICK",)),
                "no USB Monitor": (2, ("HX_USB_MONITOR",)), "3 NAM slots": (3, ()), "no NAM, no DSP": (0, tuple(m4cache.web_dsp())),
-               "Hold Sustain": (1, (), ("HX_HOLD_SUSTAIN",))}
+               "Hold Sustain": (1, (), ("HX_HOLD_SUSTAIN",)),
+               "Distortion Mix": (2, (), ("HX_DIST_XOVER",))}
 
 
 def test_page_combos_are_offered():
@@ -427,8 +430,10 @@ def test_release_dry_run_writes_both_unit_caches(tmp_path, monkeypatch):
     monkeypatch.setattr(release, "ROOT", str(tmp_path))
     monkeypatch.setattr(release, "check_version", lambda *_: None)
     monkeypatch.setattr(release, "git", lambda *args: "" if args[0] == "status" or args[0] == "rev-parse" and "-q" in args else "ready")
-    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, n=None, unit=m4cache.UNIT: {
+    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, n=None, unit=m4cache.UNIT, **kw: {
         "unit": unit, "stock": stock, "release": tag, "modules": {}, "features": []})
+    monkeypatch.setattr(release.shutil, "which", lambda tool: "/bin/" + tool)
+    monkeypatch.setattr(release, "pack_check", lambda stock, cache: None)
     monkeypatch.setattr(sys, "argv", ["release.py", "stomp.hxf", "v1.0.0", "--xl-stock", "xl.hxf", "--dry-run"])
 
     release.main()
@@ -447,8 +452,10 @@ def test_release_attaches_both_unit_caches(tmp_path, monkeypatch):
     monkeypatch.setattr(release, "git", lambda *args: (
         "" if args[0] == "status" or args[0] == "rev-parse" and "-q" in args else
         "https://github.com/example/hxtra.git" if args[0] == "remote" else "ready"))
-    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, n=None, unit=m4cache.UNIT: {
+    monkeypatch.setattr(release.m4cache, "make", lambda stock, tag, n=None, unit=m4cache.UNIT, **kw: {
         "unit": unit, "modules": {}, "features": []})
+    monkeypatch.setattr(release.shutil, "which", lambda tool: "/bin/" + tool)
+    monkeypatch.setattr(release, "pack_check", lambda stock, cache: None)
     calls = []
     monkeypatch.setattr(release.subprocess, "run", lambda command, **kwargs: calls.append((command, kwargs)))
     monkeypatch.setattr(sys, "argv", ["release.py", "stomp.hxf", "v1.0.0", "--xl-stock", "xl.hxf"])
@@ -584,3 +591,25 @@ def test_pages_publishes_every_source():
     site = ROOT / ".github/workflows/pages.yml"
     copied = [p for line in re.findall(r"^\s*cp -r (.*) _site/", site.read_text(), re.M) for p in line.split()]
     assert [p for p in listed_sources() if not any(p == c or p.startswith(c + "/") for c in copied)] == []
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_worker_checks_the_image_where_the_release_pins_no_hxf():
+    """A release made with tools/m4cache.py --payload pins every combination's image ("payload_md5") and only a sample's .hxf."""
+    script = r"""
+const vm = require('vm'), fs = require('fs');
+global.self = {postMessage() {}};
+vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));
+const cache = {md5: {HX_Stomp: {sampled: 'hxf1'}}, payload_md5: {HX_Stomp: {sampled: 'img1', other: 'img2'}}};
+console.log(JSON.stringify([
+  pinFor(cache, 'HX_Stomp', 'sampled', 'hxf1', 'img1'), pinFor(cache, 'HX_Stomp', 'sampled', 'hxfX', 'img1'),
+  pinFor(cache, 'HX_Stomp', 'other', 'hxfX', 'img2'), pinFor(cache, 'HX_Stomp', 'other', 'hxfX', 'imgX'),
+  pinFor(cache, 'HX_Stomp', 'unknown', 'hxfX', 'imgX'), pinFor({md5: {HX_Stomp: {}}}, 'HX_Stomp', 'other', 'h', 'i'),
+  pinFor(null, 'HX_Stomp', '', BUILT_MD5.HX_Stomp, 'i').pinned]));
+"""
+    result = subprocess.run(["node", "-e", script, str(ROOT / "web/firmware-worker.js")],
+                            capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == [
+        {"pinned": True, "by": "hxf", "want": "hxf1"}, {"pinned": False, "by": "hxf", "want": "hxf1"},
+        {"pinned": True, "by": "image", "want": "img2"}, {"pinned": False, "by": "image", "want": "img2"},
+        {"pinned": None}, {"pinned": None}, True]

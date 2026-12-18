@@ -66,6 +66,7 @@ body:
         - label: "USB monitoring: Path A Out (HX_USB_MONITOR)"
         - label: MIDI and Phones blocks (HX_MIDI_BLOCK)
         - label: Hold Sustain block (HX_HOLD_SUSTAIN)
+        - label: Distortion Mix knobs on the distortions (HX_DIST_XOVER)
         - label: Real block names (HX_REAL_NAMES)
   - type: dropdown
     id: features
@@ -89,6 +90,7 @@ body:
         - Hold Sustain block
         - Gain-reduction meter
         - DI Blend
+        - Distortion Mix
         - Tuner settings
         - Real block names
         - Custom boot screen

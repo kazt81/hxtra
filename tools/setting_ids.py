@@ -93,7 +93,9 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xed, 116, 0, 4, 'long_press.fs6_hold', ''),
     (0xee, 116, 4, 4, 'long_press.fs7_hold', ''),
     (0xef, 116, 8, 4, 'long_press.fs8_hold', ''),
-    (0xfc, 115, 10, 4, 'fs_mode_cycle.skip', "beside gr's bits 4..9; no field has held bits 10..13, so units read 0, stock"),
+    (0xfb, 111, 8, 2, 'dist_xover.auto_gain', "beside label_color's bits 4..7; units read 0 here, Off, the default"),
+    (0xfc, 108, 20, 4, 'long_press.hold_time', "past the five Holds' bits 0..19; from_default, so a unit that stored 108 reads 1.0 s"),
+    (0xfe, 115, 10, 4, 'fs_mode_cycle.skip', "beside gr's bits 4..9; no field has held bits 10..13, so units read 0, stock"),
 )
 
 

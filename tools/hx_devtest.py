@@ -628,12 +628,16 @@ def t_tuner(u):
         u.home()
 
 
-@case('long_press', 'Long press: Footswitches has FS1..FS5 Hold Function and FS6..FS10 Function')
+@case('long_press', 'Long press: Footswitches has FS1..FS5 Hold Function, FS6..FS10 Function and Hold Time')
 def t_long_press(u):
     u.global_settings('Footswitches')
     try:
-        u.page_to('FS1 Hold')
+        u.page_to(hold_label(1))
         u.page_to('FS6')
+        knob = label_knob(u, re.compile(r'^(hold|holdtime|timehold)$'))
+        values = ('0.4 s', '0.5 s', '0.6 s', '0.7 s', '0.8 s', '0.9 s', '1.0 s')
+        if norm(u.value(knob)) not in {norm(v) for v in values}:
+            raise Fail(f'Hold Time reads {u.value(knob)!r}')
     finally:
         u.home()
 
@@ -659,6 +663,11 @@ def foot_tap(u, fs, settle=SETTLE):
     u.s.wait(hx_input.CLICK_S)
     i.send(i.key(fs, hx_input.RELEASE), i.key(fs, hx_input.RELEASED), i.key(fs, hx_input.RELEASE, 'touch'))
     u.s.wait(settle)
+
+
+def hold_label(n):
+    """FS n Hold's label line, normalised: Vision reads FS1's 1 as T, I, l or | (FSTHold)."""
+    return re.compile(rf'fs{"[1til|]" if n == 1 else n}hold$')
 
 
 def label_knob(u, label, steps=6):
@@ -752,7 +761,7 @@ def t_global_eq(u):
     tap = int(tap.cx // (hm.W / 3)) if tap else None
     fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
     u.global_settings('Footswitches')
-    knob = label_knob(u, f'FS{fs[2]} Hold')
+    knob = label_knob(u, hold_label(int(fs[2])))
     hold_was = u.dial(knob, 'FS6', holds)
     fn = label_knob(u, 'FS6')
     fn_was = own_value(u, fn)
@@ -800,7 +809,7 @@ def t_global_eq(u):
     finally:
         u.home()
         u.global_settings('Footswitches')
-        u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
+        u.dial(label_knob(u, hold_label(int(fs[2]))), hold_was, holds)
         fn = label_knob(u, 'FS6')
         if norm(fn_was) == norm(long_press.FUNCTIONS[0].values[1].decode()):
             u.press(f'knob{fn}', settle=0.6)    # a knob press resets to the default, Stomp 6
