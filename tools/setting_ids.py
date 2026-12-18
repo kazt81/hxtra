@@ -86,7 +86,6 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xf6, 112, 7, 8, 'usb_monitor.usb34_trim', 'past bits 5..6, which More Blocks (0xf5) takes; from_default, so a unit that '
                                                  'wrote 112 reads 0 dB here'),
     (0xf1, 111, 4, 4, 'label_color.color', "beside Tap LED Color's bits 0..3; units that stored it read 0 here, so 0 is the default"),
-    (0xfb, 111, 8, 4, 'tap_fine_tune.timeout', "beside Tap LED Color's and Label Color's bits 0..7; 0 (Off) is the default"),
     (0xf2, 115, 4, 4, 'gr.seg_size', "beside looper's bits 0..3"),
     (0xf3, 115, 8, 2, 'gr.show_db', ''),
     (0xf4, 105, 6, 2, 'volume_off.controls', "beside tuner.notes' bits 4..5"),
@@ -95,6 +94,8 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xee, 116, 4, 4, 'long_press.fs7_hold', ''),
     (0xef, 116, 8, 4, 'long_press.fs8_hold', ''),
     (0xfb, 111, 8, 2, 'dist_xover.auto_gain', "beside label_color's bits 4..7; units read 0 here, Off, the default"),
+    (0xfd, 111, 12, 4, 'tap_fine_tune.timeout', 'not bits 10..13: builds before the move kept it in bits 8..11, so 10..11 may '
+                                                'hold its old value; 12..15 were never written and read 0, Off, the default'),
 )
 
 
