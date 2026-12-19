@@ -29,6 +29,10 @@ xl_hold_event:
     subs r7, #KEY_FIRST
     cmp r7, #SWITCHES
     bhs touch
+    cmp r2, #1                      @ every footswitch hold starts with its press, so the key task's compare has Hold Time in time
+    it eq
+    bleq hold_read
+    ldr r2, [r4, #4]
     bl eq_exit
     cmp r0, #0
     bne out
@@ -548,6 +552,8 @@ vfs_label:
 ordinary_label:
     ldr r3, =0x28dc9511
     bx r3
+
+.include "hold_time.inc"
 
 HXTRA_SETTING_GET
 .ltorg

@@ -7,7 +7,9 @@ for a MIDI foot controller's switches; with Long press's Stomp banks, the live b
 The screen is drawn over the Play view (src/m4/footswitch_view.s, after the Play view's two paints), which stays the active view under
 it, so the footswitches and knobs work as they do in Play. Leaving it reactivates the Play view (a handler before the view controller),
 which redraws it whole. VIEW is read before the key events' post: a press the screen takes is turned into a key no listener knows.
-Leaving Play any other way (the tuner, the Menu) turns the screen off: any event while another screen is up clears it.
+Leaving Play any other way (the tuner, the Menu) turns the screen off: any event while another screen is up clears it. The Menu
+(PAGE◀ + PAGE▶) takes only the bottom half's place, with the view still Play, so the post and the paint both look for its panel;
+VIEW from the Menu then returns to Play, as from the tuner.
 While the screen shows, the Play view's animators (the breathing line, the BPM display, the EXP display, the GR meter) ask for no
 paints: each paint under the screen is a full black fill and redraw, and paints close together let the panel catch one half drawn.
 

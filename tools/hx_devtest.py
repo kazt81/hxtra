@@ -42,6 +42,7 @@ DIGITS = str.maketrans('ЧчЗзбОо', '4433600')      # Vision's Cyrillic rea
 TAP = re.compile(r'^(tap[/|il1]?(tuner)?|tuner)$')    # the TAP/TUNER label's lines, not a block or preset named Tape
 TAP_LABELS = (0, 130, 320, 60)      # Home's footswitch labels
 TAP_LED = re.compile(r'tapled(color)?$')            # Tap LED Color's label, its lines read apart or as one
+HOLD_TIME_VALUE = re.compile(r'(0\.[4-9]|1\.0)\S')  # Hold Time 0.4 s .. 1.0 s: digits, then any one glyph (Vision may misread the s)
 MODE_WAIT = 1.0                     # for the TAP label after a footswitch mode change
 FS_COLUMNS, FS_ROWS = (54, 162, 270), (113, 197)       # Footswitch View's tiles' middles
 METER = (262, 2, 58, 22)            # the Edit view's Small DSP total, right-aligned at x 316
@@ -637,13 +638,15 @@ def t_tuner(u):
         u.home()
 
 
-@case('long_press', 'Long press: Footswitches has FS1..FS5 Hold Function, VFS1..VFS5 Function and Banks')
+@case('long_press', 'Long press: Footswitches has FS1..FS5 Hold Function, VFS1..VFS5 Function and Hold Time')
 def t_long_press(u):
     u.global_settings('Footswitches')
     try:
-        u.page_to('FS1 Hold')
+        u.page_to(hold_label(1))
         u.page_to('VFS1')
-        u.page_to('Banks')
+        knob = label_knob(u, re.compile(r'^(hold|holdtime|timehold)$'))
+        if not HOLD_TIME_VALUE.fullmatch(norm(u.value(knob))):
+            raise Fail(f'Hold Time reads {u.value(knob)!r}')
     finally:
         u.home()
 
@@ -669,6 +672,11 @@ def foot_tap(u, fs, settle=SETTLE):
     u.s.wait(hx_input.CLICK_S)
     i.send(i.key(fs, hx_input.RELEASE), i.key(fs, hx_input.RELEASED), i.key(fs, hx_input.RELEASE, 'touch'))
     u.s.wait(settle)
+
+
+def hold_label(n):
+    """FS n Hold's label line, normalised: Vision reads FS1's 1 as T, I, l or | (FSTHold)."""
+    return re.compile(rf'fs{"[1til|]" if n == 1 else n}hold$')
 
 
 def label_knob(u, label, steps=6):
@@ -762,7 +770,7 @@ def t_global_eq(u):
     tap = int(tap.cx // (hm.W / 3)) if tap else None
     fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
     u.global_settings('Footswitches')
-    knob = label_knob(u, f'FS{fs[2]} Hold')
+    knob = label_knob(u, hold_label(int(fs[2])))
     hold_was = u.dial(knob, 'VFS1', holds)
     fn = label_knob(u, 'VFS1')
     fn_was = own_value(u, fn)
@@ -810,7 +818,7 @@ def t_global_eq(u):
     finally:
         u.home()
         u.global_settings('Footswitches')
-        u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
+        u.dial(label_knob(u, hold_label(int(fs[2]))), hold_was, holds)
         fn = label_knob(u, 'VFS1')
         if norm(fn_was) == norm(long_press.FUNCTIONS[0].values[1].decode()):
             u.press(f'knob{fn}', settle=0.6)    # a knob press resets to the default, Stomp V1
@@ -940,7 +948,7 @@ def stomp_banks(u):
     tap = int(tap.cx // (hm.W / 3)) if tap else None
     fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
     u.global_settings('Footswitches')
-    hold_was = u.dial(label_knob(u, f'FS{fs[2]} Hold'), 'FlexBnk>', holds)
+    hold_was = u.dial(label_knob(u, hold_label(int(fs[2]))), 'FlexBnk>', holds)
     try:
         u.home()
         if not uses_banks(u) and bank_badge(u) is not None:
@@ -954,7 +962,51 @@ def stomp_banks(u):
     finally:
         u.reload(at)
         u.global_settings('Footswitches')
-        u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
+        u.dial(label_knob(u, hold_label(int(fs[2]))), hold_was, holds)
+        u.home()
+
+
+@case('hold_blink', 'Long press blink: a hold that presses VFS1 puts the held footswitch\'s ring on the blink mode, then gives it '
+                    'back lit within a second')
+def t_hold_blink(u):
+    from features import long_press
+    holds = [v.decode() for v in long_press.HOLDS[0].choices]
+    stomp = long_press.FUNCTIONS[0].values[1].decode()
+    u.home()
+    tap = u.find(TAP, TAP_LABELS)               # a hold of TAP opens the tuner, so the case holds another footswitch
+    tap = int(tap.cx // (hm.W / 3)) if tap else None
+    fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
+    k = int(fs[2]) - 1
+    u.global_settings('Footswitches')
+    hold_was = u.dial(label_knob(u, hold_label(int(fs[2]))), 'VFS1', holds)
+    fn = label_knob(u, 'VFS1')
+    fn_was = own_value(u, fn)
+    try:
+        if norm(fn_was) != norm(stomp):
+            u.press(f'knob{fn}', settle=0.6)    # a knob press resets to the default, Stomp V1
+        u.home()
+        for _ in range(2):                      # twice, so the blocks on VFS1 end as they were
+            before = u.leds()[k]
+            if before[1] != 1:
+                raise Skip(f'{fs}\'s ring is not lit ({before}), so it has nothing to blink')
+            seen = []
+
+            def look():
+                end = time.monotonic() + 1.0
+                while time.monotonic() < end:
+                    seen.append(u.leds()[k][1])
+            foot_hold(u, fs, seconds=1.3, look=look)
+            if 2 not in seen:
+                raise Fail(f'{fs}\'s ring never took the blink mode in {len(seen)} frames: modes {seen}')
+            after = u.leds()[k]
+            if after != before:
+                raise Fail(f'{fs}\'s ring is {after} after the blink, {before} before')
+    finally:
+        u.home()
+        u.global_settings('Footswitches')
+        u.dial(label_knob(u, hold_label(int(fs[2]))), hold_was, holds)
+        if norm(fn_was) != norm(stomp):
+            step_to(u, label_knob(u, 'VFS1'), fn_was, -1)
         u.home()
 
 

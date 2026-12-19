@@ -291,6 +291,41 @@ def test_build_puts_a_created_off_hook_after_each_list():
 
 
 @pytest.mark.firmware
+def test_xl_created_off_hooks_name_the_metronome(m4emu):
+    import l6ia
+
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    stock = reader(pa.get_entry_swapped(archive, 0))
+    assert stock(0x28e027ce, 4) == bytes.fromhex('00f0 5481')
+    assert stock(0x28e03364, 2) == bytes.fromhex('9ed0')
+    for last, site, expected, off, off_expected in mt.XL_CREATED_OFF:
+        assert stock(last, 6) == mt.LIST_END
+        assert stock(site, len(expected)) == expected
+        assert stock(off, len(off_expected)) == off_expected
+    no_click, _ = pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), [splash, mt],
+                                  {}, IDS, layout=pm.XL_MENU)
+    no_click_read = reader(no_click[0])
+    for _, site, expected, _, _ in mt.XL_CREATED_OFF:
+        assert no_click_read(site, len(expected)) == expected
+    entries, _ = pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), [splash, mt],
+                                 {'HX_CLICK': '1'}, IDS, layout=pm.XL_MENU)
+    added, info = patch_click.add_click(l6ia.rebuild_archive(archive, entries)[0], log=lambda *_: None)
+    out, hooks = patch_click.created_off(added, info['name'], log=lambda *_: None)
+    read = reader(pa.get_entry_swapped(out, 0))
+    for site, off in ((0x28e027d2, 0x28e027dc), (0x28e03366, 0x28e032a4)):
+        hook = branch_target(site, read(site, 4))
+        assert hook in hooks
+        code = read(hook, 16)
+        assert code == mt.created_off(hook, branch_target(hook + 12, code[12:]), off, name=info['name'])
+        relocated = mt.created_off(CODE, ON, OFF, name=info['name'])
+        assert created_off(m4emu, relocated, info['name'])[0] == OFF
+        assert created_off(m4emu, relocated, 0x8a8)[0] == ON
+
+
+@pytest.mark.firmware
 @pytest.mark.parametrize('slots', NAME_INDEX)
 def test_patch_click_writes_the_metronomes_name_into_both_hooks(m4emu, monkeypatch, slots):
     """With NAM A2 Lite's strings in Entry 3 or without them (HX_NAM_SLOTS=0, patch_menu.py on the stock file), as build.py

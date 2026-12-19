@@ -4,9 +4,10 @@
 usage: m4cache.py <HX_Stomp_v3.80.0_0x103966115.hxf> [-o build/m4cache.json] [--release v1.0.0] [--jobs N]
        m4cache.py <HX_Stomp_XL_v3.80.0_0x103966115.hxf> --unit HX_Stomp_XL [-o build/m4cache-xl.json] [--release v1.0.0]
 
-Runs the features of tools/patch_menu.py for every combination the page offers (each NAM slot count with each set of DSP
-features that fits beside it, tools/block3.py, with each set of the other opt-ins) on the image build.py gives them (the stock
-file with NAM A2 Lite added, and without it for HX_NAM_SLOTS=0: the features' code reads addresses in it), keeping what every
+Runs the features of tools/patch_menu.py for every combination the page offers (each NAM slot count it offers, page_slots,
+with each set of DSP features that fits beside it, tools/block3.py, with each set of the other opt-ins) on the image build.py
+gives them (the stock file with NAM A2 Lite added, and without it for HX_NAM_SLOTS=0: the features' code reads addresses in
+it), keeping what every
 module assembled to (keyed by m4asm.key: a module's .inc differs with the other features built). Then it builds each
 combination with build.py through those modules, as the page does, to pin its MD5, so a module missing fails here, not on
 the page. The page reads the room and the costs from "dsp", in Block 3 (words: "room", "cost") and in Entry 2 (bytes: "e2_room",
@@ -18,7 +19,12 @@ no place on the page of its own: the combinations with any of its switches build
 lists the boxes that take less together than their costs add up to (tools/block3.py BESIDE), and by how much: the page and its
 worker take it off when all are ticked.
 Both passes run on --jobs processes at once (default: every core but two, jobs()), each build with its own work
-directory (build.py --work); the result is the same as with one.
+directory (build.py --work); the result is the same as with one. --one-pass builds each combination once instead, build.py and
+its steps in a worker process (no interpreter per step, NAM A2 Lite's steps once per worker), keeping the modules each build
+assembles; then the written cache must hold every one of them, and builds through it of the page's default combination (what
+web/index.html ticks as it opens) and of each NAM slot count must give the same MD5. --payload pins the image each .hxf holds
+(its HEAD's MD5), skipping the zlib level 9 pack, most of a build's time; then "md5" pins only those sample builds' .hxf, which
+the page still checks byte for byte.
 """
 import argparse
 import concurrent.futures as cf
@@ -26,13 +32,18 @@ import contextlib
 import functools
 import hashlib
 import importlib.util
+import io
 import itertools
 import json
 import os
+import re
+import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import traceback
 
 import block3
 import features
@@ -41,8 +52,10 @@ import patch_amp as pa
 import patch_menu as pm
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+PAGE = os.path.join(ROOT, 'web', 'index.html')
 UNIT = 'HX_Stomp'                   # the default unit; XL_UNIT's cache is m4cache-xl.json
 XL_UNIT = 'HX_Stomp_XL'
+MAX_SLOTS = 2                       # 3 NAM slots leave no Block 3 room for any DSP feature beside the I/O meters
 
 
 def web_flags(unit=UNIT):
@@ -122,6 +135,11 @@ def combo_key(flags):
 
 def subsets(flags):
     return [list(c) for n in range(len(flags) + 1) for c in itertools.combinations(flags, n)]
+
+
+def page_slots():
+    """The NAM slot counts the page offers: block3.SLOTS up to MAX_SLOTS. build.py still takes HX_NAM_SLOTS=3."""
+    return tuple(s for s in block3.SLOTS if s <= MAX_SLOTS)
 
 
 def slots_flag(slots):
@@ -213,9 +231,140 @@ def built_md5(stock, flags, cache=None, unit=UNIT):
         return hashlib.md5(open(out, 'rb').read()).hexdigest()
 
 
+MEMO_STEPS = ('tools/sharc/nam_multi.py', 'tools/patch_amp.py')    # read no HX_ variable: same arguments and inputs, same output
+_REAL_RUN = subprocess.run
+_KNOWN = {}                         # this process's files a step wrote: path -> (inode, size, mtime, what made it)
+
+
+def _ident(path):
+    """What made the file at path, when this process knows: 'stock', or the memo key and output of the step that wrote it."""
+    k = _KNOWN.get(path)
+    st = os.stat(path)
+    return k[3] if k and k[:3] == (st.st_ino, st.st_size, st.st_mtime_ns) else None
+
+
+def _know(path, what):
+    st = os.stat(path)
+    _KNOWN[path] = (st.st_ino, st.st_size, st.st_mtime_ns, what)
+
+
+def _script(args, cwd):
+    """(exit code, output) of python3 args[1:] run in this process, as web/firmware-worker.js's DRIVER runs build.py's steps."""
+    out, argv = io.StringIO(), list(args[1:])
+    saved = sys.argv, list(sys.path), os.getcwd()
+    sys.argv = argv
+    sys.path.insert(0, os.path.dirname(os.path.abspath(os.path.join(cwd, argv[0]))))
+    os.chdir(cwd)
+    code = 0
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            runpy.run_path(argv[0], run_name='__main__')
+    except SystemExit as e:
+        if e.code not in (None, 0):
+            code = e.code if isinstance(e.code, int) else 1
+            if not isinstance(e.code, int):
+                out.write(f'{e.code}\n')
+    except Exception:
+        code = 1
+        out.write(traceback.format_exc())
+    finally:
+        sys.argv, sys.path[:] = saved[0], saved[1]
+        os.chdir(saved[2])
+    return code, out.getvalue()
+
+
+def _step(memo, pins, args, cwd=None, **kw):
+    """subprocess.run of one build.py step, in this process. A MEMO_STEPS step whose input files are all known (the stock file or
+    another memo step's output) runs once for every build: its outputs and output are kept in memo (None: none kept), by its
+    arguments. With pins
+    a dict, pins['payload'] takes the MD5 of hxf.py pack's input, the image the .hxf holds (its HEAD's MD5), and the pack runs only
+    when pins['pack']."""
+    if args[0] != sys.executable:
+        return _REAL_RUN(args, cwd=cwd, **kw)
+    cwd = cwd or os.getcwd()
+    paths = [a if os.path.isabs(a) else os.path.join(cwd, a) for a in args[2:]]
+    if args[1] == 'tools/hxf.py' and args[2] == 'pack' and isinstance(pins, dict):
+        pins['payload'] = hashlib.md5(open(paths[1], 'rb').read()).hexdigest()
+        if not pins.get('pack'):
+            return subprocess.CompletedProcess(args, 0, '', '')
+    key, outs = None, [i for i, p in enumerate(paths) if os.sep in args[2 + i] and not os.path.exists(p)]
+    if args[1] in MEMO_STEPS and memo:
+        ins = {i: _ident(p) for i, p in enumerate(paths) if i not in outs and os.path.isfile(p)}
+        if all(ins.values()):
+            key = hashlib.sha256(json.dumps([args[1]] + [ins.get(i, '<out>' if i in outs else a)
+                                                         for i, a in enumerate(args[2:])]).encode()).hexdigest()
+    if key and os.path.exists(os.path.join(memo, key)):
+        for i in outs:
+            shutil.copyfile(os.path.join(memo, f'{key}.{i}'), paths[i])
+            _know(paths[i], f'{key}.{i}')
+        return subprocess.CompletedProcess(args, 0, open(os.path.join(memo, key)).read(), '')
+    code, text = _script(args, cwd)
+    if key and not code:
+        for i in outs:
+            tmp = os.path.join(memo, f'{key}.{i}.{os.getpid()}')
+            shutil.copyfile(paths[i], tmp)
+            os.replace(tmp, os.path.join(memo, f'{key}.{i}'))
+            _know(paths[i], f'{key}.{i}')
+        with open(os.path.join(memo, f'{key}.{os.getpid()}'), 'w') as f:
+            f.write(text)
+        os.replace(f.name, os.path.join(memo, key))         # last: a key that exists has every output
+    return subprocess.CompletedProcess(args, code, text, '' if not code else text)
+
+
+_ASSEMBLED = {}                     # this process's modules so far, by m4asm.key: clang assembles each once
+
+
+def built_here(stock, flags, cache, memo, unit=UNIT, payload=False):
+    """built_md5 with build.py run in this process (a worker's), its steps too (_step); with payload, the MD5 of the image the
+    .hxf would hold instead of the .hxf's, and with payload 'both', (the .hxf's MD5, the image's). With no cache the modules are
+    assembled (clang), and it returns (MD5, the m4asm.key of every module the build took), the modules in _ASSEMBLED."""
+    stock = os.path.abspath(stock)
+    if _ident(stock) is None:
+        _know(stock, 'stock')
+    env = flag_env(flags)
+    if cache:
+        env[m4asm.CACHE] = os.path.abspath(cache)
+    pins, took, assemble = {'pack': payload == 'both'} if payload else None, [], m4asm.assemble_module
+
+    def keep(src, include=()):
+        k = m4asm.key(src, include)
+        if k not in _ASSEMBLED:
+            code, symbols = assemble(src, include)
+            _ASSEMBLED[k] = {'code': code.hex(), 'symbols': symbols}
+        took.append(k)
+        return bytes.fromhex(_ASSEMBLED[k]['code']), dict(_ASSEMBLED[k]['symbols'])
+    with tempfile.TemporaryDirectory() as d, build_env(env):
+        out, text = os.path.join(d, 'out.hxf'), io.StringIO()
+        saved = sys.argv, list(sys.path)
+        sys.argv = [os.path.join(ROOT, 'build.py'), stock, '-o', out, '--no-check', '--work', os.path.join(d, 'work')]
+        subprocess.run = functools.partial(_step, memo, pins)
+        if not cache:
+            m4asm.assemble_module = keep
+        try:
+            with contextlib.redirect_stdout(text):
+                runpy.run_path(sys.argv[0], run_name='__main__')
+        except SystemExit as e:
+            if e.code not in (None, 0):
+                raise SystemExit(f'm4cache: the build with {combo_key(flags) or "no features"} failed:\n{text.getvalue()}{e.code}')
+        finally:
+            subprocess.run, m4asm.assemble_module = _REAL_RUN, assemble
+            sys.argv, sys.path[:] = saved
+        if 'ALL OK' not in text.getvalue():
+            raise SystemExit(f'm4cache: the build with {combo_key(flags) or "no features"} failed:\n{text.getvalue()}')
+        whole = hashlib.md5(open(out, 'rb').read()).hexdigest() if not payload or payload == 'both' else None
+        md5 = (whole, pins['payload']) if payload == 'both' else pins['payload'] if payload else whole
+        return md5 if cache else (md5, took)
+
+
+def _took(stock, flags, memo, unit, payload):
+    """built_here without a cache, in a worker: (MD5, {key: module} of the modules its build took)."""
+    md5, took = built_here(stock, flags, None, memo, unit, payload)
+    return md5, {k: _ASSEMBLED[k] for k in took}
+
+
 def combos(unit=UNIT):
-    """The flags of every combination the page offers: each NAM slot count with each set of DSP features that fits beside it,
-    with each set of the other opt-ins."""
+    """The flags of every combination the page offers: each NAM slot count it offers (page_slots) with each set of DSP features
+    that fits beside it, with each set of the other opt-ins."""
     flags, options, dsp = web_flags(unit), web_options(unit), web_dsp(unit)
     if unit == XL_UNIT:
         options = [option for option in options if option == 'HX_REAL_NAMES']
@@ -224,7 +373,7 @@ def combos(unit=UNIT):
         if not block3.fits(2, dsp):
             raise SystemExit('m4cache: XL DSP features do not fit beside two NAM slots')
         return [flags + with_riders(dsp, unit) + o + [slots_flag(2)] for o in subsets(options)]
-    slots = block3.SLOTS
+    slots = page_slots()
     return [flags + d + o + [slots_flag(s)] for s in slots
             for d in (with_riders(subset, unit) for subset in subsets(dsp)) if block3.fits(s, d)
             for o in subsets(options)]
@@ -272,14 +421,88 @@ def _all(pool, fn, args, what):
     return out
 
 
-def make(stock, release=None, n=None, only=None, unit=UNIT):
+def _dsp(unit, dsp, costs, e2_costs, less):
+    """m4cache.json's "dsp": what the page sums up for its DSP boxes."""
+    slots = (2,) if unit == XL_UNIT else page_slots()
+    return {'features': dsp, 'slots': list(slots), 'room': {str(s): block3.words(s) for s in slots},
+            'cost': costs, 'with': {f: w for f, w in web_with(unit).items() if f in costs},
+            'e2_room': {str(s): block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in slots}, 'e2_cost': e2_costs, 'less': less}
+
+
+def page_checks(index=PAGE):
+    """What web/index.html ticks as it opens: {'nam': its NAM box, 'radios': its NAM slot counts in page order, 'slots': the one
+    picked, 'dsp' and 'options': the switches of the DSP boxes and other options ticked}."""
+    html = open(index).read()
+    radios = re.findall(r'<input type="radio" name="slots" value="(\d)"( checked)?>', html)
+    boxes = re.findall(r'data-(dsp|option)="(HX_\w+)"[^>]*><label><input type="checkbox"( checked)?>', html)
+    return {'nam': bool(re.search(r'<input type="checkbox" id="namOn" checked>', html)),
+            'radios': [int(v) for v, _ in radios], 'slots': next((int(v) for v, on in radios if on), None),
+            'dsp': [f for kind, f, on in boxes if kind == 'dsp' and on],
+            'options': [f for kind, f, on in boxes if kind == 'option' and on]}
+
+
+def page_default(every, unit=UNIT, index=PAGE):
+    """The combination of every the page builds as it opens (page_checks): its ticked boxes (on the XL, every DSP feature, which it
+    has no boxes for) with the picked NAM slot count, else the most slots they fit beside, as the page picks; None if every has
+    none of them."""
+    p, have = page_checks(index), {combo_key(c): c for c in every}
+    dsp = web_dsp(unit) if unit == XL_UNIT else [f for f in p['dsp'] if f in web_dsp(unit)]
+    flags = web_flags(unit) + with_riders(dsp, unit) + [f for f in p['options'] if f in web_options(unit)]
+    for s in ([p['slots']] + p['radios']) if p['nam'] else [0]:
+        if combo_key(flags + [slots_flag(s)]) in have:
+            return have[combo_key(flags + [slots_flag(s)])]
+    return None
+
+
+def _one_pass(stock, every, n, unit, payload, sample=None):
+    """(MD5s, modules, the .hxf MD5s of the sample) of every combination from one build each, its modules assembled and kept as
+    it goes; then the written cache must hold every module each build took, and a sample of builds (default: the page's default
+    combination, page_default, and the first of each NAM slot count) made through the cache, as the page builds, and with every
+    step run afresh, must give the same MD5. With
+    payload the MD5s are the images', and the sample's builds pack their .hxf too, whose MD5s the page can still check."""
+    with tempfile.TemporaryDirectory() as d:
+        memo = os.path.join(d, 'memo')
+        os.mkdir(memo)
+        with cf.ProcessPoolExecutor(n) as pool:
+            done = _all(pool, _took, [(stock, c, memo, unit, payload) for c in every], 'builds')
+        mods = dict(sorted({k: v for _, part in done for k, v in part.items()}.items()))
+        cache = os.path.join(d, 'm4cache.json')
+        with open(cache, 'w') as f:
+            json.dump({'modules': mods}, f)
+        with open(cache) as f:
+            back = json.load(f)['modules']
+        for c, (_, part) in zip(every, done):
+            for k, v in part.items():
+                if back.get(k) != v:
+                    raise SystemExit(f'm4cache: the cache lost a module the build with {combo_key(c)} took ({k})')
+        md5 = {combo_key(c): s for c, (s, _) in zip(every, done)}
+        if sample is None:
+            firsts = [page_default(every, unit)] + list({flag_env(c)[block3.VAR]: c for c in reversed(every)}.values())
+            sample = list({combo_key(c): c for c in firsts if c is not None}.values())
+        with cf.ProcessPoolExecutor(min(n, len(sample))) as pool:
+            again = _all(pool, built_here, [(stock, c, cache, None, unit, 'both' if payload else False) for c in sample],
+                         'cache builds')
+        whole = {}
+        for c, s in zip(sample, again):
+            whole[combo_key(c)], s = s if payload else (s, s)
+            if s != md5[combo_key(c)]:
+                raise SystemExit(f'm4cache: the build with {combo_key(c)} gives {s} through the cache, {md5[combo_key(c)]} without')
+    return md5, mods, whole
+
+
+def make(stock, release=None, n=None, only=None, unit=UNIT, one_pass=False, payload=False):
     """unit's m4cache.json of every combination (only: of these combinations alone), n processes at once (default jobs()).
-    With n above 1 the workers are spawned (macOS), and each imports the caller's main module again: a script that calls
-    make() needs an if __name__ == '__main__' guard, or it fails with BrokenProcessPool."""
+    one_pass: each combination built once, in a worker process, its modules kept as it goes (_one_pass), instead of a modules
+    pass and then build.py processes through the cache; payload (with one_pass): "payload_md5" pins the image each .hxf holds,
+    with no .hxf packed, and "md5" only the sample's (_one_pass), whose .hxf the page still checks byte for byte. With n above 1
+    the workers are spawned (macOS), and each imports the caller's main module again: a script that calls make() needs an
+    if __name__ == '__main__' guard, or it fails with BrokenProcessPool."""
     if os.environ.get(m4asm.CACHE):
         raise SystemExit(f'm4cache: unset {m4asm.CACHE}: this assembles with clang')
     if unit not in (UNIT, XL_UNIT):
         raise SystemExit(f'm4cache: unknown device {unit!r}')
+    if payload and not one_pass:
+        raise SystemExit('m4cache: payload pins come from one_pass')
     flags, options, dsp = web_flags(unit), web_options(unit), web_dsp(unit)
     costs = {f: box_cost(f, unit) for f in dsp}
     e2_costs = {f: box_e2(f, unit) for f in dsp}
@@ -288,6 +511,10 @@ def make(stock, release=None, n=None, only=None, unit=UNIT):
         options = [option for option in options if option == 'HX_REAL_NAMES']
         flags, dsp = flags + with_riders(dsp, unit), []
     every, n = only or combos(unit), n or jobs()
+    out = {'release': release, 'unit': unit, 'features': flags, 'options': options, 'dsp': _dsp(unit, dsp, costs, e2_costs, less)}
+    if one_pass:
+        md5, mods, whole = _one_pass(stock, every, n, unit, payload)
+        return out | ({'md5': {unit: whole}, 'payload_md5': {unit: md5}} if payload else {'md5': {unit: md5}}) | {'modules': mods}
     # a module's key covers its .inc, which differs with the other features built, so each combination keeps its own;
     # a module two workers both assemble is the same (its key covers its source)
     mods = {}
@@ -307,13 +534,7 @@ def make(stock, release=None, n=None, only=None, unit=UNIT):
         with cf.ThreadPoolExecutor(n) as pool:
             sums = _all(pool, built_md5, [(stock, c, cache, unit) for c in every], 'builds')
         md5 = {combo_key(c): s for c, s in zip(every, sums)}
-    slots = (2,) if unit == XL_UNIT else block3.SLOTS
-    return {'release': release, 'unit': unit, 'features': flags, 'options': options,
-            'dsp': {'features': dsp, 'slots': list(slots), 'room': {str(s): block3.words(s) for s in slots},
-                    'cost': costs, 'with': {f: w for f, w in web_with(unit).items() if f in costs},
-                    'e2_room': {str(s): block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in slots},
-                    'e2_cost': e2_costs, 'less': less},
-            'md5': {unit: md5}, 'modules': mods}
+    return out | {'md5': {unit: md5}, 'modules': mods}
 
 
 def main():
@@ -323,9 +544,12 @@ def main():
     ap.add_argument('-o', '--out')
     ap.add_argument('--release', help='the release tag it is made for, shown on the page')
     ap.add_argument('--jobs', type=job_count, help=f'processes at once (default {jobs()}: every core but two)')
+    ap.add_argument('--one-pass', action='store_true', help='build each combination once, keeping its modules as it goes')
+    ap.add_argument('--payload', action='store_true', help='with --one-pass: pin each image the .hxf holds, packing none '
+                    '(a page that compares "payload_md5" only)')
     a = ap.parse_args()
     out = a.out or os.path.join(ROOT, 'build', 'm4cache-xl.json' if a.unit == XL_UNIT else 'm4cache.json')
-    cache = make(a.stock, a.release, n=a.jobs, unit=a.unit)
+    cache = make(a.stock, a.release, n=a.jobs, unit=a.unit, one_pass=a.one_pass, payload=a.payload)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, 'w') as f:
         json.dump(cache, f, separators=(',', ':'), sort_keys=True)

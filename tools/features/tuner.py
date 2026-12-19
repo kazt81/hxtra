@@ -14,11 +14,11 @@ SETTINGS = (     # labels and values as src/m4/tuner.s draws them
     Setting('lock', b'Lock', (b'Off', b'On')),
     Setting('notes', b'Notes', (b'Flats', b'Sharps')),
 )
-XL_SETTINGS = SETTINGS[:2]
+XL_SETTINGS = SETTINGS
 
 # The tap in the footswitch case for function TAP/Tunr is a tail call; Press mode turns it into a tuner request.
 TAP_SITE, TAP_CORE = 0x28dd1656, 0x28d9bfa8
-GUARD, REQUEST_TUNER = 0x28d96134, 0x28d96588
+GUARD, REQUEST_TUNER = 0x28d96134, 0x28d96588     # GUARD(5) -> 0 when the tuner may open, as the stock hold of TAP asks
 
 # The tuner's settings (Output, Refrnc, Type, Trails, Offsets): knob turns are handled at TURN_FN, and a knob press resets the
 # item to its default in one of three cases of the event handler. Lock Tuner Settings On skips both; page changes stay.
@@ -44,6 +44,14 @@ SHOW, VALUE_TEXT, POSITION, LABEL = 0x28dc6598, 0x28dc654c, 0x28dc648c, 0x28dc63
 LABEL_COLOR = 'src/m4/label_color.s'               # its label_any colours the page's labels when label_color is built
 KNOB_COLOURS = ((0x28dc6454, 0xffffff), (0x28dc651c, 0x6b6b6b), (0x28dc6534, 0x4d4d4d), (0x28dc6504, 0xb1b1b1),
                 (0x28dc6568, 0xb1b1b1))           # (knob, colour), as the stock paints a knob that can be turned
+
+# The note: on a new one, the tuner's update (0x28dcd7f8) keeps it at LAST_NOTE, reads its letter's image from a table of 12 words by
+# the note mod 12 at NOTE_READ (r2 the table, r5 the note mod 12, r0 the letter's image widget), sets the letter widget's image, then
+# shows the flat's image widget (ACCIDENTAL, Tuner_Flat) by a table of 12 bytes, FLATS: 1 on the five notes it names as the letter
+# above with a flat. With Sharps, tuner_note reads the letter below on those five instead, and gives ACCIDENTAL the SHARP picture.
+NOTE_READ, NOTE_READ_STOCK, NOTE_CONT = 0x28dcd82a, bytes.fromhex('52f8 2510'), 0x28dcd82e    # ldr.w r1,[r2,r5,lsl #2]
+FLATS, ACCIDENTAL, LAST_NOTE = 0x28e3b478, 0x28d8d9b4, 0x2800226c
+SET_IMAGE = 0x28e24c18                              # (image widget, Entry 7 index): its size from the image
 
 
 @dataclass(frozen=True)
@@ -72,11 +80,17 @@ class TunerLayout:
     position: int
     label: int
     knob_colours: tuple
+    note_read: int
+    flats: int
+    accidental: int
+    last_note: int
+    set_image: int
 
 
 STOMP = TunerLayout(TAP_SITE, TAP_CORE, GUARD, REQUEST_TUNER, TURN_FN, RESET_RET, RESET_SITES, NEXT_PAGE, NEXT_READ,
                     PREV_READ, PAGE_STORE, DOTS_READ, PAGE_CLAMPS, PAGE_DOTS, PAINT, PAINT_SWITCH, PAINT_TBH, PAINT_END,
-                    STEPS, SHOW, VALUE_TEXT, POSITION, LABEL, KNOB_COLOURS)
+                    STEPS, SHOW, VALUE_TEXT, POSITION, LABEL, KNOB_COLOURS, NOTE_READ, FLATS, ACCIDENTAL, LAST_NOTE, SET_IMAGE)
+# The XL's tuner is the HX Stomp's code at other addresses, so src/m4/tuner.s serves both with these.
 XL = replace(STOMP, tap_site=0x28dd9676, tap_core=0x28d9eed4, guard=0x28d98ce4, request=0x28d9919c,
              turn=TURN_FN + 0x27b8, reset_ret=RESET_RET + 0x27b8,
              reset_sites={site + 0x27b8: knob for site, knob in RESET_SITES.items()}, next_page=NEXT_PAGE + 0x27b8,
@@ -85,15 +99,8 @@ XL = replace(STOMP, tap_site=0x28dd9676, tap_core=0x28d9eed4, guard=0x28d98ce4, 
              page_dots=PAGE_DOTS + 0x5ab4, paint=PAINT + 0x5ab4, paint_switch=PAINT_SWITCH + 0x5ab4,
              paint_tbh=PAINT_TBH + 0x5ab4, paint_end=PAINT_END + 0x5ab4, steps=0x28e043fc,
              show=SHOW + 0x3140, value_text=VALUE_TEXT + 0x3140, position=POSITION + 0x3140, label=LABEL + 0x3140,
-             knob_colours=tuple((fn + 0x3140, colour) for fn, colour in KNOB_COLOURS))
-
-# The note: on a new one, the tuner's update (0x28dcd7f8) keeps it at LAST_NOTE, reads its letter's image from a table of 12 words by
-# the note mod 12 at NOTE_READ (r2 the table, r5 the note mod 12, r0 the letter's image widget), sets the letter widget's image, then
-# shows the flat's image widget (ACCIDENTAL, Tuner_Flat) by a table of 12 bytes, FLATS: 1 on the five notes it names as the letter
-# above with a flat. With Sharps, tuner_note reads the letter below on those five instead, and gives ACCIDENTAL the SHARP picture.
-NOTE_READ, NOTE_READ_STOCK, NOTE_CONT = 0x28dcd82a, bytes.fromhex('52f8 2510'), 0x28dcd82e    # ldr.w r1,[r2,r5,lsl #2]
-FLATS, ACCIDENTAL, LAST_NOTE = 0x28e3b478, 0x28d8d9b4, 0x2800226c
-SET_IMAGE = 0x28e24c18                              # (image widget, Entry 7 index): its size from the image
+             knob_colours=tuple((fn + 0x3140, colour) for fn, colour in KNOB_COLOURS),
+             note_read=NOTE_READ + 0x5ab4, flats=0x28e41b14, accidental=0x28d9016c, last_note=0x28002278, set_image=0x28e2ade0)
 TUNER_FLAT = 0x19f                                  # Tuner_Flat, 10 x 28: ACCIDENTAL's image as the tuner's constructor sets it
 SHARP = (       # 10 x 28, grey 0..f, drawn for it: two upright strokes and two rising bars, as thick as Tuner_Flat's line
     '0000000000', '0000008100', '000000f300', '008100f300', '00f300f300', '00f300f300', '00f300f300', '00f300f300',
@@ -114,79 +121,54 @@ def sharp_pixels():
     return bytes(out)
 
 
-def label_inc(label_any=None):
-    return f'.equ LABEL_COLOUR_FN, {(label_any or KNOB_COLOURS[0][0]) | 1:#x}\n'
+def tuner_inc(layout=STOMP, label_any=None):
+    """tuner.s's tuner.inc: layout's addresses, TUNER_COLOURS and LABEL_COLOUR_FN (label_color's label_any, else the stock one)."""
+    code = {'GUARD': layout.guard, 'REQUEST_TUNER': layout.request, 'TAP_CORE': layout.tap_core,
+            'TURN_FN_CONT': layout.turn + 4, 'RESET_RET': layout.reset_ret, 'PAINT': layout.paint,
+            'PAINT_TBH': layout.paint_tbh, 'PAINT_END': layout.paint_end, 'STEPS': layout.steps,
+            'SHOW': layout.show, 'VALUE_TEXT': layout.value_text, 'POSITION': layout.position, 'LABEL': layout.label,
+            'NEXT_CONT': layout.next_read + 4, 'PREV_CONT': layout.prev_read + 4, 'STORE_CONT': layout.page_store + 4,
+            'DOTS_CONT': layout.dots_read + 4, 'NOTE_CONT': layout.note_read + 4, 'SET_IMAGE': layout.set_image}
+    code.update({f'RESET{knob}_CONT': site + 4 for site, knob in layout.reset_sites.items()})
+    data = {'FLATS': layout.flats, 'ACCIDENTAL': layout.accidental, 'LAST_NOTE': layout.last_note}
+    lines = [f'.equ LABEL_COLOUR_FN, {(label_any or layout.knob_colours[0][0]) | 1:#x}']
+    lines += [f'.equ {name}, {address | 1:#x}' for name, address in code.items()]
+    lines += [f'.equ {name}, {address:#x}' for name, address in data.items()]
+    lines += ['.macro TUNER_COLOURS'] + [f'.word {fn | 1:#x}, {colour:#x}' for fn, colour in layout.knob_colours[1:]] + ['.endm']
+    return '\n'.join(lines) + '\n'
 
 
 def sharp_inc(sharp):
     return f'.equ SHARP_IMAGE, {sharp:#x}\n'
 
 
-def xl_label_inc(label_any=None):
-    addresses = {'GUARD': XL.guard, 'REQUEST_TUNER': XL.request, 'TAP_CORE': XL.tap_core,
-                 'TURN_FN_CONT': XL.turn + 4, 'RESET_RET': XL.reset_ret, 'PAINT': XL.paint,
-                 'PAINT_TBH': XL.paint_tbh, 'PAINT_END': XL.paint_end, 'STEPS': XL.steps,
-                 'SHOW': XL.show, 'VALUE_TEXT': XL.value_text, 'POSITION': XL.position, 'LABEL': XL.label,
-                 'NEXT_CONT': XL.next_read + 4, 'PREV_CONT': XL.prev_read + 4, 'STORE_CONT': XL.page_store + 4,
-                 'DOTS_CONT': XL.dots_read + 4}
-    addresses.update({f'RESET{knob}_CONT': site + 4 for site, knob in XL.reset_sites.items()})
-    lines = [f'.equ LABEL_COLOUR_FN, {(label_any or XL.knob_colours[0][0]) | 1:#x}']
-    lines += [f'.equ {name}, {address | 1:#x}' for name, address in addresses.items()]
-    lines += ['.macro TUNER_COLOURS'] + [f'.word {fn | 1:#x}, {colour:#x}' for fn, colour in XL.knob_colours[1:]] + ['.endm']
-    return '\n'.join(lines) + '\n'
-
-
 def apply(p):
     layout = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
-    if layout is XL:
-        lc = p.modules.get(LABEL_COLOR)
-        m = p.module('src/m4/tuner_xl.s', inc={'tuner_label.inc': xl_label_inc(lc and lc['label_any'])})
-        p.own_call(layout.tap_site, layout.tap_core, 'the tap-tempo call', m['tuner_tap'])
-        p.own_entry(layout.turn, TURN_FN_STOCK, 'the tuner settings knob handler', m['tuner_turn_hook'])
-        p.expect(layout.reset_ret, b'\x38\xbd', 'the tuner event handler epilogue')
-        for site, knob in layout.reset_sites.items():
-            p.expect(site, RESET_STOCK, 'a tuner settings reset case')
-            p.put(site, pm.thumb_bw(site, m[f'tuner_reset{knob}']), 'a tuner settings reset case')
-        p.expect(layout.paint_switch, PAINT_SWITCH_STOCK, 'the tuner settings\' paint switch')
-        p.put(layout.paint_switch, pm.thumb_bw(layout.paint_switch, m['tuner_switch']), 'the tuner settings\' paint switch')
-        for site, stock, handler in ((layout.next_read, PAGE_READ, 'tuner_next_page'), (layout.prev_read, PAGE_READ, 'tuner_prev_page'),
-                                     (layout.page_store, PAGE_STORE_STOCK, 'tuner_store_page'), (layout.dots_read, DOTS_READ_STOCK, 'tuner_dots')):
-            p.expect(site, stock, 'the tuner settings\' page order')
-            p.put(site, pm.thumb_bw(site, m[handler]), 'the tuner settings\' page order')
-        p.expect(layout.next_page, NEXT_PAGE_STOCK, 'the tuner settings\' next page')
-        p.put(layout.next_page, bytes([PAGE - 1, 0x2b]), 'the tuner settings\' next page')
-        for site in layout.page_clamps:
-            p.expect(site, PAGE_CLAMP_STOCK, 'the tuner settings\' page clamp')
-            p.put(site, bytes([PAGE, 0x2b]), 'the tuner settings\' page clamp')
-        p.expect(layout.page_dots, PAGE_DOTS_STOCK, 'the tuner settings\' page count')
-        p.put(layout.page_dots, bytes([PAGES, 0x20]), 'the tuner settings\' page count')
-        return
-
     e7 = p.entry(7)
     flat = image_store.image_at(e7.data, p.entry(8).data, TUNER_FLAT)
     if (flat.width, flat.height) != (len(SHARP[0]), len(SHARP)):
         raise SystemExit(f'patch-menu: tuner: image {TUNER_FLAT:#x} is {flat.width}x{flat.height}, not Tuner_Flat\'s 10x28')
     sharp = p.add_image(TUNER_FLAT, flat.width, flat.height, sharp_pixels())
     lc = p.modules.get(LABEL_COLOR)
-    m = p.module('src/m4/tuner.s', inc={'tuner_label.inc': label_inc(lc and lc['label_any']), 'tuner_sharp.inc': sharp_inc(sharp)})
-    p.own_call(TAP_SITE, TAP_CORE, 'the tap-tempo call', m['tuner_tap'])
-    p.own_entry(TURN_FN, TURN_FN_STOCK, 'the tuner settings knob handler', m['tuner_turn_hook'])
-    p.expect(RESET_RET, b'\x38\xbd', 'the tuner event handler epilogue')
-    for site, knob in RESET_SITES.items():
+    m = p.module('src/m4/tuner.s', inc={'tuner.inc': tuner_inc(layout, lc and lc['label_any']), 'tuner_sharp.inc': sharp_inc(sharp)})
+    p.own_call(layout.tap_site, layout.tap_core, 'the tap-tempo call', m['tuner_tap'])
+    p.own_entry(layout.turn, TURN_FN_STOCK, 'the tuner settings knob handler', m['tuner_turn_hook'])
+    p.expect(layout.reset_ret, b'\x38\xbd', 'the tuner event handler epilogue')
+    for site, knob in layout.reset_sites.items():
         p.expect(site, RESET_STOCK, 'a tuner settings reset case')
         p.put(site, pm.thumb_bw(site, m[f'tuner_reset{knob}']), 'a tuner settings reset case')
-    p.expect(PAINT_SWITCH, PAINT_SWITCH_STOCK, 'the tuner settings\' paint switch')
-    p.put(PAINT_SWITCH, pm.thumb_bw(PAINT_SWITCH, m['tuner_switch']), 'the tuner settings\' paint switch')
-    for site, stock, handler in ((NEXT_READ, PAGE_READ, 'tuner_next_page'), (PREV_READ, PAGE_READ, 'tuner_prev_page'),
-                                 (PAGE_STORE, PAGE_STORE_STOCK, 'tuner_store_page'), (DOTS_READ, DOTS_READ_STOCK, 'tuner_dots')):
+    p.expect(layout.paint_switch, PAINT_SWITCH_STOCK, 'the tuner settings\' paint switch')
+    p.put(layout.paint_switch, pm.thumb_bw(layout.paint_switch, m['tuner_switch']), 'the tuner settings\' paint switch')
+    for site, stock, handler in ((layout.next_read, PAGE_READ, 'tuner_next_page'), (layout.prev_read, PAGE_READ, 'tuner_prev_page'),
+                                 (layout.page_store, PAGE_STORE_STOCK, 'tuner_store_page'), (layout.dots_read, DOTS_READ_STOCK, 'tuner_dots')):
         p.expect(site, stock, 'the tuner settings\' page order')
         p.put(site, pm.thumb_bw(site, m[handler]), 'the tuner settings\' page order')
-    p.expect(NEXT_PAGE, NEXT_PAGE_STOCK, 'the tuner settings\' next page')
-    p.put(NEXT_PAGE, bytes([PAGE - 1, 0x2b]), 'the tuner settings\' next page')
-    for site in PAGE_CLAMPS:
+    p.expect(layout.next_page, NEXT_PAGE_STOCK, 'the tuner settings\' next page')
+    p.put(layout.next_page, bytes([PAGE - 1, 0x2b]), 'the tuner settings\' next page')
+    for site in layout.page_clamps:
         p.expect(site, PAGE_CLAMP_STOCK, 'the tuner settings\' page clamp')
         p.put(site, bytes([PAGE, 0x2b]), 'the tuner settings\' page clamp')
-    p.expect(PAGE_DOTS, PAGE_DOTS_STOCK, 'the tuner settings\' page count')
-    p.put(PAGE_DOTS, bytes([PAGES, 0x20]), 'the tuner settings\' page count')
-    p.expect(NOTE_READ, NOTE_READ_STOCK, 'the tuner\'s read of a note\'s letter')
-    p.put(NOTE_READ, pm.thumb_bw(NOTE_READ, m['tuner_note']), 'the tuner\'s read of a note\'s letter')
+    p.expect(layout.page_dots, PAGE_DOTS_STOCK, 'the tuner settings\' page count')
+    p.put(layout.page_dots, bytes([PAGES, 0x20]), 'the tuner settings\' page count')
+    p.expect(layout.note_read, NOTE_READ_STOCK, 'the tuner\'s read of a note\'s letter')
+    p.put(layout.note_read, pm.thumb_bw(layout.note_read, m['tuner_note']), 'the tuner\'s read of a note\'s letter')

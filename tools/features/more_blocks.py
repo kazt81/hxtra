@@ -1,16 +1,16 @@
-"""More blocks: EXTRA more block objects, bound to the SHARC's unused standard FX slots fx.5.., so a preset holds up to 8 + EXTRA blocks
-(src/m4/more_blocks.s). A general kind takes objects 0..4, then an added one, then a typed one 5..7, so the typed ones stay free for
-amp-class blocks and no amp evicts an effect. A serial preset (its routing byte | 0x10) runs row B after row A: row B's slots are bound
-to the SHARC positions post.0..7 and the split and join members are skipped, and its Merge stays at the end. The Lower Knob on the
-Output block turns a preset serial or parallel in place under stock's mute, the Merge going to the end first when it turns serial,
-and a serial preset's Output is titled Serial Main L/R. The Edit view and the Home view draw both rows, a serial preset as one chain. The Upper Knob steps every cell
-of both rows in a serial preset; in a parallel one with a split, both rows' cells in the columns row B's line is drawn through (from
-the Split's to the Merge's) and stock's one cell in the others. The move mode keeps the selected block in its row. HX Edit's
-whole-preset write is refused while it would drop row B (a block there and two in a column, or a serial preset), and so is its
-move onto a taken cell; its preset select is run by the UI task, as a MIDI Program Change's. Global Settings > More Blocks (0xf5),
-Off by default: Off, a preset with one block a column and no serial flag steps, moves and turns as stock, while a preset that needs
-both rows still shows and steps them and every preset opens and plays as saved. In every web page build. HX Stomp only: an HX
-Stomp XL build leaves it out (STOMP_ONLY)."""
+"""More blocks: EXTRA more block objects, bound to the SHARC's unused standard FX slots fx.5.., so a preset holds up to 8 + EXTRA
+blocks (src/m4/more_blocks.s). A general kind takes objects 0..4, then an added one, then a typed one 5..7, so the typed ones stay
+free for amp-class blocks and no amp evicts an effect. A serial preset (its routing byte | 0x10) runs row B after row A: row B's
+slots are bound to the SHARC positions post.0..7 and the split and join members are skipped, and its Merge stays at the end. The
+Lower Knob on the Output block turns a preset serial or parallel in place under stock's mute, the Merge going to the end first when
+it turns serial, and a serial preset's Output is titled Serial Main L/R. The Edit view and the Home view draw both rows, a serial
+preset as one chain. The Upper Knob steps every cell of both rows in a serial preset; in a parallel one with a split, both rows'
+cells in the columns row B's line is drawn through (from the Split's to the Merge's) and stock's one cell in the others. The move
+mode keeps the selected block in its row. HX Edit's whole-preset write is refused while it would drop row B (a block there and two
+in a column, or a serial preset), and so is its move onto a taken cell; its preset select is run by the UI task, as a MIDI Program
+Change's. Global Settings > More Blocks (0xf5), Off by default: Off, a preset with one block a column and no serial flag steps,
+moves and turns as stock, while a preset that needs both rows still shows and steps them and every preset opens and plays as saved.
+In every web page build. HX Stomp only: an HX Stomp XL build leaves it out (STOMP_ONLY)."""
 
 import patch_menu as pm
 from features import Setting

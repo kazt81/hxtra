@@ -92,6 +92,13 @@ def test_text_is_compared_as_vision_reads_it():
     assert not dt.named('Preamp', 'Amp') and not dt.named('Pull Gain', 'Gain')
 
 
+@pytest.mark.parametrize('text, ok', [('0.7 s', True), ('0.7 $', True), ('1.0 s', True), ('0.4s', True), ('0.3 s', False),
+                                      ('1.1 s', False), ('0.7', False), ('0.7 ss', False), ('10.7 s', False)])
+def test_hold_time_reads_as_its_digits_then_one_glyph_for_the_unit(text, ok):
+    """Vision read Hold Time's 0.7 s as 0.7 $ on a unit: the unit's place counts, not its glyph."""
+    assert bool(dt.HOLD_TIME_VALUE.fullmatch(dt.norm(text))) == ok
+
+
 def test_lines_are_in_screen_pixels_and_found_by_text_pattern_and_region():
     u = unit(EDIT)
     ln = u.find('mxr 10-band')
@@ -211,7 +218,7 @@ def test_every_case_has_a_name_and_a_description():
     assert len(names) == len(set(names)) and all(what for _, what, _ in dt.CASES)
     assert {'harness', 'bpm', 'tap_color', 'breathing_line', 'dsp_meter', 'real_names', 'tuner', 'long_press', 'more_snapshots',
             'more_snapshots_c', 'more_snapshots_tap', 'metronome', 'metronome_bypass', 'nam', 'gr', 'global_eq',
-            'preset_color', 'cc_snap_lit'} <= set(names)
+            'preset_color', 'cc_snap_lit', 'hold_blink'} <= set(names)
 
 
 def test_teal_is_the_volume_blocks_ring_lit_or_dim_and_not_white_or_grey():

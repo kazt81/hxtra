@@ -6,7 +6,7 @@ It is created off, as the stock 3 Note Generator is: the block constructor and t
 index against a list of names; a listed model is created off (the 3 Note Generator's group with bypassMode 3, the other with 0),
 and the command then leaves its on/off alone. After each list a test of this module's sends the Metronome's name to the 3 Note
 Generator's group, and tools/patch_click.py writes the name over NO_NAME once the model is in Entry 3; with NO_NAME, which no
-model has, every block goes on as stock. It loads off, and snapshots leave it alone, through tools/features/blocks_off.py."""
+model has, every block goes on as stock. On the HX Stomp it also loads off, and snapshots leave it alone, through blocks_off.py."""
 import struct
 import types
 
@@ -57,6 +57,12 @@ CREATED_OFF = (
     (0x28dfd23a, 0x28dfd242, bytes.fromhex('227d 2846'),            # the add command: ldrb r2, [r4, #0x14]; mov r0, r5
      0x28dfd180, bytes.fromhex('0bb0 f0bd')))                        # its return, the command's on/off not applied
 
+XL_CREATED_OFF = (
+    (0x28e027c8, 0x28e027d2, bytes.fromhex('336a 0022'),
+     0x28e027dc, bytes.fromhex('336a 0322 23f0 0103')),
+    (0x28e0335e, 0x28e03366, bytes.fromhex('227d 2846'),
+     0x28e032a4, bytes.fromhex('0bb0 f0bd')))
+
 
 def created_off(at, stock, off, name=NO_NAME):
     """The code of a created-off hook at at: a block whose model's name index (r3) is name goes to off, any other to stock. Each
@@ -83,7 +89,7 @@ def apply(p):
     hook.to(p.add(a.bytes()))
     for site in getattr(profile, 'tile_calls', ()):
         p.own_call(site, profile.tile_category, "the Stomp tile's block category", m['metronome_tile_cat'])
-    for last, site, stock, off, off_stock in CREATED_OFF if profile is STOMP else ():    # HX Stomp only, as blocks_off
+    for last, site, stock, off, off_stock in CREATED_OFF if profile is STOMP else XL_CREATED_OFF:
         what = f'the created-off test after the list at {last:#x}'
         p.expect(last, LIST_END, f'the last name test of the list before {site:#x}')
         p.expect(off, off_stock, f'where a listed name goes from {last:#x}')
