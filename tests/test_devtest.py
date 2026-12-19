@@ -211,7 +211,7 @@ def test_every_case_has_a_name_and_a_description():
     assert len(names) == len(set(names)) and all(what for _, what, _ in dt.CASES)
     assert {'harness', 'bpm', 'tap_color', 'breathing_line', 'dsp_meter', 'real_names', 'tuner', 'long_press', 'more_snapshots',
             'more_snapshots_tap', 'metronome', 'metronome_bypass', 'nam', 'gr', 'global_eq', 'preset_color',
-            'cc_snap_lit'} <= set(names)
+            'cc_snap_lit', 'hold_blink'} <= set(names)
 
 
 def test_teal_is_the_volume_blocks_ring_lit_or_dim_and_not_white_or_grey():

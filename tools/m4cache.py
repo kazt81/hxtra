@@ -4,9 +4,10 @@
 usage: m4cache.py <HX_Stomp_v3.80.0_0x103966115.hxf> [-o build/m4cache.json] [--release v1.0.0] [--jobs N]
        m4cache.py <HX_Stomp_XL_v3.80.0_0x103966115.hxf> --unit HX_Stomp_XL [-o build/m4cache-xl.json] [--release v1.0.0]
 
-Runs the features of tools/patch_menu.py for every combination the page offers (each NAM slot count with each set of DSP
-features that fits beside it, tools/block3.py, with each set of the other opt-ins) on the image build.py gives them (the stock
-file with NAM A2 Lite added, and without it for HX_NAM_SLOTS=0: the features' code reads addresses in it), keeping what every
+Runs the features of tools/patch_menu.py for every combination the page offers (each NAM slot count it offers, page_slots,
+with each set of DSP features that fits beside it, tools/block3.py, with each set of the other opt-ins) on the image build.py
+gives them (the stock file with NAM A2 Lite added, and without it for HX_NAM_SLOTS=0: the features' code reads addresses in
+it), keeping what every
 module assembled to (keyed by m4asm.key: a module's .inc differs with the other features built). Then it builds each
 combination with build.py through those modules, as the page does, to pin its MD5, so a module missing fails here, not on
 the page. The page reads the room and the costs from "dsp", in Block 3 (words: "room", "cost") and in Entry 2 (bytes: "e2_room",
@@ -54,6 +55,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 PAGE = os.path.join(ROOT, 'web', 'index.html')
 UNIT = 'HX_Stomp'                   # the default unit; XL_UNIT's cache is m4cache-xl.json
 XL_UNIT = 'HX_Stomp_XL'
+MAX_SLOTS = 2                       # 3 NAM slots leave no Block 3 room for any DSP feature beside the I/O meters
 
 
 def web_flags(unit=UNIT):
@@ -133,6 +135,11 @@ def combo_key(flags):
 
 def subsets(flags):
     return [list(c) for n in range(len(flags) + 1) for c in itertools.combinations(flags, n)]
+
+
+def page_slots():
+    """The NAM slot counts the page offers: block3.SLOTS up to MAX_SLOTS. build.py still takes HX_NAM_SLOTS=3."""
+    return tuple(s for s in block3.SLOTS if s <= MAX_SLOTS)
 
 
 def slots_flag(slots):
@@ -356,8 +363,8 @@ def _took(stock, flags, memo, unit, payload):
 
 
 def combos(unit=UNIT):
-    """The flags of every combination the page offers: each NAM slot count with each set of DSP features that fits beside it,
-    with each set of the other opt-ins."""
+    """The flags of every combination the page offers: each NAM slot count it offers (page_slots) with each set of DSP features
+    that fits beside it, with each set of the other opt-ins."""
     flags, options, dsp = web_flags(unit), web_options(unit), web_dsp(unit)
     if unit == XL_UNIT:
         options = [option for option in options if option == 'HX_REAL_NAMES']
@@ -366,7 +373,7 @@ def combos(unit=UNIT):
         if not block3.fits(2, dsp):
             raise SystemExit('m4cache: XL DSP features do not fit beside two NAM slots')
         return [flags + with_riders(dsp, unit) + o + [slots_flag(2)] for o in subsets(options)]
-    slots = block3.SLOTS
+    slots = page_slots()
     return [flags + d + o + [slots_flag(s)] for s in slots
             for d in (with_riders(subset, unit) for subset in subsets(dsp)) if block3.fits(s, d)
             for o in subsets(options)]
@@ -416,7 +423,7 @@ def _all(pool, fn, args, what):
 
 def _dsp(unit, dsp, costs, e2_costs, less):
     """m4cache.json's "dsp": what the page sums up for its DSP boxes."""
-    slots = (2,) if unit == XL_UNIT else block3.SLOTS
+    slots = (2,) if unit == XL_UNIT else page_slots()
     return {'features': dsp, 'slots': list(slots), 'room': {str(s): block3.words(s) for s in slots},
             'cost': costs, 'with': {f: w for f, w in web_with(unit).items() if f in costs},
             'e2_room': {str(s): block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in slots}, 'e2_cost': e2_costs, 'less': less}

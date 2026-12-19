@@ -946,7 +946,7 @@ def stomp_banks(u):
     tap = int(tap.cx // (hm.W / 3)) if tap else None
     fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
     u.global_settings('Footswitches')
-    hold_was = u.dial(label_knob(u, f'FS{fs[2]} Hold'), 'FlexBnk>', holds)
+    hold_was = u.dial(label_knob(u, hold_label(int(fs[2]))), 'FlexBnk>', holds)
     try:
         u.home()
         if not uses_banks(u) and bank_badge(u) is not None:
@@ -960,7 +960,51 @@ def stomp_banks(u):
     finally:
         u.reload(at)
         u.global_settings('Footswitches')
-        u.dial(label_knob(u, f'FS{fs[2]} Hold'), hold_was, holds)
+        u.dial(label_knob(u, hold_label(int(fs[2]))), hold_was, holds)
+        u.home()
+
+
+@case('hold_blink', 'Long press blink: a hold that presses VFS1 puts the held footswitch\'s ring on the blink mode, then gives it '
+                    'back lit within a second')
+def t_hold_blink(u):
+    from features import long_press
+    holds = [v.decode() for v in long_press.HOLDS[0].choices]
+    stomp = long_press.FUNCTIONS[0].values[1].decode()
+    u.home()
+    tap = u.find(TAP, TAP_LABELS)               # a hold of TAP opens the tuner, so the case holds another footswitch
+    tap = int(tap.cx // (hm.W / 3)) if tap else None
+    fs = next(f'fs{k}' for k in (1, 2, 3) if k - 1 != tap)
+    k = int(fs[2]) - 1
+    u.global_settings('Footswitches')
+    hold_was = u.dial(label_knob(u, hold_label(int(fs[2]))), 'VFS1', holds)
+    fn = label_knob(u, 'VFS1')
+    fn_was = own_value(u, fn)
+    try:
+        if norm(fn_was) != norm(stomp):
+            u.press(f'knob{fn}', settle=0.6)    # a knob press resets to the default, Stomp V1
+        u.home()
+        for _ in range(2):                      # twice, so the blocks on VFS1 end as they were
+            before = u.leds()[k]
+            if before[1] != 1:
+                raise Skip(f'{fs}\'s ring is not lit ({before}), so it has nothing to blink')
+            seen = []
+
+            def look():
+                end = time.monotonic() + 1.0
+                while time.monotonic() < end:
+                    seen.append(u.leds()[k][1])
+            foot_hold(u, fs, seconds=1.3, look=look)
+            if 2 not in seen:
+                raise Fail(f'{fs}\'s ring never took the blink mode in {len(seen)} frames: modes {seen}')
+            after = u.leds()[k]
+            if after != before:
+                raise Fail(f'{fs}\'s ring is {after} after the blink, {before} before')
+    finally:
+        u.home()
+        u.global_settings('Footswitches')
+        u.dial(label_knob(u, hold_label(int(fs[2]))), hold_was, holds)
+        if norm(fn_was) != norm(stomp):
+            step_to(u, label_knob(u, 'VFS1'), fn_was, -1)
         u.home()
 
 

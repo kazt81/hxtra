@@ -6,7 +6,8 @@
 @ instead of lower.0..7, and the split and join members are skipped (splitToLower and joinToLower 0), as in a stock serial preset.
 @ Row A's own blocks then never reach post.0..7: the Merge stays at the end. The Lower Knob on the Output block turns a preset
 @ serial (right) or parallel (left) in place, under stock's mute: turning serial, the Merge goes to the end first; then row B's
-@ blocks move to their new nodes as the clear's bind moves a kept looper.
+@ blocks move to their new nodes as the clear's bind moves a kept looper. A refused send stops the switch where stock's move
+@ stops, the preset keeping its mode; a load binds row B for the preset even after one.
 .syntax unified
 .thumb
 .include "more_blocks.inc"          @ EXTRA (1..8)
@@ -420,10 +421,22 @@ mb_load:                            @ before the blocks section's apply (the bl 
 
 .thumb_func
 mb_bind:                            @ after the clear 0x28df4a98 (r0 the context, r1 the path, r2 0 when the looper is kept): bind
-    adr r2, context                 @ row B for this preset. A kept looper stays in its slot: where its slot's binding changes, it
-    str r0, [r2]                    @ moves as stock's move 0x28df3798 moves a block; the restore 0x28df5ab8 leaves a looper that
-    adr r2, serial                  @ stays put where it is
-    ldrb r2, [r2]
+    push {r4-r6, lr}                @ row B for this preset. A kept looper stays in its slot: where its slot's binding changes, it
+    adr r2, context                 @ moves as stock's move 0x28df3798 moves a block; the restore 0x28df5ab8 leaves a looper that
+    str r0, [r2]                    @ stays put where it is. A refused send binds row B all the same, as before the switch moved
+    mov r5, r1                      @ it in place: the preset's blocks go where its routing asks, and its title, mb_param and a
+    adr r2, serial                  @ save keep that routing; the looper stays where the send was refused, as stock's move leaves
+    ldrb r6, [r2]                   @ a block it stops on
+    mov r2, r6
+    bl move_rows
+    cmp r0, #0
+    bge 9f
+    mov r0, r6
+    mov r1, r5
+    bl bind_rows
+    adr r0, bound
+    strb r6, [r0]
+9:  pop {r4-r6, pc}
 
 move_rows:                          @ (context, path, serial) -> <0 when a send fails: row B bound, each block whose slot's binding
     push {r3-r9, lr}                @ changes moved as stock's move moves it: its old disable to 1, then the new node and its

@@ -26,4 +26,5 @@ def test_every_page_option_is_a_checkbox():
 def test_nam_slots_match_the_page():
     page = re.findall(r'name="slots" value="(\d)"', PAGE)
     form = re.findall(r'^        - "(\w+)"$', block("nam-slots"), re.M)
-    assert form == page + ["Off"]
+    # 3 stays: build.py and earlier releases' setup pages build it
+    assert form == ["3"] + page + ["Off"]

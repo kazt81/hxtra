@@ -11,8 +11,7 @@ Run after tools/patch_amp.py patch (build.py does it for HX_CLICK=1 builds). It 
   - the kernel src/sharc/metronome.asm (Entry 2), in Block 3 where tools/block3.py places it,
     as the primitive's process function;
   - the model's name index in the two created-off tests tools/features/metronome.py put in
-    Entry 0 (tools/patch_menu.py, HX_CLICK=1), so that it is created off; HX Stomp only, an HX Stomp XL
-    build (--device HX_Stomp_XL) has no such tests.
+    Entry 0 (tools/patch_menu.py, HX_CLICK=1), so that it is created off.
 
 Time reaches the kernel as stock Simple Delay's Time reaches its delay line: its parameter
 map's sync node (op 0x2a) turns the note and the tempo into seconds, a clamp node (op 0x54)
@@ -270,12 +269,11 @@ def main():
     ap.add_argument('output')
     ap.add_argument('--donor', help='Stock .hxf of the unit, when input is a raw L6IA and output a .hxf')
     ap.add_argument('--device', choices=('HX_Stomp', 'HX_Stomp_XL'), default='HX_Stomp',
-                    help='the unit; an HX Stomp XL build has no created-off tests (tools/features/metronome.py)')
+                    help='the unit')
     args = ap.parse_args()
     l6ia_bytes, is_hxf = kit.load_l6ia_from_any(args.input)
     out, info = add_click(l6ia_bytes)
-    if args.device == 'HX_Stomp':
-        out, _ = created_off(out, info['name'])
+    out, _ = created_off(out, info['name'])
     kit.save_l6ia_to_any(out, args.output, donor_hxf=args.input if is_hxf else args.donor)
     print(f"[+] Wrote {args.output}")
 
