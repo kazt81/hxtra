@@ -97,7 +97,7 @@ VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>
     (0xfc, 108, 20, 4, 'long_press.hold_time', "past the five Holds' bits 0..19; from_default, so a unit that stored 108 reads 1.0 s"),
     (0xfd, 113, 16, 2, 'io_meter.show', "past exp_display's bits 8..15; units read 0 here, Off, the default"),
     (0xfe, 113, 18, 2, 'io_meter.number', "past io_meter.show; units read 0 here, Off, the default"),
-    (0xfd, 111, 12, 4, 'tap_fine_tune.timeout', 'not bits 10..13: builds before the move kept it in bits 8..11, so 10..11 may '
+    (0xff, 111, 12, 4, 'tap_fine_tune.timeout', 'not bits 10..13: builds before the move kept it in bits 8..11, so 10..11 may '
                                                 'hold its old value; 12..15 were never written and read 0, Off, the default'),
 )
 
