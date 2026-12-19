@@ -72,6 +72,7 @@ var SOURCES = [
   "tools/patch_phones.py",
   "tools/patch_gate.py",
   "tools/patch_sidechain.py",
+  "tools/patch_gate_adapt.py",
   "tools/patch_usbmon.py",
   "tools/patch_diblend.py",
   "tools/patch_comp.py",
@@ -98,6 +99,7 @@ var SOURCES = [
   "tools/features/exp_display.py",
   "tools/features/footswitch_view.py",
   "tools/features/fx_gate.py",
+  "tools/features/gate_adapt.py",
   "tools/features/gate_sidechain.py",
   "tools/features/gr.py",
   "tools/features/hold_sustain.py",
@@ -176,6 +178,7 @@ var SOURCES = [
   "src/sharc/gr.asm",
   "src/sharc/fx_gate.asm",
   "src/sharc/gate_sidechain.asm",
+  "src/sharc/gate_adapt.asm",
   "src/sharc/usb_monitor.asm",
   "src/sharc/main_send.asm",
   "src/sharc/dist_xover.asm",
@@ -392,7 +395,11 @@ async function build(stock, flags, slots, requestedUnit) {
            ["tools/patch_gate.py", "build/nam_lite.l6ia", "build/nam_lite_gate.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_gate.l6ia", "/repo/build/nam_lite.l6ia");
     }
-    if (flags.indexOf("HX_GATE_SC") >= 0) {
+    if (flags.indexOf("HX_GATE_ADAPT") >= 0) {      // Input Sidechain with it, as in build.py
+      step(5, "Adding the kernel to the DSP program…",
+           ["tools/patch_gate_adapt.py", "build/nam_lite.l6ia", "build/nam_lite_adapt.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_adapt.l6ia", "/repo/build/nam_lite.l6ia");
+    } else if (flags.indexOf("HX_GATE_SC") >= 0) {
       step(5, "Adding the kernel to the DSP program…",
            ["tools/patch_sidechain.py", "build/nam_lite.l6ia", "build/nam_lite_sc.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_sc.l6ia", "/repo/build/nam_lite.l6ia");

@@ -304,6 +304,14 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#gate-sidechain"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
+### <img src="docs/assets/icons/gate-adapt.svg" width="28" height="28" align="top" alt=""> Noise Gate Adapt
+
+*Adapt knob on the Noise Gate block, with the Input Sidechain knob; a DSP box on the setup page*
+
+- Above 0%, the gate's threshold follows how loud you play: right after loud playing it closes as soon as the note fades into the noise, and with soft playing it keeps the Threshold knob's, never going under it. At 0% the gate works as on stock firmware.
+- Each Noise Gate block then counts 0.2% (mono) or 0.4% (stereo) more toward the DSP limit, Input Sidechain's share included.
+- *Experimental:* tested in a simulator with recorded signals, not yet on the unit or with a played instrument, so it may need tuning.
+
 ### <img src="docs/assets/icons/dist-xover.svg" width="28" height="28" align="top" alt=""> Distortion Mix
 
 *Frequency, Mode and Mix knobs on the mono distortions, and Global Settings › Distortion › Auto-Gain; a DSP box on the setup page*
@@ -449,6 +457,7 @@ One person chose every feature and decided how each should look, feel and behave
 - **No.** Presets made on stock firmware open in HXtra.
 - A preset saved with snapshots 4–6 still loads on stock firmware, as snapshots 1–3.
 - A preset that uses a block your build leaves out, such as the Metronome or a Noise Gate with Input Sidechain On, opens with no blocks on that build and on stock firmware. Don't save it there: it is still stored as it was, and opens again on a build with that feature.
+- A preset saved with a Noise Gate on a build with Noise Gate Adapt probably opens with no blocks on a build without Adapt (one with Input Sidechain alone included), on older HXtra releases and on stock firmware (not tested yet). Don't save it there: it is still stored as it was, and opens again on a build with Adapt. Presets saved without Adapt open on a build with it, with Adapt at 0%.
 - A preset with 3 NAM blocks, saved on a build with 3 NAM slots, plays only 2 of them on a build with 2, the setup page's most: the third passes its input through, as any NAM block beyond a build's slots does. A build with `HX_NAM_SLOTS=3` ([build it yourself](docs/building.md)) plays all three again.
 - A preset with more than 8 blocks opens with no blocks on stock firmware and on older HXtra releases, and a serial one plays as parallel there. HX Edit's exports and backups of these presets haven't been checked.
 - HX Edit opens, exports and imports HXtra presets, but its exports (`.hlx`) and backups (`.hxb`) hold snapshots 1–3 only.
@@ -473,6 +482,7 @@ HXtra itself doesn't: it runs on the processor that drives the screen and footsw
 - **Distortion Mix**, 1% on each mono distortion block, when ticked on the setup page, and a little for the Auto-Gain setting
 - **FX Loop Noise Gate**, on each FX Loop and Return block
 - **Noise Gate Input Sidechain**, on each Noise Gate block
+- **Noise Gate Adapt**, on each Noise Gate block, Input Sidechain's share included
 - **USB & Send Routing**, to move path A's output, and to trim USB 3/4's playback on the Send jacks while USB In 3/4 Trim is not at 0 dB
 - **MIDI Block**, while the block is in a preset
 - **Phones Block**, while the block is in a preset, and on the phones' two gains and the Input blocks' outputs while Phones Monitor is HP Block, Dry or Input
@@ -486,7 +496,7 @@ If you hear crackling, leave those out on the setup page.
 <td valign="top">
 
 ### <img src="docs/assets/icons/faq-choose.svg" width="28" height="28" align="top" alt=""> Can I choose which features I get?
-Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, the MIDI and Phones blocks (one box), Hold Sustain, DI Blend and Distortion Mix. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
+Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite blocks (2, 1 or none), the gain reduction meter, the Metronome, the FX Loop gate, USB & Send Routing, Input Sidechain, Noise Gate Adapt (Input Sidechain comes with it), the MIDI and Phones blocks (one box), Hold Sustain, DI Blend and Distortion Mix. They share the HX Stomp's spare DSP memory, so the page shows what's left as you tick, and fewer NAM blocks leave room for more of the others. Real block names is a box too. Every other feature is always in; to leave one of those out, [build it yourself](docs/building.md).
 
 &nbsp;
 
@@ -529,7 +539,7 @@ Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite bl
 - With the breathing line on, the BPM beat dot sometimes draws half lit.
 - Tapping the tempo doesn't yet move the Metronome's beat onto your taps.
 - With HX Edit connected, snapshots 4–6 can chop any block that differs from snapshots 1–3, which sounds like a buzz on a reverb. Each time HX Edit reads the preset, the HX Stomp briefly switches to 1–3 and back. Quit HX Edit completely (closing its window isn't enough) before playing on snapshots 4–6.
-- A preset made before 1.2 (on stock firmware or an earlier HXtra) that is close to the DSP limit may open empty. With FX Loop Noise Gate in your build, each FX Loop and Return block counts 0.2% more (0.4% stereo); with Input Sidechain, each Noise Gate block counts 0.1% more (0.2% stereo). With Distortion Mix, each mono distortion block counts 1% more. To fix it, remove a block from the preset on stock firmware, or untick those features on the setup page.
+- A preset made before 1.2 (on stock firmware or an earlier HXtra) that is close to the DSP limit may open empty. With FX Loop Noise Gate in your build, each FX Loop and Return block counts 0.2% more (0.4% stereo); with Input Sidechain, each Noise Gate block counts 0.1% more (0.2% stereo), and with Noise Gate Adapt 0.2% (0.4% stereo). With Distortion Mix, each mono distortion block counts 1% more. To fix it, remove a block from the preset on stock firmware, or untick those features on the setup page.
 - After loading a preset that's over the DSP limit (it loads empty), Path A Out acts as Main L/R until you change Path A Out (turn it away and back).
 
 Found something else? [Open an issue](https://github.com/wisemandenny/hxtra/issues/new/choose).

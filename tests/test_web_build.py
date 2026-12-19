@@ -264,13 +264,13 @@ def test_page_offers_two_nam_slots_at_most():
 
 
 # the MIDI and Phones blocks' box: ticked, with Phones the 2 NAM defaults wouldn't fit; Hold Sustain fits beside 1 NAM slot or none;
-# DI Blend fits beside the defaults but costs a little DSP even while its knob is Off; Distortion Mix as well
-UNTICKED = {'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DI_BLEND', 'HX_DIST_XOVER'}
+# DI Blend fits beside the defaults but costs a little DSP even while its knob is Off; Distortion Mix and Noise Gate Adapt as well
+UNTICKED = {'HX_MIDI_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DI_BLEND', 'HX_DIST_XOVER', 'HX_GATE_ADAPT'}
 
 
 def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():
     # The default (issue #111): 2 NAM slots with the GR meter, the Metronome and the FX Loop gate; every DSP feature but the
-    # Hold Sustain block, which fits beside 1 NAM slot or none, and Distortion Mix, which changes the distortions' DSP cost
+    # Hold Sustain block, which fits beside 1 NAM slot or none, and those in UNTICKED
     import block3
     boxes, slots, nam = page_dsp()
     picked = slots[0][1]
@@ -390,9 +390,10 @@ def test_site_root_keeps_the_anchor():
 
 def page_combo(slots, leave_out=(), add=()):
     """The flags of the page's combination with every feature and DSP feature that fits but leave_out, at slots NAM slots; the
-    boxes unticked at first, the Hold Sustain block (it fits beside 1 NAM slot or none) and Distortion Mix, only when add has
-    them."""
-    dsp = [f for f in m4cache.web_dsp() if f not in leave_out and (f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER') or f in add)]
+    boxes unticked at first, the Hold Sustain block (it fits beside 1 NAM slot or none), Distortion Mix and Noise Gate Adapt, only
+    when add has them."""
+    later = ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_GATE_ADAPT')
+    dsp = [f for f in m4cache.web_dsp() if f not in leave_out and (f not in later or f in add)]
     while not block3.fits(slots, m4cache.with_riders(dsp)):
         dsp.pop(0)
     return m4cache.web_flags() + m4cache.with_riders(dsp) + [m4cache.slots_flag(slots)]

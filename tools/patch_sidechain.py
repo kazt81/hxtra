@@ -46,8 +46,10 @@ def dsp_asm(dm, pm):
             .replace('SC_CTRL_PM', f'{block3.stock_pm(FLAG):#x}'))
 
 
-def dsp_size():
-    """(data words, instructions) of gate_sidechain.asm in Block 3."""
+def dsp_size(beside=False):
+    """(data words, instructions) of gate_sidechain.asm in Block 3; beside Adapt (tools/block3.py BESIDE), none: Adapt's code has it."""
+    if beside:
+        return 0, 0
     secs, _ = pa.sasm.assemble(dsp_asm(nam_multi.B3, nam_multi.NW3), 'gate_sidechain.asm')
     return block3.in_room(FLAG, secs)
 

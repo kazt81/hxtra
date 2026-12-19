@@ -76,8 +76,8 @@ def test_web_options_are_the_opt_in_features():
 
 
 def test_web_dsp_are_the_features_sharing_block_3():
-    assert m4cache.web_dsp() == ["HX_GR", "HX_DI_BLEND", "HX_DIST_XOVER", "HX_FX_GATE", "HX_GATE_SC", "HX_CLICK", "HX_MIDI_BLOCK",
-                                "HX_USB_MONITOR", "HX_HOLD_SUSTAIN"]
+    assert m4cache.web_dsp() == ["HX_GR", "HX_DI_BLEND", "HX_DIST_XOVER", "HX_FX_GATE", "HX_GATE_ADAPT", "HX_GATE_SC", "HX_CLICK",
+                                "HX_MIDI_BLOCK", "HX_USB_MONITOR", "HX_HOLD_SUSTAIN"]
 
 
 def test_the_phones_block_rides_on_the_midi_box():
@@ -116,8 +116,7 @@ def test_the_page_offers_two_nam_slots_at_most():
 def test_usb_monitoring_and_the_midi_box_take_less_together():
     """The MIDI box builds the Phones block, beside which USB monitoring leaves out its CTRL_80 (tools/block3.py BESIDE)."""
     import block3
-    assert m4cache.box_less() == [{"boxes": ["HX_MIDI_BLOCK", "HX_USB_MONITOR"], "cost": 42,
-                                   "e2_cost": block3.ENTRY2_SHARED}]
+    assert m4cache.box_less()[0] == {"boxes": ["HX_MIDI_BLOCK", "HX_USB_MONITOR"], "cost": 42, "e2_cost": block3.ENTRY2_SHARED}
     both = m4cache.with_riders(["HX_MIDI_BLOCK", "HX_USB_MONITOR"])
     assert (m4cache.box_cost("HX_MIDI_BLOCK") + m4cache.box_cost("HX_USB_MONITOR") - 42
             == sum(block3.cost(f, both) for f in both))
