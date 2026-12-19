@@ -5,8 +5,9 @@
 // minutes here). The features' M4 code comes from the release's m4cache.json
 // (m4cache-xl.json for the XL; tools/m4cache.py), next to the page, since there
 // is no clang here. The result's MD5 is then compared with the pinned build:
-// tests/test_firmware.py's with no features, the release's with them. A match
-// means the bytes are the very file that build makes on a desktop.
+// tests/test_firmware.py's with no features, the release's with them; where the
+// release pins only the image the .hxf holds (its "payload_md5"), the image's MD5
+// is compared. A match means the bytes are the very ones that build makes on a desktop.
 //
 // Messages in:  { stock: ArrayBuffer, device: "HX_Stomp" | "HX_Stomp_XL", features: ["HX_BPM", ...], slots: 3 | 2 | 1 | 0 (NAM A2 Lite's blocks; 0: none) }
 // It also lays out the RAM run of the result (tools/hxf_ram.py plan), for
@@ -142,6 +143,8 @@ var SOURCES = [
   "src/m4/exp_display.s",
   "src/m4/footswitch_view.s",
   "src/m4/gr.s",
+  "src/m4/hold_blink.inc",
+  "src/m4/hold_time.inc",
   "src/m4/label_color.s",
   "src/m4/long_press.s",
   "src/m4/looper.s",
@@ -163,7 +166,6 @@ var SOURCES = [
   "src/m4/tap_command.s",
   "src/m4/tap_fine_tune.s",
   "src/m4/tuner.s",
-  "src/m4/tuner_xl.s",
   "src/m4/usb_input.s",
   "src/m4/usb_monitor.s",
   "src/m4/virtual_settings.s",
@@ -444,21 +446,33 @@ async function build(stock, flags, slots, requestedUnit) {
   }
   var bytes = p.FS.readFile("/repo/build/" + file);
   var outMd5 = p.runPython("import hashlib; hashlib.md5(open('/repo/build/" + file + "','rb').read()).hexdigest()");
+  var imageMd5 = p.runPython("import hashlib; hashlib.md5(open('/repo/build/nam_lite.l6ia','rb').read()).hexdigest()");
   ["stock.hxf", "nam_lite.l6ia", file].forEach(function (f) {
     try { p.FS.unlink("/repo/build/" + f); } catch (e) {
       /* gone */
     }
   });
   var buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  var want = cache ? (cache.md5[unit] || {})[flags.concat(["HX_NAM_SLOTS=" + slots]).sort().join("+")]
-      : BUILT_MD5[unit];
+  var pin = pinFor(cache, unit, flags.concat(["HX_NAM_SLOTS=" + slots]).sort().join("+"), outMd5, imageMd5);
+  if (pin.by === "image")
+    post({ type: "log",
+           text: "image MD5 " + imageMd5 + (pin.pinned ? " (the release's pin)\n" : ", not the release's " + pin.want + "\n") });
   var name =
     "HXtra" +
     (unit === "HX_Stomp_XL" ? "_XL" : "") +
     (cache && cache.release ? "_" + cache.release : "") +
     ".hxf";
-  post({ type: "done", unit: unit, file: name, bytes: buf, md5: outMd5, pinned: want ? outMd5 === want : null, ram: ram },
+  post({ type: "done", unit: unit, file: name, bytes: buf, md5: outMd5, pinned: pin.pinned, ram: ram },
        [buf].concat(ram.regions ? ram.regions.map(function (r) { return r.bytes; }) : []));
+}
+
+// A release pins every build's image (tools/m4cache.py --payload) but only a sample's whole .hxf.
+function pinFor(cache, unit, key, outMd5, imageMd5) {
+  var want = cache ? (cache.md5[unit] || {})[key] : BUILT_MD5[unit];
+  if (want) return { pinned: outMd5 === want, by: "hxf", want: want };
+  var image = (cache && cache.payload_md5 && cache.payload_md5[unit]) || {};
+  if (image[key]) return { pinned: imageMd5 === image[key], by: "image", want: image[key] };
+  return { pinned: null };
 }
 
 // The RAM run of the built file: what tools/hxf_ram.py run would send. A failure here leaves the

@@ -40,7 +40,7 @@ The HX Stomp has two processors. The **M4** (LPC4350, the CPU) runs the screen, 
 
 - Stock fills internal Blocks 0 (`0x92000..0x9e000`) and 1 (`0xb2000..0xbe000`). It leaves only Block 2's tail (`0xc7674..0xc8000`, 2,444 words) and Block 3 above `0xe4842` (14,270 words).
 - NAM takes those gaps: 13 words are left in Block 2. Block 3 has 555 words left at 3 slots and 2,707 at 2.
-- **The DSP features share one room** in Block 3, between NAM's slots and its cold code (with no NAM, `0xe4850` up to the cold code's end). `tools/block3.py` packs those that are on from the top down (Metronome, FX Loop gate, GR meter), each in whole instruction pairs, so each costs the same whatever else is on, and fails the build when they overflow. `HX_NAM_SLOTS` (3, 2, 1, 0) sets the room; unset, `build.py` takes the most NAM slots that leave room, so `HX_GR=1` alone builds NAM with two.
+- **The DSP features share one room** in Block 3, between NAM's slots and its cold code (with no NAM, `0xe4850` up to the cold code's end). `tools/block3.py` packs those that are on from the top down (Metronome, FX Loop gate, GR meter), each in whole instruction pairs, so each costs the same whatever else is on, and fails the build when they overflow. `HX_NAM_SLOTS` (3, 2, 1, 0) sets the room; unset, `build.py` takes the most NAM slots that leave room, so `HX_GR=1` alone builds NAM with two. The setup page offers 2 at most.
 - DDR2 (external RAM) is plentiful. Heap 4 is `0x328000..0xed7000` (12.2M words; decoded by hand from VISA immediates near Entry 2 word 41908). The other regions are listed in `patch_amp.py` (`HEAP6_MOVED`, `SHARC_BLOB0_*`, `SLOT_SDRAM`).
 
 ### Models [verified offline]

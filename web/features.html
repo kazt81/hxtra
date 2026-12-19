@@ -178,7 +178,7 @@
     <td><a href="#long-press" data-i18n="long-press.name">Foot Switch Long Press</a></td>
     <td data-i18n="long-press.desc">Holding a Stomp switch FS1–FS5 for a second does something else: opens the tuner, presses FS4 or FS5, or switches a virtual footswitch (by default FS1 switches FS6, up to FS5 and FS10). FS4 and FS5 do it in every footswitch mode.</td>
     <td data-i18n="long-press.floc">FS1–FS5 while they are Stomp switches; FS4 and FS5 in every footswitch mode</td>
-    <td data-i18n="long-press.where">Global Settings &gt; Footswitches, pages 2 and 3</td>
+    <td data-i18n="long-press.where">Global Settings &gt; Footswitches, pages 2, 3 and 5</td>
     </tr>
     <tr>
     <td><a href="#fx-loop-gate" data-i18n="fx-loop-gate.name">FX Loop Noise Gate</a></td>
@@ -196,7 +196,7 @@
     <td><a href="#looper" data-i18n="looper.name">Looper</a></td>
     <td data-i18n="looper.desc">Lets a stopped loop of the 1 Switch Looper start when you lift its footswitch instead of when you press it (Looper Stop&gt;Ply: Release), so holding the footswitch clears the loop without playing it first, and makes a quick double press stop the loop whenever its second press comes before the overdub would start (Looper DblPress: Release).</td>
     <td data-i18n="looper.floc">The 1 Switch Looper's footswitch</td>
-    <td data-i18n="looper.where">Global Settings &gt; Footswitches, pages 5 and 6 (page 2 in a build without Foot Switch Long Press)</td>
+    <td data-i18n="looper.where">Global Settings &gt; Footswitches, page 6 (page 2 in a build without Foot Switch Long Press)</td>
     </tr>
     <tr>
     <td><a href="#metronome" data-i18n="metronome.name">Metronome</a></td>
@@ -218,7 +218,7 @@
     </tr>
     <tr>
     <td><a href="#nam-a2-lite" data-i18n="nam-a2-lite.name">NAM A2 Lite</a></td>
-    <td data-i18n="nam-a2-lite.desc">Plays Neural Amp Modeler captures on the HX Stomp's own DSP, up to three at once; the setup page converts your .nam files.</td>
+    <td data-i18n="nam-a2-lite.desc">Plays Neural Amp Modeler captures on the HX Stomp's own DSP, up to two at once from the setup page, which also converts your .nam files.</td>
     <td data-i18n="nam-a2-lite.floc">Model browser: Amp &gt; NAM</td>
     <td data-i18n="nam-a2-lite.where">The block's knobs</td>
     </tr>
@@ -687,10 +687,11 @@
   <li data-i18n="long-press.li3"><strong>FS6 … FS10</strong> switch a virtual footswitch: see <a href="#virtual-footswitches">Virtual Footswitches (FS6-10)</a>.</li>
   <li data-i18n="long-press.li5"><strong>PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ</strong> run that function on the hold itself, as a footswitch set to it does, with no virtual footswitch.</li>
   <li data-i18n="long-press.li4">A switch with Hold <strong>Off</strong>, a momentary switch, a switch whose Command Center command is Tap, or Snpsht or Looper on Prs/Hld, and FS1–FS3 in the Preset and Snapshot footswitch modes work as stock. Other Command Center commands on a Latching switch with a Hold action run on release, as its blocks do.</li>
+  <li data-i18n="long-press.li6">When a Hold action of FS4, FS5, FS6 … FS10 or PresetUp … GlobalEQ lands, the held switch's LED blinks twice in its own colour. Tuner (it shows its own screen), Snapshot BankSel and the Looper's Stop&gt;Ply hold don't blink. The HX Stomp XL has no blink.</li>
   </ul>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
-        <p class="where" data-i18n="long-press.where">Global Settings &gt; Footswitches, pages 2 and 3</p>
+        <p class="where" data-i18n="long-press.where">Global Settings &gt; Footswitches, pages 2, 3 and 5</p>
         <div class="tbl"><table>
         <thead>
         <tr>
@@ -703,7 +704,12 @@
         <tr>
         <td><strong>FS1 Hold Function</strong> … <strong>FS5 Hold Function</strong></td>
         <td>Off, Tuner, FS4, FS5, <strong>FS6 … FS10</strong>, PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ</td>
-        <td data-i18n="long-press.what1">What holding that footswitch for 1 s does. FS4 and FS5 are external switches. By default FS1 holds FS6, and so on up to FS5 and FS10.</td>
+        <td data-i18n="long-press.what1">What holding that footswitch for Hold Time (a second by default) does. FS4 and FS5 are external switches. By default FS1 holds FS6, and so on up to FS5 and FS10.</td>
+        </tr>
+        <tr>
+        <td><strong>Hold Time</strong></td>
+        <td>0.4 s … <strong>1.0 s</strong></td>
+        <td data-i18n="long-press.what2">How long a footswitch is held before its hold acts. Every footswitch hold follows it: these Hold actions and the stock ones, such as the tuner on TAP and the looper's undo. 1.0 s is the stock time. On page 5 of Footswitches.</td>
         </tr>
         </tbody>
         </table></div>
@@ -820,7 +826,7 @@
   <p data-i18n="looper.p2">On a stock HX Stomp, a quick double press stops the loop only if the second press comes within about 0.2 s of the first press, and a press on a playing loop starts an overdub about 0.2 s after you lift it. A second press between the two does nothing, and the overdub starts about 0.2 s after you lift it, so a double press whose first press you hold a moment overdubs instead of stopping. With <strong>DblPress</strong> on <strong>Release</strong>, a second press stops the loop until the moment the overdub would start, and a press after that ends the overdub as stock.</p>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
-        <p class="where" data-i18n="looper.where">Global Settings &gt; Footswitches, pages 5 and 6 (page 2 in a build without Foot Switch Long Press)</p>
+        <p class="where" data-i18n="looper.where">Global Settings &gt; Footswitches, page 6 (page 2 in a build without Foot Switch Long Press)</p>
         <div class="tbl"><table>
         <thead>
         <tr>
@@ -858,6 +864,7 @@
   <li data-i18n="metronome.li3"><strong>In a stereo rig</strong>, the Metronome sums the signal to mono while it is on, as any mono block does. Put it before the stereo delays and reverbs, or alone on path B with Thru Off, where only the click joins at the Mixer.</li>
   <li data-i18n="metronome.li4"><strong>On path B</strong>, a bypassed block passes the guitar again, so the Mixer's B Level goes down with the Metronome. Select the Mixer (where the paths merge) and set A Level to +3.0 dB, to make up for the 3 dB its centre pan takes off path A. Hold Knob 3 (B Level), set Controller to the Metronome's footswitch, then on the next page Min Value −60.0 dB and Max Value 0.0 dB. If the ring is lit while the click is silent, select the Metronome, press the Upper Knob once, then turn it off with its footswitch (the ring goes dark) and save.</li>
   <li data-i18n="metronome.li5"><strong>Off until you turn it on:</strong> added from the model browser, the block starts off, unless its User Default was saved with it on. A preset opens with it off, even one saved with it on, and its footswitch unlit, unless something else on that footswitch was saved on. Snapshots don't turn it on or off, so its Snapshot Bypass (ACTION, page 2, Knob 3) is gone. A parameter on the Metronome's footswitch, such as B Level above, comes up as saved, so a preset saved with the click on opens with the ring lit and the click silent: save the preset with the Metronome off.</li>
+  <li data-i18n="metronome.xl">On HX Stomp XL, the block also starts off when added, unless its User Default was saved on. Unlike HX Stomp, a preset loads it as saved, and snapshots can turn it on or off using Snapshot Bypass.</li>
   </ul>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
@@ -996,7 +1003,7 @@
   <ul>
   <li data-i18n="nam-a2-lite.li1"><strong>Where:</strong> Amp &gt; NAM, a block with ten knobs and a tone stack. It sits on Xenomorph Fuzz Mono's preset ID 555 (that stock model is removed), so HX Edit keeps NAM blocks, and presets made with either build open with the other.</li>
   <li data-i18n="nam-a2-lite.li2"><strong>Older presets:</strong> presets saved with an earlier NAM build (preset IDs 147 and 148) don't open NAM A2 Lite in this one: re-add the block in those presets.</li>
-  <li data-i18n="nam-a2-lite.li3"><strong>How many blocks:</strong> up to 3 play at once, each its own capture; a further one passes its input through. Fewer leave room for more of the other DSP features: 3 blocks leave room for the Metronome with the FX Loop gate or with Input Sidechain, or for USB &amp; Send Routing alone; 2 for all of them but <a href="#hold-sustain">Hold Sustain</a>, which fits only beside 1 block or none. With <code>build.py</code>, <code>HX_NAM_SLOTS</code> sets it; unset, it's the most that leave room for the DSP features you turned on.</li>
+  <li data-i18n="nam-a2-lite.li3"><strong>How many blocks:</strong> the setup page offers up to 2, each playing its own capture; a further one passes its input through. Fewer leave room for more of the other DSP features: 2 blocks leave room for most of them at once, but not all; <a href="#hold-sustain">Hold Sustain</a> fits only beside 1 block or none. With <code>build.py</code>, <code>HX_NAM_SLOTS</code> sets it, up to 3; unset, it's the most that leave room for the DSP features you turned on.</li>
   <li data-i18n="nam-a2-lite.li4"><strong>Captures:</strong> none are included. You bring your own <code>.nam</code> files, and their licences are up to their authors.</li>
   </ul>
   <p data-i18n="nam-a2-lite.p2">Upstream's <a href="https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md">CHANGELOG.md</a> has the NAM changes.</p>
@@ -1360,7 +1367,7 @@
           </p>
   <ul>
   <li data-i18n="virtual-footswitches.li1"><strong>FS6 … FS10</strong> are virtual footswitches. Each toggles the blocks you assign to it: in a block's Bypass Assign, set MIDI In to FS6 … FS10 (the first five steps up from Off; the knob's label reads FootswIn while it's on one). The assignment is saved in the preset, and parameters assigned to the same footswitch through Controller Assign follow it too. They are MIDI CC 20–24 underneath, which is how HX Edit and other MIDI gear see them. The Command Center has slots for FS1–FS5 only: to send MIDI from a virtual footswitch, assign a <a href="#midi-block">MIDI Block</a> to it.</li>
-  <li data-i18n="virtual-footswitches.li2"><strong>FS6 Function … FS10 Function</strong> give a virtual footswitch the same choices FS3 … FS5 Function give a real one, with <strong>Tuner</strong> (opens the tuner) in place of TAP/Tunr, since a hold has no use for a tap. <strong>Stomp</strong>, the default, toggles its blocks as above. The others do what that function does on a press and release of a real footswitch: <strong>Bank Up/Dn</strong> opens the bank in Preset mode, <strong>PresetUp/Dn</strong> and <strong>SnpshtUp/Dn</strong> step the preset or snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> step the footswitch mode, <strong>AllBypas</strong> bypasses everything, and <strong>TogglEXP</strong> switches EXP 1/2 and toggles the virtual footswitch's blocks. <strong>GlobalEQ</strong>, which no real footswitch offers, opens Global EQ for room or stage correction; it does nothing while the tuner is open. While Global EQ is open, however you got there, a press of any footswitch goes back to Home, as one leaves the tuner, and toggles nothing. Holds of FS1 and FS2 act only in Stomp mode, so after a function that leaves it (FS Mode, Bank), come back with a real footswitch, the menu, or a hold of FS4 or FS5, which act in every footswitch mode. A MIDI CC 20–24 from outside still toggles the blocks, whatever the function.</li>
+  <li data-i18n="virtual-footswitches.li2"><strong>FS6 Function … FS10 Function</strong> give a virtual footswitch the same choices FS3 … FS5 Function give a real one, with <strong>Tuner</strong> (opens the tuner) in place of TAP/Tunr, since a hold has no use for a tap. <strong>Stomp</strong>, the default, toggles its blocks as above. The others do what that function does on a press and release of a real footswitch: <strong>Bank Up/Dn</strong> opens the bank in Preset mode, <strong>PresetUp/Dn</strong> and <strong>SnpshtUp/Dn</strong> step the preset or snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> step the footswitch mode, <strong>AllBypas</strong> bypasses everything, and <strong>TogglEXP</strong> switches EXP 1/2 and toggles the virtual footswitch's blocks. <strong>GlobalEQ</strong>, which no real footswitch offers, opens Global EQ for room or stage correction; it does nothing while the tuner is open. While Global EQ is open, however you got there, a press of any footswitch goes back to Home, as one leaves the tuner, and toggles nothing. Holds of FS1 and FS2 act only in Stomp mode, so after a function that leaves it (FS Mode, Bank), come back with a real footswitch, the menu, or a hold of FS4 or FS5, which act in every footswitch mode. Each MIDI CC 20–24 message from outside presses the virtual footswitch once, whatever its value. Stomp and TogglEXP toggle its blocks, and Tuner and GlobalEQ close the tuner or Global EQ if it is open; with the other functions, the blocks on that CC follow the value.</li>
   </ul>
       <div class="settings">
         <h3 data-i18n="settings">Settings</h3>
@@ -1513,7 +1520,7 @@ var LANGS = {
     "long-press.alt2": "Mantener FS2, con su Hold en Tuner, abre el afinador",
     "long-press.desc": "Mantener un segundo un interruptor Stomp de FS1–FS5 hace otra cosa: abre el afinador, pulsa FS4 o FS5, o conmuta un footswitch virtual (por defecto, FS1 conmuta FS6, y así hasta FS5 y FS10). FS4 y FS5 lo hacen en todos los modos de footswitch.",
     "long-press.floc": "FS1–FS5 mientras son interruptores Stomp; FS4 y FS5 en todos los modos de footswitch",
-    "long-press.where": "Global Settings &gt; Footswitches, páginas 2 y 3",
+    "long-press.where": "Global Settings &gt; Footswitches, páginas 2, 3 y 5",
     "fx-loop-gate.name": "Puerta de ruido del FX Loop",
     "fx-loop-gate.desc": "Una puerta de ruido sobre lo que vuelve del loop, como la del bloque Input, para que un pedal ruidoso en el loop ya no necesite un bloque Noise Gate.",
     "fx-loop-gate.floc": "Los bloques FX Loop y Return",
@@ -1525,7 +1532,7 @@ var LANGS = {
     "looper.name": "Looper",
     "looper.desc": "Permite que un loop detenido del 1 Switch Looper arranque al soltar su footswitch en lugar de al pulsarlo (Looper Stop&gt;Ply: Release), así que mantenerlo pulsado borra el loop sin reproducirlo antes, y hace que una doble pulsación rápida detenga el loop siempre que la segunda pulsación llegue antes de que empiece el overdub (Looper DblPress: Release).",
     "looper.floc": "El footswitch del 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, páginas 5 y 6 (página 2 en un build sin Pulsación larga de footswitch)",
+    "looper.where": "Global Settings &gt; Footswitches, página 6 (página 2 en un build sin Pulsación larga de footswitch)",
     "metronome.name": "Metrónomo",
     "metronome.desc": "Una pista de clic al tempo, como bloque: ajusta su pulso, su nivel y un tiempo fuerte acentuado, y tócalo bajo tu señal o solo.",
     "metronome.floc": "Navegador de modelos: Volume/Pan &gt; Metronome",
@@ -1534,7 +1541,7 @@ var LANGS = {
     "more-snapshots.desc": "Seis snapshots por preset: mantén FS1 o FS2 1 s y los footswitches de snapshot seleccionan los snapshots 1–3 o 4–6; luego toca uno para seleccionarlo. Siguiente, anterior y MIDI CC 69 llegan a los seis.",    "more-snapshots.floc": "Los footswitches de snapshot, en el modo de footswitch Snapshot",
     "more-snapshots.where": "Global Settings &gt; Footswitches, página 6 (página 3 en un build sin Pulsación larga de footswitch)",
     "nam-a2-lite.name": "NAM A2 Lite",
-    "nam-a2-lite.desc": "Reproduce capturas de Neural Amp Modeler en el propio DSP del HX Stomp, hasta tres a la vez; la página de instalación convierte tus archivos .nam.",
+    "nam-a2-lite.desc": "Reproduce capturas de Neural Amp Modeler en el propio DSP del HX Stomp, hasta dos a la vez desde la página de instalación, que también convierte tus archivos .nam.",
     "nam-a2-lite.floc": "Navegador de modelos: Amp &gt; NAM",
     "nam-a2-lite.where": "Las perillas del bloque",
     "gate-sidechain.name": "Input Sidechain de Noise Gate",
@@ -1626,8 +1633,10 @@ var LANGS = {
     "long-press.li2": "<strong>FS4, FS5</strong> pulsan ese footswitch, como lo haría un interruptor externo.",
     "long-press.li3": "<strong>FS6 … FS10</strong> conmutan un footswitch virtual: consulta <a href=\"#virtual-footswitches\">Footswitches virtuales (FS6-10)</a>.",
     "long-press.li5": "<strong>PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ</strong> ejecutan esa función al mantener, como un footswitch con esa función, sin footswitch virtual.",
+    "long-press.li6": "Cuando se ejecuta una acción Hold de FS4, FS5, FS6 … FS10 o PresetUp … GlobalEQ, el LED del footswitch mantenido parpadea dos veces en su propio color. Tuner (muestra su propia pantalla), Snapshot BankSel y la pulsación larga Stop&gt;Ply del Looper no parpadean. El HX Stomp XL no parpadea.",
     "long-press.li4": "Un footswitch con Hold en <strong>Off</strong>, un footswitch momentáneo, un footswitch cuyo comando del Command Center es Tap, o Snpsht o Looper en Prs/Hld, y FS1–FS3 en los modos de footswitch Preset y Snapshot funcionan como en el original. Los demás comandos del Command Center en un footswitch Latching con acción Hold se ejecutan al soltarlo, igual que sus bloques.",
-    "long-press.what1": "Qué hace mantener ese footswitch 1 s. FS4 y FS5 son interruptores externos. Por defecto, mantener FS1 activa FS6, y así hasta FS5 y FS10.",
+    "long-press.what1": "Qué hace mantener ese footswitch durante Hold Time (un segundo por defecto). FS4 y FS5 son interruptores externos. Por defecto, mantener FS1 activa FS6, y así hasta FS5 y FS10.",
+    "long-press.what2": "Cuánto tiempo hay que mantener un footswitch para que actúe su pulsación larga. Todas las pulsaciones largas lo siguen: estas acciones Hold y las de serie, como el afinador en TAP y el deshacer del looper. 1.0 s es el tiempo de serie. En la página 5 de Footswitches.",
     "fx-loop-gate.p1": "Una puerta de ruido integrada en los bloques FX Loop y Return, como la que tiene el bloque Input, para que un pedal ruidoso en el loop no necesite su propio bloque Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Actúa sobre lo que vuelve del loop, antes del nivel Return y del Mix del bloque; la señal seca y el Send no pasan por la puerta.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> cada bloque FX Loop y Return cuesta un 0.2% más (0.4% en estéreo), tenga la puerta activada o no. Puede que un preset que ya está en el límite con uno de estos bloques no cargue.",
     "fx-loop-gate.li2": "<strong>Los bloques estéreo</strong> aplican la puerta a cada lado por separado, sin vincularlos.",
@@ -1667,6 +1676,7 @@ var LANGS = {
     "metronome.what2": "El volumen del clic.",
     "metronome.what3": "Cada n pulsos hay un tiempo fuerte, un clic más agudo (2 kHz en vez de 1 kHz).",
     "metronome.what4": "On deja pasar tu señal con el clic debajo; Off da solo el clic.",
+    "metronome.xl": "En HX Stomp XL, el bloque también empieza desactivado al añadirlo, salvo que su User Default se haya guardado activado. A diferencia de HX Stomp, un preset lo carga tal como se guardó y los snapshots pueden activarlo o desactivarlo mediante Snapshot Bypass.",
     "more-snapshots.alt1": "Snapshots 1 a 3, otra vez el footswitch encendido para 4 a 6, y otra vez para volver a 1 a 3 (Snapshot BankSel en Tap)",
     "more-snapshots.p1": "Con Footswitch Mode en Snapshot, los tres footswitches seleccionan los snapshots 1–3 como siempre, y los mismos footswitches pueden seleccionar un segundo banco de tres, los snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, página 6; página 3 en un build sin <a href=\"#long-press\">Pulsación larga de footswitch</a>) define cómo llegar a ellos:",
     "more-snapshots.li1": "<strong>Hold</strong> (el valor por defecto): mantén FS1 1 s y los footswitches seleccionan los snapshots 1–3; mantén FS2 y seleccionan los 4–6. Mantener no cambia el sonido: las etiquetas de los footswitches muestran los snapshots de ese banco, sin ninguna etiqueta ni anillo de footswitch encendido, mientras el icono de la cámara arriba a la derecha sigue en el snapshot que oyes. Mantener el footswitch del banco que oyes muestra ese banco como siempre, con su snapshot encendido. Después toca un footswitch para seleccionar su snapshot en ese banco. Un toque selecciona al soltar el footswitch, no al pulsarlo, porque una pulsación aún puede convertirse en una pulsación larga; una pulsación que sueltas antes de 1 s es un toque. Tocar el snapshot encendido hace lo que indique Reselect Snapshot (más abajo). Mantener FS3 no hace nada.",
@@ -1703,7 +1713,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Del proyecto original <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, sin cambios en este fork salvo en cómo se lee la perilla Model: capturas A2 Lite de <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> ejecutándose en el propio DSP del HX Stomp. La página de instalación convierte tus archivos <code>.nam</code> en User IR que lee el bloque.",
     "nam-a2-lite.li1": "<strong>Dónde:</strong> Amp &gt; NAM, un bloque con diez perillas y una sección de tono. Ocupa el ID de preset 555 de Xenomorph Fuzz Mono (ese modelo original se elimina), así que HX Edit conserva los bloques NAM, y los presets hechos con cualquiera de las dos versiones se abren con la otra.",
     "nam-a2-lite.li2": "<strong>Presets antiguos:</strong> los presets guardados con una versión anterior de NAM (IDs de preset 147 y 148) no abren NAM A2 Lite en esta: vuelve a añadir el bloque en esos presets.",
-    "nam-a2-lite.li3": "<strong>Cuántos bloques:</strong> hasta 3 suenan a la vez, cada uno con su propia captura; uno más deja pasar su entrada sin cambios. Con menos bloques queda sitio para más de las otras funciones de DSP: 3 bloques dejan sitio para el metrónomo con la puerta del FX Loop o con Input Sidechain, o solo para USB &amp; Send Routing; 2, para todas salvo <a href=\"#hold-sustain\">Hold Sustain</a>, que solo cabe junto a 1 bloque o ninguno. Con <code>build.py</code>, lo fija <code>HX_NAM_SLOTS</code>; si no está definido, es el máximo que deja sitio para las funciones de DSP que activaste.",
+    "nam-a2-lite.li3": "<strong>Cuántos bloques:</strong> la página de instalación ofrece hasta 2, cada uno con su propia captura; uno más deja pasar su entrada sin cambios. Con menos bloques queda sitio para más de las otras funciones de DSP: 2 bloques dejan sitio para la mayoría a la vez, pero no para todas; <a href=\"#hold-sustain\">Hold Sustain</a> solo cabe junto a 1 bloque o ninguno. Con <code>build.py</code>, lo fija <code>HX_NAM_SLOTS</code>, hasta 3; si no está definido, es el máximo que deja sitio para las funciones de DSP que activaste.",
     "nam-a2-lite.li4": "<strong>Capturas:</strong> no se incluye ninguna. Tú aportas tus propios archivos <code>.nam</code>, y sus licencias dependen de sus autores.",
     "nam-a2-lite.p2": "El <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> del proyecto original recoge los cambios de NAM.",
     "nam-a2-lite.li5": "<strong>Model</strong> se lee como el número de ranura, 4 en vez de 4.0, en el HX Stomp. Un valor entre ranuras (desde un controlador MIDI) se lee como la ranura que suena.",
@@ -1767,7 +1777,7 @@ var LANGS = {
     "virtual-footswitches.alt1": "Bypass Assign de un bloque: MIDI In en el footswitch virtual FS6, y luego mantener FS2 lo activa y desactiva",
     "virtual-footswitches.p1": "FS6–FS10 son cinco footswitches más sin interruptor propio. Mantén uno real para pulsar uno de ellos (<a href=\"#long-press\">Pulsación larga de footswitch</a>), o envía MIDI CC 20–24. Cada uno tiene una función (Global Settings &gt; Footswitches, páginas 4 y 5: FS6 Function … FS10 Function).",
     "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> son footswitches virtuales. Cada uno activa y desactiva los bloques que le asignes: en el Bypass Assign de un bloque, pon MIDI In en FS6 … FS10 (los cinco primeros pasos por encima de Off; la etiqueta de la perilla dice FootswIn mientras está en uno de ellos). La asignación se guarda en el preset, y los parámetros asignados al mismo footswitch con Controller Assign también lo siguen. Por debajo son MIDI CC 20–24, que es como los ven HX Edit y otros equipos MIDI. El Command Center solo tiene ranuras para FS1–FS5: para enviar MIDI desde un footswitch virtual, asígnale un <a href=\"#midi-block\">Bloque MIDI</a>.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> dan a un footswitch virtual las mismas opciones que FS3 … FS5 Function dan a uno real, con <strong>Tuner</strong> (abre el afinador) en lugar de TAP/Tunr, ya que una pulsación larga no sirve para marcar el tempo. <strong>Stomp</strong>, el valor por defecto, activa y desactiva sus bloques como se indica arriba. Las demás hacen lo que esa función hace al pulsar y soltar un footswitch real: <strong>Bank Up/Dn</strong> abre el banco en modo Preset, <strong>PresetUp/Dn</strong> y <strong>SnpshtUp/Dn</strong> pasan al preset o snapshot siguiente o anterior, <strong>FS Mode&gt; / &lt;FS Mode</strong> cambian el modo de footswitch, <strong>AllBypas</strong> pone todo en bypass y <strong>TogglEXP</strong> alterna EXP 1/2 y activa o desactiva los bloques del footswitch virtual. <strong>GlobalEQ</strong>, que ningún footswitch real ofrece, abre el Global EQ para corregir la sala o el escenario; no hace nada mientras el afinador está abierto. Mientras el Global EQ está abierto, llegues como llegues, pulsar cualquier footswitch vuelve a la pantalla de inicio, igual que al salir del afinador, y no conmuta nada. Las pulsaciones largas de FS1 y FS2 solo actúan en modo Stomp, así que tras una función que sale de él (FS Mode, Bank), vuelve con un footswitch real, con el menú o con una pulsación larga de FS4 o FS5, que actúan en todos los modos de footswitch. Un MIDI CC 20–24 desde fuera sigue activando y desactivando los bloques, sea cual sea la función.",
+    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> dan a un footswitch virtual las mismas opciones que FS3 … FS5 Function dan a uno real, con <strong>Tuner</strong> (abre el afinador) en lugar de TAP/Tunr, ya que una pulsación larga no sirve para marcar el tempo. <strong>Stomp</strong>, el valor por defecto, activa y desactiva sus bloques como se indica arriba. Las demás hacen lo que esa función hace al pulsar y soltar un footswitch real: <strong>Bank Up/Dn</strong> abre el banco en modo Preset, <strong>PresetUp/Dn</strong> y <strong>SnpshtUp/Dn</strong> pasan al preset o snapshot siguiente o anterior, <strong>FS Mode&gt; / &lt;FS Mode</strong> cambian el modo de footswitch, <strong>AllBypas</strong> pone todo en bypass y <strong>TogglEXP</strong> alterna EXP 1/2 y activa o desactiva los bloques del footswitch virtual. <strong>GlobalEQ</strong>, que ningún footswitch real ofrece, abre el Global EQ para corregir la sala o el escenario; no hace nada mientras el afinador está abierto. Mientras el Global EQ está abierto, llegues como llegues, pulsar cualquier footswitch vuelve a la pantalla de inicio, igual que al salir del afinador, y no conmuta nada. Las pulsaciones largas de FS1 y FS2 solo actúan en modo Stomp, así que tras una función que sale de él (FS Mode, Bank), vuelve con un footswitch real, con el menú o con una pulsación larga de FS4 o FS5, que actúan en todos los modos de footswitch. Cada mensaje MIDI CC 20–24 desde fuera pulsa una vez el footswitch virtual, sea cual sea su valor. Stomp y TogglEXP activan y desactivan sus bloques, y Tuner y GlobalEQ cierran el afinador o Global EQ si está abierto; con las demás funciones, los bloques de ese CC siguen el valor.",
     "virtual-footswitches.what1": "Lo que hace ese footswitch virtual, como FS3 … FS5 Function para los reales, con Tuner en lugar de TAP/Tunr, y con GlobalEQ añadido.",
     "footer.1": "Crea e instala HXtra en la página de instalación",
     "footer.2": "HXtra en GitHub",
@@ -1904,7 +1914,7 @@ var LANGS = {
     "long-press.alt2": "Segurar FS2, com o Hold em Tuner, abre o afinador",
     "long-press.desc": "Segurar por um segundo um botão Stomp de FS1–FS5 faz outra coisa: abre o afinador, pressiona FS4 ou FS5, ou aciona um footswitch virtual (por padrão, FS1 aciona FS6, e assim por diante até FS5 e FS10). FS4 e FS5 fazem isso em todos os modos de footswitch.",
     "long-press.floc": "FS1–FS5 enquanto são botões Stomp; FS4 e FS5 em todos os modos de footswitch",
-    "long-press.where": "Global Settings &gt; Footswitches, páginas 2 e 3",
+    "long-press.where": "Global Settings &gt; Footswitches, páginas 2, 3 e 5",
     "fx-loop-gate.name": "Noise gate no FX Loop",
     "fx-loop-gate.desc": "Um noise gate no sinal que volta do loop, como o do bloco Input, para que um pedal ruidoso no loop não precise mais de um bloco Noise Gate.",
     "fx-loop-gate.floc": "Os blocos FX Loop e Return",
@@ -1916,7 +1926,7 @@ var LANGS = {
     "looper.name": "Looper",
     "looper.desc": "Permite que um loop parado do 1 Switch Looper comece quando você solta o footswitch, e não quando o pressiona (Looper Stop&gt;Ply: Release), então segurar o footswitch apaga o loop sem tocá-lo antes, e faz uma pressão dupla rápida parar o loop sempre que a segunda pressão vem antes de o overdub começar (Looper DblPress: Release).",
     "looper.floc": "O footswitch do 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, páginas 5 e 6 (página 2 numa build sem Pressão longa nos footswitches)",
+    "looper.where": "Global Settings &gt; Footswitches, página 6 (página 2 numa build sem Pressão longa nos footswitches)",
     "metronome.name": "Metrônomo",
     "metronome.desc": "Um click no andamento, em forma de bloco: ajuste a batida, o nível e um tempo forte acentuado, e ouça-o junto com o seu sinal ou sozinho.",
     "metronome.floc": "Navegador de modelos: Volume/Pan &gt; Metronome",
@@ -1925,7 +1935,7 @@ var LANGS = {
     "more-snapshots.desc": "Seis snapshots por preset: segure FS1 ou FS2 por 1 s e os footswitches de snapshot passam a selecionar os snapshots 1–3 ou 4–6; depois toque um para selecioná-lo. Próximo, anterior e MIDI CC 69 alcançam os seis.",    "more-snapshots.floc": "Os footswitches de snapshot, no modo de footswitch Snapshot",
     "more-snapshots.where": "Global Settings &gt; Footswitches, página 6 (página 3 numa build sem Pressão longa nos footswitches)",
     "nam-a2-lite.name": "NAM A2 Lite",
-    "nam-a2-lite.desc": "Toca capturas do Neural Amp Modeler no próprio DSP do HX Stomp, até três ao mesmo tempo; a página de instalação converte seus arquivos .nam.",
+    "nam-a2-lite.desc": "Toca capturas do Neural Amp Modeler no próprio DSP do HX Stomp, até duas ao mesmo tempo pela página de instalação, que também converte seus arquivos .nam.",
     "nam-a2-lite.floc": "Navegador de modelos: Amp &gt; NAM",
     "nam-a2-lite.where": "Os knobs do bloco",
     "gate-sidechain.name": "Input Sidechain do Noise Gate",
@@ -2017,8 +2027,10 @@ var LANGS = {
     "long-press.li2": "<strong>FS4, FS5</strong> pressionam esse footswitch, como faria um footswitch externo.",
     "long-press.li3": "<strong>FS6 … FS10</strong> acionam um footswitch virtual: veja <a href=\"#virtual-footswitches\">Footswitches virtuais (FS6-10)</a>.",
     "long-press.li5": "<strong>PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ</strong> executam essa função ao segurar, como um footswitch com essa função, sem footswitch virtual.",
+    "long-press.li6": "Quando uma ação Hold de FS4, FS5, FS6 … FS10 ou PresetUp … GlobalEQ é executada, o LED do footswitch mantido pisca duas vezes na própria cor. Tuner (mostra a própria tela), Snapshot BankSel e o toque longo Stop&gt;Ply do Looper não piscam. O HX Stomp XL não pisca.",
     "long-press.li4": "Um footswitch com Hold em <strong>Off</strong>, um footswitch momentâneo, um footswitch cujo comando no Command Center é Tap, ou Snpsht ou Looper em Prs/Hld, e FS1–FS3 nos modos de footswitch Preset e Snapshot funcionam como no original. Os outros comandos do Command Center num footswitch Latching com ação de Hold disparam ao soltar, como os blocos dele.",
-    "long-press.what1": "O que segurar esse footswitch por 1 s faz. FS4 e FS5 são footswitches externos. Por padrão, segurar FS1 aciona FS6, e assim por diante até FS5 e FS10.",
+    "long-press.what1": "O que segurar esse footswitch por Hold Time (um segundo por padrão) faz. FS4 e FS5 são footswitches externos. Por padrão, segurar FS1 aciona FS6, e assim por diante até FS5 e FS10.",
+    "long-press.what2": "Quanto tempo um footswitch precisa ser mantido para a pressão longa agir. Todas as pressões longas seguem esse valor: estas ações Hold e as de fábrica, como o afinador no TAP e o desfazer do looper. 1.0 s é o tempo de fábrica. Na página 5 de Footswitches.",
     "fx-loop-gate.p1": "Um noise gate embutido nos blocos FX Loop e Return, como o do bloco Input, para que um pedal ruidoso no loop não precise de um bloco Noise Gate só para ele (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Ele age sobre o que volta do loop, antes do Return level e do Mix do bloco; o sinal seco e o Send não passam pelo gate.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> cada bloco FX Loop e Return custa 0,2% a mais (0,4% em estéreo), com o gate ligado ou desligado. Um preset já no limite com um desses blocos pode não carregar.",
     "fx-loop-gate.li2": "<strong>Blocos estéreo</strong> aplicam o gate em cada lado separadamente, sem vínculo entre eles.",
@@ -2058,6 +2070,7 @@ var LANGS = {
     "metronome.what2": "O volume do click.",
     "metronome.what3": "A cada n batidas, uma é tempo forte, com um click mais agudo (2 kHz em vez de 1 kHz).",
     "metronome.what4": "On deixa passar o seu sinal com o click por baixo; Off dá só o click.",
+    "metronome.xl": "No HX Stomp XL, o bloco também começa desligado ao ser adicionado, a menos que seu User Default tenha sido salvo ligado. Ao contrário do HX Stomp, um preset o carrega como foi salvo e os snapshots podem ligá-lo ou desligá-lo usando Snapshot Bypass.",
     "more-snapshots.alt1": "Snapshots 1 a 3, o footswitch aceso de novo para 4 a 6, e de novo de volta para 1 a 3 (Snapshot BankSel em Tap)",
     "more-snapshots.p1": "Com Footswitch Mode em Snapshot, os três footswitches selecionam os snapshots 1–3, como de costume, e os mesmos footswitches podem selecionar um segundo banco de três, os snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, página 6; página 3 numa build sem <a href=\"#long-press\">Pressão longa nos footswitches</a>) define como chegar a eles:",
     "more-snapshots.li1": "<strong>Hold</strong> (o padrão): segure FS1 por 1 s e os footswitches selecionam os snapshots 1–3; segure FS2 e eles selecionam 4–6. Segurar não muda o som: os rótulos dos footswitches mostram os snapshots daquele banco, sem nenhum rótulo nem anel de footswitch aceso, enquanto o ícone da câmera no canto superior direito continua no snapshot que você está ouvindo. Segurar o footswitch do banco que você está ouvindo mostra esse banco normalmente, com o snapshot aceso. Depois toque um footswitch para selecionar o snapshot dele nesse banco. Um toque seleciona quando você solta o footswitch, não quando pressiona, já que a pressão ainda pode virar um Hold; uma pressão solta antes de 1 s é um toque. Tocar o snapshot aceso faz o que Reselect Snapshot mandar (abaixo). Segurar FS3 não faz nada.",
@@ -2094,7 +2107,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Do projeto original <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, sem mudanças neste fork, exceto pela forma como o knob Model é exibido: capturas A2 Lite do <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> rodando no próprio DSP do HX Stomp. A página de instalação converte seus arquivos <code>.nam</code> em User IRs que o bloco lê.",
     "nam-a2-lite.li1": "<strong>Onde:</strong> Amp &gt; NAM, um bloco com dez knobs e um tone stack. Ele ocupa o ID de preset 555 do Xenomorph Fuzz Mono (esse modelo original foi removido), então o HX Edit mantém os blocos NAM, e presets feitos com qualquer uma das duas versões abrem na outra.",
     "nam-a2-lite.li2": "<strong>Presets antigos:</strong> presets salvos com uma versão anterior do NAM (IDs de preset 147 e 148) não abrem o NAM A2 Lite nesta: adicione o bloco de novo nesses presets.",
-    "nam-a2-lite.li3": "<strong>Quantos blocos:</strong> até 3 tocam ao mesmo tempo, cada um com a sua captura; um bloco a mais deixa a entrada passar direto. Menos blocos deixam espaço para mais das outras funções de DSP: 3 blocos deixam espaço para o metrônomo com o gate do FX Loop ou com o Input Sidechain, ou só para o USB &amp; Send Routing; 2, para todas menos o <a href=\"#hold-sustain\">Hold Sustain</a>, que só cabe ao lado de 1 bloco ou nenhum. Com <code>build.py</code>, quem define é <code>HX_NAM_SLOTS</code>; sem ele, vale o máximo que ainda deixa espaço para as funções de DSP que você ativou.",
+    "nam-a2-lite.li3": "<strong>Quantos blocos:</strong> a página de instalação oferece até 2, cada um com a sua captura; um bloco a mais deixa a entrada passar direto. Menos blocos deixam espaço para mais das outras funções de DSP: 2 blocos deixam espaço para a maioria ao mesmo tempo, mas não para todas; o <a href=\"#hold-sustain\">Hold Sustain</a> só cabe ao lado de 1 bloco ou nenhum. Com <code>build.py</code>, quem define é <code>HX_NAM_SLOTS</code>, até 3; sem ele, vale o máximo que ainda deixa espaço para as funções de DSP que você ativou.",
     "nam-a2-lite.li4": "<strong>Capturas:</strong> nenhuma vem incluída. Você traz seus próprios arquivos <code>.nam</code>, e as licenças deles cabem aos autores.",
     "nam-a2-lite.p2": "O <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> do projeto original traz as mudanças do NAM.",
     "nam-a2-lite.li5": "<strong>Model</strong> mostra o número do slot, 4 em vez de 4.0, no HX Stomp. Um valor entre slots (vindo de um controlador MIDI) mostra o slot que toca.",
@@ -2158,7 +2171,7 @@ var LANGS = {
     "virtual-footswitches.alt1": "Bypass Assign de um bloco: MIDI In no footswitch virtual FS6, depois segurar FS2 o liga e desliga",
     "virtual-footswitches.p1": "FS6–FS10 são mais cinco footswitches, sem chave própria. Segure um real para pressionar um deles (<a href=\"#long-press\">Pressão longa nos footswitches</a>), ou envie MIDI CC 20–24. Cada um tem uma função (Global Settings &gt; Footswitches, páginas 4 e 5: FS6 Function … FS10 Function).",
     "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> são footswitches virtuais. Cada um liga e desliga os blocos atribuídos a ele: no Bypass Assign de um bloco, ajuste MIDI In para FS6 … FS10 (os cinco primeiros passos acima de Off; o rótulo do knob mostra FootswIn enquanto está num deles). A atribuição fica salva no preset, e os parâmetros atribuídos ao mesmo footswitch pelo Controller Assign também o seguem. Por baixo, eles são MIDI CC 20–24, e é assim que o HX Edit e outros equipamentos MIDI os veem. O Command Center só tem slots para FS1–FS5: para enviar MIDI de um footswitch virtual, atribua a ele um <a href=\"#midi-block\">Bloco MIDI</a>.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> dão a um footswitch virtual as mesmas opções que FS3 … FS5 Function dão a um real, com <strong>Tuner</strong> (abre o afinador) no lugar de TAP/Tunr, já que marcar o andamento não faz sentido num footswitch acionado por hold. <strong>Stomp</strong>, o padrão, liga e desliga os blocos como acima. Os outros fazem o que essa função faz ao pressionar e soltar um footswitch real: <strong>Bank Up/Dn</strong> abre o banco no modo Preset, <strong>PresetUp/Dn</strong> e <strong>SnpshtUp/Dn</strong> avançam ou voltam o preset ou o snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> trocam o modo de footswitch, <strong>AllBypas</strong> coloca tudo em bypass e <strong>TogglEXP</strong> alterna EXP 1/2 e liga e desliga os blocos do footswitch virtual. <strong>GlobalEQ</strong>, que nenhum footswitch real oferece, abre o Global EQ para corrigir a sala ou o palco; ele não faz nada enquanto o afinador está aberto. Com o Global EQ aberto, não importa como você chegou lá, pressionar qualquer footswitch volta para a tela inicial, como ao sair do afinador, e não liga nem desliga nada. Os holds de FS1 e FS2 só funcionam no modo Stomp, então depois de uma função que sai dele (FS Mode, Bank), volte com um footswitch real, pelo menu ou com um hold de FS4 ou FS5, que funcionam em todos os modos de footswitch. Um MIDI CC 20–24 vindo de fora continua ligando e desligando os blocos, seja qual for a função.",
+    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> dão a um footswitch virtual as mesmas opções que FS3 … FS5 Function dão a um real, com <strong>Tuner</strong> (abre o afinador) no lugar de TAP/Tunr, já que marcar o andamento não faz sentido num footswitch acionado por hold. <strong>Stomp</strong>, o padrão, liga e desliga os blocos como acima. Os outros fazem o que essa função faz ao pressionar e soltar um footswitch real: <strong>Bank Up/Dn</strong> abre o banco no modo Preset, <strong>PresetUp/Dn</strong> e <strong>SnpshtUp/Dn</strong> avançam ou voltam o preset ou o snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> trocam o modo de footswitch, <strong>AllBypas</strong> coloca tudo em bypass e <strong>TogglEXP</strong> alterna EXP 1/2 e liga e desliga os blocos do footswitch virtual. <strong>GlobalEQ</strong>, que nenhum footswitch real oferece, abre o Global EQ para corrigir a sala ou o palco; ele não faz nada enquanto o afinador está aberto. Com o Global EQ aberto, não importa como você chegou lá, pressionar qualquer footswitch volta para a tela inicial, como ao sair do afinador, e não liga nem desliga nada. Os holds de FS1 e FS2 só funcionam no modo Stomp, então depois de uma função que sai dele (FS Mode, Bank), volte com um footswitch real, pelo menu ou com um hold de FS4 ou FS5, que funcionam em todos os modos de footswitch. Cada mensagem MIDI CC 20–24 vinda de fora pressiona o footswitch virtual uma vez, seja qual for o valor. Stomp e TogglEXP ligam e desligam os blocos dele, e Tuner e GlobalEQ fecham o afinador ou o Global EQ se estiver aberto; com as outras funções, os blocos desse CC seguem o valor.",
     "virtual-footswitches.what1": "O que esse footswitch virtual faz, como FS3 … FS5 Function fazem nos reais, com Tuner no lugar de TAP/Tunr e GlobalEQ a mais.",
     "footer.1": "Gere e instale o HXtra na página de instalação",
     "footer.2": "HXtra no GitHub",
@@ -2295,7 +2308,7 @@ var LANGS = {
     "long-press.alt2": "Maintenir FS2, son Hold sur Tuner, ouvre l'accordeur",
     "long-press.desc": "Maintenir une seconde un footswitch Stomp parmi FS1–FS5 fait autre chose : ouvrir l'accordeur, appuyer sur FS4 ou FS5, ou actionner un footswitch virtuel (par défaut, FS1 actionne FS6, et ainsi de suite jusqu'à FS5 et FS10). FS4 et FS5 le font dans tous les modes de footswitch.",
     "long-press.floc": "FS1–FS5 tant qu'ils sont des footswitchs Stomp ; FS4 et FS5 dans tous les modes de footswitch",
-    "long-press.where": "Global Settings &gt; Footswitches, pages 2 et 3",
+    "long-press.where": "Global Settings &gt; Footswitches, pages 2, 3 et 5",
     "fx-loop-gate.name": "Noise gate de la boucle d'effets",
     "fx-loop-gate.desc": "Un noise gate sur ce qui revient de la boucle, comme celui du bloc Input : une pédale bruyante dans la boucle n'occupe plus de bloc Noise Gate.",
     "fx-loop-gate.floc": "Les blocs FX Loop et Return",
@@ -2307,7 +2320,7 @@ var LANGS = {
     "looper.name": "Looper",
     "looper.desc": "Permet de lancer une boucle arrêtée du 1 Switch Looper au relâchement de son footswitch plutôt qu'à l'appui (Looper Stop&gt;Ply : Release), pour qu'un maintien efface la boucle sans la jouer d'abord, et fait qu'un double appui rapide arrête la boucle chaque fois que le second appui arrive avant le début de l'overdub (Looper DblPress : Release).",
     "looper.floc": "Le footswitch du 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, pages 5 et 6 (page 2 dans un build sans Appui long sur les footswitchs)",
+    "looper.where": "Global Settings &gt; Footswitches, page 6 (page 2 dans un build sans Appui long sur les footswitchs)",
     "metronome.name": "Métronome",
     "metronome.desc": "Un clic calé sur le tempo, sous forme de bloc : réglez sa pulsation, son niveau et un premier temps accentué, et jouez-le sous votre signal ou seul.",
     "metronome.floc": "Navigateur de modèles : Volume/Pan &gt; Metronome",
@@ -2316,7 +2329,7 @@ var LANGS = {
     "more-snapshots.desc": "Six snapshots par preset : maintenez FS1 ou FS2 1 s et les footswitchs de snapshot sélectionnent les snapshots 1–3 ou 4–6, puis appuyez brièvement sur l'un d'eux pour le sélectionner. Suivant, précédent et le MIDI CC 69 atteignent les six.",    "more-snapshots.floc": "Les footswitchs de snapshot, en mode de footswitch Snapshot",
     "more-snapshots.where": "Global Settings &gt; Footswitches, page 6 (page 3 dans un build sans Appui long sur les footswitchs)",
     "nam-a2-lite.name": "NAM A2 Lite",
-    "nam-a2-lite.desc": "Joue des captures Neural Amp Modeler sur le DSP du HX Stomp lui-même, jusqu'à trois à la fois ; la page d'installation convertit vos fichiers .nam.",
+    "nam-a2-lite.desc": "Joue des captures Neural Amp Modeler sur le DSP du HX Stomp lui-même, jusqu'à deux à la fois depuis la page d'installation, qui convertit aussi vos fichiers .nam.",
     "nam-a2-lite.floc": "Navigateur de modèles : Amp &gt; NAM",
     "nam-a2-lite.where": "Les potentiomètres du bloc",
     "gate-sidechain.name": "Input Sidechain du Noise Gate",
@@ -2408,8 +2421,10 @@ var LANGS = {
     "long-press.li2": "<strong>FS4, FS5</strong> appuient sur ce footswitch, comme le ferait un footswitch externe.",
     "long-press.li3": "<strong>FS6 … FS10</strong> actionnent un footswitch virtuel : voir <a href=\"#virtual-footswitches\">Footswitchs virtuels (FS6-10)</a>.",
     "long-press.li5": "<strong>PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ</strong> exécutent cette fonction au maintien, comme un footswitch réglé sur elle, sans footswitch virtuel.",
+    "long-press.li6": "Quand une action Hold de FS4, FS5, FS6 … FS10 ou PresetUp … GlobalEQ se déclenche, la LED du footswitch maintenu clignote deux fois dans sa propre couleur. Tuner (il affiche son propre écran), Snapshot BankSel et le maintien Stop&gt;Ply du Looper ne clignotent pas. Le HX Stomp XL ne clignote pas.",
     "long-press.li4": "Un footswitch avec Hold sur <strong>Off</strong>, un footswitch momentané, un footswitch dont la commande du Command Center est Tap, ou Snpsht ou Looper en Prs/Hld, ainsi que FS1–FS3 dans les modes de footswitch Preset et Snapshot fonctionnent comme d'origine. Les autres commandes du Command Center sur un footswitch Latching avec une action Hold se déclenchent au relâchement, comme ses blocs.",
-    "long-press.what1": "Ce que fait le maintien de ce footswitch pendant 1 s. FS4 et FS5 sont des footswitchs externes. Par défaut, maintenir FS1 actionne FS6, et ainsi de suite jusqu'à FS5 et FS10.",
+    "long-press.what1": "Ce que fait le maintien de ce footswitch pendant Hold Time (une seconde par défaut). FS4 et FS5 sont des footswitchs externes. Par défaut, maintenir FS1 actionne FS6, et ainsi de suite jusqu'à FS5 et FS10.",
+    "long-press.what2": "Durée pendant laquelle un footswitch doit être maintenu avant que son appui long agisse. Tous les appuis longs la suivent : ces actions Hold et celles d'origine, comme l'accordeur sur TAP et l'annulation du looper. 1.0 s est la durée d'origine. Sur la page 5 de Footswitches.",
     "fx-loop-gate.p1": "Un noise gate intégré aux blocs FX Loop et Return, comme celui du bloc Input : une pédale bruyante dans la boucle n'a plus besoin de son propre bloc Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Il agit sur ce qui revient de la boucle, avant le niveau Return et le Mix du bloc ; le signal sec et le Send ne passent pas par le gate.",
     "fx-loop-gate.li1": "<strong>DSP :</strong> chaque bloc FX Loop et Return coûte 0,2 % de plus (0,4 % en stéréo), que son gate soit activé ou non. Un preset déjà à la limite avec l'un de ces blocs peut ne pas se charger.",
     "fx-loop-gate.li2": "<strong>Les blocs stéréo</strong> traitent chaque côté séparément, sans les lier.",
@@ -2449,6 +2464,7 @@ var LANGS = {
     "metronome.what2": "Le volume du clic.",
     "metronome.what3": "Un temps sur n est un premier temps, avec un clic plus aigu (2 kHz au lieu de 1 kHz).",
     "metronome.what4": "On laisse passer votre signal avec le clic en dessous ; Off donne le clic seul.",
+    "metronome.xl": "Sur HX Stomp XL, le bloc démarre aussi désactivé à l'ajout, sauf si son User Default a été enregistré activé. Contrairement au HX Stomp, un preset le charge tel qu'il a été enregistré et les snapshots peuvent l'activer ou le désactiver avec Snapshot Bypass.",
     "more-snapshots.alt1": "Snapshots 1 à 3, le footswitch allumé à nouveau pour 4 à 6, et encore une fois pour revenir à 1 à 3 (Snapshot BankSel sur Tap)",
     "more-snapshots.p1": "Avec Footswitch Mode sur Snapshot, les trois footswitchs sélectionnent les snapshots 1–3 comme d'habitude, et les mêmes footswitchs peuvent sélectionner une seconde banque de trois, les snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, page 6 ; page 3 dans un build sans <a href=\"#long-press\">Appui long sur les footswitchs</a>) définit comment y accéder :",
     "more-snapshots.li1": "<strong>Hold</strong> (par défaut) : maintenez FS1 1 s et les footswitchs sélectionnent les snapshots 1–3 ; maintenez FS2 et ils sélectionnent 4–6. Un maintien ne change pas le son : les étiquettes des footswitchs affichent les snapshots de cette banque, sans aucune étiquette ni anneau de footswitch allumé, tandis que l'icône d'appareil photo en haut à droite reste sur le snapshot que vous entendez. Maintenir le footswitch de la banque que vous entendez affiche cette banque comme d'habitude, son snapshot allumé. Appuyez ensuite brièvement sur un footswitch pour sélectionner son snapshot dans cette banque. Un appui bref sélectionne au relâchement du footswitch, pas à l'appui, car un appui peut encore devenir un maintien ; un appui relâché avant 1 s est un appui bref. Un appui bref sur le snapshot allumé fait ce qu'indique Reselect Snapshot (ci-dessous). Maintenir FS3 ne fait rien.",
@@ -2485,7 +2501,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Repris du projet amont <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, inchangé dans ce fork sauf pour l'affichage du potentiomètre Model : des captures <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite qui tournent sur le DSP du HX Stomp lui-même. La page d'installation convertit vos fichiers <code>.nam</code> en User IR que le bloc lit.",
     "nam-a2-lite.li1": "<strong>Où :</strong> Amp &gt; NAM, un bloc à dix potentiomètres avec un tone stack. Il occupe l'ID de preset 555 de Xenomorph Fuzz Mono (ce modèle d'origine est retiré) : HX Edit conserve donc les blocs NAM, et les presets créés avec l'une ou l'autre version s'ouvrent avec l'autre.",
     "nam-a2-lite.li2": "<strong>Anciens presets :</strong> les presets enregistrés avec une version NAM antérieure (ID de preset 147 et 148) n'ouvrent pas NAM A2 Lite dans celle-ci : ajoutez de nouveau le bloc dans ces presets.",
-    "nam-a2-lite.li3": "<strong>Combien de blocs :</strong> jusqu'à 3 jouent en même temps, chacun avec sa propre capture ; un bloc de plus laisse passer son entrée telle quelle. Moins de blocs laissent plus de place aux autres fonctions DSP : 3 blocs laissent de la place au métronome avec le gate de la boucle d'effets ou avec Input Sidechain, ou à USB &amp; Send Routing seul ; 2 à toutes sauf <a href=\"#hold-sustain\">Hold Sustain</a>, qui ne tient qu'à côté d'1 bloc ou d'aucun. Avec <code>build.py</code>, c'est <code>HX_NAM_SLOTS</code> qui le règle ; s'il n'est pas défini, c'est le maximum qui laisse de la place aux fonctions DSP activées.",
+    "nam-a2-lite.li3": "<strong>Combien de blocs :</strong> la page d'installation en propose jusqu'à 2, chacun avec sa propre capture ; un bloc de plus laisse passer son entrée telle quelle. Moins de blocs laissent plus de place aux autres fonctions DSP : 2 blocs laissent de la place à la plupart à la fois, mais pas à toutes ; <a href=\"#hold-sustain\">Hold Sustain</a> ne tient qu'à côté d'1 bloc ou d'aucun. Avec <code>build.py</code>, c'est <code>HX_NAM_SLOTS</code> qui le règle, jusqu'à 3 ; s'il n'est pas défini, c'est le maximum qui laisse de la place aux fonctions DSP activées.",
     "nam-a2-lite.li4": "<strong>Captures :</strong> aucune n'est incluse. Vous apportez vos propres fichiers <code>.nam</code>, et leurs licences relèvent de leurs auteurs.",
     "nam-a2-lite.p2": "Le <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> du projet amont détaille les changements de NAM.",
     "nam-a2-lite.li5": "<strong>Model</strong> s'affiche comme le numéro d'emplacement, 4 plutôt que 4.0, sur le HX Stomp. Une valeur entre deux emplacements (venant d'un contrôleur MIDI) s'affiche comme l'emplacement qui joue.",
@@ -2549,7 +2565,7 @@ var LANGS = {
     "virtual-footswitches.alt1": "Bypass Assign d'un bloc : MIDI In réglé sur le footswitch virtuel FS6, puis le maintien de FS2 l'active ou le désactive",
     "virtual-footswitches.p1": "FS6–FS10 sont cinq footswitchs supplémentaires sans interrupteur physique. Maintenez un vrai footswitch pour en actionner un (<a href=\"#long-press\">Appui long sur les footswitchs</a>), ou envoyez les MIDI CC 20–24. Chacun a une fonction (Global Settings &gt; Footswitches, pages 4 et 5 : FS6 Function … FS10 Function).",
     "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> sont des footswitchs virtuels. Chacun active ou désactive les blocs que vous lui assignez : dans le Bypass Assign d'un bloc, réglez MIDI In sur FS6 … FS10 (les cinq premiers crans après Off ; l'étiquette du potentiomètre affiche FootswIn tant qu'il est sur l'un d'eux). L'assignation est enregistrée dans le preset, et les paramètres assignés au même footswitch via Controller Assign le suivent aussi. Ce sont en réalité les MIDI CC 20–24, et c'est ainsi que HX Edit et les autres appareils MIDI les voient. Le Command Center n'a d'emplacements que pour FS1–FS5 : pour envoyer du MIDI depuis un footswitch virtuel, assignez-lui un <a href=\"#midi-block\">Bloc MIDI</a>.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> offrent à un footswitch virtuel les mêmes choix que FS3 … FS5 Function à un vrai, avec <strong>Tuner</strong> (ouvre l'accordeur) à la place de TAP/Tunr, puisqu'un maintien n'a que faire d'un tap. <strong>Stomp</strong>, le choix par défaut, active ou désactive ses blocs comme ci-dessus. Les autres font ce que fait cette fonction à l'appui puis au relâchement d'un vrai footswitch : <strong>Bank Up/Dn</strong> ouvre la banque en mode Preset, <strong>PresetUp/Dn</strong> et <strong>SnpshtUp/Dn</strong> passent au preset ou au snapshot suivant ou précédent, <strong>FS Mode&gt; / &lt;FS Mode</strong> changent de mode de footswitch, <strong>AllBypas</strong> désactive tout, et <strong>TogglEXP</strong> bascule entre EXP 1/2 et active ou désactive les blocs du footswitch virtuel. <strong>GlobalEQ</strong>, qu'aucun vrai footswitch ne propose, ouvre le Global EQ pour corriger la pièce ou la scène ; il ne fait rien tant que l'accordeur est ouvert. Tant que le Global EQ est ouvert, quelle que soit la façon dont vous y êtes arrivé, un appui sur n'importe quel footswitch ramène à l'écran d'accueil, comme on quitte l'accordeur, et n'active ni ne désactive rien. Les maintiens de FS1 et FS2 n'agissent qu'en mode Stomp : après une fonction qui en sort (FS Mode, Bank), revenez-y avec un vrai footswitch, le menu ou un maintien de FS4 ou FS5, qui agit dans tous les modes de footswitch. Un MIDI CC 20–24 venu de l'extérieur active ou désactive toujours les blocs, quelle que soit la fonction.",
+    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> offrent à un footswitch virtuel les mêmes choix que FS3 … FS5 Function à un vrai, avec <strong>Tuner</strong> (ouvre l'accordeur) à la place de TAP/Tunr, puisqu'un maintien n'a que faire d'un tap. <strong>Stomp</strong>, le choix par défaut, active ou désactive ses blocs comme ci-dessus. Les autres font ce que fait cette fonction à l'appui puis au relâchement d'un vrai footswitch : <strong>Bank Up/Dn</strong> ouvre la banque en mode Preset, <strong>PresetUp/Dn</strong> et <strong>SnpshtUp/Dn</strong> passent au preset ou au snapshot suivant ou précédent, <strong>FS Mode&gt; / &lt;FS Mode</strong> changent de mode de footswitch, <strong>AllBypas</strong> désactive tout, et <strong>TogglEXP</strong> bascule entre EXP 1/2 et active ou désactive les blocs du footswitch virtuel. <strong>GlobalEQ</strong>, qu'aucun vrai footswitch ne propose, ouvre le Global EQ pour corriger la pièce ou la scène ; il ne fait rien tant que l'accordeur est ouvert. Tant que le Global EQ est ouvert, quelle que soit la façon dont vous y êtes arrivé, un appui sur n'importe quel footswitch ramène à l'écran d'accueil, comme on quitte l'accordeur, et n'active ni ne désactive rien. Les maintiens de FS1 et FS2 n'agissent qu'en mode Stomp : après une fonction qui en sort (FS Mode, Bank), revenez-y avec un vrai footswitch, le menu ou un maintien de FS4 ou FS5, qui agit dans tous les modes de footswitch. Chaque message MIDI CC 20–24 venu de l'extérieur actionne une fois le footswitch virtuel, quelle que soit sa valeur. Stomp et TogglEXP activent ou désactivent ses blocs, et Tuner et GlobalEQ ferment l'accordeur ou Global EQ s'il est ouvert ; avec les autres fonctions, les blocs de ce CC suivent la valeur.",
     "virtual-footswitches.what1": "Ce que fait ce footswitch virtuel, comme FS3 … FS5 Function pour les vrais, avec Tuner à la place de TAP/Tunr, et GlobalEQ en plus.",
     "footer.1": "Créer et installer HXtra sur la page d'installation",
     "footer.2": "HXtra sur GitHub",
@@ -2686,7 +2702,7 @@ var LANGS = {
     "long-press.alt2": "FS2 halten, dessen Hold auf Tuner steht, öffnet den Tuner",
     "long-press.desc": "Einsekündiges Halten eines Stomp-Schalters FS1–FS5 löst etwas anderes aus: Es öffnet den Tuner, drückt FS4 oder FS5 oder schaltet einen virtuellen Fußschalter (standardmäßig schaltet FS1 FS6, bis FS5 und FS10). FS4 und FS5 tun das in jedem Fußschaltermodus.",
     "long-press.floc": "FS1–FS5, solange sie Stomp-Schalter sind; FS4 und FS5 in jedem Fußschaltermodus",
-    "long-press.where": "Global Settings &gt; Footswitches, Seiten 2 und 3",
+    "long-press.where": "Global Settings &gt; Footswitches, Seiten 2, 3 und 5",
     "fx-loop-gate.name": "Noise Gate im FX Loop",
     "fx-loop-gate.desc": "Ein Noise Gate für das, was aus dem Loop zurückkommt, wie das des Input-Blocks, sodass ein rauschendes Pedal im Loop keinen eigenen Noise-Gate-Block mehr braucht.",
     "fx-loop-gate.floc": "Die Blöcke FX Loop und Return",
@@ -2698,7 +2714,7 @@ var LANGS = {
     "looper.name": "Looper",
     "looper.desc": "Lässt einen gestoppten Loop des 1 Switch Looper beim Loslassen seines Fußschalters statt beim Drücken starten (Looper Stop&gt;Ply: Release), sodass Halten den Loop löscht, ohne ihn vorher abzuspielen, und lässt einen schnellen Doppeldruck den Loop immer stoppen, wenn der zweite Druck vor dem Start des Overdubs kommt (Looper DblPress: Release).",
     "looper.floc": "Der Fußschalter des 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, Seiten 5 und 6 (Seite 2 in einem Build ohne „Langes Drücken der Fußschalter“)",
+    "looper.where": "Global Settings &gt; Footswitches, Seite 6 (Seite 2 in einem Build ohne „Langes Drücken der Fußschalter“)",
     "metronome.name": "Metronom",
     "metronome.desc": "Ein Click-Track im Tempo, als Block: Stell den Schlag, die Lautstärke und einen betonten Schlag ein und spiel ihn unter deinem Signal oder allein.",
     "metronome.floc": "Modell-Browser: Volume/Pan &gt; Metronome",
@@ -2707,7 +2723,7 @@ var LANGS = {
     "more-snapshots.desc": "Sechs Snapshots pro Preset: Halte FS1 oder FS2 1 s lang, und die Snapshot-Fußschalter wählen die Snapshots 1–3 oder 4–6; tippe dann einen an, um ihn zu wählen. Weiter, Zurück und MIDI CC 69 erreichen alle sechs.",    "more-snapshots.floc": "Die Snapshot-Fußschalter im Fußschaltermodus Snapshot",
     "more-snapshots.where": "Global Settings &gt; Footswitches, Seite 6 (Seite 3 in einem Build ohne „Langes Drücken der Fußschalter“)",
     "nam-a2-lite.name": "NAM A2 Lite",
-    "nam-a2-lite.desc": "Spielt Captures von Neural Amp Modeler auf dem eigenen DSP des HX Stomp, bis zu drei gleichzeitig; die Einrichtungsseite wandelt deine .nam-Dateien um.",
+    "nam-a2-lite.desc": "Spielt Captures von Neural Amp Modeler auf dem eigenen DSP des HX Stomp, über die Einrichtungsseite bis zu zwei gleichzeitig; sie wandelt auch deine .nam-Dateien um.",
     "nam-a2-lite.floc": "Modell-Browser: Amp &gt; NAM",
     "nam-a2-lite.where": "Die Regler des Blocks",
     "gate-sidechain.name": "Noise Gate Input Sidechain",
@@ -2799,8 +2815,10 @@ var LANGS = {
     "long-press.li2": "<strong>FS4, FS5</strong> drücken diesen Fußschalter, wie es ein externer Schalter täte.",
     "long-press.li3": "<strong>FS6 … FS10</strong> schalten einen virtuellen Fußschalter: siehe <a href=\"#virtual-footswitches\">Virtuelle Fußschalter (FS6-10)</a>.",
     "long-press.li5": "<strong>PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ</strong> führen diese Funktion beim Halten selbst aus, wie ein darauf eingestellter Fußschalter, ohne virtuellen Fußschalter.",
+    "long-press.li6": "Wenn eine Hold-Aktion von FS4, FS5, FS6 … FS10 oder PresetUp … GlobalEQ auslöst, blinkt die LED des gehaltenen Footswitches zweimal in ihrer eigenen Farbe. Tuner (zeigt seinen eigenen Bildschirm), Snapshot BankSel und das Halten für Stop&gt;Ply des Loopers blinken nicht. Der HX Stomp XL blinkt nicht.",
     "long-press.li4": "Ein Schalter mit Hold auf <strong>Off</strong>, ein Schalter im Momentary-Betrieb, ein Schalter, dessen Command-Center-Befehl Tap oder Snpsht bzw. Looper auf Prs/Hld ist, sowie FS1–FS3 in den Fußschaltermodi Preset und Snapshot funktionieren wie im Original. Andere Command-Center-Befehle auf einem Latching-Schalter mit Hold-Aktion lösen beim Loslassen aus, wie seine Blöcke.",
-    "long-press.what1": "Was das Halten dieses Fußschalters für 1 s bewirkt. FS4 und FS5 sind externe Schalter. Standardmäßig hält FS1 FS6 und so weiter bis FS5 und FS10.",
+    "long-press.what1": "Was das Halten dieses Fußschalters für Hold Time (standardmäßig eine Sekunde) bewirkt. FS4 und FS5 sind externe Schalter. Standardmäßig hält FS1 FS6 und so weiter bis FS5 und FS10.",
+    "long-press.what2": "Wie lange ein Footswitch gehalten werden muss, bis sein langes Drücken wirkt. Jedes lange Drücken folgt diesem Wert: diese Hold-Aktionen und die werkseitigen, etwa der Tuner auf TAP und das Rückgängig des Loopers. 1.0 s ist die Werkszeit. Auf Seite 5 von Footswitches.",
     "fx-loop-gate.p1": "Ein Noise Gate, eingebaut in die Blöcke FX Loop und Return, wie es auch der Input-Block hat, damit ein rauschendes Pedal im Loop keinen eigenen Noise-Gate-Block braucht (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Es wirkt auf das, was aus dem Loop zurückkommt, vor Return-Pegel und Mix des Blocks; das trockene Signal und der Send werden nicht gegated.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> Jeder FX-Loop- und Return-Block kostet 0,2 % mehr (0,4 % in Stereo), ob sein Gate an oder aus ist. Ein Preset, das mit einem dieser Blöcke schon am Limit ist, lädt eventuell nicht.",
     "fx-loop-gate.li2": "<strong>Stereo-Blöcke</strong> gaten jede Seite für sich, nicht gekoppelt.",
@@ -2840,6 +2858,7 @@ var LANGS = {
     "metronome.what2": "Die Lautstärke des Klicks.",
     "metronome.what3": "Jeder n-te Schlag ist betont, mit einem höheren Klick (2 kHz statt 1 kHz).",
     "metronome.what4": "On lässt dein Signal mit dem Klick darunter durch; Off gibt nur den Klick aus.",
+    "metronome.xl": "Auf dem HX Stomp XL startet der Block beim Hinzufügen ebenfalls ausgeschaltet, es sei denn, sein User Default wurde eingeschaltet gespeichert. Anders als beim HX Stomp lädt ein Preset ihn wie gespeichert, und Snapshots können ihn über Snapshot Bypass ein- oder ausschalten.",
     "more-snapshots.alt1": "Snapshots 1 bis 3, der leuchtende Fußschalter noch einmal für 4 bis 6, und noch einmal zurück zu 1 bis 3 (Snapshot BankSel auf Tap)",
     "more-snapshots.p1": "Mit Footswitch Mode auf Snapshot wählen die drei Fußschalter wie gewohnt die Snapshots 1–3, und dieselben Fußschalter können eine zweite Bank mit drei weiteren wählen, die Snapshots 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, Seite 6; Seite 3 in einem Build ohne <a href=\"#long-press\">Langes Drücken der Fußschalter</a>) legt fest, wie du zu ihnen kommst:",
     "more-snapshots.li1": "<strong>Hold</strong> (Standard): Halte FS1 1 s lang, und die Fußschalter wählen die Snapshots 1–3; halte FS2, und sie wählen 4–6. Ein Halten ändert den Klang nicht: Die Beschriftungen der Fußschalter zeigen die Snapshots dieser Bank, und weder eine Beschriftung noch ein Fußschalter-Ring leuchtet, während das Kamerasymbol oben rechts beim Snapshot bleibt, den du hörst. Hältst du den Fußschalter der Bank, die du hörst, zeigt er diese Bank wie gewohnt, mit leuchtendem Snapshot. Tippe dann einen Fußschalter an, um seinen Snapshot in dieser Bank zu wählen. Ein Antippen wählt beim Loslassen des Fußschalters, nicht beim Drücken, da ein Druck noch zu einem Halten werden kann; ein Druck, den du vor 1 s loslässt, ist ein Antippen. Tippst du den leuchtenden Snapshot an, passiert, was Reselect Snapshot vorgibt (siehe unten). Halten von FS3 tut nichts.",
@@ -2876,7 +2895,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Aus dem Upstream-Projekt <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, in diesem Fork unverändert bis auf die Anzeige des Model-Reglers: Captures von <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite, die auf dem eigenen DSP des HX Stomp laufen. Die Einrichtungsseite wandelt deine <code>.nam</code>-Dateien in User IRs um, die der Block liest.",
     "nam-a2-lite.li1": "<strong>Wo:</strong> Amp &gt; NAM, ein Block mit zehn Reglern und einer Klangregelung. Er belegt die Preset-ID 555 von Xenomorph Fuzz Mono (dieses Originalmodell entfällt), daher behält HX Edit NAM-Blöcke, und Presets, die mit einem der beiden Builds erstellt wurden, öffnen sich auch mit dem anderen.",
     "nam-a2-lite.li2": "<strong>Ältere Presets:</strong> Presets, die mit einem früheren NAM-Build gespeichert wurden (Preset-IDs 147 und 148), öffnen in diesem Build kein NAM A2 Lite: Füg den Block in diesen Presets neu hinzu.",
-    "nam-a2-lite.li3": "<strong>Wie viele Blöcke:</strong> Bis zu 3 spielen gleichzeitig, jeder mit eigenem Capture; ein weiterer lässt sein Eingangssignal unverändert durch. Weniger Blöcke lassen mehr Platz für die anderen DSP-Funktionen: 3 Blöcke lassen Platz für das Metronom zusammen mit dem FX-Loop-Gate oder mit Input Sidechain oder aber für USB &amp; Send Routing allein, 2 für alle außer <a href=\"#hold-sustain\">Hold Sustain</a>, der nur neben 1 Block oder keinem Platz hat. Mit <code>build.py</code> legt <code>HX_NAM_SLOTS</code> das fest; ohne Angabe ist es die höchste Zahl, die Platz für die eingeschalteten DSP-Funktionen lässt.",
+    "nam-a2-lite.li3": "<strong>Wie viele Blöcke:</strong> Die Einrichtungsseite bietet bis zu 2 an, jeder mit eigenem Capture; ein weiterer lässt sein Eingangssignal unverändert durch. Weniger Blöcke lassen mehr Platz für die anderen DSP-Funktionen: 2 Blöcke lassen Platz für die meisten gleichzeitig, aber nicht für alle; <a href=\"#hold-sustain\">Hold Sustain</a> hat nur neben 1 Block oder keinem Platz. Mit <code>build.py</code> legt <code>HX_NAM_SLOTS</code> das fest, bis zu 3; ohne Angabe ist es die höchste Zahl, die Platz für die eingeschalteten DSP-Funktionen lässt.",
     "nam-a2-lite.li4": "<strong>Captures:</strong> Es sind keine enthalten. Du bringst deine eigenen <code>.nam</code>-Dateien mit, und über ihre Lizenzen entscheiden ihre Urheber.",
     "nam-a2-lite.p2": "Das <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> des Upstream-Projekts enthält die NAM-Änderungen.",
     "nam-a2-lite.li5": "<strong>Model</strong> zeigt auf dem HX Stomp die Slot-Nummer, 4 statt 4.0. Ein Wert zwischen zwei Slots (von einem MIDI-Controller) zeigt den Slot, der spielt.",
@@ -2940,7 +2959,7 @@ var LANGS = {
     "virtual-footswitches.alt1": "Bypass Assign eines Blocks: MIDI In auf den virtuellen Fußschalter FS6 gestellt, dann schaltet Halten von FS2 ihn um",
     "virtual-footswitches.p1": "FS6–FS10 sind fünf weitere Fußschalter ohne eigenen Schalter. Halte einen echten, um einen davon zu drücken (<a href=\"#long-press\">Langes Drücken der Fußschalter</a>), oder sende MIDI CC 20–24. Jeder hat eine Funktion (Global Settings &gt; Footswitches, Seiten 4 und 5: FS6 Function … FS10 Function).",
     "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> sind virtuelle Fußschalter. Jeder schaltet die Blöcke, die du ihm zuweist: Stell in Bypass Assign eines Blocks MIDI In auf FS6 … FS10 (die ersten fünf Schritte über Off; die Beschriftung des Reglers lautet FootswIn, solange er auf einem davon steht). Die Zuweisung wird im Preset gespeichert, und Parameter, die über Controller Assign demselben Fußschalter zugewiesen sind, folgen ihm ebenfalls. Intern sind sie MIDI CC 20–24, und so sehen HX Edit und andere MIDI-Geräte sie. Das Command Center hat nur Plätze für FS1–FS5: Um von einem virtuellen Fußschalter MIDI zu senden, weise ihm einen <a href=\"#midi-block\">MIDI-Block</a> zu.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> geben einem virtuellen Fußschalter dieselbe Auswahl, die FS3 … FS5 Function einem echten geben, mit <strong>Tuner</strong> (öffnet den Tuner) anstelle von TAP/Tunr, da ein Halten mit einem Tap nichts anfangen kann. <strong>Stomp</strong>, der Standard, schaltet seine Blöcke wie oben beschrieben. Die anderen tun, was diese Funktion beim Drücken und Loslassen eines echten Fußschalters tut: <strong>Bank Up/Dn</strong> öffnet im Preset-Modus die Bank, <strong>PresetUp/Dn</strong> und <strong>SnpshtUp/Dn</strong> wechseln das Preset bzw. den Snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> wechseln den Fußschaltermodus, <strong>AllBypas</strong> schaltet alles auf Bypass, und <strong>TogglEXP</strong> schaltet zwischen EXP 1/2 um und schaltet die Blöcke des virtuellen Fußschalters. <strong>GlobalEQ</strong>, das kein echter Fußschalter bietet, öffnet Global EQ zur Anpassung an Raum oder Bühne; bei geöffnetem Tuner tut es nichts. Solange Global EQ offen ist, egal wie du dorthin gekommen bist, führt ein Druck auf einen beliebigen Fußschalter zurück zu Home, so wie man den Tuner verlässt, und schaltet nichts. Halten von FS1 und FS2 wirkt nur im Stomp-Modus; nach einer Funktion, die ihn verlässt (FS Mode, Bank), kehr also mit einem echten Fußschalter, über das Menü oder durch Halten von FS4 oder FS5 zurück, das in jedem Fußschaltermodus wirkt. Ein MIDI CC 20–24 von außen schaltet weiterhin die Blöcke, egal welche Funktion eingestellt ist.",
+    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> geben einem virtuellen Fußschalter dieselbe Auswahl, die FS3 … FS5 Function einem echten geben, mit <strong>Tuner</strong> (öffnet den Tuner) anstelle von TAP/Tunr, da ein Halten mit einem Tap nichts anfangen kann. <strong>Stomp</strong>, der Standard, schaltet seine Blöcke wie oben beschrieben. Die anderen tun, was diese Funktion beim Drücken und Loslassen eines echten Fußschalters tut: <strong>Bank Up/Dn</strong> öffnet im Preset-Modus die Bank, <strong>PresetUp/Dn</strong> und <strong>SnpshtUp/Dn</strong> wechseln das Preset bzw. den Snapshot, <strong>FS Mode&gt; / &lt;FS Mode</strong> wechseln den Fußschaltermodus, <strong>AllBypas</strong> schaltet alles auf Bypass, und <strong>TogglEXP</strong> schaltet zwischen EXP 1/2 um und schaltet die Blöcke des virtuellen Fußschalters. <strong>GlobalEQ</strong>, das kein echter Fußschalter bietet, öffnet Global EQ zur Anpassung an Raum oder Bühne; bei geöffnetem Tuner tut es nichts. Solange Global EQ offen ist, egal wie du dorthin gekommen bist, führt ein Druck auf einen beliebigen Fußschalter zurück zu Home, so wie man den Tuner verlässt, und schaltet nichts. Halten von FS1 und FS2 wirkt nur im Stomp-Modus; nach einer Funktion, die ihn verlässt (FS Mode, Bank), kehr also mit einem echten Fußschalter, über das Menü oder durch Halten von FS4 oder FS5 zurück, das in jedem Fußschaltermodus wirkt. Jede Nachricht MIDI CC 20–24 von außen drückt den virtuellen Fußschalter einmal, egal mit welchem Wert. Stomp und TogglEXP schalten seine Blöcke um, und Tuner und GlobalEQ schließen den Tuner bzw. Global EQ, wenn er offen ist; bei den anderen Funktionen folgen die Blöcke auf diesem CC dem Wert.",
     "virtual-footswitches.what1": "Was dieser virtuelle Fußschalter tut, so wie FS3 … FS5 Function bei den echten, mit Tuner anstelle von TAP/Tunr und zusätzlich GlobalEQ.",
     "footer.1": "HXtra auf der Einrichtungsseite bauen und installieren",
     "footer.2": "HXtra auf GitHub",
@@ -3077,7 +3096,7 @@ var LANGS = {
     "long-press.alt2": "Tenere premuto FS2, con Hold su Tuner, apre l'accordatore",
     "long-press.desc": "Tenere premuto per un secondo un interruttore Stomp tra FS1–FS5 fa altro: apre l'accordatore, preme FS4 o FS5 o aziona un footswitch virtuale (di default FS1 aziona FS6, fino a FS5 e FS10). FS4 e FS5 lo fanno in ogni modalità footswitch.",
     "long-press.floc": "FS1–FS5 finché sono interruttori Stomp; FS4 e FS5 in ogni modalità footswitch",
-    "long-press.where": "Global Settings &gt; Footswitches, pagine 2 e 3",
+    "long-press.where": "Global Settings &gt; Footswitches, pagine 2, 3 e 5",
     "fx-loop-gate.name": "Noise gate nell'FX Loop",
     "fx-loop-gate.desc": "Un noise gate su ciò che torna dal loop, come quello del blocco Input, così un pedale rumoroso nel loop non richiede più un blocco Noise Gate.",
     "fx-loop-gate.floc": "I blocchi FX Loop e Return",
@@ -3089,7 +3108,7 @@ var LANGS = {
     "looper.name": "Looper",
     "looper.desc": "Permette di avviare un loop fermo del 1 Switch Looper quando rilasci il suo footswitch invece che quando lo premi (Looper Stop&gt;Ply: Release), così tenerlo premuto cancella il loop senza prima riprodurlo, e fa sì che una doppia pressione rapida fermi il loop ogni volta che la seconda pressione arriva prima che parta l'overdub (Looper DblPress: Release).",
     "looper.floc": "Il footswitch del 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, pagine 5 e 6 (pagina 2 in una build senza Pressione lunga dei footswitch)",
+    "looper.where": "Global Settings &gt; Footswitches, pagina 6 (pagina 2 in una build senza Pressione lunga dei footswitch)",
     "metronome.name": "Metronomo",
     "metronome.desc": "Un click a tempo, sotto forma di blocco: imposta la suddivisione, il livello e l'accento sul battere, e suonalo sotto il tuo segnale o da solo.",
     "metronome.floc": "Browser dei modelli: Volume/Pan &gt; Metronome",
@@ -3098,7 +3117,7 @@ var LANGS = {
     "more-snapshots.desc": "Sei snapshot per preset: tieni premuto FS1 o FS2 per 1 s e i footswitch degli snapshot selezionano gli snapshot 1–3 o 4–6, poi toccane uno per selezionarlo. Successivo, precedente e MIDI CC 69 raggiungono tutti e sei.",    "more-snapshots.floc": "I footswitch degli snapshot, in modalità footswitch Snapshot",
     "more-snapshots.where": "Global Settings &gt; Footswitches, pagina 6 (pagina 3 in una build senza Pressione lunga dei footswitch)",
     "nam-a2-lite.name": "NAM A2 Lite",
-    "nam-a2-lite.desc": "Suona catture Neural Amp Modeler sul DSP dell'HX Stomp stesso, fino a tre alla volta; la pagina di installazione converte i tuoi file .nam.",
+    "nam-a2-lite.desc": "Suona catture Neural Amp Modeler sul DSP dell'HX Stomp stesso, fino a due alla volta dalla pagina di installazione, che converte anche i tuoi file .nam.",
     "nam-a2-lite.floc": "Browser dei modelli: Amp &gt; NAM",
     "nam-a2-lite.where": "Le manopole del blocco",
     "gate-sidechain.name": "Input Sidechain del Noise Gate",
@@ -3190,8 +3209,10 @@ var LANGS = {
     "long-press.li2": "<strong>FS4, FS5</strong> premono quel footswitch, come farebbe un interruttore esterno.",
     "long-press.li3": "<strong>FS6 … FS10</strong> azionano un footswitch virtuale: vedi <a href=\"#virtual-footswitches\">Footswitch virtuali (FS6-10)</a>.",
     "long-press.li5": "<strong>PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ</strong> eseguono quella funzione tenendo premuto, come un footswitch impostato su di essa, senza footswitch virtuale.",
+    "long-press.li6": "Quando scatta un'azione Hold di FS4, FS5, FS6 … FS10 o PresetUp … GlobalEQ, il LED del footswitch tenuto premuto lampeggia due volte nel proprio colore. Tuner (mostra la propria schermata), Snapshot BankSel e la pressione lunga Stop&gt;Ply del Looper non lampeggiano. L'HX Stomp XL non lampeggia.",
     "long-press.li4": "Un footswitch con Hold su <strong>Off</strong>, un footswitch momentaneo, un footswitch il cui comando del Command Center è Tap, oppure Snpsht o Looper su Prs/Hld, e FS1–FS3 nelle modalità footswitch Preset e Snapshot funzionano come in origine. Gli altri comandi del Command Center su un footswitch Latching con un'azione Hold scattano al rilascio, come i suoi blocchi.",
-    "long-press.what1": "Cosa fa tenere premuto quel footswitch per 1 s. FS4 e FS5 sono interruttori esterni. Di default FS1 aziona FS6, e così via fino a FS5 e FS10.",
+    "long-press.what1": "Cosa fa tenere premuto quel footswitch per Hold Time (un secondo di default). FS4 e FS5 sono interruttori esterni. Di default FS1 aziona FS6, e così via fino a FS5 e FS10.",
+    "long-press.what2": "Per quanto tempo va tenuto premuto un footswitch prima che agisca la pressione lunga. Tutte le pressioni lunghe lo seguono: queste azioni Hold e quelle di serie, come l'accordatore su TAP e l'annulla del looper. 1.0 s è il tempo di serie. Nella pagina 5 di Footswitches.",
     "fx-loop-gate.p1": "Un noise gate integrato nei blocchi FX Loop e Return, come quello del blocco Input, così un pedale rumoroso nel loop non richiede un blocco Noise Gate a parte (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Agisce su ciò che torna dal loop, prima del livello Return e del Mix del blocco; il segnale dry e il Send non passano dal gate.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> ogni blocco FX Loop e Return costa lo 0.2% in più (0.4% in stereo), che il gate sia acceso o spento. Un preset già al limite con uno di questi blocchi potrebbe non caricarsi.",
     "fx-loop-gate.li2": "<strong>I blocchi stereo</strong> applicano il gate a ciascun lato separatamente, senza collegarli.",
@@ -3231,6 +3252,7 @@ var LANGS = {
     "metronome.what2": "Il volume del click.",
     "metronome.what3": "Ogni n-esimo battito è un battere, con un click più acuto (2 kHz invece di 1 kHz).",
     "metronome.what4": "On fa passare il tuo segnale con il click sotto; Off dà solo il click.",
+    "metronome.xl": "Su HX Stomp XL, anche il blocco aggiunto parte spento, a meno che il suo User Default non sia stato salvato acceso. A differenza di HX Stomp, un preset lo carica come salvato e gli snapshot possono accenderlo o spegnerlo tramite Snapshot Bypass.",
     "more-snapshots.alt1": "Snapshot da 1 a 3, di nuovo il footswitch acceso per 4–6, e ancora per tornare a 1–3 (Snapshot BankSel su Tap)",
     "more-snapshots.p1": "Con Footswitch Mode su Snapshot, i tre footswitch selezionano gli snapshot 1–3 come al solito, e gli stessi footswitch possono selezionare un secondo banco di tre, gli snapshot 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, pagina 6; pagina 3 in una build senza <a href=\"#long-press\">Pressione lunga dei footswitch</a>) stabilisce come raggiungerli:",
     "more-snapshots.li1": "<strong>Hold</strong> (il predefinito): tieni premuto FS1 per 1 s e i footswitch selezionano gli snapshot 1–3; tieni premuto FS2 e selezionano 4–6. Tenere premuto non cambia il suono: le etichette dei footswitch mostrano gli snapshot di quel banco, senza nessuna etichetta né anello dei footswitch acceso, mentre l'icona della fotocamera in alto a destra resta sullo snapshot che senti. Tenere premuto il footswitch del banco che senti mostra quel banco come al solito, con il suo snapshot acceso. Poi tocca un footswitch per selezionare il suo snapshot in quel banco. Un tocco seleziona quando rilasci il footswitch, non quando lo premi, perché una pressione può ancora diventare una pressione lunga; una pressione rilasciata prima di 1 s è un tocco. Toccare lo snapshot acceso fa ciò che dice Reselect Snapshot (sotto). Tenere premuto FS3 non fa nulla.",
@@ -3267,7 +3289,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Dal progetto originale <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, invariato in questo fork salvo per come si legge la manopola Model: catture <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite che girano sul DSP dell'HX Stomp stesso. La pagina di installazione converte i tuoi file <code>.nam</code> in User IR che il blocco legge.",
     "nam-a2-lite.li1": "<strong>Dove:</strong> Amp &gt; NAM, un blocco con dieci manopole e un tone stack. Occupa l'ID preset 555 di Xenomorph Fuzz Mono (quel modello originale è rimosso), quindi HX Edit conserva i blocchi NAM, e i preset creati con l'una o l'altra build si aprono con l'altra.",
     "nam-a2-lite.li2": "<strong>Preset più vecchi:</strong> i preset salvati con una build NAM precedente (ID preset 147 e 148) non aprono NAM A2 Lite in questa: aggiungi di nuovo il blocco in quei preset.",
-    "nam-a2-lite.li3": "<strong>Quanti blocchi:</strong> fino a 3 suonano insieme, ognuno con la propria cattura; uno in più lascia passare il segnale in ingresso così com'è. Meno blocchi lasciano spazio alle altre funzioni DSP: 3 blocchi lasciano spazio al Metronomo con il gate dell'FX Loop o con Input Sidechain, o al solo USB &amp; Send Routing; 2 a tutte tranne <a href=\"#hold-sustain\">Hold Sustain</a>, che sta solo accanto a 1 blocco o a nessuno. Con <code>build.py</code> lo imposta <code>HX_NAM_SLOTS</code>; se non è impostato, vale il massimo che lascia spazio alle funzioni DSP che hai attivato.",
+    "nam-a2-lite.li3": "<strong>Quanti blocchi:</strong> la pagina di installazione ne offre fino a 2, ognuno con la propria cattura; uno in più lascia passare il segnale in ingresso così com'è. Meno blocchi lasciano spazio alle altre funzioni DSP: 2 blocchi lasciano spazio alla maggior parte insieme, ma non a tutte; <a href=\"#hold-sustain\">Hold Sustain</a> sta solo accanto a 1 blocco o a nessuno. Con <code>build.py</code> lo imposta <code>HX_NAM_SLOTS</code>, fino a 3; se non è impostato, vale il massimo che lascia spazio alle funzioni DSP che hai attivato.",
     "nam-a2-lite.li4": "<strong>Catture:</strong> non ne è inclusa nessuna. Porti i tuoi file <code>.nam</code>, e le loro licenze dipendono dai rispettivi autori.",
     "nam-a2-lite.p2": "Il <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> del progetto originale riporta le modifiche a NAM.",
     "nam-a2-lite.li5": "<strong>Model</strong> si legge come numero dello slot, 4 anziché 4.0, sull'HX Stomp. Un valore tra due slot (da un controller MIDI) si legge come lo slot che suona.",
@@ -3331,7 +3353,7 @@ var LANGS = {
     "virtual-footswitches.alt1": "Bypass Assign di un blocco: MIDI In impostato sul footswitch virtuale FS6, poi tenendo premuto FS2 lo si attiva e disattiva",
     "virtual-footswitches.p1": "FS6–FS10 sono cinque footswitch in più senza un interruttore proprio. Tieni premuto uno reale per premerne uno (<a href=\"#long-press\">Pressione lunga dei footswitch</a>), o invia MIDI CC 20–24. Ognuno ha una funzione (Global Settings &gt; Footswitches, pagine 4 e 5: FS6 Function … FS10 Function).",
     "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> sono footswitch virtuali. Ognuno attiva/disattiva i blocchi che gli assegni: nel Bypass Assign di un blocco, imposta MIDI In su FS6 … FS10 (i primi cinque passi sopra Off; l'etichetta della manopola diventa FootswIn quando è su uno di questi). L'assegnazione è salvata nel preset, e anche i parametri assegnati allo stesso footswitch tramite Controller Assign lo seguono. Dietro le quinte sono MIDI CC 20–24, ed è così che li vedono HX Edit e gli altri dispositivi MIDI. Il Command Center ha slot solo per FS1–FS5: per inviare MIDI da un footswitch virtuale, assegnagli un <a href=\"#midi-block\">Blocco MIDI</a>.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> danno a un footswitch virtuale le stesse scelte che FS3 … FS5 Function danno a uno reale, con <strong>Tuner</strong> (apre l'accordatore) al posto di TAP/Tunr, perché una pressione lunga non ha bisogno di un tap. <strong>Stomp</strong>, il default, attiva/disattiva i suoi blocchi come sopra. Le altre fanno ciò che quella funzione fa alla pressione e al rilascio di un footswitch reale: <strong>Bank Up/Dn</strong> apre il banco in modalità Preset, <strong>PresetUp/Dn</strong> e <strong>SnpshtUp/Dn</strong> passano al preset o allo snapshot successivo o precedente, <strong>FS Mode&gt; / &lt;FS Mode</strong> cambiano la modalità footswitch, <strong>AllBypas</strong> mette tutto in bypass e <strong>TogglEXP</strong> commuta EXP 1/2 e attiva/disattiva i blocchi del footswitch virtuale. <strong>GlobalEQ</strong>, che nessun footswitch reale offre, apre il Global EQ per correggere la stanza o il palco; non fa nulla mentre l'accordatore è aperto. Mentre il Global EQ è aperto, comunque tu ci sia arrivato, una pressione di qualsiasi footswitch torna a Home, come quando si esce dall'accordatore, e non attiva/disattiva nulla. Le pressioni lunghe di FS1 e FS2 agiscono solo in modalità Stomp, quindi dopo una funzione che ne esce (FS Mode, Bank), torna indietro con un footswitch reale, dal menu o con una pressione lunga di FS4 o FS5, che agisce in ogni modalità footswitch. Un MIDI CC 20–24 dall'esterno attiva/disattiva comunque i blocchi, qualunque sia la funzione.",
+    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> danno a un footswitch virtuale le stesse scelte che FS3 … FS5 Function danno a uno reale, con <strong>Tuner</strong> (apre l'accordatore) al posto di TAP/Tunr, perché una pressione lunga non ha bisogno di un tap. <strong>Stomp</strong>, il default, attiva/disattiva i suoi blocchi come sopra. Le altre fanno ciò che quella funzione fa alla pressione e al rilascio di un footswitch reale: <strong>Bank Up/Dn</strong> apre il banco in modalità Preset, <strong>PresetUp/Dn</strong> e <strong>SnpshtUp/Dn</strong> passano al preset o allo snapshot successivo o precedente, <strong>FS Mode&gt; / &lt;FS Mode</strong> cambiano la modalità footswitch, <strong>AllBypas</strong> mette tutto in bypass e <strong>TogglEXP</strong> commuta EXP 1/2 e attiva/disattiva i blocchi del footswitch virtuale. <strong>GlobalEQ</strong>, che nessun footswitch reale offre, apre il Global EQ per correggere la stanza o il palco; non fa nulla mentre l'accordatore è aperto. Mentre il Global EQ è aperto, comunque tu ci sia arrivato, una pressione di qualsiasi footswitch torna a Home, come quando si esce dall'accordatore, e non attiva/disattiva nulla. Le pressioni lunghe di FS1 e FS2 agiscono solo in modalità Stomp, quindi dopo una funzione che ne esce (FS Mode, Bank), torna indietro con un footswitch reale, dal menu o con una pressione lunga di FS4 o FS5, che agisce in ogni modalità footswitch. Ogni messaggio MIDI CC 20–24 dall'esterno preme una volta il footswitch virtuale, qualunque sia il valore. Stomp e TogglEXP attivano/disattivano i suoi blocchi, e Tuner e GlobalEQ chiudono l'accordatore o Global EQ se è aperto; con le altre funzioni, i blocchi su quel CC seguono il valore.",
     "virtual-footswitches.what1": "Cosa fa quel footswitch virtuale, come FS3 … FS5 Function per quelli reali, con Tuner al posto di TAP/Tunr e in più GlobalEQ.",
     "footer.1": "Crea e installa HXtra dalla pagina di installazione",
     "footer.2": "HXtra su GitHub",
@@ -3468,7 +3490,7 @@ var LANGS = {
     "long-press.alt2": "Hold を Tuner にした FS2 の長押しでチューナーが開きます",
     "long-press.desc": "Stomp スイッチになっている FS1–FS5 を 1 秒押し続けると別の動作をします。チューナーを開く、FS4 や FS5 を押す、仮想フットスイッチを切り替える、のいずれかです（初期設定では FS1 で FS6、以下同様に FS5 で FS10 を切り替えます）。FS4 と FS5 はすべてのフットスイッチ・モードでこの動作をします。",
     "long-press.floc": "FS1–FS5（Stomp スイッチのとき）、FS4 と FS5（すべてのフットスイッチ・モード）",
-    "long-press.where": "Global Settings &gt; Footswitches、2 ページ目と 3 ページ目",
+    "long-press.where": "Global Settings &gt; Footswitches、2、3、5 ページ目",
     "fx-loop-gate.name": "FX Loop ノイズゲート",
     "fx-loop-gate.desc": "Input ブロックと同様のノイズゲートを、ループから戻ってくる信号にかけます。ループ内のノイズの多いペダルのために Noise Gate ブロックを使う必要がなくなります。",
     "fx-loop-gate.floc": "FX Loop ブロックと Return ブロック",
@@ -3480,7 +3502,7 @@ var LANGS = {
     "looper.name": "ルーパー",
     "looper.desc": "Looper Stop&gt;Ply を Release にすると、停止中の 1 Switch Looper のループはフットスイッチを押したときではなく離したときに再生されます。そのため、長押しでループを先に再生せずに消去できます。また Looper DblPress を Release にすると、2 回目をオーバーダブが始まる前に押せば、すばやい 2 回押しで必ずループが止まります。",
     "looper.floc": "1 Switch Looper のフットスイッチ",
-    "looper.where": "Global Settings &gt; Footswitches、5 ページ目と 6 ページ目（フットスイッチ長押しのないビルドでは 2 ページ目）",
+    "looper.where": "Global Settings &gt; Footswitches、6 ページ目（フットスイッチ長押しのないビルドでは 2 ページ目）",
     "metronome.name": "メトロノーム",
     "metronome.desc": "テンポに合わせて鳴るクリック・トラックをブロックとして使えます。拍の間隔、音量、アクセントを付けるダウンビートを設定し、自分の音の下で鳴らすことも、クリックだけを鳴らすこともできます。",
     "metronome.floc": "モデルブラウザ：Volume/Pan &gt; Metronome",
@@ -3489,7 +3511,7 @@ var LANGS = {
     "more-snapshots.desc": "プリセットごとに 6 つのスナップショットを使えます。FS1 か FS2 を 1 秒長押しすると、スナップショット・フットスイッチでスナップショット 1–3 か 4–6 を選べるようになり、あとはタップで選びます。次・前への移動と MIDI CC 69 で 6 つすべてを選べます。",    "more-snapshots.floc": "スナップショット・フットスイッチ（Snapshot フットスイッチ・モード時）",
     "more-snapshots.where": "Global Settings &gt; Footswitches、6 ページ目（フットスイッチ長押しのないビルドでは 3 ページ目）",
     "nam-a2-lite.name": "NAM A2 Lite",
-    "nam-a2-lite.desc": "Neural Amp Modeler のキャプチャーを HX Stomp 本体の DSP で最大 3 つ同時に鳴らします。.nam ファイルはセットアップページで変換します。",
+    "nam-a2-lite.desc": "Neural Amp Modeler のキャプチャーを HX Stomp 本体の DSP で鳴らします。セットアップページのビルドでは最大 2 つを同時に使え、.nam ファイルもそのページで変換します。",
     "nam-a2-lite.floc": "モデルブラウザ：Amp &gt; NAM",
     "nam-a2-lite.where": "ブロックのノブ",
     "gate-sidechain.name": "Noise Gate の Input Sidechain",
@@ -3581,8 +3603,10 @@ var LANGS = {
     "long-press.li2": "<strong>FS4, FS5</strong> は外部スイッチと同じように、そのフットスイッチを押します。",
     "long-press.li3": "<strong>FS6 … FS10</strong> は仮想フットスイッチを切り替えます。<a href=\"#virtual-footswitches\">仮想フットスイッチ (FS6-10)</a> をご覧ください。",
     "long-press.li5": "<strong>PresetUp・PresetDn・SnpshtUp・SnpshtDn・FS Mode&gt;・GlobalEQ</strong> は、長押しでその機能をそのまま動かします。その機能にしたフットスイッチと同じ動きで、仮想フットスイッチは使いません。",
+    "long-press.li6": "FS4、FS5、FS6 … FS10、PresetUp … GlobalEQ のホールドアクションが実行されると、押し続けたフットスイッチのLEDがその色のまま2回点滅します。Tuner（専用の画面を表示）、Snapshot BankSel、Looper の Stop&gt;Ply の長押しは点滅しません。HX Stomp XL では点滅しません。",
     "long-press.li4": "Hold が <strong>Off</strong> のスイッチ、モーメンタリーのスイッチ、Command Center のコマンドが Tap か Prs/Hld の Snpsht・Looper のスイッチ、Preset と Snapshot のフットスイッチ・モードでの FS1–FS3 は純正どおりに動作します。Hold を設定した Latching のスイッチでは、ほかの Command Center のコマンドもブロックと同じく離したときに動きます。",
-    "long-press.what1": "そのフットスイッチを 1 s 押し続けたときの動作。FS4 と FS5 は外部スイッチです。初期設定では FS1 の長押しで FS6、以下同様に FS5 で FS10 になります。",
+    "long-press.what1": "そのフットスイッチを Hold Time（初期設定は 1 秒）押し続けたときの動作。FS4 と FS5 は外部スイッチです。初期設定では FS1 の長押しで FS6、以下同様に FS5 で FS10 になります。",
+    "long-press.what2": "フットスイッチを押し続けてからホールドが働くまでの時間。すべてのフットスイッチのホールドがこれに従います：これらのHoldアクションと、TAPのチューナーやルーパーのアンドゥなどの標準のホールド。1.0 s が標準の時間です。Footswitchesの5ページ目にあります。",
     "fx-loop-gate.p1": "Input ブロックと同じように、FX Loop と Return ブロックにノイズゲートを内蔵します。ループ内のノイズの多いペダルのために専用の Noise Gate ブロックを使わずに済みます（<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>）。ゲートはループから戻る信号に、ブロックの Return レベルと Mix の前でかかります。ドライ信号と Send にはかかりません。",
     "fx-loop-gate.li1": "<strong>DSP：</strong>FX Loop と Return ブロックは、ゲートのオン・オフにかかわらず、それぞれ0.2%（ステレオは 0.4%）多く DSP を使います。これらのブロックを含み、すでに上限に近いプリセットは読み込めないことがあります。",
     "fx-loop-gate.li2": "<strong>ステレオ・ブロック</strong>は左右を連動させず、それぞれ個別にゲートします。",
@@ -3622,6 +3646,7 @@ var LANGS = {
     "metronome.what2": "クリックの音量。",
     "metronome.what3": "n 拍ごとの 1 拍目をダウンビートとして、高いクリック（1 kHz ではなく 2 kHz）で鳴らします。",
     "metronome.what4": "On では自分の信号を通し、その下でクリックを鳴らします。Off ではクリックだけを鳴らします。",
+    "metronome.xl": "HX Stomp XL でも、追加したブロックはオフで始まります。ただし、User Default をオンで保存した場合はオンになります。HX Stomp とは異なり、プリセットでは保存時の状態で読み込まれ、Snapshot Bypass によりスナップショットでオン・オフを切り替えられます。",
     "more-snapshots.alt1": "スナップショット 1〜3、点灯中のフットスイッチをもう一度押して 4〜6、さらにもう一度押して 1〜3 に戻る（Snapshot BankSel は Tap）",
     "more-snapshots.p1": "Footswitch Mode を Snapshot にすると、3 つのフットスイッチで通常どおりスナップショット 1–3 を選べます。同じフットスイッチで、2 つ目のバンクとしてスナップショット 4–6 も選べます。4–6 への切り替え方は <strong>Snapshot BankSel</strong>（Global Settings &gt; Footswitches の 6 ページ目。<a href=\"#long-press\">フットスイッチ長押し</a>のないビルドでは 3 ページ目）で、次の 2 つから選びます。",
     "more-snapshots.li1": "<strong>Hold</strong>（初期設定）：FS1 を 1 秒長押しするとスナップショット 1–3、FS2 を長押しすると 4–6 がフットスイッチの対象になります。長押ししても音は変わりません。フットスイッチのラベルにはそのバンクのスナップショットが表示され、ラベルもフットスイッチのリングもどれも点灯せず、右上のカメラ・アイコンは今鳴っているスナップショットのままです。今鳴っているバンクに対応するフットスイッチを長押しした場合は、通常どおりそのバンクが表示され、鳴っているスナップショットが点灯します。続けてフットスイッチをタップすると、そのバンクのスナップショットが選ばれます。押した時点ではまだ長押しになるかもしれないため、タップで選ばれるのは押したときではなく離したときです。1 秒たつ前に離せばタップになります。点灯中のスナップショットをタップすると、Reselect Snapshot の設定に従います（後述）。FS3 は長押ししても何も起きません。",
@@ -3658,7 +3683,7 @@ var LANGS = {
     "nam-a2-lite.p1": "アップストリームの <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a> から取り込んだもので、このフォークでは Model ノブの表示以外は変更していません。<a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> の A2 Lite キャプチャーを HX Stomp 本体の DSP で動かします。セットアップページで <code>.nam</code> ファイルを、ブロックが読み込む User IR に変換します。",
     "nam-a2-lite.li1": "<strong>場所：</strong>Amp &gt; NAM。10 個のノブとトーンスタックを持つブロックです。Xenomorph Fuzz Mono のプリセット ID 555 を使っている（この純正モデルは削除されます）ため、HX Edit でも NAM ブロックは残り、どちらのビルドで作ったプリセットももう一方で開けます。",
     "nam-a2-lite.li2": "<strong>古いプリセット：</strong>以前の NAM ビルド（プリセット ID 147 と 148）で保存したプリセットは、このビルドでは NAM A2 Lite として開きません。それらのプリセットではブロックを追加し直してください。",
-    "nam-a2-lite.li3": "<strong>ブロック数：</strong>最大 3 つを同時に鳴らせ、それぞれ別のキャプチャーを使えます。それ以上のブロックは入力をそのまま通します。ブロックを少なくするほど、ほかの DSP 機能に余裕ができます。3 ブロックならメトロノームと FX Loop ゲートか Input Sidechain のどちらか、または USB &amp; Send Routing だけが入り、2 ブロックなら <a href=\"#hold-sustain\">Hold Sustain</a> 以外のすべてが入ります。Hold Sustain が入るのは、1 ブロックか NAM なしのときだけです。<code>build.py</code> では <code>HX_NAM_SLOTS</code> で設定します。未設定の場合は、オンにした DSP 機能が収まる範囲での最大数になります。",
+    "nam-a2-lite.li3": "<strong>ブロック数：</strong>セットアップページでは最大 2 つまで選べ、それぞれ別のキャプチャーを使えます。それ以上のブロックは入力をそのまま通します。ブロックを少なくするほど、ほかの DSP 機能に余裕ができます。2 ブロックならほとんどの機能が同時に入りますが、すべてではありません。<a href=\"#hold-sustain\">Hold Sustain</a> が入るのは、1 ブロックか NAM なしのときだけです。<code>build.py</code> では <code>HX_NAM_SLOTS</code> で最大 3 まで設定できます。未設定の場合は、オンにした DSP 機能が収まる範囲での最大数になります。",
     "nam-a2-lite.li4": "<strong>キャプチャー：</strong>同梱していません。ご自身の <code>.nam</code> ファイルを用意してください。ライセンスは各作者の定めに従います。",
     "nam-a2-lite.p2": "NAM の変更点はアップストリームの <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> にあります。",
     "nam-a2-lite.li5": "HX Stomp では <strong>Model</strong> がスロット番号として、4.0 ではなく 4 と表示されます。（MIDI コントローラーからの）スロット間の値は、実際に鳴るスロットとして表示されます。",
@@ -3722,7 +3747,7 @@ var LANGS = {
     "virtual-footswitches.alt1": "ブロックの Bypass Assign：MIDI In を仮想フットスイッチ FS6 にし、FS2 の長押しで切り替える",
     "virtual-footswitches.p1": "FS6–FS10 は、物理スイッチを持たない 5 つの追加フットスイッチです。実際のフットスイッチを長押しする（<a href=\"#long-press\">フットスイッチ長押し</a>）か、MIDI CC 20–24 を送ると押せます。それぞれに機能を設定できます（Global Settings &gt; Footswitches、4 ページ目と 5 ページ目：FS6 Function … FS10 Function）。",
     "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> は仮想フットスイッチです。それぞれ割り当てたブロックを切り替えます。ブロックの Bypass Assign で MIDI In を FS6 … FS10 に設定してください（Off から上に 5 段階。いずれかを選んでいる間、ノブのラベルは FootswIn と表示されます）。割り当てはプリセットに保存され、Controller Assign で同じフットスイッチに割り当てたパラメーターも連動します。内部的には MIDI CC 20–24 なので、HX Edit やほかの MIDI 機器からはそのように見えます。Command Center には FS1–FS5 のスロットしかありません。仮想フットスイッチから MIDI を送るには、そのフットスイッチに <a href=\"#midi-block\">MIDI ブロック</a>を割り当ててください。",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> では、FS3 … FS5 Function が実際のフットスイッチに与えるのと同じ選択肢を仮想フットスイッチに与えます。ただし長押しでタップしても意味がないので、TAP/Tunr の代わりに <strong>Tuner</strong>（チューナーを開く）があります。初期設定の <strong>Stomp</strong> は上記のとおりブロックを切り替えます。ほかは、実際のフットスイッチを押して離したときにその機能がする動作を行います。<strong>Bank Up/Dn</strong> は Preset モードでバンクを開き、<strong>PresetUp/Dn</strong> と <strong>SnpshtUp/Dn</strong> はプリセットやスナップショットを順に送り、<strong>FS Mode&gt; / &lt;FS Mode</strong> はフットスイッチ・モードを切り替え、<strong>AllBypas</strong> はすべてをバイパスし、<strong>TogglEXP</strong> は EXP 1/2 を切り替えて仮想フットスイッチのブロックも切り替えます。実際のフットスイッチにはない <strong>GlobalEQ</strong> は、部屋やステージに合わせた補正のために Global EQ を開きます。チューナーが開いている間は何もしません。Global EQ が開いている間は、どのように開いたかにかかわらず、どのフットスイッチを押してもチューナーを抜けるときと同じようにホーム画面に戻り、何も切り替えません。FS1 と FS2 の長押しは Stomp モードでのみ動作するので、Stomp モードから離れる機能（FS Mode、Bank）の後は、実際のフットスイッチ、メニュー、または FS4 か FS5 の長押しで戻ってください。FS4 と FS5 の長押しはすべてのフットスイッチ・モードで動作します。外部からの MIDI CC 20–24 は、機能にかかわらずブロックを切り替えます。",
+    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> では、FS3 … FS5 Function が実際のフットスイッチに与えるのと同じ選択肢を仮想フットスイッチに与えます。ただし長押しでタップしても意味がないので、TAP/Tunr の代わりに <strong>Tuner</strong>（チューナーを開く）があります。初期設定の <strong>Stomp</strong> は上記のとおりブロックを切り替えます。ほかは、実際のフットスイッチを押して離したときにその機能がする動作を行います。<strong>Bank Up/Dn</strong> は Preset モードでバンクを開き、<strong>PresetUp/Dn</strong> と <strong>SnpshtUp/Dn</strong> はプリセットやスナップショットを順に送り、<strong>FS Mode&gt; / &lt;FS Mode</strong> はフットスイッチ・モードを切り替え、<strong>AllBypas</strong> はすべてをバイパスし、<strong>TogglEXP</strong> は EXP 1/2 を切り替えて仮想フットスイッチのブロックも切り替えます。実際のフットスイッチにはない <strong>GlobalEQ</strong> は、部屋やステージに合わせた補正のために Global EQ を開きます。チューナーが開いている間は何もしません。Global EQ が開いている間は、どのように開いたかにかかわらず、どのフットスイッチを押してもチューナーを抜けるときと同じようにホーム画面に戻り、何も切り替えません。FS1 と FS2 の長押しは Stomp モードでのみ動作するので、Stomp モードから離れる機能（FS Mode、Bank）の後は、実際のフットスイッチ、メニュー、または FS4 か FS5 の長押しで戻ってください。FS4 と FS5 の長押しはすべてのフットスイッチ・モードで動作します。外部からの MIDI CC 20–24 は、値にかかわらず、1 回届くごとに仮想フットスイッチを 1 回押します。Stomp と TogglEXP はブロックを切り替え、Tuner と GlobalEQ はチューナーや Global EQ が開いていれば閉じます。ほかの機能のときは、その CC に割り当てたブロックは値に従って切り替わります。",
     "virtual-footswitches.what1": "その仮想フットスイッチの動作。実際のフットスイッチに対する FS3 … FS5 Function と同様で、TAP/Tunr の代わりに Tuner があり、GlobalEQ が追加されています。",
     "footer.1": "セットアップページで HXtra をビルドしてインストール",
     "footer.2": "GitHub の HXtra",
@@ -3859,7 +3884,7 @@ var LANGS = {
     "long-press.alt2": "按住 Hold 设为 Tuner 的 FS2 打开调音器",
     "long-press.desc": "按住作为 Stomp 开关的 FS1–FS5 一秒会执行另一项操作：打开调音器、按下 FS4 或 FS5，或切换一个虚拟脚踏开关（默认 FS1 切换 FS6，依此类推，直到 FS5 切换 FS10）。FS4 和 FS5 在所有脚踏开关模式下都能这样做。",
     "long-press.floc": "FS1–FS5 作为 Stomp 开关时；FS4 和 FS5 在所有脚踏开关模式下",
-    "long-press.where": "Global Settings &gt; Footswitches，第 2 和第 3 页",
+    "long-press.where": "Global Settings &gt; Footswitches，第 2、3 和第 5 页",
     "fx-loop-gate.name": "FX Loop 噪声门",
     "fx-loop-gate.desc": "为从效果回路返回的信号加上噪声门，与 Input 模块的噪声门相同，这样回路里有噪声较大的单块时，也不必再占用一个 Noise Gate 模块。",
     "fx-loop-gate.floc": "FX Loop 和 Return 模块",
@@ -3871,7 +3896,7 @@ var LANGS = {
     "looper.name": "循环器",
     "looper.desc": "将 Looper Stop&gt;Ply 设为 Release 后，停止的 1 Switch Looper 循环会在松开脚踏开关时开始播放，而不是在踩下时，这样按住脚踏开关即可清除循环，不会先播放一遍；将 Looper DblPress 设为 Release 后，只要第二次踩下发生在叠录开始之前，快速双踩就一定会停止循环。",
     "looper.floc": "1 Switch Looper 的脚踏开关",
-    "looper.where": "Global Settings &gt; Footswitches，第 5 和第 6 页（在不含脚踏开关长按的构建中为第 2 页）",
+    "looper.where": "Global Settings &gt; Footswitches，第 6 页（在不含脚踏开关长按的构建中为第 2 页）",
     "metronome.name": "节拍器",
     "metronome.desc": "以模块形式提供、与速度同步的节拍音：设置节拍、音量和加重音的强拍，可以叠在你的信号下播放，也可以单独播放。",
     "metronome.floc": "模型浏览器：Volume/Pan &gt; Metronome",
@@ -3880,7 +3905,7 @@ var LANGS = {
     "more-snapshots.desc": "每个预设六个快照：按住 FS1 或 FS2 1 秒，快照脚踏开关就改为选择快照 1–3 或 4–6，再轻踩其中一个即可选中。下一个、上一个和 MIDI CC 69 都能选到全部六个。",    "more-snapshots.floc": "快照脚踏开关，在 Snapshot 脚踏开关模式下",
     "more-snapshots.where": "Global Settings &gt; Footswitches，第 6 页（在不含脚踏开关长按的构建中为第 3 页）",
     "nam-a2-lite.name": "NAM A2 Lite",
-    "nam-a2-lite.desc": "在 HX Stomp 自身的 DSP 上运行 Neural Amp Modeler 采样，最多同时三个；安装页面会帮你转换 .nam 文件。",
+    "nam-a2-lite.desc": "在 HX Stomp 自身的 DSP 上运行 Neural Amp Modeler 采样，通过安装页面最多同时两个；安装页面也会帮你转换 .nam 文件。",
     "nam-a2-lite.floc": "模型浏览器：Amp &gt; NAM",
     "nam-a2-lite.where": "模块的旋钮",
     "gate-sidechain.name": "Noise Gate 输入侧链",
@@ -3972,8 +3997,10 @@ var LANGS = {
     "long-press.li2": "<strong>FS4、FS5</strong> 按下对应的脚踏开关，就像外接开关一样。",
     "long-press.li3": "<strong>FS6 … FS10</strong> 切换一个虚拟脚踏开关：参见<a href=\"#virtual-footswitches\">虚拟脚踏开关 (FS6-10)</a>。",
     "long-press.li5": "<strong>PresetUp、PresetDn、SnpshtUp、SnpshtDn、FS Mode&gt;、GlobalEQ</strong> 在长按时直接执行该功能，与设为该功能的脚踏开关相同，不经过虚拟脚踏开关。",
+    "long-press.li6": "FS4、FS5、FS6 … FS10 或 PresetUp … GlobalEQ 的长按动作触发时，被按住的脚踏开关的 LED 会以自身颜色闪烁两次。Tuner（显示自己的画面）、Snapshot BankSel 和 Looper 的 Stop&gt;Ply 长按不闪烁。HX Stomp XL 不闪烁。",
     "long-press.li4": "Hold 设为 <strong>Off</strong> 的开关、瞬时开关、Command Center 命令为 Tap 或设为 Prs/Hld 的 Snpsht、Looper 的开关，以及 Preset 和 Snapshot 脚踏开关模式下的 FS1–FS3，均与原厂相同。在设有 Hold 动作的 Latching 开关上，其他 Command Center 命令和它的模块一样在松开时执行。",
-    "long-press.what1": "按住该脚踏开关 1 s 时执行的操作。FS4 和 FS5 是外接开关。默认 FS1 按住时触发 FS6，依此类推，直到 FS5 触发 FS10。",
+    "long-press.what1": "按住该脚踏开关达到 Hold Time（默认 1 秒）时执行的操作。FS4 和 FS5 是外接开关。默认 FS1 按住时触发 FS6，依此类推，直到 FS5 触发 FS10。",
+    "long-press.what2": "按住脚踏开关多久后长按生效。所有脚踏开关的长按都遵循它：这些 Hold 动作，以及 TAP 打开调音器、Looper 撤销等原厂长按。1.0 s 为原厂时间。位于 Footswitches 的第 5 页。",
     "fx-loop-gate.p1": "FX Loop 和 Return 模块内置噪声门，就像 Input 模块那样，因此回路中噪声较大的单块不必再单独占用一个 Noise Gate 模块（<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>）。它处理从回路返回的信号，位于模块的 Return 电平和 Mix 之前；干信号和 Send 不经过噪声门。",
     "fx-loop-gate.li1": "<strong>DSP：</strong>无论噪声门开或关，每个 FX Loop 和 Return 模块都会多占用 0.2%（立体声 0.4%）。已到上限且含有这类模块的预设可能无法载入。",
     "fx-loop-gate.li2": "<strong>立体声模块</strong>的左右两侧各自独立处理，互不联动。",
@@ -4013,6 +4040,7 @@ var LANGS = {
     "metronome.what2": "咔嗒声的音量。",
     "metronome.what3": "每第 n 拍为强拍，咔嗒声更高（2 kHz 而不是 1 kHz）。",
     "metronome.what4": "On 时让你的信号通过，咔嗒声叠在下面；Off 时只有咔嗒声。",
+    "metronome.xl": "在 HX Stomp XL 上，添加的模块也以关闭状态开始，除非 User Default 保存时为开启状态。与 HX Stomp 不同，预设会按保存的状态载入该模块，快照可通过 Snapshot Bypass 开启或关闭它。",
     "more-snapshots.alt1": "快照 1 到 3，再踩亮着的脚踏开关切到 4 到 6，再踩一次回到 1 到 3（Snapshot BankSel 设为 Tap）",
     "more-snapshots.p1": "Footswitch Mode 设为 Snapshot 时，三个脚踏开关照常选择快照 1–3，同样的脚踏开关还能选择第二组三个快照，即快照 4–6。<strong>Snapshot BankSel</strong>（Global Settings &gt; Footswitches：第 6 页；在不含<a href=\"#long-press\">脚踏开关长按</a>的构建中为第 3 页）决定如何切到它们：",
     "more-snapshots.li1": "<strong>Hold</strong>（默认）：按住 FS1 1 s，脚踏开关就选择快照 1–3；按住 FS2，则选择 4–6。按住不会改变声音：脚踏开关标签显示该组的快照，标签和脚踏开关灯环都不亮，而右上角的相机图标仍停在你正在听的快照上。按住你正在听的那一组对应的脚踏开关，会照常显示该组，其快照亮起。之后轻踩一个脚踏开关，即可选中该组中对应的快照。轻踩在松开脚踏开关时才选择，而不是按下时，因为按下时仍可能变成按住；在 1 s 内松开就是轻踩。轻踩亮着的快照时，按 Reselect Snapshot 的设置执行（见下文）。按住 FS3 不起作用。",
@@ -4049,7 +4077,7 @@ var LANGS = {
     "nam-a2-lite.p1": "来自上游项目 <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>，本分支除 Model 旋钮的显示方式外未作改动：在 HX Stomp 自身 DSP 上运行的 <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite 采样。安装页面会把你的 <code>.nam</code> 文件转换为模块读取的 User IR。",
     "nam-a2-lite.li1": "<strong>位置：</strong>Amp &gt; NAM，一个带十个旋钮和音色堆栈的模块。它占用 Xenomorph Fuzz Mono 的预设 ID 555（该原厂模型已被移除），因此 HX Edit 会保留 NAM 模块，用任一版本制作的预设都能在另一版本中打开。",
     "nam-a2-lite.li2": "<strong>旧预设：</strong>用早期 NAM 版本保存的预设（预设 ID 147 和 148）在本版本中不会打开为 NAM A2 Lite：请在这些预设中重新添加该模块。",
-    "nam-a2-lite.li3": "<strong>模块数量：</strong>最多 3 个同时发声，各用自己的采样；再多出的模块会让输入直接通过。模块越少，留给其他 DSP 功能的空间越多：3 个模块时还能放下节拍器加上 FX Loop 噪声门或 Input Sidechain 其中一项，或者只放 USB &amp; Send Routing；2 个时除 <a href=\"#hold-sustain\">Hold Sustain</a> 外都能放下，Hold Sustain 只能在 1 个模块或不用 NAM 时放下。使用 <code>build.py</code> 时由 <code>HX_NAM_SLOTS</code> 设置；未设置时，取能为你开启的 DSP 功能留出空间的最大值。",
+    "nam-a2-lite.li3": "<strong>模块数量：</strong>安装页面最多提供 2 个，各用自己的采样；再多出的模块会让输入直接通过。模块越少，留给其他 DSP 功能的空间越多：2 个模块时大多数功能可以同时放下，但不是全部；<a href=\"#hold-sustain\">Hold Sustain</a> 只能在 1 个模块或不用 NAM 时放下。使用 <code>build.py</code> 时由 <code>HX_NAM_SLOTS</code> 设置，最多 3 个；未设置时，取能为你开启的 DSP 功能留出空间的最大值。",
     "nam-a2-lite.li4": "<strong>采样：</strong>不附带任何采样。请自备 <code>.nam</code> 文件，其许可由各自的作者决定。",
     "nam-a2-lite.p2": "上游的 <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> 记录了 NAM 的改动。",
     "nam-a2-lite.li5": "<strong>Model</strong> 在 HX Stomp 上显示为槽位编号，是 4 而不是 4.0。介于两个槽位之间的值（来自 MIDI 控制器）显示为实际播放的槽位。",
@@ -4113,7 +4141,7 @@ var LANGS = {
     "virtual-footswitches.alt1": "模块的 Bypass Assign：MIDI In 设为虚拟脚踏开关 FS6，然后按住 FS2 即可切换它",
     "virtual-footswitches.p1": "FS6–FS10 是另外五个没有实体开关的脚踏开关。按住一个实体开关即可按下其中一个（<a href=\"#long-press\">脚踏开关长按</a>），也可以发送 MIDI CC 20–24。每个都有一项功能（Global Settings &gt; Footswitches，第 4 和第 5 页：FS6 Function … FS10 Function）。",
     "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> 是虚拟脚踏开关。每个都会切换你分配给它的模块：在模块的 Bypass Assign 中，把 MIDI In 设为 FS6 … FS10（从 Off 往上的前五档；选中其中之一时旋钮标签显示 FootswIn）。分配保存在预设中，通过 Controller Assign 分配给同一脚踏开关的参数也会跟着切换。它们底层是 MIDI CC 20–24，HX Edit 和其他 MIDI 设备看到的就是这些。Command Center 只有 FS1–FS5 的槽位：要从虚拟脚踏开关发送 MIDI，请给它分配一个<a href=\"#midi-block\">MIDI 模块</a>。",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> 为虚拟脚踏开关提供与 FS3 … FS5 Function 为实体开关提供的相同选项，只是以 <strong>Tuner</strong>（打开调音器）代替 TAP/Tunr，因为长按用不到敲击。<strong>Stomp</strong> 为默认值，按上文所述切换它的模块。其他选项的作用与实体脚踏开关按下并松开时相同：<strong>Bank Up/Dn</strong> 在 Preset 模式下打开预设库，<strong>PresetUp/Dn</strong> 和 <strong>SnpshtUp/Dn</strong> 逐个切换预设或快照，<strong>FS Mode&gt; / &lt;FS Mode</strong> 切换脚踏开关模式，<strong>AllBypas</strong> 旁通所有模块，<strong>TogglEXP</strong> 在 EXP 1/2 之间切换并切换该虚拟脚踏开关的模块。<strong>GlobalEQ</strong> 是实体脚踏开关所没有的，它打开 Global EQ，用于针对房间或舞台的校正；调音器打开时它不起作用。Global EQ 打开期间，无论从哪里进入，按任意脚踏开关都会回到主屏幕，就像退出调音器一样，且不会切换任何东西。FS1 和 FS2 的长按只在 Stomp 模式下起作用，因此在执行了离开该模式的功能（FS Mode、Bank）后，请用实体脚踏开关、菜单或长按 FS4 或 FS5 返回；FS4 和 FS5 的长按在所有脚踏开关模式下都起作用。来自外部的 MIDI CC 20–24 无论设置了什么功能，仍会切换模块。",
+    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> 为虚拟脚踏开关提供与 FS3 … FS5 Function 为实体开关提供的相同选项，只是以 <strong>Tuner</strong>（打开调音器）代替 TAP/Tunr，因为长按用不到敲击。<strong>Stomp</strong> 为默认值，按上文所述切换它的模块。其他选项的作用与实体脚踏开关按下并松开时相同：<strong>Bank Up/Dn</strong> 在 Preset 模式下打开预设库，<strong>PresetUp/Dn</strong> 和 <strong>SnpshtUp/Dn</strong> 逐个切换预设或快照，<strong>FS Mode&gt; / &lt;FS Mode</strong> 切换脚踏开关模式，<strong>AllBypas</strong> 旁通所有模块，<strong>TogglEXP</strong> 在 EXP 1/2 之间切换并切换该虚拟脚踏开关的模块。<strong>GlobalEQ</strong> 是实体脚踏开关所没有的，它打开 Global EQ，用于针对房间或舞台的校正；调音器打开时它不起作用。Global EQ 打开期间，无论从哪里进入，按任意脚踏开关都会回到主屏幕，就像退出调音器一样，且不会切换任何东西。FS1 和 FS2 的长按只在 Stomp 模式下起作用，因此在执行了离开该模式的功能（FS Mode、Bank）后，请用实体脚踏开关、菜单或长按 FS4 或 FS5 返回；FS4 和 FS5 的长按在所有脚踏开关模式下都起作用。来自外部的 MIDI CC 20–24 每收到一条就按一次虚拟脚踏开关，与数值无关。Stomp 和 TogglEXP 切换它的模块，Tuner 和 GlobalEQ 会在调音器或 Global EQ 已打开时将其关闭；使用其他功能时，该 CC 上的模块随数值切换。",
     "virtual-footswitches.what1": "该虚拟脚踏开关的作用，与 FS3 … FS5 Function 对实体开关的作用相同，只是以 Tuner 代替 TAP/Tunr，并新增 GlobalEQ。",
     "footer.1": "在安装页面制作并安装 HXtra",
     "footer.2": "GitHub 上的 HXtra",
@@ -4250,7 +4278,7 @@ var LANGS = {
     "long-press.alt2": "Hold를 Tuner로 둔 FS2를 길게 누르면 튜너가 열립니다",
     "long-press.desc": "Stomp 스위치인 FS1–FS5를 1초 동안 누르고 있으면 다른 동작을 합니다. 튜너를 열거나, FS4나 FS5를 누르거나, 가상 풋스위치를 전환합니다(기본값은 FS1이 FS6을 전환하고, 같은 식으로 FS5는 FS10까지). FS4와 FS5는 모든 풋스위치 모드에서 이렇게 동작합니다.",
     "long-press.floc": "Stomp 스위치일 때의 FS1–FS5, 모든 풋스위치 모드의 FS4와 FS5",
-    "long-press.where": "Global Settings &gt; Footswitches, 2페이지와 3페이지",
+    "long-press.where": "Global Settings &gt; Footswitches, 2, 3, 5페이지",
     "fx-loop-gate.name": "FX Loop 노이즈 게이트",
     "fx-loop-gate.desc": "루프에서 돌아오는 신호에 거는 노이즈 게이트입니다. Input 블록의 게이트와 같아서, 루프에 노이즈가 많은 페달이 있어도 Noise Gate 블록을 따로 쓸 필요가 없습니다.",
     "fx-loop-gate.floc": "FX Loop와 Return 블록",
@@ -4262,7 +4290,7 @@ var LANGS = {
     "looper.name": "루퍼",
     "looper.desc": "Looper Stop&gt;Ply를 Release로 하면 정지된 1 Switch Looper 루프를 풋스위치를 누를 때가 아니라 뗄 때 재생하므로, 길게 누르면 루프를 먼저 재생하지 않고 지울 수 있습니다. 또 Looper DblPress를 Release로 하면 두 번째 누르기가 오버더빙이 시작되기 전이기만 하면 빠르게 두 번 눌렀을 때 항상 루프가 정지합니다.",
     "looper.floc": "1 Switch Looper의 풋스위치",
-    "looper.where": "Global Settings &gt; Footswitches, 5페이지와 6페이지(풋스위치 길게 누르기가 없는 빌드에서는 2페이지)",
+    "looper.where": "Global Settings &gt; Footswitches, 6페이지(풋스위치 길게 누르기가 없는 빌드에서는 2페이지)",
     "metronome.name": "메트로놈",
     "metronome.desc": "템포에 맞춰 울리는 클릭 트랙 블록입니다. 박자, 레벨, 강세를 줄 첫 박을 정하고, 내 신호 아래에 깔거나 클릭만 단독으로 재생합니다.",
     "metronome.floc": "모델 브라우저: Volume/Pan &gt; Metronome",
@@ -4271,7 +4299,7 @@ var LANGS = {
     "more-snapshots.desc": "프리셋당 스냅샷 6개: FS1이나 FS2를 1초 동안 누르고 있으면 스냅샷 풋스위치가 스냅샷 1–3 또는 4–6을 선택하게 되고, 이어서 하나를 탭하면 선택됩니다. 다음, 이전, MIDI CC 69로 여섯 개 모두에 접근할 수 있습니다.",    "more-snapshots.floc": "Snapshot 풋스위치 모드의 스냅샷 풋스위치",
     "more-snapshots.where": "Global Settings &gt; Footswitches, 6페이지(풋스위치 길게 누르기가 없는 빌드에서는 3페이지)",
     "nam-a2-lite.name": "NAM A2 Lite",
-    "nam-a2-lite.desc": "Neural Amp Modeler 캡처를 HX Stomp 자체 DSP에서 최대 3개까지 동시에 재생합니다. .nam 파일은 설치 페이지에서 변환합니다.",
+    "nam-a2-lite.desc": "Neural Amp Modeler 캡처를 HX Stomp 자체 DSP에서 재생합니다. 설치 페이지로 빌드하면 최대 2개까지 동시에 재생하며, .nam 파일도 설치 페이지에서 변환합니다.",
     "nam-a2-lite.floc": "모델 브라우저: Amp &gt; NAM",
     "nam-a2-lite.where": "블록의 노브",
     "gate-sidechain.name": "Noise Gate 입력 사이드체인",
@@ -4363,8 +4391,10 @@ var LANGS = {
     "long-press.li2": "<strong>FS4, FS5</strong>는 외부 스위치처럼 그 풋스위치를 누릅니다.",
     "long-press.li3": "<strong>FS6 … FS10</strong>은 가상 풋스위치를 전환합니다. <a href=\"#virtual-footswitches\">가상 풋스위치 (FS6-10)</a>를 참고하세요.",
     "long-press.li5": "<strong>PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ</strong>는 길게 누르면 그 기능을 바로 실행합니다. 그 기능으로 설정한 풋스위치와 같으며, 가상 풋스위치를 거치지 않습니다.",
+    "long-press.li6": "FS4, FS5, FS6 … FS10 또는 PresetUp … GlobalEQ의 Hold 동작이 실행되면 누르고 있던 풋스위치의 LED가 자기 색으로 두 번 깜박입니다. Tuner(자체 화면을 보여 줌), Snapshot BankSel, Looper의 Stop&gt;Ply 길게 누르기는 깜박이지 않습니다. HX Stomp XL에서는 깜박이지 않습니다.",
     "long-press.li4": "Hold가 <strong>Off</strong>인 스위치, 모멘터리 스위치, Command Center 명령이 Tap이거나 Prs/Hld로 설정된 Snpsht·Looper인 스위치, 그리고 Preset과 Snapshot 풋스위치 모드의 FS1–FS3는 순정처럼 동작합니다. Hold 동작이 설정된 Latching 스위치에서는 다른 Command Center 명령도 블록처럼 뗄 때 실행됩니다.",
-    "long-press.what1": "그 풋스위치를 1 s 동안 누르고 있을 때의 동작. FS4와 FS5는 외부 스위치입니다. 기본값은 FS1이 FS6을 누르고, 같은 식으로 FS5는 FS10을 누릅니다.",
+    "long-press.what1": "그 풋스위치를 Hold Time(기본 1초) 동안 누르고 있을 때의 동작. FS4와 FS5는 외부 스위치입니다. 기본값은 FS1이 FS6을 누르고, 같은 식으로 FS5는 FS10을 누릅니다.",
+    "long-press.what2": "풋스위치를 얼마나 누르고 있어야 Hold가 동작하는지 정합니다. 모든 풋스위치 Hold가 이를 따릅니다: 이 Hold 동작들과 TAP의 튜너, 루퍼의 실행 취소 같은 기본 Hold. 1.0 s가 기본 시간입니다. Footswitches의 5페이지에 있습니다.",
     "fx-loop-gate.p1": "FX Loop와 Return 블록에 Input 블록처럼 노이즈 게이트를 내장해, 루프에 노이즈가 많은 페달이 있어도 Noise Gate 블록을 따로 쓸 필요가 없습니다(<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). 루프에서 돌아오는 신호를 블록의 Return 레벨과 Mix 앞에서 게이트하며, 드라이 신호와 Send는 게이트하지 않습니다.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> FX Loop와 Return 블록은 게이트를 켜든 끄든 각각 0.2%(스테레오는 0.4%) 더 씁니다. 이미 한도에 다다른 프리셋에 이 블록이 있으면 불러오지 못할 수 있습니다.",
     "fx-loop-gate.li2": "<strong>스테레오 블록</strong>은 양쪽을 연동하지 않고 각각 따로 게이트합니다.",
@@ -4404,6 +4434,7 @@ var LANGS = {
     "metronome.what2": "클릭의 음량.",
     "metronome.what3": "n번째 박마다 강박이 되어 더 높은 클릭(1 kHz 대신 2 kHz)이 납니다.",
     "metronome.what4": "On이면 내 신호에 클릭을 깔아 통과시키고, Off이면 클릭만 나옵니다.",
+    "metronome.xl": "HX Stomp XL에서도 추가한 블록은 꺼진 상태로 시작합니다. 단, User Default를 켠 채 저장했다면 켜집니다. HX Stomp와 달리 프리셋은 저장된 상태로 불러오며, 스냅샷에서 Snapshot Bypass로 켜거나 끌 수 있습니다.",
     "more-snapshots.alt1": "스냅샷 1–3, 켜진 풋스위치를 다시 눌러 4–6, 한 번 더 눌러 다시 1–3 (Snapshot BankSel은 Tap)",
     "more-snapshots.p1": "Footswitch Mode가 Snapshot이면 세 풋스위치는 평소처럼 스냅샷 1–3을 선택하고, 같은 풋스위치로 두 번째 뱅크인 스냅샷 4–6도 선택할 수 있습니다. 거기로 가는 방법은 <strong>Snapshot BankSel</strong>(Global Settings &gt; Footswitches: 6페이지, <a href=\"#long-press\">풋스위치 길게 누르기</a>가 없는 빌드에서는 3페이지)로 정합니다:",
     "more-snapshots.li1": "<strong>Hold</strong>(기본값): FS1을 1 s 동안 누르고 있으면 풋스위치가 스냅샷 1–3을, FS2를 누르고 있으면 4–6을 선택합니다. 길게 눌러도 소리는 바뀌지 않습니다. 풋스위치 라벨은 그 뱅크의 스냅샷을 보여 주고 라벨도 풋스위치 링도 켜지지 않으며, 오른쪽 위의 카메라 아이콘은 지금 들리는 스냅샷에 그대로 있습니다. 지금 들리는 뱅크의 풋스위치를 길게 누르면 평소처럼 그 뱅크가 표시되고 해당 스냅샷이 켜집니다. 그런 다음 풋스위치를 탭하면 그 뱅크에서 해당 스냅샷이 선택됩니다. 누르는 순간에는 아직 길게 누르기가 될 수 있으므로, 탭은 누를 때가 아니라 풋스위치를 뗄 때 선택합니다. 1 s가 되기 전에 떼면 탭입니다. 켜진 스냅샷을 탭하면 Reselect Snapshot 설정대로 동작합니다(아래 참고). FS3을 길게 눌러도 아무 일도 일어나지 않습니다.",
@@ -4440,7 +4471,7 @@ var LANGS = {
     "nam-a2-lite.p1": "업스트림 <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>에서 가져왔으며, 이 포크에서는 Model 노브 표시 방식 말고는 바꾸지 않았습니다. <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite 캡처를 HX Stomp 자체 DSP에서 실행합니다. 설치 페이지가 <code>.nam</code> 파일을 블록이 읽는 User IR로 변환합니다.",
     "nam-a2-lite.li1": "<strong>위치:</strong> Amp &gt; NAM. 노브 10개와 톤 스택이 있는 블록입니다. Xenomorph Fuzz Mono의 프리셋 ID 555를 사용하므로(이 순정 모델은 제거됨) HX Edit에서도 NAM 블록이 유지되고, 어느 한쪽 빌드로 만든 프리셋을 다른 쪽에서도 열 수 있습니다.",
     "nam-a2-lite.li2": "<strong>이전 프리셋:</strong> 이전 NAM 빌드(프리셋 ID 147, 148)로 저장한 프리셋은 이 빌드에서 NAM A2 Lite를 열지 못합니다. 그런 프리셋에서는 블록을 다시 추가하세요.",
-    "nam-a2-lite.li3": "<strong>블록 수:</strong> 최대 3개가 각각 자기 캡처로 동시에 재생되며, 그보다 많은 블록은 입력을 그대로 통과시킵니다. 블록이 적을수록 다른 DSP 기능을 넣을 자리가 생깁니다. 3개면 메트로놈과 함께 FX Loop 게이트나 Input Sidechain 중 하나를, 또는 USB &amp; Send Routing만, 2개면 <a href=\"#hold-sustain\">Hold Sustain</a>을 뺀 모두를 넣을 수 있습니다. Hold Sustain은 블록이 1개이거나 없을 때만 들어갑니다. <code>build.py</code>에서는 <code>HX_NAM_SLOTS</code>로 정하며, 지정하지 않으면 켠 DSP 기능이 들어갈 자리를 남기는 최대값이 됩니다.",
+    "nam-a2-lite.li3": "<strong>블록 수:</strong> 설치 페이지에서는 최대 2개까지 고를 수 있고, 각각 자기 캡처로 재생되며, 그보다 많은 블록은 입력을 그대로 통과시킵니다. 블록이 적을수록 다른 DSP 기능을 넣을 자리가 생깁니다. 2개면 대부분을 함께 넣을 수 있지만 전부는 아닙니다. <a href=\"#hold-sustain\">Hold Sustain</a>은 블록이 1개이거나 없을 때만 들어갑니다. <code>build.py</code>에서는 <code>HX_NAM_SLOTS</code>로 최대 3까지 정하며, 지정하지 않으면 켠 DSP 기능이 들어갈 자리를 남기는 최대값이 됩니다.",
     "nam-a2-lite.li4": "<strong>캡처:</strong> 포함된 캡처는 없습니다. <code>.nam</code> 파일은 직접 준비해야 하며, 라이선스는 각 제작자에게 달려 있습니다.",
     "nam-a2-lite.p2": "NAM 관련 변경 사항은 업스트림의 <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a>에 있습니다.",
     "nam-a2-lite.li5": "<strong>Model</strong>은 HX Stomp에서 4.0이 아니라 4처럼 슬롯 번호로 표시됩니다. 슬롯 사이의 값(MIDI 컨트롤러에서 보낸 값)은 실제로 재생되는 슬롯으로 표시됩니다.",
@@ -4504,7 +4535,7 @@ var LANGS = {
     "virtual-footswitches.alt1": "블록의 Bypass Assign: MIDI In을 가상 풋스위치 FS6으로 설정한 뒤, FS2를 길게 누르면 켜지고 꺼집니다",
     "virtual-footswitches.p1": "FS6–FS10은 실제 스위치가 없는 풋스위치 5개입니다. 실제 풋스위치를 길게 눌러 누르거나(<a href=\"#long-press\">풋스위치 길게 누르기</a>), MIDI CC 20–24를 보내세요. 각각 기능을 지정할 수 있습니다(Global Settings &gt; Footswitches, 4페이지와 5페이지: FS6 Function … FS10 Function).",
     "virtual-footswitches.li1": "<strong>FS6 … FS10</strong>은 가상 풋스위치입니다. 각각 할당한 블록을 켜고 끕니다. 블록의 Bypass Assign에서 MIDI In을 FS6 … FS10으로 설정하세요(Off에서 위로 다섯 단계이며, 이 값일 때 노브 라벨이 FootswIn으로 표시됩니다). 할당은 프리셋에 저장되며, Controller Assign으로 같은 풋스위치에 할당한 파라미터도 함께 따라갑니다. 내부적으로는 MIDI CC 20–24이며, HX Edit와 다른 MIDI 장비에는 그렇게 보입니다. Command Center에는 FS1–FS5의 슬롯만 있습니다. 가상 풋스위치에서 MIDI를 보내려면 그 풋스위치에 <a href=\"#midi-block\">MIDI 블록</a>을 할당하세요.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong>은 FS3 … FS5 Function이 실제 풋스위치에 주는 것과 같은 선택지를 가상 풋스위치에 주며, 길게 누르기에는 탭이 쓸모없으므로 TAP/Tunr 대신 <strong>Tuner</strong>(튜너 열기)가 있습니다. 기본값인 <strong>Stomp</strong>는 위처럼 블록을 켜고 끕니다. 나머지는 실제 풋스위치를 눌렀다 뗄 때 그 기능이 하는 일을 합니다. <strong>Bank Up/Dn</strong>은 Preset 모드에서 뱅크를 열고, <strong>PresetUp/Dn</strong>과 <strong>SnpshtUp/Dn</strong>은 프리셋이나 스냅샷을 넘기고, <strong>FS Mode&gt; / &lt;FS Mode</strong>는 풋스위치 모드를 바꾸고, <strong>AllBypas</strong>는 모든 것을 바이패스하고, <strong>TogglEXP</strong>는 EXP 1/2를 전환하면서 가상 풋스위치의 블록을 켜고 끕니다. 실제 풋스위치에는 없는 <strong>GlobalEQ</strong>는 룸이나 무대 보정을 위한 Global EQ를 열며, 튜너가 열려 있는 동안에는 아무 일도 하지 않습니다. Global EQ가 열려 있는 동안에는 어떻게 열었든 아무 풋스위치나 누르면 튜너를 나갈 때처럼 홈 화면으로 돌아가며, 아무것도 켜고 끄지 않습니다. FS1과 FS2의 길게 누르기는 Stomp 모드에서만 동작하므로, 그 모드를 벗어나는 기능(FS Mode, Bank) 뒤에는 실제 풋스위치나 메뉴, 또는 FS4나 FS5 길게 누르기로 돌아오세요. FS4와 FS5의 길게 누르기는 모든 풋스위치 모드에서 동작합니다. 외부에서 보낸 MIDI CC 20–24는 기능과 상관없이 여전히 블록을 켜고 끕니다.",
+    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong>은 FS3 … FS5 Function이 실제 풋스위치에 주는 것과 같은 선택지를 가상 풋스위치에 주며, 길게 누르기에는 탭이 쓸모없으므로 TAP/Tunr 대신 <strong>Tuner</strong>(튜너 열기)가 있습니다. 기본값인 <strong>Stomp</strong>는 위처럼 블록을 켜고 끕니다. 나머지는 실제 풋스위치를 눌렀다 뗄 때 그 기능이 하는 일을 합니다. <strong>Bank Up/Dn</strong>은 Preset 모드에서 뱅크를 열고, <strong>PresetUp/Dn</strong>과 <strong>SnpshtUp/Dn</strong>은 프리셋이나 스냅샷을 넘기고, <strong>FS Mode&gt; / &lt;FS Mode</strong>는 풋스위치 모드를 바꾸고, <strong>AllBypas</strong>는 모든 것을 바이패스하고, <strong>TogglEXP</strong>는 EXP 1/2를 전환하면서 가상 풋스위치의 블록을 켜고 끕니다. 실제 풋스위치에는 없는 <strong>GlobalEQ</strong>는 룸이나 무대 보정을 위한 Global EQ를 열며, 튜너가 열려 있는 동안에는 아무 일도 하지 않습니다. Global EQ가 열려 있는 동안에는 어떻게 열었든 아무 풋스위치나 누르면 튜너를 나갈 때처럼 홈 화면으로 돌아가며, 아무것도 켜고 끄지 않습니다. FS1과 FS2의 길게 누르기는 Stomp 모드에서만 동작하므로, 그 모드를 벗어나는 기능(FS Mode, Bank) 뒤에는 실제 풋스위치나 메뉴, 또는 FS4나 FS5 길게 누르기로 돌아오세요. FS4와 FS5의 길게 누르기는 모든 풋스위치 모드에서 동작합니다. 외부에서 보낸 MIDI CC 20–24는 값과 상관없이 메시지 하나마다 가상 풋스위치를 한 번 누릅니다. Stomp와 TogglEXP는 블록을 켜고 끄며, Tuner와 GlobalEQ는 튜너나 Global EQ가 열려 있으면 닫습니다. 다른 기능에서는 그 CC의 블록이 값을 따릅니다.",
     "virtual-footswitches.what1": "그 가상 풋스위치의 동작. FS3 … FS5 Function이 실제 풋스위치에 하는 것과 같으며, TAP/Tunr 대신 Tuner가 있고 GlobalEQ가 추가됩니다.",
     "footer.1": "설치 페이지에서 HXtra 빌드 및 설치",
     "footer.2": "GitHub의 HXtra",
@@ -4641,7 +4672,7 @@ var LANGS = {
     "long-press.alt2": "Удержание FS2 с Hold на Tuner открывает тюнер",
     "long-press.desc": "Удержание кнопки FS1–FS5 в течение секунды, пока она является переключателем Stomp, выполняет другое действие: открывает тюнер, нажимает FS4 или FS5 или переключает виртуальный футсвич (по умолчанию FS1 переключает FS6, и так до FS5 и FS10). FS4 и FS5 делают это в любом режиме футсвичей.",
     "long-press.floc": "FS1–FS5, пока они являются переключателями Stomp; FS4 и FS5 в любом режиме футсвичей",
-    "long-press.where": "Global Settings &gt; Footswitches, страницы 2 и 3",
+    "long-press.where": "Global Settings &gt; Footswitches, страницы 2, 3 и 5",
     "fx-loop-gate.name": "Нойз-гейт FX Loop",
     "fx-loop-gate.desc": "Нойз-гейт на сигнале, возвращающемся из петли, как у блока Input, так что шумной педали в петле больше не нужен отдельный блок Noise Gate.",
     "fx-loop-gate.floc": "Блоки FX Loop и Return",
@@ -4653,7 +4684,7 @@ var LANGS = {
     "looper.name": "Лупер",
     "looper.desc": "Позволяет запускать остановленную петлю 1 Switch Looper, когда вы отпускаете его футсвич, а не когда нажимаете (Looper Stop&gt;Ply: Release), поэтому удержание футсвича стирает петлю, не проигрывая её сначала, а быстрое двойное нажатие всегда останавливает петлю, если второе нажатие приходит до начала овердаба (Looper DblPress: Release).",
     "looper.floc": "Футсвич 1 Switch Looper",
-    "looper.where": "Global Settings &gt; Footswitches, страницы 5 и 6 (страница 2 в сборке без функции «Долгое нажатие футсвича»)",
+    "looper.where": "Global Settings &gt; Footswitches, страница 6 (страница 2 в сборке без функции «Долгое нажатие футсвича»)",
     "metronome.name": "Метроном",
     "metronome.desc": "Клик-трек в темп, в виде блока: задайте долю, громкость и акцентированную сильную долю и слушайте его вместе со своим сигналом или отдельно.",
     "metronome.floc": "Браузер моделей: Volume/Pan &gt; Metronome",
@@ -4662,7 +4693,7 @@ var LANGS = {
     "more-snapshots.desc": "Шесть снапшотов на пресет: удерживайте FS1 или FS2 1 s, и футсвичи снапшотов будут выбирать снапшоты 1–3 или 4–6; затем коротко нажмите один, чтобы выбрать его. Следующий/предыдущий снапшот и MIDI CC 69 работают со всеми шестью.",    "more-snapshots.floc": "Футсвичи снапшотов в режиме футсвичей Snapshot",
     "more-snapshots.where": "Global Settings &gt; Footswitches, страница 6 (страница 3 в сборке без функции «Долгое нажатие футсвича»)",
     "nam-a2-lite.name": "NAM A2 Lite",
-    "nam-a2-lite.desc": "Воспроизводит захваты Neural Amp Modeler на собственном DSP HX Stomp, до трёх одновременно; страница установки конвертирует ваши файлы .nam.",
+    "nam-a2-lite.desc": "Воспроизводит захваты Neural Amp Modeler на собственном DSP HX Stomp, со страницы установки до двух одновременно; она же конвертирует ваши файлы .nam.",
     "nam-a2-lite.floc": "Браузер моделей: Amp &gt; NAM",
     "nam-a2-lite.where": "Ручки блока",
     "gate-sidechain.name": "Input Sidechain для Noise Gate",
@@ -4754,8 +4785,10 @@ var LANGS = {
     "long-press.li2": "<strong>FS4, FS5</strong> нажимают этот футсвич, как это сделал бы внешний переключатель.",
     "long-press.li3": "<strong>FS6 … FS10</strong> переключают виртуальный футсвич: см. <a href=\"#virtual-footswitches\">Виртуальные футсвичи (FS6-10)</a>.",
     "long-press.li5": "<strong>PresetUp, PresetDn, SnpshtUp, SnpshtDn, FS Mode&gt;, GlobalEQ</strong> выполняют эту функцию при удержании, как футсвич с этой функцией, без виртуального футсвича.",
+    "long-press.li6": "Когда срабатывает действие Hold для FS4, FS5, FS6 … FS10 или PresetUp … GlobalEQ, светодиод удерживаемого футсвича дважды мигает своим цветом. Tuner (показывает свой экран), Snapshot BankSel и удержание Stop&gt;Ply у Looper не мигают. На HX Stomp XL мигания нет.",
     "long-press.li4": "Кнопка с Hold на <strong>Off</strong>, моментальная кнопка, кнопка, у которой команда Command Center — Tap либо Snpsht или Looper в режиме Prs/Hld, а также FS1–FS3 в режимах футсвичей Preset и Snapshot работают как в стоке. Остальные команды Command Center на кнопке Latching с действием Hold срабатывают при отпускании, как и её блоки.",
-    "long-press.what1": "Что делает удержание этого футсвича 1 s. FS4 и FS5 — внешние переключатели. По умолчанию удержание FS1 даёт FS6, и так далее до FS5 и FS10.",
+    "long-press.what1": "Что делает удержание этого футсвича в течение Hold Time (по умолчанию секунда). FS4 и FS5 — внешние переключатели. По умолчанию удержание FS1 даёт FS6, и так далее до FS5 и FS10.",
+    "long-press.what2": "Сколько нужно удерживать футсвич, чтобы сработало долгое нажатие. Все долгие нажатия футсвичей следуют этому значению: эти действия Hold и штатные, например тюнер на TAP и отмена в лупере. 1.0 s — штатное время. На странице 5 Footswitches.",
     "fx-loop-gate.p1": "Нойз-гейт, встроенный в блоки FX Loop и Return, как у блока Input, чтобы шумной педали в петле не требовался собственный блок Noise Gate (<a href=\"https://github.com/wisemandenny/hxtra/issues/69\">#69</a>). Он гейтирует то, что возвращается из петли, до уровня Return и Mix блока; сухой сигнал и Send не гейтируются.",
     "fx-loop-gate.li1": "<strong>DSP:</strong> каждый блок FX Loop и Return стоит на 0.2% больше (0.4% в стерео), включён его гейт или нет. Пресет, уже упёршийся в лимит, с одним из этих блоков может не загрузиться.",
     "fx-loop-gate.li2": "<strong>Стереоблоки</strong> гейтируют каждую сторону отдельно, без связки.",
@@ -4795,6 +4828,7 @@ var LANGS = {
     "metronome.what2": "Громкость клика.",
     "metronome.what3": "Каждая n-я доля — сильная, с более высоким кликом (2 kHz вместо 1 kHz).",
     "metronome.what4": "On пропускает ваш сигнал с кликом под ним; Off даёт только клик.",
+    "metronome.xl": "На HX Stomp XL добавленный блок тоже появляется выключенным, если его User Default не сохранён включённым. В отличие от HX Stomp, пресет загружает его в сохранённом состоянии, а снапшоты могут включать и выключать его через Snapshot Bypass.",
     "more-snapshots.alt1": "Снапшоты 1–3, снова горящий футсвич — 4–6, и ещё раз — обратно к 1–3 (Snapshot BankSel на Tap)",
     "more-snapshots.p1": "Когда Footswitch Mode стоит на Snapshot, три футсвича как обычно выбирают снапшоты 1–3, а те же футсвичи могут выбирать второй банк из трёх, снапшоты 4–6. <strong>Snapshot BankSel</strong> (Global Settings &gt; Footswitches, страница 6; страница 3 в сборке без функции <a href=\"#long-press\">Долгое нажатие футсвича</a>) задаёт, как до них добраться:",
     "more-snapshots.li1": "<strong>Hold</strong> (по умолчанию): удерживайте FS1 1 s, и футсвичи выбирают снапшоты 1–3; удерживайте FS2, и они выбирают 4–6. Удержание не меняет звук: подписи футсвичей показывают снапшоты этого банка, не горит ни одна подпись и ни одно кольцо футсвича, а иконка камеры в правом верхнем углу остаётся на снапшоте, который вы слышите. Удержание футсвича того банка, который вы слышите, показывает этот банк как обычно, с горящим снапшотом. Затем коротко нажмите футсвич, чтобы выбрать его снапшот в этом банке. Короткое нажатие выбирает при отпускании футсвича, а не при нажатии, потому что нажатие ещё может стать удержанием; нажатие, отпущенное раньше чем через 1 s, — короткое. Короткое нажатие горящего снапшота делает то, что задано в Reselect Snapshot (ниже). Удержание FS3 ничего не делает.",
@@ -4831,7 +4865,7 @@ var LANGS = {
     "nam-a2-lite.p1": "Из исходного проекта <a href=\"https://github.com/nocaseguy/hx-stomp-nam-lite\">hx-stomp-nam-lite</a>, в этом форке без изменений, кроме того, как отображается ручка Model: захваты <a href=\"https://www.neuralampmodeler.com\">Neural Amp Modeler</a> A2 Lite, работающие на собственном DSP HX Stomp. Страница установки конвертирует ваши файлы <code>.nam</code> в User IR, которые читает блок.",
     "nam-a2-lite.li1": "<strong>Где:</strong> Amp &gt; NAM, блок с десятью ручками и темброблоком. Он занимает ID пресета 555 модели Xenomorph Fuzz Mono (эта стоковая модель удалена), поэтому HX Edit сохраняет блоки NAM, а пресеты, сделанные в одной из двух сборок, открываются и в другой.",
     "nam-a2-lite.li2": "<strong>Старые пресеты:</strong> в пресетах, сохранённых с более ранней сборкой NAM (ID пресетов 147 и 148), эта сборка не открывает NAM A2 Lite: добавьте блок в эти пресеты заново.",
-    "nam-a2-lite.li3": "<strong>Сколько блоков:</strong> до 3 одновременно, у каждого свой захват; следующий просто пропускает входной сигнал. Чем меньше блоков, тем больше места остаётся для остальных функций DSP: 3 блока оставляют место для метронома вместе с гейтом FX Loop или с Input Sidechain либо только для USB &amp; Send Routing, 2 — для всех, кроме <a href=\"#hold-sustain\">Hold Sustain</a>, который помещается только рядом с 1 блоком или без NAM. В <code>build.py</code> это задаёт <code>HX_NAM_SLOTS</code>; если не задано, берётся наибольшее число, при котором помещаются включённые функции DSP.",
+    "nam-a2-lite.li3": "<strong>Сколько блоков:</strong> страница установки предлагает до 2, у каждого свой захват; следующий просто пропускает входной сигнал. Чем меньше блоков, тем больше места остаётся для остальных функций DSP: 2 блока оставляют место для большинства из них сразу, но не для всех; <a href=\"#hold-sustain\">Hold Sustain</a> помещается только рядом с 1 блоком или без NAM. В <code>build.py</code> это задаёт <code>HX_NAM_SLOTS</code>, до 3; если не задано, берётся наибольшее число, при котором помещаются включённые функции DSP.",
     "nam-a2-lite.li4": "<strong>Захваты:</strong> в комплект не входят. Вы используете свои файлы <code>.nam</code>, а их лицензии определяют их авторы.",
     "nam-a2-lite.p2": "Изменения NAM описаны в <a href=\"https://github.com/wisemandenny/hxtra/blob/main/CHANGELOG.md\">CHANGELOG.md</a> исходного проекта.",
     "nam-a2-lite.li5": "<strong>Model</strong> на HX Stomp отображается как номер слота: 4, а не 4.0. Значение между слотами (с MIDI-контроллера) отображается как слот, который звучит.",
@@ -4895,7 +4929,7 @@ var LANGS = {
     "virtual-footswitches.alt1": "Bypass Assign блока: MIDI In установлен на виртуальный футсвич FS6, затем удержание FS2 переключает его",
     "virtual-footswitches.p1": "FS6–FS10 — ещё пять футсвичей без собственной кнопки. Чтобы нажать один из них, удерживайте настоящий (<a href=\"#long-press\">Долгое нажатие футсвича</a>) или отправьте MIDI CC 20–24. У каждого есть функция (Global Settings &gt; Footswitches, страницы 4 и 5: FS6 Function … FS10 Function).",
     "virtual-footswitches.li1": "<strong>FS6 … FS10</strong> — виртуальные футсвичи. Каждый переключает назначенные на него блоки: в Bypass Assign блока установите MIDI In на FS6 … FS10 (первые пять шагов вверх от Off; пока выбран один из них, подпись ручки — FootswIn). Назначение сохраняется в пресете, и параметры, назначенные на тот же футсвич через Controller Assign, тоже следуют за ним. Внутри это MIDI CC 20–24, и именно так их видят HX Edit и другое MIDI-оборудование. В Command Center есть слоты только для FS1–FS5: чтобы отправлять MIDI с виртуального футсвича, назначьте на него <a href=\"#midi-block\">блок MIDI</a>.",
-    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> дают виртуальному футсвичу тот же выбор, что FS3 … FS5 Function дают настоящему, но с <strong>Tuner</strong> (открывает тюнер) вместо TAP/Tunr, потому что удержанию нажатие TAP ни к чему. <strong>Stomp</strong>, значение по умолчанию, переключает свои блоки, как описано выше. Остальные делают то же, что эта функция делает при нажатии и отпускании настоящего футсвича: <strong>Bank Up/Dn</strong> открывает банк в режиме Preset, <strong>PresetUp/Dn</strong> и <strong>SnpshtUp/Dn</strong> переключают пресет или снапшот, <strong>FS Mode&gt; / &lt;FS Mode</strong> переключают режим футсвичей, <strong>AllBypas</strong> отключает всё, а <strong>TogglEXP</strong> переключает EXP 1/2 и блоки виртуального футсвича. <strong>GlobalEQ</strong>, которой нет ни у одного настоящего футсвича, открывает Global EQ для коррекции под помещение или сцену; пока открыт тюнер, она ничего не делает. Пока открыт Global EQ, как бы вы туда ни попали, нажатие любого футсвича возвращает на главный экран, как при выходе из тюнера, и ничего не переключает. Удержания FS1 и FS2 работают только в режиме Stomp, поэтому после функции, которая из него выводит (FS Mode, Bank), возвращайтесь настоящим футсвичем, через меню или удержанием FS4 или FS5, которое работает в любом режиме футсвичей. MIDI CC 20–24 извне по-прежнему переключает блоки, какой бы ни была функция.",
+    "virtual-footswitches.li2": "<strong>FS6 Function … FS10 Function</strong> дают виртуальному футсвичу тот же выбор, что FS3 … FS5 Function дают настоящему, но с <strong>Tuner</strong> (открывает тюнер) вместо TAP/Tunr, потому что удержанию нажатие TAP ни к чему. <strong>Stomp</strong>, значение по умолчанию, переключает свои блоки, как описано выше. Остальные делают то же, что эта функция делает при нажатии и отпускании настоящего футсвича: <strong>Bank Up/Dn</strong> открывает банк в режиме Preset, <strong>PresetUp/Dn</strong> и <strong>SnpshtUp/Dn</strong> переключают пресет или снапшот, <strong>FS Mode&gt; / &lt;FS Mode</strong> переключают режим футсвичей, <strong>AllBypas</strong> отключает всё, а <strong>TogglEXP</strong> переключает EXP 1/2 и блоки виртуального футсвича. <strong>GlobalEQ</strong>, которой нет ни у одного настоящего футсвича, открывает Global EQ для коррекции под помещение или сцену; пока открыт тюнер, она ничего не делает. Пока открыт Global EQ, как бы вы туда ни попали, нажатие любого футсвича возвращает на главный экран, как при выходе из тюнера, и ничего не переключает. Удержания FS1 и FS2 работают только в режиме Stomp, поэтому после функции, которая из него выводит (FS Mode, Bank), возвращайтесь настоящим футсвичем, через меню или удержанием FS4 или FS5, которое работает в любом режиме футсвичей. Каждое сообщение MIDI CC 20–24 извне один раз нажимает виртуальный футсвич, независимо от значения. Stomp и TogglEXP переключают его блоки, а Tuner и GlobalEQ закрывают тюнер или Global EQ, если он открыт; с другими функциями блоки на этом CC следуют значению.",
     "virtual-footswitches.what1": "Что делает этот виртуальный футсвич — как FS3 … FS5 Function для настоящих, но с Tuner вместо TAP/Tunr и с добавленной GlobalEQ.",
     "footer.1": "Соберите и установите HXtra на странице установки",
     "footer.2": "HXtra на GitHub",
