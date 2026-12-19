@@ -14,7 +14,7 @@ Setting 21 (`0x15`) is the footswitch mode: 0 Stomp, 1 Scroll, 2 Preset, 3 Snaps
 | Writer | Call | What it writes |
 |--|--|--|
 | PAGE▶ / PAGE◀ (the Home key listener `0x28dc8618`, on release) | `0x28dc86a4` / `0x28dc86d4` | mode + 1 (3 → 0) / mode − 1 (0 → 3) |
-| FS Mode> / <FS Mode (FS3..FS5 Function, and Foot Switch Long Press's FS6..FS10 Function) | `0x28dd1722`, shared | mode + 1 (3 → 0) / mode − 1 (0 → 3) |
+| FS Mode> / <FS Mode (FS3..FS5 Function, and Foot Switch Long Press's FS6..FS10 Function and Hold value FS Mode>, which enters the dispatch's FS Mode> case through `stock_case`) | `0x28dd1722`, shared | mode + 1 (3 → 0) / mode − 1 (0 → 3) |
 | MIDI CC 71 = 4 / 5 | `0x28d9b21c`, shared | mode + 1 (3 → 0) / mode − 1 (0 → 3) |
 | MIDI CC 71 = 0..3 | `0x28d9b664` | that mode |
 | Preset mode forced (Bank Up / Bank Dn among them) | `0x28dd1596`, `0x28dd1698`, `0x28dd1a90` | Preset |
