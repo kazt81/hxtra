@@ -162,7 +162,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 *Global Settings › Footswitches*
 
-- Nine snapshots per preset: hold FS1, FS2 or FS3 for 1 s and the snapshot footswitches select snapshots 1–3, 4–6 or 7–9, then tap one to select it. A hold changes no sound.
+- Nine snapshots per preset: hold FS1, FS2 or FS3 for Hold Time (a second by default; always a second in a build without Foot Switch Long Press) and the snapshot footswitches select snapshots 1–3, 4–6 or 7–9, then tap one to select it. A hold changes no sound.
 - **Snapshot BankSel** (Hold, Tap): Hold, the default, works as above. With Tap, press the lit snapshot footswitch again to flip between 1–3 and 4–6.
 - Next and previous snapshot (SnpshtUp, SnpshtDn, MIDI CC 69) step through every snapshot the preset has: on Hold, next on 3 goes to 4, on 6 to 7 and on 9 back to 1; on Tap they stay within 1–6.
 - MIDI CC 69 selects any of the nine directly: values 0–7 for snapshots 1–8, as on the Helix, and 10 for 9. On Hold, 11, 12 and 13 point the footswitches at 1–3, 4–6 or 7–9.
