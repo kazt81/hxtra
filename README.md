@@ -112,8 +112,8 @@ HXtra's settings and block knobs have teal labels, so you can tell them from the
 - **Mtr Size** (Off, S, M, L, XL): the meter's thickness. Each size is an additional 5px; off disables the meter.
 - **Mtr Pos** (Middle, Top, Left, Bottom, Right): Location of the meter on the Home screen and on the compressor's edit screen. Middle takes the place of the line across the middle, and disables breathing line.
 - **Mtr Dir** (Normal, Reverse): Normal fills left to right or top to bottom; Reverse the other way. Useful for Left/Right position settings.
-- **Segment Size** (Large, Small), in Global Settings › GR Meter: Large draws the ten lights; Small draws 24 segments of 1 dB. On the Home screen and in the compressor's Edit view.
-- **Show dB** (Off, On), in Global Settings › GR Meter: adds the reduction as a readout (e.g. -08db) at the end the meter fills toward.
+- **Segment Size** (Large, Small, Number), in Global Settings › GR Meter: Large draws the ten lights; Small draws 24 evenly spaced segments of 1 dB; Number shows the reduction alone in tenths (e.g. -18.1dB), in the knob values' font at the right end of the middle line (the left end in Reverse), whatever the meter's position. Small at Middle and Number hide the middle line and the Breathing Line while they show; both come back when they're off. On the Home screen and in the compressor's Edit view.
+- **Show dB** (Off, On), in Global Settings › GR Meter: adds the reduction in whole dB (e.g. -8dB), in the knob values' font at the right end of the middle line (the left end in Reverse), wherever the meter is; the middle line and the Breathing Line hide while it shows and come back when it's off.
 
 The meter also shows while you edit the compressor, so you can dial in Threshold, Ratio, Attack and Release while you play.
 
@@ -127,6 +127,17 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 - **Home EXP Left** and **Home EXP Right** (Off, EXP 1, EXP 2): what each side shows; both Off to start with, so the Home screen stays stock until you turn a side on.
 - The value is the one your blocks get, so MIDI CC 1 and 2 move it too. With EXP 1 or EXP 2 Position saved per preset or per snapshot (Global Settings › EXP Pedals), changing preset, or snapshot when it is per snapshot, gives your blocks the saved position: the bar then shows only its outline until you move the pedal, while the value shows where the pedal is. The outline is about your blocks: a Command Center EXP MIDI CC has no saved position, and a preset change sends nothing for it. With TogglEXP and one pedal, the side the pedal no longer moves turns grey and keeps its last value. With no pedal (or its jack set to a footswitch), a side moved by MIDI CC 1 or 2 keeps the last value, as your blocks do, until you change preset (or snapshot, when that Position is saved per snapshot); otherwise it shows an empty bar and --.
 - With the gain reduction meter on the Home screen, the bars and values move aside for it.
+
+### <img src="docs/assets/icons/io-meter.svg" width="28" height="28" align="top" alt=""> I/O Meters
+
+*Global Settings › Displays, page 3*
+
+- Two peak meters side by side, the input on the left and the Main output on the right, each 16 segments from −75 to 0 dBFS in 5 dB steps: green, yellow from −15 dBFS, red at 0 dBFS (a full-scale sample). A bar jumps up at once and falls at 30 dB a second, with no peak hold.
+- **I/O Meters** (Off, Home, Edit, Both): where they show: just under the line across the middle of the Home screen, between the blocks and the knobs in the Edit view, or both. Off to start with.
+- **I/O Number** (Off, Live, Max 10s): each side's loudness beside its meter, in LUFS as ITU-R BS.1770 measures it (K-weighted, over the last 400 ms). Live, or the loudest of the last 10 seconds, which starts again when you change preset; below −70 it shows --.-. In the Edit view the meters get shorter to make room; on the Home screen a number gives way to the EXP readout on its side. Off to start with.
+- Input is what reaches path A's Input block, before its gate; output is the Main output as USB 1/2 record it, before Global EQ and the volume knob.
+- With the gain reduction meter at Middle with Mtr Size L or XL, the meters leave the Home screen to it. They also give way to its Number or Show dB readout, and in the Edit view to its meter at Middle; with it at Left or Right, the number on that side gives way.
+- HX Stomp only. Every build has them, and they take 363 words of the DSP's spare memory, so some combinations of DSP features no longer fit on the setup page, such as the largest sets beside 2 NAM A2 Lite blocks.
 
 ### <img src="docs/assets/icons/long-press.svg" width="28" height="28" align="top" alt=""> Virtual Footswitches (FS6-10)
 

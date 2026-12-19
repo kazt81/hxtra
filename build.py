@@ -32,6 +32,7 @@ Steps:
      the FX Loop and Return blocks; with HX_GATE_SC=1, tools/patch_sidechain.py: the Noise Gate's Input Sidechain;
      with HX_DIST_XOVER=1, tools/patch_dist.py: Freq, Mode and Mix on the mono distortions, and tools/patch_autogain.py:
        Global Setting Auto-Gain's DSP code;
+     with HX_IO_METER=1 (HX Stomp only), tools/patch_iometer.py: the I/O meters' DSP code;
      with HX_GR=1, tools/patch_comp.py: the GR meter's compressor knobs and DSP code;
      with HX_DIST_XOVER=1, last, tools/e4_compact.py: Entry 4 without dead copies, and the space each limited part uses)
   4. tools/l6ia_verify.py: every checksum of the result
@@ -97,6 +98,8 @@ def main():
         sys.exit(f"{stock}: MD5 {md5}, not stock HX Stomp or HX Stomp XL 3.80.0 firmware.")
     unit = STOCK_MD5[md5]
     print(f"stock firmware: {unit.replace('_', ' ')} 3.80.0")
+    if unit != "HX_Stomp" and os.environ.pop("HX_IO_METER", None):
+        print("HX_IO_METER: the I/O meters are HX Stomp only, left out")
     splash = os.path.abspath(argv[argv.index("--splash") + 1]) if "--splash" in argv else None
     splash_text = argv[argv.index("--splash-text") + 1] if "--splash-text" in argv else None
     splash_fit = argv[argv.index("--splash-fit") + 1] if "--splash-fit" in argv else "fill"
@@ -178,6 +181,10 @@ def main():
         # after patch_phones, patch_sidechain and patch_usbmon: it wraps what they leave in the registry, 0x80's control
         # function outermost
         run(py, "tools/patch_diblend.py", image, titled)
+        os.replace(titled, image)
+    if os.environ.get("HX_IO_METER"):
+        # after patch_diblend: its wrappers hand on to what DI Blend's leave in the registry
+        run(py, "tools/patch_iometer.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_GR"):
         # last: every step that adds a model rebuilds the Entry 3 and 4 tails the knobs live in

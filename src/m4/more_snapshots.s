@@ -96,9 +96,9 @@
 .equ TOGGLE_SEND, 0x28de5869        @ and CC Togl's CC
 .equ CC69_POST, 0x28df0685          @ (index): the event the MIDI task sends out as CC 69 = index (0x28d958f6); select's last call
 .equ CROSSING, 16                   @ in snaps_data: snaps_cross's select runs, before byte 0 flips to the bank it selects in
-.equ OPEN, 13                       @ in snaps_data: 1 the file being read was saved in bank B, 2 and its parse went through with no
-                                    @ select of 1..3 asked for during the load after it, ASKED + 0..2 CC 69's 3..5 asked for during the
-                                    @ load, for snaps_load_end; 0 otherwise
+.equ OPEN, 13                       @ in snaps_data: 1 the file being read was saved in bank B, or the set edit buffer being read keeps
+                                    @ the bank B live, 2 and its parse went through with no select of 1..3 asked for during the load
+                                    @ after it, ASKED + 0..2 CC 69's 3..5 asked for during the load, for snaps_load_end; 0 otherwise
 .equ ASKED, 0x10                    @ in OPEN, with the index in bank B
 .equ MARK, 9                        @ in snaps_file_head: key 0x64's first spare byte, the bank live at the save (0 A, 1 B)
 .equ QUIET, 0x28d99729              @ (1 or 0): one more or one less (not below 0) on stock's count 0x281caa8c, which while above 0
@@ -522,6 +522,24 @@ snaps_load_end_cross:
 snaps_load_end_out:
     pop {r4, r5, r6, pc}
 
+snaps_buffer_start:                 @ before set edit buffer's call of 0x28df1fa4 in 0x28df2038, under its D: OPEN is this buffer's,
+    adr.w r0, snaps_data            @ from pk_buffer's START and key 0x64 or its KEEP, or none when the buffer has no snapshots to parse
+    movs r1, #0
+    strb r1, [r0, #OPEN]
+    bx lr
+
+snaps_buffer_end:                   @ after it, still under its D, r4 its result as the chain keeps it: a buffer that went through and
+    adr.w r0, snaps_data            @ opens in bank B (KEEP with bank B live, or key 0x64 marked) crosses there, as a load's end does
+    ldrb r1, [r0, #OPEN]
+    cmp r4, #0
+    it lt
+    movlt r1, #0
+    cmp r1, #1
+    it eq
+    moveq r1, #2
+    strb r1, [r0, #OPEN]
+    b snaps_load_end
+
 snaps_match:                        @ (r4 the manager) after a swap: the incoming bank's controller entries as the outgoing bank's,
     add.w r0, r4, #RECS             @ which were live, wherever their keys differ (an assignment made meanwhile); its footswitch
     adr.w r1, snaps_temp            @ entries in the live bank's order, by key (snaps_match_switches)
@@ -736,8 +754,9 @@ snaps_key_keep:                     @ the bank B the preset has now into snaps_s
     bl snaps_dsp_lock               @ a cross must not swap the records it copies
     mov r4, r0
     adr.w r3, snaps_data
-    ldr r1, =MANAGER + RECS         @ bank B live: the manager's records
+    ldr r1, =MANAGER + RECS         @ bank B live: the manager's records, and the buffer goes back to it (snaps_buffer_end)
     ldrb r0, [r3]
+    strb r0, [r3, #OPEN]
     cbnz r0, snaps_key_keep_copy
     adr.w r1, snaps_shadow          @ else bank B waiting, if the preset has one
     ldrb r0, [r3, #1]

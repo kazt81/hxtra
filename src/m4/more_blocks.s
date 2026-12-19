@@ -84,6 +84,7 @@
 .equ ROWS_LAYOUT, 0x28dc1635        @ (top half): its layout, and its slot pictures, each followed by mb_rows
 .equ ROWS_PICTURES, 0x28dc18f1
 .equ REPAINT, 0x28db8509            @ (views, page): the UI loop's paints asked for; PAGE_DRAW asks for the page's (0, 1) only
+.equ EDITED_SET, 0x28d95fd5         @ (1): stock's edited mark, as an edit sets it: the E by the name, drawn again where shown
 .equ SNAKE_N, 18
 
 .equ SLOT_MODEL, 0x2812c590         @ the slot model: [+0x23] a split, [+0x27+k] row A's column k off, [+0x2f+k] row B's,
@@ -595,6 +596,9 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     blx r3
     cmp r0, #0
     blt 4f
+    adr r0, switched                @ past the mute something may move: the preset is marked edited at the end
+    movs r1, #1
+    strb r1, [r0]
     cmp r6, #0
     beq 1f                          @ parallel: the Merge stays at the end, where the serial preset had it
     ldrb.w r0, [r8, #SPLIT_KIND]
@@ -656,6 +660,14 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     mov r0, r5
     movs r1, #0
     ldr r3, =PAGE_DRAW
+    blx r3
+    adr r0, switched
+    ldrb r1, [r0]
+    cbz r1, 9f
+    movs r1, #0
+    strb r1, [r0]
+    movs r0, #1                     @ out of the model lock: the mark's relayout takes a lock of its own
+    ldr r3, =EDITED_SET
     blx r3
 9:  ldr pc, =KNOB_RETURN
 
@@ -849,6 +861,8 @@ snake:                              @ block IDs: Input, A1..A8, B1..B8, Output
 .balign 4
 lower_set:                          @ (node, disable parameter) of lower.0..7
     .space 8 * 8
+switched:                           @ 1 from a switch's mute to its end (the low byte)
+    .word 0
 
 .balign 4
 poly:                               @ the models 0x28df9b08 counts into [0xaa0] (Entry 3 string indices: L6SPB_PolyWham ...)

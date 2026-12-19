@@ -2,10 +2,12 @@
 Mtr knobs (tools/patch_comp.py).
 
 Global Settings > GR Meter (HX Stomp only): Segment Size draws it, on Home and in the Edit view, as the ten lights (Large) or as 24
-segments of 1 dB (Small); Show dB adds the reduction as a -NNdb readout. The DSP side (src/sharc/gr.asm) goes in with the
-knobs, in Block 3 room that NAM's third slot would take (tools/block3.py)."""
+segments of 1 dB (Small), or as the reduction alone in tenths, -18.1dB (Number); Show dB adds it in whole dB, -24dB. Both numbers
+draw at the middle line's end through numbox.s (tools/numbox.py). The DSP side (src/sharc/gr.asm) goes in with the knobs, in Block 3
+room that NAM's third slot would take (tools/block3.py)."""
 import types
 
+import numbox
 import patch_menu as pm
 from features import Setting
 
@@ -14,7 +16,7 @@ WEB = 'dsp'
 XL_PORTED = True
 TITLE = 'GR Meter'
 SETTINGS = (     # a label's last line shows on top
-    Setting('seg_size', b'Size\nSegment', (b'Large', b'Small')),
+    Setting('seg_size', b'Size\nSegment', (b'Large', b'Small', b'Number')),
     Setting('show_db', b'Show dB', (b'Off', b'On')),
 )
 XL_SETTINGS = ()                    # the XL meter keeps its lights alone
@@ -88,7 +90,8 @@ def profile_inc(profile):
 
 def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
-    m = p.module(MODULE, inc={**inc(comp_names(p.load(3))), 'gr_profile.inc': profile_inc(profile)})
+    box = numbox.inc(None if profile is XL else numbox.build(p))     # Number's and Show dB's box: HX Stomp only
+    m = p.module(MODULE, inc={**inc(comp_names(p.load(3))), 'gr_profile.inc': profile_inc(profile), **box})
     p.chain_ptr(profile.rx_cb_lit, profile.rx_cb, before=m['frame'])
     if profile is XL:
         p.chain_ptr(profile.play_paint_lit, profile.play_paint, after=m['gr_play'])

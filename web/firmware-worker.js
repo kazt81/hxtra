@@ -74,6 +74,7 @@ var SOURCES = [
   "tools/patch_sidechain.py",
   "tools/patch_usbmon.py",
   "tools/patch_diblend.py",
+  "tools/patch_iometer.py",
   "tools/patch_comp.py",
   "tools/patch_dist.py",
   "tools/patch_autogain.py",
@@ -87,6 +88,7 @@ var SOURCES = [
   "tools/splash_hxtra.py",
   "tools/setting_ids.py",
   "tools/usb_commands.py",
+  "tools/numbox.py",
   "tools/features/__init__.py",
   "tools/features/blocks_off.py",
   "tools/features/bpm.py",
@@ -101,6 +103,7 @@ var SOURCES = [
   "tools/features/gate_sidechain.py",
   "tools/features/gr.py",
   "tools/features/hold_sustain.py",
+  "tools/features/io_meter.py",
   "tools/features/label_color.py",
   "tools/features/long_press.py",
   "tools/features/looper.py",
@@ -145,6 +148,7 @@ var SOURCES = [
   "src/m4/gr.s",
   "src/m4/hold_blink.inc",
   "src/m4/hold_time.inc",
+  "src/m4/io_meter.s",
   "src/m4/label_color.s",
   "src/m4/long_press.s",
   "src/m4/looper.s",
@@ -154,6 +158,7 @@ var SOURCES = [
   "src/m4/more_blocks.s",
   "src/m4/more_snapshots.s",
   "src/m4/more_snapshots_xl.s",
+  "src/m4/numbox.s",
   "src/m4/page_mode_xl.s",
   "src/m4/phones_block.s",
   "src/m4/preset_color.s",
@@ -182,6 +187,7 @@ var SOURCES = [
   "src/sharc/main_send.asm",
   "src/sharc/dist_xover.asm",
   "src/sharc/di_blend.asm",
+  "src/sharc/io_meter.asm",
 ];
 // The release's M4 code for the features (tools/m4cache.py); a page from a checkout has none, and offers no features.
 var CACHE = { HX_Stomp: "m4cache.json", HX_Stomp_XL: "m4cache-xl.json" };
@@ -416,6 +422,11 @@ async function build(stock, flags, slots, requestedUnit) {
       step(5, "Adding the kernel to the DSP program…",
            ["tools/patch_diblend.py", "build/nam_lite.l6ia", "build/nam_lite_diblend.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_diblend.l6ia", "/repo/build/nam_lite.l6ia");
+    }
+    if (flags.indexOf("HX_IO_METER") >= 0) {        // as in build.py: after DI Blend, whose wrappers it chains to
+      step(5, "Adding the kernel to the DSP program…",
+           ["tools/patch_iometer.py", "build/nam_lite.l6ia", "build/nam_lite_iometer.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_iometer.l6ia", "/repo/build/nam_lite.l6ia");
     }
     if (flags.indexOf("HX_GR") >= 0) {
       // last, as in build.py: every step that adds a model rebuilds the tails its knobs live in

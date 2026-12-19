@@ -20,8 +20,8 @@ import pytest
 import patch_amp as pa
 import setting_ids
 from firmware import stock_e0
-from test_gr import (COMP_NAMES, DIVIDER, FRAME_VA, GET_VALUE, LIGHTS_DB, MODULE, REDRAW, SET_COLOR, SET_POS, SET_SIZE,
-                     Meter, rot16, swapped)
+from test_gr import (COMP_NAMES, DIVIDER, FRAME_VA, GET_VALUE, LIGHTS_DB, MODULE, NUMBOX, REDRAW, SET_COLOR, SET_POS, SET_SIZE,
+                     Meter, rot16, swapped, with_numbox)
 
 HOME, FB = 0x2812a05c, 0x28d1ce98                       # the Home view; framebuffer 0, 320 columns of 240 pixels, bottom-up
 INIT, LAYER, SET_VISIBLE = 0x28e24988, 0x28e24a18, 0x28e24b00
@@ -41,9 +41,11 @@ class Home:
 
     def __init__(self, m4emu):
         import features.gr as gr
+        box_code, box_inc = with_numbox(m4emu)
         code, self.sym = m4emu.assemble('src/m4/gr.s', [gr], setting_ids.by_name(),
-                                        inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.STOMP)})
+                                        inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.STOMP), **box_inc})
         m = self.m = m4emu.M4(code, MODULE)
+        m.load(NUMBOX, box_code)
         e0 = stock_e0()
         for _, off, n, dst, _ in pa._parse_e0_segments(e0):
             if dst == ROM_CODE or dst >= 0x28000000:        # the boot ROM's functions; the app's data and code
