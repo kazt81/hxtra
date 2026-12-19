@@ -42,6 +42,7 @@ DIGITS = str.maketrans('ЧчЗзбОо', '4433600')      # Vision's Cyrillic rea
 TAP = re.compile(r'^(tap[/|il1]?(tuner)?|tuner)$')    # the TAP/TUNER label's lines, not a block or preset named Tape
 TAP_LABELS = (0, 130, 320, 60)      # Home's footswitch labels
 TAP_LED = re.compile(r'tapled(color)?$')            # Tap LED Color's label, its lines read apart or as one
+HOLD_TIME_VALUE = re.compile(r'(0\.[4-9]|1\.0)\S')  # Hold Time 0.4 s .. 1.0 s: digits, then any one glyph (Vision may misread the s)
 MODE_WAIT = 1.0                     # for the TAP label after a footswitch mode change
 FS_COLUMNS, FS_ROWS = (54, 162, 270), (113, 197)       # Footswitch View's tiles' middles
 METER = (262, 2, 58, 22)            # the Edit view's Small DSP total, right-aligned at x 316
@@ -642,8 +643,7 @@ def t_long_press(u):
         u.page_to(hold_label(1))
         u.page_to('VFS1')
         knob = label_knob(u, re.compile(r'^(hold|holdtime|timehold)$'))
-        values = ('0.4 s', '0.5 s', '0.6 s', '0.7 s', '0.8 s', '0.9 s', '1.0 s')
-        if norm(u.value(knob)) not in {norm(v) for v in values}:
+        if not HOLD_TIME_VALUE.fullmatch(norm(u.value(knob))):
             raise Fail(f'Hold Time reads {u.value(knob)!r}')
     finally:
         u.home()
