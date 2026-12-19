@@ -331,3 +331,56 @@ def test_firmware():
     for lit, stock in ((fv.TOP_PAINT_LIT, fv.TOP_PAINT), (fv.HOME_PAINT_LIT, fv.HOME_PAINT)):
         assert struct.unpack('<I', read(lit, 4))[0] != stock
     assert branch_target(fv.FRAME_WAIT, read(fv.FRAME_WAIT, 4)) != fv.SEM_TAKE, 'the UI loop\'s copy wait chains to the frame wait'
+
+
+PANEL, MENU = 0x28128258, 3
+
+
+def test_the_menu_turns_it_off(m4emu):
+    """PAGE◀ + PAGE▶ shows the Menu in the Play view's bottom half's place with the view still Play (0x28128260 0, the panel
+    0x28128258 3): the next event clears the screen, as on another screen; VIEW then goes to the stock, back to Play. The Play view's
+    own panel (1) leaves it on."""
+    v = View(m4emu)
+    v.m.write(CODE + v.sym['state'], bytes([0, 1, 0, 0]))
+    v.m.u8(SCREEN, 0)
+    v.m.u8(PANEL, 1)
+    v.m.write(EVENT, bytes([3, 0, 0, 0, 0, 0, 0, 0]))
+    v.m.call(CODE + v.sym['footswitch_view_post'], EVENT)
+    assert v.shown() == 1
+    v.m.u8(PANEL, MENU)
+    v.m.call(CODE + v.sym['footswitch_view_post'], EVENT)
+    assert v.shown() == 0
+    v.m.write(CODE + v.sym['state'], bytes([0, 1, 0, 0]))
+    assert v.post(0, VIEW, PRESS) == VIEW and v.requests == [] and v.shown() == 0
+
+
+@pytest.mark.parametrize('state', [SHOWN, ARMED])
+def test_the_paint_never_covers_the_menu(m4emu, state):
+    """The Menu's first paint comes straight after the view controller, before any event reaches the post: the paint sees the Menu
+    itself, draws nothing (no lock, no fill: neither is stubbed here) and turns the screen off, holding no animator."""
+    data = {path: {sym: HOLD + 0x100 * k} for k, (_, path, sym, _) in enumerate(fv.HOLDS)}
+    holds = [data[path][sym] + offset for _, path, sym, offset in fv.HOLDS]
+    v = View(m4emu, data)
+    for at in holds:
+        v.m.write(at, b'\2\2\2\2')
+    v.m.u8(SCREEN, 0)
+    v.m.u8(PANEL, MENU)
+    v.m.write(CODE + v.sym['state'], bytes(state))
+    v.m.call(CODE + v.sym['footswitch_view_paint'], FB)
+    assert v.m.read(CODE + v.sym['state'], 2) == b'\0\0', 'neither armed nor shown'
+    assert all(v.m.read(at, 4) == b'\2\2\2\2' for at in holds)
+
+
+@pytest.mark.firmware
+def test_the_menu_is_panel_3_with_the_view_left_play():
+    """Stock: the chord listener 0x28d95b94 asks for request bit 0x4 (0x28d95c52); the view controller then puts the Menu (panel
+    table 0x28e2505c row 3, handle 0x28129988) in list A and stores 3 in the panel byte (0x28d940c6), the view byte untouched; the
+    Menu's show handler clears the next framebuffer (0x28db8554, from 0x28dce62c), so it comes up clean once the paint stays off."""
+    from firmware import reader, stock_e0
+    read = reader(stock_e0())
+    assert read(0x28d95c52, 4) == bytes.fromhex('43f00403'), 'orr r3, r3, #0x4'
+    assert read(0x28e2505c + 4 * MENU, 4) == struct.pack('<I', 0x28129988)
+    assert read(0x28d94250, 4) == struct.pack('<I', 0x28129988), 'the literal of ldr.w r10 at 0x28d94094'
+    assert read(0x28d94224, 4) == struct.pack('<I', PANEL), 'the literal of ldr r6 at 0x28d940ae'
+    assert read(0x28d940c6, 4) == bytes.fromhex('03233370'), 'movs r3, #3; strb r3, [r6]'
+    assert branch_target(0x28dce62c, read(0x28dce62c, 4)) == 0x28db8554

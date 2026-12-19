@@ -12,6 +12,8 @@
 .include "footswitch_view.inc"
 
 .equ SCREEN, 0x28128260             @ the screen shown: 0 Play, 1 Edit, ...
+.equ PANEL, 0x28128258              @ the bottom half's panel: 1 the Play view's, 3 the Menu, which leaves SCREEN at 0
+.equ MENU_PANEL, 3
 .equ TOP, 0x2812aae0                @ the Play view's top half: +0x30 preset number, +0x8c preset name (text widgets)
 .equ HOME, 0x2812a05c               @ the Play view's bottom half: footswitch k's label lines at +0x64 + 0x30k, +0xf4 + 0x30k
 .equ TOP_HANDLER, 0x28dca555        @ (msg 0, active, view): the views' show/hide handlers
@@ -47,6 +49,11 @@
 footswitch_view_post:
     ldr r2, =SCREEN                 @ any event while another screen is up (the tuner, the Menu, Edit): the Footswitches screen is
     ldrb r2, [r2]                   @ off, so a return to Play shows Play (the UI task's 100 Hz ticks come this way too)
+    ldr r3, =PANEL
+    ldrb r3, [r3]
+    cmp r3, #MENU_PANEL
+    it eq
+    moveq r2, #1
     cbz r2, post_event
     adr.w r3, state
     movs r1, #0
@@ -184,6 +191,14 @@ footswitch_view_paint:                           @ r0 framebuffer: after the Pla
     movs r1, #1
     strb r1, [r4, #1]
 fs_armed_done:
+    ldr r1, =PANEL                  @ the Menu paints before any event reaches the post, so the paint turns the screen off too
+    ldrb r1, [r1]
+    cmp r1, #MENU_PANEL
+    bne fs_not_menu
+    movs r1, #0
+    strb r1, [r4, #1]
+    b fs_out
+fs_not_menu:
     cmp r0, #0
     bne fs_out
     ldrb r1, [r4, #1]

@@ -71,3 +71,7 @@ Notation: f = pid 2 (Hz), g = pid 3 (dB), Q = pid 4, A = 10^(g/20), V = 10^(|g|/
 | 17 | one-pole high-pass: 1 − one-pole low-pass (c5 = 1, c7 = −1) | 6 dB/oct; −3.6 dB at f = 1 kHz, levels off at −0.6 dB at Nyquist |
 
 - Used in the 69 models (init values): 0, 1, 3, 4, 5, 6, 8, 9, 11, 14, 17; mostly in the older Line 6 distortions (type 14 in 24 models, 8 in 15, 1, 3 and 17 in 11–13 each).
+
+## Corrections
+
+- Earlier notes ([teemah.md](teemah.md)) gave `0x60ad61` and the table at `0xc72f9` as `0x102`'s coefficient code. They belong to `0x11c` (its registry row `0x200060`); `0x102`'s are `0x60ab9e` / `0x60a603` / `0xc72dc` as above.

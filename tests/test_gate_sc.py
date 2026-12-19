@@ -267,7 +267,8 @@ def test_dsp_sits_at_the_bottom_of_the_room():
     usb_dm, _ = block3.place('HX_USB_MONITOR', env)
     assert pg.nw(pm + n_pm) <= usb_dm and dm >= block3.room(2)[0]
     after = block3.FEATURES[block3.FEATURES.index(('HX_GATE_SC', 'patch_sidechain')) + 1:]
-    assert [f for f, _ in after] == ['HX_MIDI_BLOCK', 'HX_PHONES_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DI_BLEND'], 'only the added blocks below it'
+    assert [f for f, _ in after] == ['HX_MIDI_BLOCK', 'HX_PHONES_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DIST_XOVER',
+                                    'HX_DI_BLEND'], 'only the added blocks below it'
 
 
 # ---- the firmware tools/patch_sidechain.py builds
@@ -445,7 +446,7 @@ def test_after_the_fx_gate_and_before_the_gr_knobs():
 
 SC_BUILT_MD5 = {
     'HX_GATE_SC': '4ff769ac57eeeb83a8dc1d70378f7daa',
-    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': '814c2b5aa3b68b46cd886eb2ee19bdd0',  # every DSP step
+    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': 'd9f3f661a47263f59ea71ccb722cb369',  # every DSP step
 }
 
 

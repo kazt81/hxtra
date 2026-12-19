@@ -15,6 +15,7 @@ import pytest
 
 import block3
 import patch_amp as pa
+import patch_autogain as pg
 import patch_diblend as pd
 import patch_phones as pp
 import patch_sidechain as psc
@@ -895,6 +896,12 @@ def test_a_build_s_level_gain_reads_k_30_through_its_registry_row(every_dsp_feat
     assert ph is None or pp.usb_syms(env)['CTRL_T34'] == syms['CTRL_T34'], 'phones_block.asm jumps to the CTRL_T34 the build has'
     assert row[0] == pu.GAIN
     level = [ph['CTRL_80'], ph['ENTRY_80']] if ph else [syms['CTRL_80'], pu.GAIN_PROC]
+    if env.get(pg.FLAG):
+        # Distortion Mix's Auto-Gain wraps it next, taking only its own K 40/41
+        gsecs, ag = sasm.assemble(pg.dsp_asm(*block3.place(pg.FLAG, env), level[0]), 'dist_xover.asm')
+        for sec in (s for s in gsecs if s.kind == 'pm'):
+            assert [built.pm.get(sec.addr + i) for i in range(len(sec.words))] == sec.words, 'Auto-Gain chained as the build has it'
+        level[0] = ag['CTRL_80']
     if env.get(pd.FLAG):
         # DI Blend's control function is outermost and hands everything outside its band on to the wrapper above
         sc = sasm.assemble(psc.dsp_asm(*block3.place(psc.FLAG, env)), 'gate_sidechain.asm')[1]

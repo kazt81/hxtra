@@ -404,9 +404,9 @@ def test_footswitches_gets_the_hold_and_function_pages_and_other_categories_stay
     assert read(pm.NAV_CMP, 2) == pm.NAV_CMP_STOCK, 'no feature with a category of its own: navigation stays stock'
     ids = setting_ids.by_name()
     hold = tuple(ids[f'long_press.fs{n}'] for n in range(1, 6))
-    functions = tuple(ids[f'long_press.fs{n}_function'] for n in range(6, 11))
-    for site in pm.SITES:      # FS5 Function's page takes FS1 and FS2 Hold in its empty slots, then FS3..FS5 Hold, FS6..FS10 Function
-        assert struct.unpack('<14H', read(page_table(read, 2, site), 28)) == FS_STOCK_IDS[:4] + hold + functions, site
+    functions = tuple(ids[f'long_press.fs{n}_function'] for n in range(6, 11)) + (ids['long_press.hold_time'],)
+    for site in pm.SITES:      # FS5 Function's page takes FS1 and FS2 Hold, then FS3..FS5 Hold, FS6..FS10 Function, Hold Time
+        assert struct.unpack('<15H', read(page_table(read, 2, site), 30)) == FS_STOCK_IDS[:4] + hold + functions, site
 
 
 @pytest.mark.firmware
@@ -416,8 +416,8 @@ def test_a_feature_category_and_footswitches_pages_together():
     assert struct.unpack('<7I', read(pages, 28)) == (3, 4, 5, 1, 4, 1, 1)
     ids = setting_ids.by_name()
     assert struct.unpack('<3H', read(page_table(read, 6), 6)) == tuple(ids[f'bpm.{k}'] for k in ('font', 'color', 'dot'))
-    assert struct.unpack('<10H', read(page_table(read, 2) + 8, 20)) == tuple(ids[f'long_press.fs{n}'] for n in range(1, 6)) + tuple(
-        ids[f'long_press.fs{n}_function'] for n in range(6, 11))
+    assert struct.unpack('<11H', read(page_table(read, 2) + 8, 22)) == tuple(ids[f'long_press.fs{n}'] for n in range(1, 6)) + tuple(
+        ids[f'long_press.fs{n}_function'] for n in range(6, 11)) + (ids['long_press.hold_time'],)
 
 
 @pytest.mark.firmware

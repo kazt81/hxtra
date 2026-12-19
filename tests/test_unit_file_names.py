@@ -8,6 +8,7 @@ import features
 ROOT = Path(__file__).resolve().parent.parent
 NOT_NAMED_FOR_A_FEATURE = {
     'src/m4/page_mode_xl.s': "tools/patch_menu.py's XL page mode",
+    'src/m4/numbox.s': "tools/numbox.py's number box, shared by gr and io_meter",
     'src/m4/preset_keys.s': "tools/patch_menu.py's preset-file key engine",
     'src/m4/strip.s': "tools/patch_menu.py's Global Settings icon strip",
     'src/m4/virtual_settings.s': "tools/patch_menu.py's virtual settings",

@@ -2,7 +2,7 @@
 @ C (7-9) share the snapshot manager's three 0x260-byte records; the two banks not live wait in snaps_shadow and snaps_spare (SPARE
 @ says which one is there), and a cross swaps the manager's with the target's and recalls the footswitch's snapshot through the
 @ stock select. Snapshot BankSel picks how the footswitches cross: Hold (the default) holds back their presses and selects on the
-@ click, in the bank a 1 s hold of FS1 (A), FS2 (B) or FS3 (C) points them at, which only a hold, their own select and a preset load
+@ click, in the bank a hold of FS1 (A), FS2 (B) or FS3 (C) points them at, which only a hold, their own select and a preset load
 @ change; Tap flips between A and B on the lit one pressed again. A preset saved in bank B or C opens there: keys 0x64 and 0x66
 @ mark it, and the load's end crosses once (snaps_load_end). tools/features/more_snapshots.py places the hooks.
 @ A cross, and the reads that decide one, run under the DSP model's lock D, which stock select and HX Edit's Get edit buffer take
@@ -68,7 +68,7 @@
 .equ SELECTED_BLOCK, 0x28df0281     @ the stock call the event hook stands in for: (out) -> the selected block
 .equ PRESS, 1                       @ a key event's types
 .equ CLICK, 3                       @ a release before a hold, posted after the release
-.equ HOLD, 5                        @ after 1 s
+.equ HOLD, 5                        @ after Hold Time
 .equ FS1_CODE, 12                   @ codes 12..14 are footswitches 1..3 (9..11 touches on their caps)
 .equ PENDING, 0x4f                  @ the handler's object: a press waits for its 30-tick timer
 .equ PENDING_FS, 0x50               @ the footswitch it is (a word)
@@ -106,8 +106,9 @@
 .equ TOGGLE_SEND, 0x28de5869        @ and CC Togl's CC
 .equ CC_VALUE_PATH, 0x28d9b63b      @ CC 69's select of the value (the manager getter, then select(manager, value))
 .equ CC_OUT, 0x28d9b225             @ CC 69's exit for a value it ignores
-.equ OPEN, 13                       @ in snaps_data: the bank (1 B, 2 C) the file being read was saved in, PARSED once its parse went
-                                    @ through with no select of 1..3 asked for during the load after it, or ASKED + 3..8 the snapshot
+.equ OPEN, 13                       @ in snaps_data: the bank (1 B, 2 C) the file being read was saved in, or the set edit buffer being
+                                    @ read keeps live, PARSED once its parse went through with no select of 1..3 asked for during the
+                                    @ load after it, or ASKED + 3..8 the snapshot
                                     @ (bank * 3 + index) CC 69 asked for during the load, for snaps_load_end; 0 otherwise
 .equ PARSED, 4                      @ in OPEN, with the file's bank
 .equ ASKED, 0x10                    @ in OPEN, with the snapshot
@@ -987,6 +988,25 @@ snaps_load_end_cross:
 snaps_load_end_out:
     pop {r4-r8, pc}
 
+snaps_buffer_start:                 @ before set edit buffer's call of 0x28df1fa4 in 0x28df2038, under its D: OPEN is this buffer's,
+    adr.w r0, snaps_data            @ from pk_buffer's START and key 0x64 or its KEEP, or none when the buffer has no snapshots to parse
+    movs r1, #0
+    strb r1, [r0, #OPEN]
+    bx lr
+
+snaps_buffer_end:                   @ after it, still under its D, r4 its result as the chain keeps it: a buffer that went through and
+    adr.w r0, snaps_data            @ opens in bank B or C (KEEP with that bank live, or key 0x64 marked) crosses there, as a load's
+    ldrb r1, [r0, #OPEN]            @ end does
+    cmp r4, #0
+    it lt
+    movlt r1, #0
+    subs r2, r1, #1
+    cmp r2, #1
+    it ls
+    orrls r1, r1, #PARSED
+    strb r1, [r0, #OPEN]
+    b snaps_load_end
+
 snaps_match:                        @ (r4 the manager, the outgoing bank's records, the incoming bank) after a swap: the incoming
     add.w r0, r4, #RECS             @ bank's controller entries as the outgoing bank's, which were live, wherever their keys differ
                                     @ (an assignment made meanwhile); its footswitch entries in the live bank's order, by key
@@ -1279,6 +1299,7 @@ snaps_key_keep:                     @ (r5 where the bank is staged from snaps_sh
     movne r0, #2
     adr.w r3, snaps_data
     ldrb r2, [r3]
+    strb r2, [r3, #OPEN]            @ the live bank: the buffer goes back to it (snaps_buffer_end)
     cmp r0, r2
     ldr r1, =MANAGER + RECS         @ live: the manager's records
     beq snaps_key_keep_copy
@@ -1858,7 +1879,7 @@ snaps_back:                         @ -> r0 1, r1 its index and r3 its bank when
 snaps_back_done:
     pop {r4, pc}
 
-snaps_hold:                         @ (k) a 1 s hold of footswitch k in Hold mode: FS1 points the footswitches at bank A, FS2 at
+snaps_hold:                         @ (k) a hold of footswitch k in Hold mode: FS1 points the footswitches at bank A, FS2 at
     adr.w r1, snaps_data            @ bank B, FS3 at bank C; the labels and the rings (on the next tick) show that bank, none lit
                                     @ unless it is the live one
     ldrb r2, [r1, #VIEW]
