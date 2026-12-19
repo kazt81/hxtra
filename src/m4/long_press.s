@@ -41,6 +41,15 @@
 .equ KIND_SETTING, 1                @ a setting by its ID
 .equ KIND_BYPASS, 2                 @ a block's bypass (Bypass Assign > MIDI In)
 .equ FIRST, 0x40                    @ synth_node's frame: cc_first's buffer
+.equ MANAGER_GET, 0x28d960a5        @ () -> the snapshot manager
+.equ SNAP_RECORDS, 0xc              @ its three records, SNAP_RECORD bytes each
+.equ SNAP_RECORD, 0x260
+.equ SNAP_ENTRIES, 0x28             @ a record's controller entries, ENTRY bytes each: the node's index, its value, then its lit
+.equ ENTRY, 7
+.equ ENTRY_LIT, 6
+.equ SNAP_COUNT, 0x741              @ the manager's count of controller entries
+.equ SNAP_CURRENT, 0x743            @ its current snapshot
+.equ SNAPSHOT_EDITS, 73             @ the setting: 0 Recall, 1 Discard
 .equ VIRTUAL_CC, 20                 @ VFS1's MIDI CC; tools/features/long_press.py's VIRTUAL_CC
 .equ BANK_CC, 82                    @ bank B's FS6, slot 5; ten CCs a bank (FS then VFS); tools/features/long_press.py's BANK_CC
 .equ STOMP_TOGGLE, 0x28dd10c1       @ (the handler's object, k): the stock toggle of footswitch k's blocks, which lp_stomp stands in for
@@ -491,13 +500,16 @@ toggle_slot:                        @ r0 virtual slot: 0..4 VFS1..VFS5 on MIDI C
     blx r3
     ldrb r7, [sp]
 stateless:
-    adr r3, latched
     cmp r7, #0xff
     bne stated
-    ldrb.w r7, [r3, r8]             @ no block to read (none assigned, or the DSP not ready): the last state sent, flipped
-    eor r7, r7, #1
+    mov r0, r8                      @ no block to read (none assigned, or the DSP not ready): the last state sent, flipped; a bank's as
+    bl slot_lit                     @ its snapshot holds it
+    eor r7, r0, #1
 stated:
+    adr r3, latched
     strb.w r7, [r3, r8]             @ r7 1: they are bypassed, so turn them on
+    mov r0, r8
+    bl slot_record
     mov r0, r5
     movs r1, #MIDI_CC
     mov r2, r4
@@ -509,6 +521,124 @@ stated:
     blx r12
     add sp, #8
     pop {r4-r8, pc}
+
+slot_lit:                           @ r0 a virtual slot -> r0 its lit, latched; a bank's is read again from the current snapshot's record
+    push {r4-r6, lr}                @ after a select or a preset load, where the record holds one for its CC (Snapshot Control on)
+    mov r4, r0
+    adr.w r5, latched
+    cmp r4, #VIRTUALS
+    blo lit_out
+    adr.w r1, lit_synced
+    ldrb r2, [r1, r4]
+    adr.w r3, lit_gen
+    ldrb r3, [r3]
+    cmp r2, r3
+    beq lit_out
+    strb r3, [r1, r4]
+    ldr r3, =MANAGER_GET            @ read as the stock reads a record's byte: no lock, which the display paths may not take
+    blx r3
+    add.w r1, r4, #BANK_CC - VIRTUALS
+    movs r2, #0
+    bl next_entry
+    cbz r0, lit_out
+    ldrb r0, [r0, #ENTRY_LIT]
+    cmp r0, #0
+    it ne
+    movne r0, #1
+    strb r0, [r5, r4]
+lit_out:
+    ldrb r0, [r5, r4]
+    pop {r4-r6, pc}
+
+slot_record:                        @ r0 a virtual slot just pressed: a bank's lit into each current-record entry on its CC, as a press on
+    push {r4-r7, lr}                @ a footswitch writes its node's lit there, on Snapshot Edits Recall only (the stock records the value)
+    sub sp, #8
+    mov r4, r0
+    cmp r4, #VIRTUALS
+    blo record_out
+    movs r0, #SNAPSHOT_EDITS
+    mov r1, sp
+    ldr r3, =0x28e1f845             @ GET_VALUE
+    blx r3
+    cmp r0, #0
+    blt record_out
+    ldr r0, [sp, #4]
+    cbnz r0, record_out             @ Discard: the record keeps the snapshot's
+    ldr r3, =MANAGER_GET
+    blx r3
+    mov r5, r0
+    adds r0, #4
+    ldr r3, =0x28e24c01             @ the manager's lock, as the stock record writes take it
+    blx r3
+    adr.w r6, latched
+    ldrb r6, [r6, r4]
+    add.w r7, r4, #BANK_CC - VIRTUALS
+    movs r2, #0
+1:  mov r0, r5
+    mov r1, r7
+    bl next_entry
+    cbz r0, 2f
+    strb r6, [r0, #ENTRY_LIT]
+    mov r2, r0
+    b 1b
+2:  adds r0, r5, #4
+    ldr r3, =0x28e24bb1
+    blx r3
+record_out:
+    add sp, #8
+    pop {r4-r7, pc}
+
+next_entry:                         @ r0 the snapshot manager, r1 a MIDI CC, r2 an entry or 0 -> r0 the next entry of the current record
+    push {r4-r8, lr}                @ whose controller node is on that CC (its byte 0 is the node's index, +0x44), 0 for none
+    mov r4, r0
+    mov r5, r1
+    ldrb.w r6, [r4, #SNAP_COUNT]
+    ldrb.w r0, [r4, #SNAP_CURRENT]
+    cmp r0, #2
+    bhi entry_none
+    mov.w r1, #SNAP_RECORD
+    mla r7, r0, r1, r4
+    adds r7, #SNAP_RECORDS + SNAP_ENTRIES
+    movs r1, #ENTRY
+    mla r8, r6, r1, r7
+    cbz r2, 1f
+    add.w r7, r2, #ENTRY
+1:  ldr r3, =CONTROLLERS
+    blx r3
+    add.w r6, r0, #0xac
+entry_next:
+    cmp r7, r8
+    bhs entry_none
+    ldrb r0, [r7]
+    cmp r0, #64
+    bhs entry_skip
+    movs r1, #0x48
+    mla r1, r0, r1, r6
+    ldrb r3, [r1, #0x44]
+    cmp r3, #0x40
+    beq entry_skip
+    ldrb r3, [r1, #0x10]
+    cmp r3, #MIDI_CC
+    bne entry_skip
+    ldr r3, [r1, #0x14]
+    cmp r3, r5
+    bne entry_skip
+    mov r0, r7
+    pop {r4-r8, pc}
+entry_skip:
+    adds r7, #ENTRY
+    b entry_next
+entry_none:
+    movs r0, #0
+    pop {r4-r8, pc}
+
+.thumb_func
+lp_snap_selected:                   @ after the stock snapshot select: the banks' lits are read from the new record when next asked
+    adr.w r1, lit_gen
+    ldrb r2, [r1]
+    adds r2, #1
+    strb r2, [r1]
+    bx lr
 
 virtual_function:                   @ r0 virtual footswitch 0..4 -> r0 its FS6..FS10 Function value
     adr r3, function_ids
@@ -992,7 +1122,15 @@ lp_loaded:                          @ before the preset parser fills the preset 
 1:  subs r3, #1
     strb r2, [r1, r3]
     bne 1b
+    adr.w r1, lit_gen
+    ldrb r3, [r1]
+    adds r3, #1
+    strb r3, [r1]
     b bank_set
+
+.thumb_func
+lp_parsed:                          @ after the preset parser: the banks' lits are read from the loaded records when next asked
+    b lp_snap_selected
 
 .thumb_func
 lp_key_write:                       @ preset_keys.s's writer (stream): the live bank as key BANK_KEY, none in bank A; -> the keys written
@@ -1228,9 +1366,9 @@ synth_control:                      @ r0 KIND_PARAMETER or KIND_SETTING, r8 the 
     strb r0, [r6, #9]
     ldr r0, [sp, #FIRST]
     str r0, [r6, #0xc]
-    adr.w r1, latched
     sub.w r0, r8, #BANK_CC - VIRTUALS
-    ldrb r1, [r1, r0]
+    bl slot_lit
+    mov r1, r0
     strb r1, [r6, #0x20]
     movs r0, #0
     strb r0, [r6, #0x24]            @ no name unless the lookup gives one
@@ -1571,6 +1709,11 @@ pending:                            @ per footswitch 0..4: its press was held ba
     .space 8
 latched:                            @ per virtual slot 0..24 (toggle_slot): 1 when the last value sent turned its blocks on
     .space 28
+lit_synced:                         @ per virtual slot 5..24: lit_gen when slot_lit last read its snapshot's record
+    .space 28
+lit_gen:                            @ moved on by each snapshot select and preset load
+    .byte 1
+.balign 4
 custom_colours:                     @ 0x28dd81ec's ring colours for colour numbers 1..10, lit then unlit
     .word 0xceff6b, 0x0c1007, 0x0300ff, 0x02000c, 0x002dff, 0x000410, 0x00afd0, 0x000608, 0x00ff84, 0x000c08
     .word 0x00ff06, 0x000901, 0x80ff00, 0x060d00, 0xff3200, 0x0d0400, 0xff0032, 0x0b0003, 0x2800ff, 0x07000b

@@ -47,6 +47,7 @@ FIRST_NODE, LOOPER_FIRST, CUSTOM_RING = 0x28dd71e4, 0x28dd7270, 0x28dd81ec
 CATEGORY, RING_COLOUR, NAME_COPY = 0x28e0f0ec, 0x28db7e1c, 0x28e0ee1c
 PARAMETER_NAME, SETTING_NAME, MEMCPY = 0x28e11338, 0x28d976c8, 0x28e24c78
 STOCK_NODE, COLOURS = 0x28640000, 0x28650000
+MANAGER_GET, MANAGER, SNAPSHOT_EDITS = 0x28d960a4, 0x28660000, 73     # the snapshot manager: records at +0xc, 0x260 each
 FILL, TEXT, REDRAW, FB = 0x100017e8, 0x28db7aa4, 0x28db8508, 0x28660000
 COMMAND_CENTER, COMMAND_TYPE, COMMAND_PARAM, CC = 0x28d96094, 0x28de6634, 0x28de671c, 0x281252b8
 TAP_COMMAND, SNAPSHOT, LOOPER = 9, 15, 16
@@ -113,6 +114,7 @@ class Handler:
         self.m.stub(PARAMETER_NAME, self._parameter_name)
         self.m.stub(SETTING_NAME, lambda m: (m.write(m.reg('r1'), f'SETTING {m.reg("r0")}'.encode() + b'\0'), m.reg('r0', 0)))
         self.m.stub(MEMCPY, lambda m: m.write(m.reg('r0'), m.read(m.reg('r1'), m.reg('r2'))))
+        self.m.stub(MANAGER_GET, lambda m: m.reg('r0', MANAGER))
         self.drawn = []                                 # ('fill', x, y, w, h, colour) and ('text', letter, x, y, font, colour)
         self.m.stub(FILL, lambda m: self.drawn.append(('fill', m.reg('r1'), m.reg('r2'), m.reg('r3'), *m.stack_args(3))))
         self.m.stub(TEXT, lambda m: self.drawn.append(('text', m.read(m.reg('r1'), m.reg('r2')).decode(), m.reg('r3'),
@@ -258,6 +260,18 @@ class Handler:
             for a, b in zip(chain, chain[1:]):
                 self.m.u32(a, b)
                 self.m.u32(b + 4, a)
+
+    def entries(self, current, records):
+        """The snapshot manager on snapshot current, records[i] snapshot i's controller entries: (node index, lit), 7 bytes each."""
+        count = max(len(r) for r in records)
+        self.m.u8(MANAGER + 0x741, count)
+        self.m.u8(MANAGER + 0x743, current)
+        for i, record in enumerate(records):
+            for j, (node, lit) in enumerate(record):
+                self.m.write(MANAGER + 0xc + 0x260 * i + 0x28 + 7 * j, bytes([node, 0, 0, 0, 0, 0, lit]))
+
+    def entry_lit(self, i, j):
+        return self.m.read(MANAGER + 0xc + 0x260 * i + 0x28 + 7 * j + 6, 1)[0]
 
     def hold(self, code):
         self.order.clear()
@@ -1845,6 +1859,100 @@ def test_presses_on_a_parameter_alone_turn_its_ring_lit_and_back(h):
         h.m.call(CODE + h.sym['toggle_slot'], 5)
         lits.append(h.m.read(node_of(h, 'lp_led_node', 0) + 0x20, 1)[0])
     assert lits == [1, 0, 1]
+
+
+def shown_lit(h, k=1):
+    return h.m.read(node_of(h, 'lp_led_node', k) + 0x20, 1)[0]
+
+
+def selected(h, current):
+    h.m.u8(MANAGER + 0x743, current)
+    h.m.call(CODE + h.sym['lp_snap_selected'])
+
+
+def parameter_on_fs7(h, node=5):
+    """Bank B's FS7 (CC 83, slot 6, on FS2) holds only a parameter, controller node `node`."""
+    set_bank(h, 1)
+    h.node(node, kind=0, cc=83, block=6, parameter=(1, 2, 3))
+    h.parameters[(6, 1, 2, 3)] = 'Drive'
+
+
+def test_a_banks_parameter_takes_its_lit_from_the_current_snapshots_record(h):
+    """Snapshot Control on: each record holds the parameter's entry, whose byte 6 the stock keeps for a footswitch's lit."""
+    parameter_on_fs7(h)
+    h.entries(0, [[(5, 1)], [(5, 0)], [(5, 1)]])
+    selected(h, 0)
+    assert shown_lit(h) == 1
+    selected(h, 1)
+    assert shown_lit(h) == 0
+    selected(h, 2)
+    assert shown_lit(h) == 1
+
+
+def test_with_snapshot_control_off_a_banks_parameter_keeps_its_live_lit(h):
+    parameter_on_fs7(h)
+    h.entries(0, [[(9, 1)], [(9, 1)], [(9, 1)]])                        # another node's entries only
+    h.m.call(CODE + h.sym['toggle_slot'], 6)
+    selected(h, 1)
+    assert shown_lit(h) == 1, 'no record for it: as the press left it'
+
+
+@pytest.mark.parametrize('edits, kept', [(0, 1), (1, 0)])
+def test_a_press_records_its_lit_in_the_current_snapshot_on_recall_only(h, edits, kept):
+    """Snapshot Edits Recall (0): the press's lit goes into the current record, as the stock writes a footswitch's; Discard (1): the
+    record keeps the snapshot's, so going back to it brings that lit back."""
+    parameter_on_fs7(h)
+    h.node(7, kind=0, cc=83, block=6, parameter=(4, 5, 6))             # a second parameter on the same CC
+    h.node(8, kind=0, cc=84, block=6, parameter=(1, 2, 3))             # and one on another CC
+    h.settings[SNAPSHOT_EDITS] = edits
+    h.entries(1, [[(5, 0), (7, 0), (8, 0)], [(5, 0), (7, 0), (8, 0)], [(5, 0), (7, 0), (8, 0)]])
+    selected(h, 1)
+    h.order.clear()
+    h.m.call(CODE + h.sym['toggle_slot'], 6)
+    locks = [o for o in h.order if o[0] in ('lock', 'unlock') and o[1] == MANAGER + 4]
+    assert locks == ([('lock', MANAGER + 4), ('unlock', MANAGER + 4)] if edits == 0 else [])
+    assert shown_lit(h) == 1, 'the press shows at once'
+    assert [h.entry_lit(1, j) for j in range(3)] == [kept, kept, 0], 'both entries on CC 83 of snapshot 2, not CC 84'
+    assert [h.entry_lit(i, 0) for i in (0, 2)] == [0, 0], 'the other snapshots keep theirs'
+    selected(h, 0)
+    selected(h, 1)
+    assert shown_lit(h) == kept
+
+
+def test_a_flip_to_another_snapshot_bank_takes_the_lit_of_the_records_it_brings(h):
+    """More Snapshots swaps records in and selects: the current index may stay, the records' entries are the new bank's."""
+    parameter_on_fs7(h)
+    h.entries(0, [[(5, 0)], [(5, 0)], [(5, 0)]])
+    selected(h, 0)
+    assert shown_lit(h) == 0
+    h.entries(0, [[(5, 1)], [(5, 0)], [(5, 0)]])
+    selected(h, 0)
+    assert shown_lit(h) == 1
+
+
+def test_a_preset_load_takes_the_banks_lits_from_the_loaded_records(h):
+    parameter_on_fs7(h)
+    h.entries(2, [[(5, 0)], [(5, 0)], [(5, 0)]])
+    selected(h, 2)
+    assert shown_lit(h) == 0
+    h.m.call(CODE + h.sym['lp_loaded'])
+    h.entries(2, [[(5, 0)], [(5, 0)], [(5, 1)]])
+    h.m.call(CODE + h.sym['lp_parsed'])
+    set_bank(h, 1)                                                  # a load opens the bank its file has: here B
+    assert shown_lit(h) == 1
+
+
+def test_a_press_after_a_select_flips_the_records_lit_not_a_stale_one(h):
+    parameter_on_fs7(h)
+    h.settings[SNAPSHOT_EDITS] = 0
+    h.entries(0, [[(5, 0)], [(5, 1)], [(5, 0)]])
+    selected(h, 0)
+    assert shown_lit(h) == 0
+    selected(h, 1)
+    h.order.clear()
+    h.m.call(CODE + h.sym['toggle_slot'], 6)
+    assert [o for o in h.order if o[0] == 'control'] == [('control', CONTROLLERS, 8, 83, OFF)]
+    assert shown_lit(h) == 0 and h.entry_lit(1, 0) == 0, 'snapshot 2 was lit: the press turns it off'
 
 
 def test_a_preset_load_starts_the_banks_parameters_unlit(h):

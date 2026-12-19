@@ -77,6 +77,8 @@ CC71_VIEW_CALL, VIEW_IS = 0x28d9b1dc, 0x28d96134
 # key task), as registered, after which a bank change refreshes the rings and lays the Home labels out
 PARSE, PARSE_STOCK = 0x28de42c4, bytes.fromhex('2de9 f04f')     # push.w {r4-r11,lr}
 TICK_LIT, TICK = 0x28dd2944, 0x28dd1015
+# Snapshot select, after which a bank's parameters take their lit from the new record (src/m4/long_press.s slot_lit)
+SELECT_STOCK = bytes.fromhex('2de9 f04f')       # push.w {r4-r11,lr}
 BANK_KEY = 0x67                     # the bank a preset was saved in, in its file, through tools/patch_menu.py's preset keys (none in A)
 # In a later bank FS1..FS3's labels and rings show the bank's assignments: the Home label builder 0x28dc7e80's Stomp case and the
 # ring refresh 0x28dd0b3c's read footswitch k's first node, and the ring's looper test, each (lists, k); a synthetic node in a later
@@ -191,7 +193,8 @@ def apply(p):
     p.own_call(STOMP_TAIL, STOMP_TOGGLE, "the footswitch dispatch's Stomp tail call of the toggle", m['lp_stomp'])
     p.own_call(FUNCTIONS_CALL, FS_STATE, "the footswitch dispatch's read of the functions", m['lp_functions'])
     p.own_call(CC71_VIEW_CALL, VIEW_IS, "MIDI CC 71's test for an open tuner", m['lp_cc71'])
-    p.chain_entry(PARSE, PARSE_STOCK, before=m['lp_loaded'])
+    p.chain_entry(PARSE, PARSE_STOCK, before=m['lp_loaded'], after=m['lp_parsed'])
+    p.chain_entry(more_snapshots.SELECT, SELECT_STOCK, after=m['lp_snap_selected'])
     p.preset_key(BANK_KEY, m['lp_key_write'], m['lp_key_found'])
     p.chain_ptr(TICK_LIT, TICK, after=m['lp_tick'])
     for site, stock, handler, what in DISPLAY_CALLS:
