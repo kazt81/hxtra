@@ -2307,6 +2307,24 @@ def test_the_external_footswitches_have_no_ring_to_blink(b, k):
     assert b.setter_calls() == [] and b.state() == 0
 
 
+def test_a_vfs_hold_in_a_later_bank_blinks_as_in_bank_a(b):
+    """In bank B a hold on VFS1 toggles VFS6's blocks (CC 87) rather than running VFS1 Function: it lands, so the ring blinks."""
+    set_bank(b.h, 1)
+    b.h.hold_action(2, FS6)
+    b.led = 1
+    b.hold(13)
+    assert b.mode(1) == 2 and b.state() == 1
+
+
+def test_a_flexbnk_hold_does_not_blink(b):
+    """The bank badge says it landed, as the tuner's screen does."""
+    use_banks(b.h, 1)
+    b.h.hold_action(2, BANK_NEXT)
+    b.hold(13)
+    assert live_bank(b.h) == 1, 'it landed'
+    assert b.setter_calls() == [] and b.mode(1) == 1 and b.state() == 0
+
+
 def test_the_100_hz_ticks_end_it_at_600_ms_lit_with_its_half_period_back(b):
     blink_on(b)
     b.m.log.clear()
