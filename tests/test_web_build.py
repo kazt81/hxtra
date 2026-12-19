@@ -116,7 +116,7 @@ def test_build_xl_uses_the_xl_menu_and_selected_nam_slots(tmp_path, monkeypatch,
     menu = next(args for args in ran if args[0] == "tools/patch_menu.py")
     assert menu[-2:] == ("--device", "HX_Stomp_XL")
     click = next(args for args in ran if args[0] == "tools/patch_click.py")
-    assert click[-2:] == ("--device", "HX_Stomp_XL")       # no created-off tests to write on the XL
+    assert click[-2:] == ("--device", "HX_Stomp_XL")
     assert any("nam_multi.py" in arg for args in ran for arg in args) == (slots > 0)
     assert any(args[:2] == ("tools/patch_amp.py", "patch") for args in ran) == (slots > 0)
     assert ran[-1][:2] == ("tools/hxf.py", "pack")
@@ -246,11 +246,21 @@ def page_dsp():
 
 
 def test_page_lists_the_dsp_features_and_slot_counts():
-    import block3
     # NAM's box unticked is 0 slots, the radios the rest
     boxes, slots, _ = page_dsp()
     assert sorted(boxes) == sorted(m4cache.web_dsp())
-    assert sorted([v for _, v in slots] + [0]) == sorted(block3.SLOTS)
+    assert sorted([v for _, v in slots] + [0]) == sorted(m4cache.page_slots())
+
+
+def test_page_offers_two_nam_slots_at_most():
+    # 3 NAM slots leave no room for a DSP feature; build.py still takes them
+    page = (ROOT / "web/index.html").read_text()
+    _, slots, _ = page_dsp()
+    assert [v for _, v in slots] == [2, 1] and 3 in block3.SLOTS
+    assert "!namOn.checked ? 0 : r ? Number(r.value) : 2;" in page
+    en = json.loads(re.search(r"\nvar EN = (\{\n.*?\n\});", page, re.S).group(1))
+    langs = json.loads(re.search(r"\nvar LANGS = (\{\n.*?\n\});", page, re.S).group(1))
+    assert all("3" not in strings["s5.n3"] for strings in [en, *langs.values()])
 
 
 # the MIDI and Phones blocks' box: ticked, with Phones the 2 NAM defaults wouldn't fit; Hold Sustain fits beside 1 NAM slot or none;
@@ -391,7 +401,7 @@ def page_combo(slots, leave_out=(), add=()):
 # the default selection, then one of each kind the v1.2.0 cache lacked a module for (issue #163), then the Hold Sustain
 # block and Distortion Mix (Label Color's module colours the distortions' knobs too)
 PAGE_COMBOS = {"default": (2, ()), "no GR": (2, ("HX_GR",)), "no Metronome": (2, ("HX_CLICK",)),
-               "no USB Monitor": (2, ("HX_USB_MONITOR",)), "3 NAM slots": (3, ()), "no NAM, no DSP": (0, tuple(m4cache.web_dsp())),
+               "no USB Monitor": (2, ("HX_USB_MONITOR",)), "no NAM, no DSP": (0, tuple(m4cache.web_dsp())),
                "Hold Sustain": (1, (), ("HX_HOLD_SUSTAIN",)),
                "Distortion Mix": (2, (), ("HX_DIST_XOVER",))}
 

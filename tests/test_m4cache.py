@@ -104,6 +104,15 @@ def test_the_pages_sums_are_block3_fits():
             assert page == block3.fits(s, m4cache.with_riders(d)), (s, d)
 
 
+def test_the_page_offers_two_nam_slots_at_most():
+    """No combination and no room of 3 NAM slots, which leave no room for a DSP feature; build.py still takes 3."""
+    import block3
+    assert 3 in block3.SLOTS and m4cache.page_slots() == (2, 1, 0)
+    assert {m4cache.flag_env(c)[block3.VAR] for c in m4cache.combos()} == {"2", "1", "0"}
+    dsp = m4cache._dsp(m4cache.UNIT, [], {}, {}, [])
+    assert dsp["slots"] == [2, 1, 0] and sorted(dsp["room"]) == sorted(dsp["e2_room"]) == ["0", "1", "2"]
+
+
 def test_usb_monitoring_and_the_midi_box_take_less_together():
     """The MIDI box builds the Phones block, beside which USB monitoring leaves out its CTRL_80 (tools/block3.py BESIDE)."""
     import block3
