@@ -45,6 +45,7 @@ STOCK_TOGGLE, LED_REFRESH, HOME_GET, LAYOUT, HOME = 0x28dd10c0, 0x28dd0b3c, 0x28
 BANK_NEXT = 9
 FIRST_NODE, CUSTOM_COLOUR, CUSTOM_LABEL, LOOPER_FIRST = 0x28dd71e4, 0x28dd8340, 0x28dd7fc0, 0x28dd7270
 CATEGORY, RING_COLOUR, NAME_COPY = 0x28e0f0ec, 0x28db7e1c, 0x28e0ee1c
+PARAMETER_NAME, SETTING_NAME, MEMCPY = 0x28e11338, 0x28d976c8, 0x28e24c78
 STOCK_NODE, COLOURS = 0x28640000, 0x28650000
 FILL, TEXT, REDRAW, FB = 0x100017e8, 0x28db7aa4, 0x28db8508, 0x28660000
 COMMAND_CENTER, COMMAND_TYPE, COMMAND_PARAM, CC = 0x28d96094, 0x28de6634, 0x28de671c, 0x281252b8
@@ -79,6 +80,7 @@ class Handler:
         self.m.stub(TONE_OF, lambda m: m.reg('r0', TONE))
         self.m.stub(GET_BYPASS, self._get_bypass)
         self.m.stub(CONTROL, lambda m: self.order.append(('control', m.reg('r0'), m.reg('r1'), m.reg('r2'), m.reg('r3'))))
+        self.lists = {8: []}                            # controller -> its assigned nodes, head first
         for i in range(64):
             self.node(i)
         for k in range(5):
@@ -107,6 +109,10 @@ class Handler:
         self.m.stub(RING_COLOUR, lambda m: (self.order.append(('colour', m.reg('r0'), m.reg('r1'))),
                                             m.write(COLOURS, bytes([m.reg('r0'), m.reg('r1'), 0x5a])), m.reg('r0', COLOURS)))
         self.m.stub(NAME_COPY, self._name)
+        self.parameters = {}                            # (block, the parameter's three fields) -> its name
+        self.m.stub(PARAMETER_NAME, self._parameter_name)
+        self.m.stub(SETTING_NAME, lambda m: (m.write(m.reg('r1'), f'SETTING {m.reg("r0")}'.encode() + b'\0'), m.reg('r0', 0)))
+        self.m.stub(MEMCPY, lambda m: m.write(m.reg('r0'), m.read(m.reg('r1'), m.reg('r2'))))
         self.drawn = []                                 # ('fill', x, y, w, h, colour) and ('text', letter, x, y, font, colour)
         self.m.stub(FILL, lambda m: self.drawn.append(('fill', m.reg('r1'), m.reg('r2'), m.reg('r3'), *m.stack_args(3))))
         self.m.stub(TEXT, lambda m: self.drawn.append(('text', m.read(m.reg('r1'), m.reg('r2')).decode(), m.reg('r3'),
@@ -148,6 +154,17 @@ class Handler:
     def _category(self, m):
         assert (m.reg('r0'), m.reg('r2')) == (TONE, 1)
         m.u8(m.reg('r3'), self.categories.get(m.reg('r1'), 0))
+
+    def _parameter_name(self, m):
+        """0x28e11338(tone, block, &parameter, &out, 0, 0): the parameter's name at +0x14, as the stock Controller Assign reads it."""
+        assert m.reg('r0') == TONE and list(m.stack_args(2)) == [0, 0]
+        at = m.reg('r2')
+        key = (m.reg('r1'), *struct.unpack('<IIB', m.read(at, 9)))
+        if key not in self.parameters:
+            m.reg('r0', -1)
+            return
+        m.write(at + 0x14, self.parameters[key].encode() + b'\0')
+        m.reg('r0', 0)
 
     def _name(self, m):
         """The browser entry's name: the info's +0xc is where _block_info put the block's model ID."""
@@ -217,14 +234,30 @@ class Handler:
             m.u8(m.reg('r2'), self.bypassed[m.reg('r1')])
         m.reg('r0', 0)
 
-    def node(self, i, kind=None, controller=8, cc=0, block=0):
-        """Controller node i: free (kind None), or kind 2 a bypass assignment of block to controller (8 MIDI CC) at cc."""
+    def node(self, i, kind=None, controller=8, cc=0, block=0, parameter=(0, 0, 0)):
+        """Controller node i: free (kind None), or an assignment to controller (8 MIDI CC) at cc: kind 2 block's bypass, 0 a parameter
+        of block (parameter: the node's +0x30, +0x34 and +0x38), 1 a setting (its ID at +0x30). An assignment goes to the head of its
+        controller's list, as the stock links one."""
         at = CONTROLLERS + 0xac + 0x48 * i
         self.m.u8(at + 0x44, 0x40 if kind is None else 0)
         self.m.u8(at + 0x28, kind or 0)
         self.m.u8(at + 0x10, controller)
         self.m.u32(at + 0x14, cc)
         self.m.u32(at + 0x2c, block)
+        self.m.u32(at + 0x30, parameter[0])
+        self.m.u32(at + 0x34, parameter[1])
+        self.m.u8(at + 0x38, parameter[2])
+        for nodes in self.lists.values():
+            if i in nodes:
+                nodes.remove(i)
+        if kind is not None:
+            self.lists.setdefault(controller, []).insert(0, i)
+        for c, nodes in self.lists.items():
+            head = CONTROLLERS + 8 * c + 0xc
+            chain = [head] + [CONTROLLERS + 0xac + 0x48 * n for n in nodes] + [head]
+            for a, b in zip(chain, chain[1:]):
+                self.m.u32(a, b)
+                self.m.u32(b + 4, a)
 
     def hold(self, code):
         self.order.clear()
@@ -1753,6 +1786,72 @@ def test_a_later_banks_fs_with_no_block_shows_nothing(h, entry, flags):
     set_bank(h, 1)
     assert node_of(h, entry, 0) == 0
     assert flags_of(h, flags, 0) == [0, 0]
+
+
+@pytest.mark.parametrize('entry, flags', [('lp_label_node', LABEL_FLAGS), ('lp_led_node', LED_FLAGS)])
+@pytest.mark.parametrize('lit', [0, 1])
+def test_in_a_later_bank_a_parameter_alone_shows_white_named_by_it(h, entry, flags, lit):
+    """As the stock Controller Assign fills a type 2 node on a footswitch: white, lit as the last press left it, the parameter's name."""
+    set_bank(h, 1)
+    h.node(5, kind=0, cc=83, block=6, parameter=(0x11, 0x22, 3))      # bank B's FS7, on FS2
+    h.parameters[(6, 0x11, 0x22, 3)] = 'Drive'
+    h.m.u8(CODE + h.sym['latched'] + 83 - long_press.BANK_CC + 5, lit)
+    raw = h.m.read(node_of(h, entry, 1), 0x38)
+    assert raw[9] == 2 and struct.unpack_from('<I', raw, 0xc)[0] == 6, "a parameter's node, its block"
+    assert raw[0x20] == lit and raw[0x21:0x24] == bytes([0, lit, 0x5a]), 'the colour of category 0: white'
+    assert raw[0x24:0x24 + 6] == b'Drive\0'
+    assert flags_of(h, flags, 1) == [0, 0], 'no custom colour or label, no looper test'
+
+
+def test_in_a_later_bank_a_setting_alone_shows_white_named_by_it(h):
+    set_bank(h, 2)
+    h.node(7, kind=1, cc=92, parameter=(25, 0, 0))                    # bank C's FS11, on FS1
+    raw = h.m.read(node_of(h, 'lp_label_node', 0), 0x38)
+    assert raw[9] == 4 and raw[0x20] == 0 and raw[0x24:0x24 + 11] == b'SETTING 25\0'
+
+
+def test_a_parameter_whose_name_cannot_be_read_shows_unnamed(h):
+    set_bank(h, 1)
+    h.node(5, kind=0, cc=82, block=6, parameter=(1, 2, 3))
+    raw = h.m.read(node_of(h, 'lp_label_node', 0), 0x38)
+    assert raw[9] == 2 and raw[0x24] == 0
+
+
+@pytest.mark.parametrize('older, newer, shown', [(2, 0, 2), (0, 2, 1)])
+def test_in_a_later_bank_the_newest_assignment_on_the_cc_shows_as_on_a_footswitch(h, older, newer, shown):
+    """The stock puts a new assignment at the head of its controller's list, as on a footswitch's: the ring and label show the head."""
+    set_bank(h, 1)
+    h.models[6], h.categories[6], h.bypassed[6] = 321, 4, 0
+    h.parameters[(6, 1, 2, 3)] = 'Gain'
+    h.node(3, kind=older, cc=82, block=6, parameter=(1, 2, 3))
+    h.node(4, kind=newer, cc=82, block=6, parameter=(1, 2, 3))
+    assert h.m.read(node_of(h, 'lp_label_node', 0) + 9, 1)[0] == shown
+
+
+def test_in_a_later_bank_a_touch_on_a_parameter_selects_nothing(h):
+    """The stock's touch on a parameter node opens footswitch k's Controller Assign, which is not where a bank's CC is assigned."""
+    set_bank(h, 1)
+    h.node(5, kind=0, cc=82, block=6, parameter=(1, 2, 3))
+    h.parameters[(6, 1, 2, 3)] = 'Gain'
+    assert node_of(h, 'lp_touch_node', 0) == 0
+    assert node_of(h, 'lp_label_node', 0) not in (0, STOCK_NODE), 'its label still shows it'
+
+
+def test_presses_on_a_parameter_alone_turn_its_ring_lit_and_back(h):
+    set_bank(h, 1)
+    h.node(5, kind=0, cc=82, block=6, parameter=(1, 2, 3))
+    lits = []
+    for _ in range(3):
+        h.m.call(CODE + h.sym['toggle_slot'], 5)
+        lits.append(h.m.read(node_of(h, 'lp_led_node', 0) + 0x20, 1)[0])
+    assert lits == [1, 0, 1]
+
+
+def test_a_preset_load_starts_the_banks_parameters_unlit(h):
+    latched = CODE + h.sym['latched']
+    h.m.write(latched, bytes([1]) * 25)
+    h.m.call(CODE + h.sym['lp_loaded'])
+    assert h.m.read(latched, 25) == bytes([1]) * 5 + bytes(20), 'VFS1..VFS5 keep theirs, as before banks'
 
 
 def test_a_block_whose_info_cannot_be_read_shows_nothing(h):
