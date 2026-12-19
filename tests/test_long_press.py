@@ -989,6 +989,44 @@ def test_other_ccs_only_drive_their_assignments(h, cc):
     assert h.posted == []
 
 
+@pytest.mark.parametrize('cc', [82, 86, 91, 92, 101])
+@pytest.mark.parametrize('value', [127, 0])
+def test_midi_cc_82_to_101_toggle_the_banks_blocks_on_each_message_whatever_its_value(h, cc, value):
+    """The banks' FS6..FS15 and VFS6..VFS15 are always Stomp: a message is a press, as on CC 20..24, in whatever bank shows."""
+    h.node(5, kind=2, cc=cc, block=7)
+    h.bypassed[7] = 1
+    assert h.midi(cc, value) == [], 'no drive by the value'
+    assert h.posted == [CODE + h.sym['midi_item']]
+    assert h.drain() == [('get', 7), ('control', CONTROLLERS, 8, cc, ON)]
+    h.bypassed[7] = 0
+    h.midi(cc, value)
+    assert h.drain() == [('get', 7), ('control', CONTROLLERS, 8, cc, OFF)]
+    assert h.cases == []
+
+
+def test_midi_presses_on_a_banks_cc_add_up_and_hold_the_listeners_lock(h):
+    h.node(5, kind=2, cc=87, block=7)
+    h.bypassed[7] = 1
+    h.midi(87, 127)
+    h.midi(87, 0)
+    assert h.drain() == [('get', 7), ('control', CONTROLLERS, 8, 87, ON)] * 2, '127 then 0: two presses'
+    assert [o for o in h.order if o[0] in ('take', 'give')] == [('take', LISTENERS), ('give', LISTENERS)] * 2
+    assert h.drain() == []
+
+
+@pytest.mark.parametrize('cc', [77, 81, 102, 127])
+def test_ccs_beside_the_banks_only_drive_their_assignments(h, cc):
+    assert h.midi(cc, 100) == [('control', CONTROLLERS, 8, cc, f32(100))]
+    assert h.posted == []
+
+
+def test_while_a_preset_loads_a_banks_midi_press_is_dropped(h):
+    h.node(5, kind=2, cc=82, block=7)
+    h.busy = 1
+    assert h.midi(82, 127) == []
+    assert h.posted == [] and h.drain() == []
+
+
 def test_midi_toggl_exp_switches_exp_then_toggles_its_blocks_without_the_value(h):
     h.virtual_function(7, TOGGLE_EXP)
     h.node(1, kind=2, cc=21, block=3)

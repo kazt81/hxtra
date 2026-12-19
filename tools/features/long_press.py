@@ -2,13 +2,13 @@
 Time (1 s by default) opens the tuner, presses FS4/FS5, presses a virtual footswitch VFS1..VFS5, runs PresetUp, PresetDn, SnpshtUp,
 SnpshtDn, FS Mode> or GlobalEQ itself or moves to the next Stomp bank; a tap still toggles its blocks, on release
 (src/m4/long_press.s). VFS1..VFS5 Function give each virtual footswitch a stock footswitch function; as Stomp it toggles the blocks
-assigned to MIDI CC 20..24, and GlobalEQ opens Global EQ. A MIDI CC 20..24 message presses VFS1..VFS5 once, whatever its value.
-Hold Time sets when every footswitch hold fires, stock ones too; a hold action that lands blinks the held switch's lit ring twice
-(src/m4/hold_blink.inc), but FlexBnk>, whose bank badge and labels show it. Stomp banks B and C come with no setting, in a preset
-that assigns anything to their CCs: in bank B a tap of FS1..FS5 toggles FS6..FS10 (MIDI CC 82..86) and a hold set to VFS1..VFS5
-toggles VFS6..VFS10 (CC 87..91), and bank C has FS11..FS15 and VFS11..VFS15 (CC 92..101). FS4/FS5 Function get FlexBnk> after
-TogglEXP: a press then moves to the next bank as the hold does, in Stomp and Scroll mode, the only modes where FS4/FS5 hold on
-FlexBnk>."""
+assigned to MIDI CC 20..24, and GlobalEQ opens Global EQ. A MIDI CC 20..24 message presses VFS1..VFS5 once, whatever its value,
+and a CC 82..101 message presses the banks' switch on it. Hold Time sets when every footswitch hold fires, stock ones too; a hold
+action that lands blinks the held switch's lit ring twice (src/m4/hold_blink.inc), but FlexBnk>, whose bank badge and labels show
+it. Stomp banks B and C come with no setting, in a preset that assigns anything to their CCs: in bank B a tap of FS1..FS5 toggles
+FS6..FS10 (MIDI CC 82..86) and a hold set to VFS1..VFS5 toggles VFS6..VFS10 (CC 87..91), and bank C has FS11..FS15 and
+VFS11..VFS15 (CC 92..101). FS4/FS5 Function get FlexBnk> after TogglEXP: a press then moves to the next bank as the hold does, in
+Stomp and Scroll mode, the only modes where FS4/FS5 hold on FlexBnk>."""
 from dataclasses import replace
 
 from features import Extra, Setting, more_snapshots

@@ -11,7 +11,8 @@
 @ in Stomp mode, and a preset load opens the bank it was saved in. In Preset and Snapshot mode, where no bank shows, the switches act
 @ in bank A and FlexBnk> does nothing, held or pressed; the bank stays for Stomp and Scroll. FS1..FS3 hold only outside Preset and
 @ Snapshot mode, FS4/FS5 in every mode but on FlexBnk>.
-@ MIDI CC 20..24 press VFS1..VFS5 once per message, whatever the value, as CC 49..53 press a latching FS1..FS5 (lp_midi_cc).
+@ MIDI CC 20..24 press VFS1..VFS5, and CC 82..101 the banks' switches, once per message, whatever the value, as CC 49..53 press a
+@ latching FS1..FS5 (lp_midi_cc).
 @ tools/features/long_press.py owns the footswitch event handler 0x28dd1978 and enters lp_event with the stock handler in r2.
 .syntax unified
 .thumb
@@ -35,6 +36,7 @@
 .equ VIRTUAL, 4                     @ Hold values 4..8 are VFS1..VFS5
 .equ BANK_NEXT, 9                   @ Hold value 9, FlexBnk>
 .equ VIRTUALS, 5                    @ VFS1..VFS5, virtual slots 0..4
+.equ MIDI_SLOTS, VIRTUALS + 20      @ and the banks' 20 switches on CC 82..101, slots 5..24
 .equ VIRTUAL_CC, 20                 @ VFS1's MIDI CC; tools/features/long_press.py's VIRTUAL_CC
 .equ BANK_CC, 82                    @ bank B's FS6, slot 5; ten CCs a bank (FS then VFS); tools/features/long_press.py's BANK_CC
 .equ STOMP_TOGGLE, 0x28dd10c1       @ (the handler's object, k): the stock toggle of footswitch k's blocks, which lp_stomp stands in for
@@ -476,9 +478,14 @@ virtual_function:                   @ r0 virtual footswitch 0..4 -> r0 its FS6..
 .thumb_func
 lp_midi_cc:                         @ in place of the MIDI receive's CONTROL(controllers, 8, cc, value / 127.0), in the MIDI task: CC 20..24
     sub.w r12, r2, #VIRTUAL_CC      @ count a press of VFS1..VFS5 for the UI task, then drive the CC's assignments by the value unless
-    cmp.w r12, #4                   @ Stomp and TogglEXP toggle them on the press
-    bhi midi_drive
-    push {r0-r4, lr}
+    cmp.w r12, #4                   @ Stomp and TogglEXP toggle them on the press; CC 82..101, the banks' switches, are always Stomp
+    bls 1f
+    sub.w r12, r2, #BANK_CC - VIRTUALS
+    cmp.w r12, #VIRTUALS
+    blo midi_drive
+    cmp.w r12, #MIDI_SLOTS
+    bhs midi_drive
+1:  push {r0-r4, lr}
     mov r4, r12
     ldr r3, =UI_BUSY
     blx r3
@@ -500,10 +507,13 @@ lp_midi_cc:                         @ in place of the MIDI receive's CONTROL(con
     ldr r3, =POST
     blx r3
 midi_counted:
+    movs r0, #STOMP
+    cmp r4, #VIRTUALS
+    bhs 2f
     mov r0, r4
     bl virtual_function
     adds r0, #1
-    cmp r0, #STOMP
+2:  cmp r0, #STOMP
     it ne
     cmpne r0, #TOGGLE_EXP
     pop {r0-r4, lr}
@@ -513,7 +523,7 @@ midi_drive:
     ldr.w r12, =CONTROL
     bx r12
 
-midi_run:                           @ midi_item's function, on the UI task: the counted presses, VFS1 first
+midi_run:                           @ midi_item's function, on the UI task: the counted presses, VFS1 first, then the banks' slots
     push {r4, lr}
     movs r4, #0
 run_next:
@@ -527,14 +537,31 @@ run_next:
     ldr r3, =CRIT_EXIT
     blx r3
     mov r0, r4
+    cmp r4, #VIRTUALS
+    bhs 1f
     bl midi_press
+    b run_next
+1:  bl midi_bank_press
     b run_next
 run_none:
     ldr r3, =CRIT_EXIT
     blx r3
     adds r4, #1
-    cmp r4, #5
+    cmp r4, #MIDI_SLOTS
     blo run_next
+    pop {r4, pc}
+
+midi_bank_press:                    @ r0 slot 5..24: a press of a bank's FS or VFS from MIDI, as Stomp, under the listeners' lock
+    push {r4, lr}
+    mov r4, r0
+    ldr r0, =LISTENERS
+    ldr r3, =LOCK_TAKE
+    blx r3
+    mov r0, r4
+    bl toggle_slot
+    ldr r0, =LISTENERS
+    ldr r3, =LOCK_GIVE
+    blx r3
     pop {r4, pc}
 
 midi_press:                         @ r0 virtual footswitch 0..4: a press, as a hold on footswitch r0 + 1 runs it, under the listeners' lock
@@ -1419,8 +1446,8 @@ bank_key:                           @ key BANK_KEY: a positive fixint, then bin8
 no_function:                        @ lp_functions' function for FS4/FS5 on FlexBnk>
     .byte 0
 .balign 4
-midi_presses:                       @ per virtual footswitch 0..4: presses from MIDI that the UI task has yet to run
-    .space 8
+midi_presses:                       @ per virtual slot 0..24: presses from MIDI that the UI task has yet to run
+    .space (MIDI_SLOTS + 3) & ~3
 midi_item:                          @ the UI task's work item: next, previous (0 while not queued), function
     .space 12
 
