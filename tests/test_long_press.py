@@ -43,7 +43,7 @@ INFO_SIZE = 0x34
 NODES = 0x28630000
 STOCK_TOGGLE, LED_REFRESH, HOME_GET, LAYOUT, HOME = 0x28dd10c0, 0x28dd0b3c, 0x28d960f4, 0x28dc87cc, 0x28470000
 BANK_NEXT = 9
-FIRST_NODE, CUSTOM_COLOUR, CUSTOM_LABEL, LOOPER_FIRST = 0x28dd71e4, 0x28dd8340, 0x28dd7fc0, 0x28dd7270
+FIRST_NODE, LOOPER_FIRST, CUSTOM_RING = 0x28dd71e4, 0x28dd7270, 0x28dd81ec
 CATEGORY, RING_COLOUR, NAME_COPY = 0x28e0f0ec, 0x28db7e1c, 0x28e0ee1c
 PARAMETER_NAME, SETTING_NAME, MEMCPY = 0x28e11338, 0x28d976c8, 0x28e24c78
 STOCK_NODE, COLOURS = 0x28640000, 0x28650000
@@ -102,8 +102,8 @@ class Handler:
             self.m.stub(fn)
         self.m.stub(HOME_GET, lambda m: m.reg('r0', HOME))
         self.m.stub(FIRST_NODE, lambda m: m.reg('r0', STOCK_NODE + m.reg('r1')))
-        for fn in (CUSTOM_COLOUR, CUSTOM_LABEL, LOOPER_FIRST):
-            self.m.stub(fn, lambda m, fn=fn: m.reg('r0', 0x70 + m.reg('r1')))
+        self.m.stub(LOOPER_FIRST, lambda m: m.reg('r0', 0x70 + m.reg('r1')))
+        self.m.stub(CUSTOM_RING, lambda m: m.reg('r0', 0x800000 + m.reg('r1')))
         self.categories = {}                            # block -> category
         self.m.stub(CATEGORY, self._category)
         self.m.stub(RING_COLOUR, lambda m: (self.order.append(('colour', m.reg('r0'), m.reg('r1'))),
@@ -1754,14 +1754,14 @@ def flags_of(h, entries, k):
     return [h.m.call(CODE + h.sym[e], LISTS, k) for e in entries]
 
 
-LABEL_FLAGS, LED_FLAGS = ('lp_label_colour', 'lp_label_custom'), ('lp_led_colour', 'lp_led_looper')
+LABEL_FLAGS, LED_FLAGS = (), ('lp_led_looper',)    # the label builder's custom flags stay stock: Customize reaches every bank
 
 
 @pytest.mark.parametrize('entry, flags', [('lp_label_node', LABEL_FLAGS), ('lp_led_node', LED_FLAGS)])
 def test_in_bank_a_the_labels_and_rings_read_the_stock_nodes_and_flags(h, entry, flags):
     for k in range(3):
         assert node_of(h, entry, k) == STOCK_NODE + k
-        assert flags_of(h, flags, k) == [0x70 + k, 0x70 + k]
+        assert flags_of(h, flags, k) == [0x70 + k] * len(flags)
 
 
 @pytest.mark.parametrize('entry, flags', [('lp_label_node', LABEL_FLAGS), ('lp_led_node', LED_FLAGS)])
@@ -1777,15 +1777,15 @@ def test_in_a_later_bank_fs1_to_fs3_show_a_node_for_the_banks_fs_block(h, entry,
     assert raw[0x20] == lit and raw[0x21:0x24] == bytes([4, lit, 0x5a]), 'lit while on; the ring colour for its category'
     assert raw[0x24:0x24 + 10] == b'MODEL 321\0'
     assert ('colour', 4, lit) in h.order
-    assert flags_of(h, flags, 1) == [0, 0], 'no custom colour or label, no looper test'
-    assert flags_of(h, flags, 0) == [0x70, 0x70], 'footswitch 0 was not asked for yet'
+    assert flags_of(h, flags, 1) == [0] * len(flags), 'no looper test'
+    assert flags_of(h, flags, 0) == [0x70] * len(flags), 'footswitch 0 was not asked for yet'
 
 
 @pytest.mark.parametrize('entry, flags', [('lp_label_node', LABEL_FLAGS), ('lp_led_node', LED_FLAGS)])
 def test_a_later_banks_fs_with_no_block_shows_nothing(h, entry, flags):
     set_bank(h, 1)
     assert node_of(h, entry, 0) == 0
-    assert flags_of(h, flags, 0) == [0, 0]
+    assert flags_of(h, flags, 0) == [0] * len(flags)
 
 
 @pytest.mark.parametrize('entry, flags', [('lp_label_node', LABEL_FLAGS), ('lp_led_node', LED_FLAGS)])
@@ -1800,7 +1800,7 @@ def test_in_a_later_bank_a_parameter_alone_shows_white_named_by_it(h, entry, fla
     assert raw[9] == 2 and struct.unpack_from('<I', raw, 0xc)[0] == 6, "a parameter's node, its block"
     assert raw[0x20] == lit and raw[0x21:0x24] == bytes([0, lit, 0x5a]), 'the colour of category 0: white'
     assert raw[0x24:0x24 + 6] == b'Drive\0'
-    assert flags_of(h, flags, 1) == [0, 0], 'no custom colour or label, no looper test'
+    assert flags_of(h, flags, 1) == [0] * len(flags), 'no looper test'
 
 
 def test_in_a_later_bank_a_setting_alone_shows_white_named_by_it(h):
@@ -1854,6 +1854,55 @@ def test_a_preset_load_starts_the_banks_parameters_unlit(h):
     assert h.m.read(latched, 25) == bytes([1]) * 5 + bytes(20), 'VFS1..VFS5 keep theirs, as before banks'
 
 
+CUSTOM_RINGS = (0xceff6b, 0x0c1007, 0x0300ff, 0x02000c, 0x002dff, 0x000410, 0x00afd0, 0x000608, 0x00ff84, 0x000c08,
+                0x00ff06, 0x000901, 0x80ff00, 0x060d00, 0xff3200, 0x0d0400, 0xff0032, 0x0b0003, 0x2800ff, 0x07000b)
+
+
+def custom_ring(h, k):
+    h.order.clear()
+    return h.m.call(CODE + h.sym['lp_led_custom'], LISTS, k)
+
+
+def test_in_bank_a_a_customised_ring_is_the_stocks(h):
+    for k in range(3):
+        node_of(h, 'lp_led_node', k)
+        assert custom_ring(h, k) == 0x800000 + k
+
+
+@pytest.mark.parametrize('number', range(12))
+@pytest.mark.parametrize('lit', [0, 1])
+def test_in_a_later_bank_a_customised_ring_takes_its_number_and_the_synthetic_nodes_lit(h, number, lit):
+    """Footswitch k's Customize colour reaches every bank; the stock would take bank A's first node's lit for it."""
+    set_bank(h, 1)
+    h.node(5, kind=0, cc=83, block=6, parameter=(1, 2, 3))
+    h.m.u8(CODE + h.sym['latched'] + 83 - long_press.BANK_CC + 5, lit)
+    h.m.u8(LISTS + 32 + 0x3c, number)
+    node_of(h, 'lp_led_node', 1)
+    want = CUSTOM_RINGS[2 * (number - 1) + (0 if lit else 1)] if 1 <= number <= 10 else 0
+    assert custom_ring(h, 1) == want
+    assert [o for o in h.order if o[0] in ('lock', 'unlock')] == [('lock', LISTS + 4), ('unlock', LISTS + 4)]
+
+
+@pytest.mark.firmware
+def test_a_customised_rings_colours_are_the_stocks(m4emu):
+    """lp_led_custom's colours are what the stock 0x28dd81ec gives for colour numbers 0..11, lit and unlit, run here as stock."""
+    from firmware import reader, stock_e0
+    m = m4emu.M4(reader(stock_e0())(long_press.CUSTOM_RING, 0x110), long_press.CUSTOM_RING)
+    m.stub(LOCK)
+    m.stub(UNLOCK)
+    lists, node = 0x28700000, 0x28710000
+    m.u32(lists + 32 + 0x20, node)
+    got = []
+    for number in range(1, 11):
+        for lit in (1, 0):
+            m.u8(lists + 32 + 0x3c, number)
+            m.u8(node + 0x20, lit)
+            got.append(m.call(long_press.CUSTOM_RING, lists, 1))
+    assert tuple(got) == CUSTOM_RINGS
+    code, sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc={'long_press.inc': long_press.long_press_inc()})
+    assert struct.unpack_from('<20I', code, sym['custom_colours']) == CUSTOM_RINGS
+
+
 def test_a_block_whose_info_cannot_be_read_shows_nothing(h):
     set_bank(h, 1)
     h.node(0, kind=2, cc=84, block=9)
@@ -1864,7 +1913,6 @@ def test_a_block_whose_info_cannot_be_read_shows_nothing(h):
 def test_past_fs3_the_stock_node_stays(h):
     set_bank(h, 1)
     assert node_of(h, 'lp_label_node', 3) == STOCK_NODE + 3
-    assert flags_of(h, LABEL_FLAGS, 3) == [0x73, 0x73]
 
 
 def test_the_labels_and_the_rings_build_their_nodes_apart(h):

@@ -1292,31 +1292,52 @@ synth_out:
     pop {r4-r8, pc}
 
 .thumb_func
-lp_label_colour:                    @ in place of the label builder's 0x28dd8340(lists, k), the custom colour flag: 0 for a synthetic node
-    adr.w r2, label_synth
-    ldr r3, =0x28dd8341
-    b synth_flag
-.thumb_func
-lp_label_custom:                    @ its 0x28dd7fc0(lists, k), the custom label flag: the same
-    adr.w r2, label_synth
-    ldr r3, =0x28dd7fc1
-    b synth_flag
-.thumb_func
-lp_led_colour:                      @ the ring refresh's 0x28dd8340: the same
-    adr.w r2, led_synth
-    ldr r3, =0x28dd8341
-    b synth_flag
-.thumb_func
-lp_led_looper:                      @ its 0x28dd7270(lists, k), 1 when footswitch k's stock first block is the looper: the same
-    adr.w r2, led_synth
-    ldr r3, =0x28dd7271
-synth_flag:                         @ r0 lists, r1 k, r2 the per-k flags, r3 the stock function: 0 for a synthetic node, else the stock's
+lp_led_looper:                      @ in place of the ring refresh's 0x28dd7270(lists, k), 1 when footswitch k's stock first block is the
+    adr.w r2, led_synth             @ looper: 0 for a synthetic node
     ldrb r2, [r2, r1]
-    cbnz r2, synth_flag_zero
+    cbnz r2, looper_none
+    ldr r3, =0x28dd7271
     bx r3
-synth_flag_zero:
+looper_none:
     movs r0, #0
     bx lr
+
+.thumb_func
+lp_led_custom:                      @ in place of the ring refresh's 0x28dd81ec(lists, k), a customised switch's colour: for a synthetic
+    adr.w r2, led_synth             @ node, its lit with footswitch k's colour number, as the stock takes the first node's
+    ldrb r2, [r2, r1]
+    cbnz r2, custom_synth
+    ldr r3, =0x28dd81ed
+    bx r3
+custom_synth:
+    push {r4-r6, lr}
+    mov r4, r0
+    mov r5, r1
+    adds r0, r4, #4
+    ldr r3, =0x28e24c01             @ the lists' lock, as the stock takes it around the number
+    blx r3
+    add.w r3, r4, r5, lsl #5
+    ldrb r6, [r3, #0x3c]
+    adds r0, r4, #4
+    ldr r3, =0x28e24bb1
+    blx r3
+    adr.w r0, led_nodes
+    movs r1, #0x38
+    mla r0, r1, r5, r0
+    ldrb r1, [r0, #0x20]
+    subs r6, #1
+    cmp r6, #9
+    bhi custom_none
+    adr.w r2, custom_colours
+    add.w r2, r2, r6, lsl #3
+    cmp r1, #0
+    ite ne
+    ldrne r0, [r2]
+    ldreq r0, [r2, #4]
+    pop {r4-r6, pc}
+custom_none:
+    movs r0, #0
+    pop {r4-r6, pc}
 
 .thumb_func
 lp_top_paint:                       @ after the top view's paint (framebuffer, view): the bank badge; once it is no longer wanted, the
@@ -1550,13 +1571,16 @@ pending:                            @ per footswitch 0..4: its press was held ba
     .space 8
 latched:                            @ per virtual slot 0..24 (toggle_slot): 1 when the last value sent turned its blocks on
     .space 28
+custom_colours:                     @ 0x28dd81ec's ring colours for colour numbers 1..10, lit then unlit
+    .word 0xceff6b, 0x0c1007, 0x0300ff, 0x02000c, 0x002dff, 0x000410, 0x00afd0, 0x000608, 0x00ff84, 0x000c08
+    .word 0x00ff06, 0x000901, 0x80ff00, 0x060d00, 0xff3200, 0x0d0400, 0xff0032, 0x0b0003, 0x2800ff, 0x07000b
 exiting:                            @ per footswitch 0..4: its press left Global EQ
     .space 8
 press_bank:                         @ per footswitch 0..4: the bank its last press acted in, which a momentary release follows
     .space 8
-label_synth:                        @ per footswitch 0..2: lp_label_node gave a synthetic node (and the label builder's flags read 0)
+label_synth:                        @ per footswitch 0..2: lp_label_node gave a synthetic node (lp_touch_node)
     .space 8
-led_synth:                          @ the same for lp_led_node and the ring refresh
+led_synth:                          @ the same for lp_led_node and the ring refresh (lp_led_looper, lp_led_custom)
     .space 8
 label_nodes:                        @ FS1..FS3's synthetic nodes for the label builder, 0x38 bytes each, as the stock's
     .space 3 * 0x38
