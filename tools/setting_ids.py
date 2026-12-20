@@ -9,7 +9,9 @@ line, so the merge conflicts; tests/test_hxtra.py fails on a duplicate, on a set
 A new setting takes a virtual ID instead (VIRTUAL): an ID in 0xcc..0xff, which no stock settings store holds, served by
 tools/patch_menu.py's engine (src/m4/virtual_settings.s) from a bit field of the record of a dead float ID 105..116 (CONTAINERS),
 which the stock Globals file saves. A virtual setting's line names its ID, its container, its first bit and its width; like an ID,
-a field never moves once a build has used it, so a removed setting's line stays, with None, to keep its bits.
+a field never moves once a build has used it, so a removed setting's line stays, with None, to keep its bits. No unit stores a
+virtual ID (the Globals file saves the containers' records, not IDs), so a removed setting's ID can serve a new setting's own bits:
+the removed setting's line then keeps its bits with no ID (None).
 """
 import struct
 import sys
@@ -46,7 +48,7 @@ IDS = (   # (ID, the '<feature>.<key>' using it or None, what is known: its stoc
 VIRTUAL_IDS = range(0xcc, 0x100)    # no stock store holds these: get, set, limits and label return -3; the engine answers their class
 CONTAINERS = range(105, 117)        # the main-store records whose bits hold the virtual settings' values
 
-VIRTUAL = (   # (virtual ID, container ID, first bit, bits, the '<feature>.<key>' using it or None, notes)
+VIRTUAL = (   # (virtual ID or None, container ID, first bit, bits, the '<feature>.<key>' using it or None, notes)
     # a container per feature, bits 0..23 only; a two-value setting takes 2 bits and a longer one 4, so either can grow
     (0xcc, 105, 0, 2, 'tuner.activate', ''),
     (0xcd, 105, 2, 2, 'tuner.lock', ''),
@@ -110,21 +112,26 @@ def packing(entries=VIRTUAL):
 
 
 def virtual_problems(entries=VIRTUAL):
-    """What is wrong with a VIRTUAL table: an ID out of range or listed twice, a field outside a container or over another."""
+    """What is wrong with a VIRTUAL table: an ID out of range or listed twice, a field outside a container or over another,
+    a setting on a line with no ID."""
     out, used = [], {}
     for vid, cid, bit, bits, name, _ in entries:
-        if vid not in VIRTUAL_IDS:
+        at = f'{vid:#x}' if vid is not None else f'the line at {cid} bit {bit}'
+        if vid is None:
+            if name:
+                out.append(f'{name} has no virtual ID')
+        elif vid not in VIRTUAL_IDS:
             out.append(f'{vid:#x} is not a virtual ID ({VIRTUAL_IDS.start:#x}..{VIRTUAL_IDS.stop - 1:#x})')
         if cid not in CONTAINERS:
-            out.append(f'{vid:#x}: {cid} is not a container ({CONTAINERS.start}..{CONTAINERS.stop - 1})')
+            out.append(f'{at}: {cid} is not a container ({CONTAINERS.start}..{CONTAINERS.stop - 1})')
         if not (bits >= 1 and bit >= 0 and bit + bits <= 32):
-            out.append(f'{vid:#x}: bits {bit}..{bit + bits - 1} are not in a 32-bit record')
+            out.append(f'{at}: bits {bit}..{bit + bits - 1} are not in a 32-bit record')
         for b in range(bit, bit + bits):
             if (cid, b) in used:
-                out.append(f'{vid:#x}: bit {b} of {cid} is also {used[cid, b]:#x}\'s')
+                out.append(f'{at}: bit {b} of {cid} is also {used[cid, b]}\'s')
                 break
-            used[cid, b] = vid
-    vids = [e[0] for e in entries]
+            used[cid, b] = at
+    vids = [e[0] for e in entries if e[0] is not None]
     out += [f'{vid:#x} is listed twice' for vid in sorted(set(vids)) if vids.count(vid) > 1]
     return out
 

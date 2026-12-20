@@ -65,6 +65,17 @@ def test_virtual_problems_finds_each_mistake():
     assert setting_ids.virtual_problems([(0xcc, 105, 0, 32, 'a', ''), (0xff, 116, 31, 1, None, '')]) == []
 
 
+def test_a_line_with_no_id_keeps_its_bits():
+    """A removed setting's ID can serve a new one, as no unit stores a virtual ID: the removed setting's line keeps its bits, with None."""
+    keep = (None, 105, 0, 4, None, 'demo.old on 0xcc until it was removed')
+    assert setting_ids.virtual_problems([keep, (0xcc, 105, 4, 4, 'demo.new', '')]) == []
+    over = setting_ids.virtual_problems([keep, (0xcc, 105, 2, 4, 'demo.new', '')])
+    assert over == ["0xcc: bit 2 of 105 is also the line at 105 bit 0's"]
+    assert setting_ids.virtual_problems([keep, (None, 106, 0, 4, None, '')]) == []
+    assert setting_ids.virtual_problems([(None, 105, 0, 4, 'demo.new', '')]) == ['demo.new has no virtual ID']
+    assert setting_ids.packing([keep]) == {}
+
+
 def test_packing_and_by_name_take_virtual_lines():
     entries = [(0xcc, 105, 0, 3, 'demo.pos', ''), (0xcd, 105, 3, 1, None, 'demo.dir until a72c76a')]
     assert setting_ids.packing(entries) == {0xcc: (105, 0, 3)}
