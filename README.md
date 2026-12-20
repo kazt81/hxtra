@@ -210,7 +210,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 ### <img src="docs/assets/icons/tap-fine-tune.svg" width="28" height="28" align="top" alt=""> Tap Fine Tune
 
-*Global Settings › MIDI/Tempo, page 4*
+*Global Settings › MIDI/Tempo, page 4. HX Stomp only*
 
 - **Tempo FineTune** (Off, 1 s, 2 s, 4 s, FS3/8s): after a tap, FS1 steps the tempo down and FS2 up to the next whole BPM, so a tapped 99.6 becomes 100 in one press. Held, they jump to the next multiple of ten. The stock tempo panel stays up in place of the footswitch labels until FS3 ends it or the time runs out (1, 2 or 4 s after the last tap or step; FS3/8s: no time limit, but 8 s when FS3 is TAP, as FS3 then keeps tapping). Holding a TAP footswitch opens the tuner as in stock, which ends it. Each step reaches the sound at once (tempo-synced delays and the Metronome follow it), but BPM Display at the top left keeps the tempo from before until Fine Tune ends, as under the stock tempo panel. Off leaves the footswitches as in stock.
 
@@ -473,7 +473,7 @@ One person chose every feature and decided how each should look, feel and behave
 
 - Pick HX Stomp XL in the setup page's first step and give it your own HX Stomp XL 3.80.0 firmware file. The page builds every feature the HX Stomp XL has, with 2 NAM A2 Lite blocks; Real block names is the one choice.
 - **On the HX Stomp XL**: NAM A2 Lite, BPM Display, Breathing Line, DSP Usage Display, the gain reduction meter (without its GR Meter section), Label Color, Foot Switch Long Press and Virtual Footswitches, More Snapshots (1–4 and 5–8), Lit Snapshot Switches, Preset Mode LED Color, Real Block Names, TAP LED Color, Tap Command, the tuner settings, Volume Off, USB & Send Routing (Path A Out alone), the Metronome, FX Loop Noise Gate and Noise Gate Input Sidechain.
-- **HX Stomp only**: EXP Display, I/O Meters, Footswitch View, the Looper settings, More Blocks, the MIDI and Phones blocks, Hold Sustain, DI Blend and Distortion Mix.
+- **HX Stomp only**: EXP Display, I/O Meters, Footswitch View, the Looper settings, Tap Fine Tune, More Blocks, the MIDI and Phones blocks, Hold Sustain, DI Blend and Distortion Mix.
 - **Less tested**: HX Stomp XL builds have had far fewer hours on a real unit. They're checked by automated tests and by the test runs HX Stomp XL owners report on [#272](https://github.com/wisemandenny/hxtra/issues/272). Its open issues are under [Known issues](#known-issues).
 
 &nbsp;
