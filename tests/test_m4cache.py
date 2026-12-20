@@ -68,7 +68,7 @@ def test_web_flags_are_every_feature():
     assert set(m4cache.web_flags()) == {"HX_TUNER", "HX_BPM", "HX_DSP_METER", "HX_BREATHING_LINE", "HX_LONG_PRESS",
                                         "HX_MORE_SNAPSHOTS", "HX_TAP_COLOR", "HX_PRESET_COLOR", "HX_CC_TAP", "HX_LABEL_COLOR",
                                         "HX_LOOPER", "HX_EXP_DISPLAY", "HX_FOOTSWITCH_VIEW", "HX_VOLUME_OFF",
-                                        "HX_MORE_BLOCKS", "HX_CC_SNAP_LIT", "HX_FS_MODE_CYCLE"}
+                                        "HX_MORE_BLOCKS", "HX_CC_SNAP_LIT", "HX_IO_METER", "HX_FS_MODE_CYCLE"}
 
 
 def test_web_options_are_the_opt_in_features():
@@ -91,17 +91,30 @@ def test_the_phones_block_rides_on_the_midi_box():
 
 
 def test_the_pages_sums_are_block3_fits():
-    """The page adds up each ticked box's "cost" and "e2_cost" against "room" and "e2_room", less each "less" whose boxes are all
-    ticked: that fits exactly when block3.fits the features the boxes build."""
+    """The page adds up the "cost" and "e2_cost" of every feature it builds and each ticked box against "room" and "e2_room", less
+    each "less" whose boxes are all ticked: that fits exactly when block3.fits the features the build has."""
     import block3
-    dsp, less = m4cache.web_dsp(), m4cache.box_less()
+    dsp, less, always = m4cache.web_dsp(), m4cache.box_less(), m4cache.web_always()
     e2_room = {s: block3.ENTRY2_MAX - block3.ENTRY2_BASE[s] for s in block3.SLOTS}
     for s in block3.SLOTS:
         for d in m4cache.subsets(dsp):
             off = [x for x in less if set(x["boxes"]) <= set(d)]
-            page = (sum(m4cache.box_cost(f) for f in d) - sum(x["cost"] for x in off) <= block3.words(s)
-                    and sum(m4cache.box_e2(f) for f in d) - sum(x["e2_cost"] for x in off) <= e2_room[s])
-            assert page == block3.fits(s, m4cache.with_riders(d)), (s, d)
+            page = (sum(m4cache.box_cost(f) for f in always + d) - sum(x["cost"] for x in off) <= block3.words(s)
+                    and sum(m4cache.box_e2(f) for f in always + d) - sum(x["e2_cost"] for x in off) <= e2_room[s])
+            assert page == block3.fits(s, always + m4cache.with_riders(d)), (s, d)
+
+
+def test_the_io_meters_count_in_every_combination():
+    """Built always (no box), the I/O meters take their Block 3 words and Entry 2 bytes beside every selection: the page offers 2
+    NAM slots at most, and beside 3 USB monitoring and DI Blend would each have fit alone."""
+    import block3
+    assert m4cache.web_always() == ["HX_IO_METER"] and m4cache.web_always(m4cache.XL_UNIT) == []
+    every = m4cache.combos()
+    assert all("HX_IO_METER" in c for c in every)
+    picked = {(m4cache.flag_env(c)[block3.VAR], tuple(f for f in c if f in m4cache.web_dsp())) for c in every}
+    assert {s for s, _ in picked} == {"2", "1", "0"}
+    assert block3.fits(3, ["HX_USB_MONITOR"]) and not block3.fits(3, ["HX_IO_METER", "HX_USB_MONITOR"])
+    assert block3.fits(3, ["HX_DI_BLEND"]) and not block3.fits(3, ["HX_IO_METER", "HX_DI_BLEND"])
 
 
 def test_the_page_offers_two_nam_slots_at_most():

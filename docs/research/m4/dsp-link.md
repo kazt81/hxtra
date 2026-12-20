@@ -11,3 +11,4 @@ The SPI frames between the SHARC and the M4, and how the DSP sends its own value
 - Searching Line 6's existing message traffic for a meter value ("needle in a haystack") was tried and abandoned.
 
 Frame words the GR meter uses (200..253): [features/gr-meter.md](../features/gr-meter.md).
+Frame words the I/O meters use (219..224: a tag and window count, the input peak, the Main output peak, the XOR of the other five, output's and input's K-weighted sums): [features/io-meters.md](../features/io-meters.md). Nothing else in `src/` or `tools/` reads or writes them.

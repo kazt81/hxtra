@@ -74,6 +74,11 @@ def web_dsp(unit=UNIT):
     return [f for f in _web('dsp', unit) if f not in sum(web_with(unit).values(), [])]
 
 
+def web_always(unit=UNIT):
+    """The switches the page always builds that have DSP code in Block 3 (tools/block3.py FEATURES): they count on every build."""
+    return [f for f in web_flags(unit) if f in dict(block3.FEATURES)]
+
+
 def web_with(unit=UNIT):
     """{a DSP box's switch: the switches of the features the page builds with it (their WEB_WITH)}, in feature order."""
     out = {}
@@ -364,18 +369,18 @@ def _took(stock, flags, memo, unit, payload):
 
 def combos(unit=UNIT):
     """The flags of every combination the page offers: each NAM slot count it offers (page_slots) with each set of DSP features
-    that fits beside it, with each set of the other opt-ins."""
-    flags, options, dsp = web_flags(unit), web_options(unit), web_dsp(unit)
+    that fits beside it and the always-built ones (web_always), with each set of the other opt-ins."""
+    flags, options, dsp, always = web_flags(unit), web_options(unit), web_dsp(unit), web_always(unit)
     if unit == XL_UNIT:
         options = [option for option in options if option == 'HX_REAL_NAMES']
         if not options:
             raise SystemExit('m4cache: XL releases require the Real Names option')
-        if not block3.fits(2, dsp):
+        if not block3.fits(2, always + dsp):
             raise SystemExit('m4cache: XL DSP features do not fit beside two NAM slots')
         return [flags + with_riders(dsp, unit) + o + [slots_flag(2)] for o in subsets(options)]
     slots = page_slots()
     return [flags + d + o + [slots_flag(s)] for s in slots
-            for d in (with_riders(subset, unit) for subset in subsets(dsp)) if block3.fits(s, d)
+            for d in (with_riders(subset, unit) for subset in subsets(dsp)) if block3.fits(s, always + d)
             for o in subsets(options)]
 
 
@@ -504,8 +509,8 @@ def make(stock, release=None, n=None, only=None, unit=UNIT, one_pass=False, payl
     if payload and not one_pass:
         raise SystemExit('m4cache: payload pins come from one_pass')
     flags, options, dsp = web_flags(unit), web_options(unit), web_dsp(unit)
-    costs = {f: box_cost(f, unit) for f in dsp}
-    e2_costs = {f: box_e2(f, unit) for f in dsp}
+    costs = {f: box_cost(f, unit) for f in dsp + web_always(unit)}       # the page sums the always-built ones' too
+    e2_costs = {f: box_e2(f, unit) for f in dsp + web_always(unit)}
     less = box_less(unit)
     if unit == XL_UNIT:
         options = [option for option in options if option == 'HX_REAL_NAMES']

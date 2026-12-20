@@ -66,7 +66,8 @@ def test_room_ends_at_an_even_instruction():
 def test_costs_are_whole_instruction_pairs():
     assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
                                                         'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
-                                                        'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306}
+                                                        'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
+                                                        'HX_IO_METER': 363}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -90,7 +91,7 @@ def test_every_selection_that_fits_places_clear_of_each_other_and_inside_the_roo
 
 def test_features_pack_down_from_the_top_in_order():
     env = env_of(EVERY, 0)
-    click, gate, gr, usb, sc, midi, phones, hold, dist, di = (ranges(f, env) for f in EVERY)
+    click, gate, gr, usb, sc, midi, phones, hold, dist, di, io = (ranges(f, env) for f in EVERY)
     assert click[1][1] == block3.room(0)[1]
     assert sc[0][1] <= sc[1][0] <= sc[1][1] <= usb[0][0]
     assert usb[0][1] <= usb[1][0] <= usb[1][1] <= gr[0][0]
@@ -100,6 +101,7 @@ def test_features_pack_down_from_the_top_in_order():
     assert hold[0][1] <= hold[1][0] <= hold[1][1] <= phones[0][0]
     assert dist[0][1] <= dist[1][0] <= dist[1][1] <= hold[0][0]
     assert di[0][1] <= di[1][0] <= di[1][1] <= dist[0][0]
+    assert io[0][1] <= io[1][0] <= io[1][1] <= di[0][0]
 
 
 def test_a_feature_keeps_its_place_whatever_comes_after_it():
@@ -113,10 +115,14 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots({}) == 3
     assert block3.slots(env_of(['HX_CLICK', 'HX_FX_GATE'])) == 3
     assert block3.slots(env_of(['HX_GR'])) == 2
-    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')])) == 2
-    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DI_BLEND')])) == 1     # Auto-Gain's 147 words more
-    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER')])) == 1   # DI Blend's 306 more
-    assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 1
+    no_io = [f for f in EVERY if f != 'HX_IO_METER']
+    assert block3.slots(env_of([f for f in no_io if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')])) == 2
+    assert block3.slots(env_of([f for f in no_io if f not in ('HX_HOLD_SUSTAIN', 'HX_DI_BLEND')])) == 1     # Auto-Gain's 147 words more
+    assert block3.slots(env_of([f for f in no_io if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER')])) == 1   # DI Blend's 306 more
+    assert block3.slots(env_of([f for f in no_io if f != 'HX_HOLD_SUSTAIN'])) == 1
+    assert block3.slots(env_of(['HX_IO_METER'])) == 3
+    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')])) == 1  # its 363 more
+    assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 0
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN'])) == 1
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN', 'HX_GR'])) == 0
     assert block3.cost('HX_HOLD_SUSTAIN') + block3.cost('HX_GR') <= block3.words(1)    # Block 3 has room beside 1 slot,
@@ -168,8 +174,9 @@ def test_fits_counts_what_beside_saves(monkeypatch):
 
 
 def test_features_are_the_web_pages_dsp_features():
-    # each a box of its own, or built with one (WEB_WITH: the Phones block with the MIDI block's)
-    assert sorted(EVERY) == sorted(m4cache.with_riders(m4cache.web_dsp()))
+    # each a box of its own, built with one (WEB_WITH: the Phones block with the MIDI block's), or in every build (the I/O meters)
+    assert sorted(EVERY) == sorted(m4cache.with_riders(m4cache.web_dsp()) + m4cache.web_always())
+    assert m4cache.web_always() == ['HX_IO_METER']
 
 
 def test_build_py_kernel_takes_the_slot_count():
@@ -180,10 +187,10 @@ def test_build_py_kernel_takes_the_slot_count():
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '0d77fe9314a967b7631bf6361f2eae2b',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': 'a0a306893fdde525e8c63a59ec7cd092',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '946f6eac39756805b04ecb236de61196',               # no add-model before patch_comp: its strings grow at the tail
-    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': '6feb58d70054bddf0ef0cea7a5bca973',
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '84d0b1a4eda3e39605e539c3e9ad9c07',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': 'a2a8879fe09989c19e7e7f09aa7ba242',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': 'ba456d61663cdeb55996716fa7db2eb2',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': '5bf30cad90f5360e29210e9a9136e028',
     'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': 'f896146e6ed3c04d8dfdb953b7b689cc',      # patch_sidechain.py's strings, after patch_gate.py's
 }
 
@@ -266,10 +273,12 @@ def test_resource_limits_states_entry2s_room():
 
 
 # each feature alone (with no NAM, the quickest build: its bytes are the same beside any slot count), every feature but
-# Distortion Mix and DI Blend beside 2 slots, every one beside 1, and the worst case
+# Distortion Mix, DI Blend and the I/O meters beside 2 slots, every one but the I/O meters beside 1, the I/O meters beside every
+# other but the Phones block at 1 (with it they need 584 B more Entry 2 than 1 slot leaves), and the worst case
 ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
-                 + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND"))}']
-                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f != "HX_HOLD_SUSTAIN")}']
+                 + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND", "HX_IO_METER"))}']
+                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_IO_METER"))}']
+                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_PHONES_BLOCK"))}']
                  + [f'HX_NAM_SLOTS={WORST[0]} {" ".join(WORST[1])}'])
 
 

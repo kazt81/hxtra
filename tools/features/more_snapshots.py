@@ -48,6 +48,9 @@ PARSE, PARSE_STOCK = 0x28de42c4, bytes.fromhex('2de9 f04f')     # the preset's s
 LOAD_CALL, LOAD = 0x28df2360, 0x28df2234
 PARSED_CALL, PARSED = 0x28deb86c, 0x28df3400
 PENDING_SELECT_CALL = 0x28deb8a0
+# Set edit buffer (0x15, 0x28df03a8 -> 0x28df2038, which takes D around its one call of 0x28df1fa4 -> 0x28deb1f4, whose parser call
+# is the preset file engine's pk_buffer): a buffer that kept the bank B live goes back to it there, once the call returns
+BUFFER_CALL, BUFFER = 0x28df204c, 0x28df1fa4
 # The preset serializers: each copies the blocks, with their live values, then calls the snapshot writer 0x28de3c9c; a load takes the
 # live values as its current snapshot's. 0x28dea8c4 (push.w {r4-r8,lr}) is the one a save on the unit took [verified on unit],
 # 0x28deacf4 (push.w {r4-r11,lr}) the other save path's and HX Edit's (0x28e1c5b2). They are the writer's only callers.
@@ -279,6 +282,7 @@ def apply(p):
     p.chain_bl(PARSED_CALL, PARSED, before=m['snaps_parsed'])
     p.chain_bl(PENDING_SELECT_CALL, SELECT, before=m['snaps_load_pending'])
     p.chain_bl(LOAD_CALL, LOAD, after=m['snaps_load_end'])
+    p.chain_bl(BUFFER_CALL, BUFFER, before=m['snaps_buffer_start'], after=m['snaps_buffer_end'])
     p.preset_key(FILE_KEY, m['snaps_key_write'], m['snaps_key_found'])
     for fn, stock in SERIALIZERS:
         p.chain_entry(fn, stock, before=m['snaps_saving'], after=m['snaps_saved'])
