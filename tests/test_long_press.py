@@ -43,7 +43,7 @@ INFO_SIZE = 0x34
 NODES = 0x28630000
 STOCK_TOGGLE, LED_REFRESH, HOME_GET, LAYOUT, HOME = 0x28dd10c0, 0x28dd0b3c, 0x28d960f4, 0x28dc87cc, 0x28470000
 BANK_NEXT = 9
-FIRST_NODE, LOOPER_FIRST, CUSTOM_RING = 0x28dd71e4, 0x28dd7270, 0x28dd81ec
+FIRST_NODE, LOOPER_FIRST, CUSTOM_RING, CUSTOM_LABEL = 0x28dd71e4, 0x28dd7270, 0x28dd81ec, 0x28dd7fc0
 CATEGORY, RING_COLOUR, NAME_COPY = 0x28e0f0ec, 0x28db7e1c, 0x28e0ee1c
 PARAMETER_NAME, SETTING_NAME, MEMCPY = 0x28e11338, 0x28d976c8, 0x28e24c78
 STOCK_NODE, COLOURS = 0x28640000, 0x28650000
@@ -103,7 +103,8 @@ class Handler:
             self.m.stub(fn)
         self.m.stub(HOME_GET, lambda m: m.reg('r0', HOME))
         self.m.stub(FIRST_NODE, lambda m: m.reg('r0', STOCK_NODE + m.reg('r1')))
-        self.m.stub(LOOPER_FIRST, lambda m: m.reg('r0', 0x70 + m.reg('r1')))
+        for fn in (LOOPER_FIRST, CUSTOM_LABEL):
+            self.m.stub(fn, lambda m: m.reg('r0', 0x70 + m.reg('r1')))
         self.m.stub(CUSTOM_RING, lambda m: m.reg('r0', 0x800000 + m.reg('r1')))
         self.categories = {}                            # block -> category
         self.m.stub(CATEGORY, self._category)
@@ -1768,7 +1769,8 @@ def flags_of(h, entries, k):
     return [h.m.call(CODE + h.sym[e], LISTS, k) for e in entries]
 
 
-LABEL_FLAGS, LED_FLAGS = (), ('lp_led_looper',)    # the label builder's custom flags stay stock: Customize reaches every bank
+# A synthetic node shows its own name, not footswitch k's Customize label; Customize's colour flag stays stock and reaches every bank
+LABEL_FLAGS, LED_FLAGS = ('lp_label_custom',), ('lp_led_looper',)
 
 
 @pytest.mark.parametrize('entry, flags', [('lp_label_node', LABEL_FLAGS), ('lp_led_node', LED_FLAGS)])
@@ -1831,15 +1833,39 @@ def test_a_parameter_whose_name_cannot_be_read_shows_unnamed(h):
     assert raw[9] == 2 and raw[0x24] == 0
 
 
-@pytest.mark.parametrize('older, newer, shown', [(2, 0, 2), (0, 2, 1)])
-def test_in_a_later_bank_the_newest_assignment_on_the_cc_shows_as_on_a_footswitch(h, older, newer, shown):
-    """The stock puts a new assignment at the head of its controller's list, as on a footswitch's: the ring and label show the head."""
+@pytest.mark.parametrize('kinds', [(2, 0), (0, 2), (0, 2, 1), (1, 0, 2)])
+def test_in_a_later_bank_a_block_on_the_cc_shows_before_its_parameters_wherever_the_list_has_it(h, kinds):
+    """A preset load leaves the MIDI CC controller's list in its file's order, not newest first: the block's bypass shows whatever its place."""
     set_bank(h, 1)
     h.models[6], h.categories[6], h.bypassed[6] = 321, 4, 0
     h.parameters[(6, 1, 2, 3)] = 'Gain'
-    h.node(3, kind=older, cc=82, block=6, parameter=(1, 2, 3))
-    h.node(4, kind=newer, cc=82, block=6, parameter=(1, 2, 3))
-    assert h.m.read(node_of(h, 'lp_label_node', 0) + 9, 1)[0] == shown
+    for i, kind in enumerate(reversed(kinds)):                       # each goes to the head: the list ends in kinds' order
+        h.node(3 + i, kind=kind, cc=82, block=6, parameter=(25, 0, 0) if kind == 1 else (1, 2, 3))
+    h.node(9, kind=0, cc=83, block=7, parameter=(1, 2, 3))           # another CC's parameter, ahead of them all
+    raw = h.m.read(node_of(h, 'lp_label_node', 0), 0x38)
+    assert raw[9] == 1 and raw[0x24:0x24 + 10] == b'MODEL 321\0'
+
+
+def test_in_a_later_bank_with_no_block_on_the_cc_its_first_assignment_shows(h):
+    set_bank(h, 1)
+    h.parameters[(6, 1, 2, 3)] = 'Gain'
+    h.node(3, kind=1, cc=82, parameter=(25, 0, 0))
+    h.node(4, kind=0, cc=82, block=6, parameter=(1, 2, 3))           # the list's head
+    raw = h.m.read(node_of(h, 'lp_label_node', 0), 0x38)
+    assert raw[9] == 2 and raw[0x24:0x24 + 5] == b'Gain\0'
+
+
+@pytest.mark.parametrize('kind', [2, 0])
+def test_in_a_later_bank_a_customised_switch_shows_its_banks_own_name(h, kind):
+    """The label builder reads the custom label flag after the first node: 0 once that node is synthetic, the stock's in bank A."""
+    h.models[6], h.categories[6], h.bypassed[6] = 321, 4, 0
+    h.node(5, kind=kind, cc=83, block=6, parameter=(1, 2, 3))         # bank B's FS7, on FS2
+    node_of(h, 'lp_label_node', 1)
+    assert flags_of(h, ('lp_label_custom',), 1) == [0x71]
+    set_bank(h, 1)
+    node_of(h, 'lp_label_node', 1)
+    assert flags_of(h, ('lp_label_custom',), 1) == [0]
+    assert flags_of(h, ('lp_label_custom',), 2) == [0x72], 'FS3 has no synthetic node yet'
 
 
 def test_in_a_later_bank_a_touch_on_a_parameter_selects_nothing(h):

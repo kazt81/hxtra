@@ -89,10 +89,12 @@ FIRST_NODE, LOOPER_FIRST = 0x28dd71e4, 0x28dd7270
 TOUCH_SELECT = 0x28dd210c
 # The top view's paint (preset number, name, snapshot icon), as registered: after it, the bank badge beside the preset number
 TOP_PAINT_LIT, TOP_PAINT = 0x28d96d90, 0x28dca359
-# A customised switch (Customize, Command Center or Bypass Assign) keeps its colour and label in every bank. The ring's colour for it
-# takes footswitch k's own first node's lit (0x28dd8216), so in a later bank it takes the synthetic node's instead.
-CUSTOM_RING = 0x28dd81ec
+# A customised switch (Customize, Command Center or Bypass Assign) keeps its colour in every bank; its label only in bank A, as a later
+# bank's switch shows its own assignment's name. The ring's colour for it takes footswitch k's own first node's lit (0x28dd8216), so in
+# a later bank it takes the synthetic node's instead.
+CUSTOM_RING, CUSTOM_LABEL = 0x28dd81ec, 0x28dd7fc0
 DISPLAY_CALLS = ((0x28dc802e, FIRST_NODE, 'lp_label_node', "the Home label builder's read of a footswitch's first node"),
+                 (0x28dc80be, CUSTOM_LABEL, 'lp_label_custom', "the Home label builder's custom label flag"),
                  (0x28dd0c70, FIRST_NODE, 'lp_led_node', "the ring refresh's read of a footswitch's first node"),
                  (0x28dd0ca0, LOOPER_FIRST, 'lp_led_looper', "the ring refresh's looper test"),
                  (0x28dd0d80, CUSTOM_RING, 'lp_led_custom', "the ring refresh's colour of a customised switch"))

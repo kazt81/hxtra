@@ -396,10 +396,10 @@ stock_case:                         @ r1 its r5, r2 the dispatch's code to enter
     ldrd r12, r3, [sp]
     bx r12
 
-cc_first:                           @ r0 a MIDI CC, r1 a 16-byte buffer -> r0 the kind of its first assignment in the MIDI CC controller's
-    push {r4-r7, lr}                @ list, the newest first as the stock links them (KIND_*), -1 for none; the buffer gets its block (+0)
-    mov r4, r0                      @ and its parameter (+4: the node's +0x30, +0x34 and +0x38), read under the controllers' lock
-    mov r7, r1
+cc_first:                           @ r0 a MIDI CC, r1 a 16-byte buffer -> r0 the kind (KIND_*) of the assignment it shows, -1 for none: a
+    push {r4-r7, lr}                @ block's bypass, else its first in the MIDI CC controller's list, whose order a preset load does not
+    mov r4, r0                      @ keep newest first; the buffer gets its block (+0) and its parameter (+4: the node's +0x30, +0x34 and
+    mov r7, r1                      @ +0x38), read under the controllers' lock
     ldr r3, =CONTROLLERS
     blx r3
     mov r5, r0
@@ -407,18 +407,29 @@ cc_first:                           @ r0 a MIDI CC, r1 a 16-byte buffer -> r0 th
     ldr r3, =0x28e24c01
     blx r3
     mvn r6, #0
+    movs r0, #0                     @ the CC's first other assignment, until a bypass turns up
     add.w r3, r5, #MIDI_CC * 8 + 0xc
     ldr r2, [r3]
 first_next:
     cmp r2, r3
     it ne
     cmpne r2, #0
-    beq first_done
+    beq first_end
     ldr r1, [r2, #0x14]
     cmp r1, r4
+    bne first_skip
+    ldrb r1, [r2, #0x28]
+    cmp r1, #KIND_BYPASS
     beq first_found
+    cmp r0, #0
+    it eq
+    moveq r0, r2
+first_skip:
     ldr r2, [r2]
     b first_next
+first_end:
+    movs r2, r0
+    beq first_done
 first_found:
     ldrb r6, [r2, #0x28]
     ldr r1, [r2, #0x2c]
@@ -1430,6 +1441,17 @@ synth_out:
     pop {r4-r8, pc}
 
 .thumb_func
+lp_label_custom:                    @ in place of the label builder's 0x28dd7fc0(lists, k), the custom label flag: 0 for a synthetic node,
+    adr.w r2, label_synth           @ which shows its own name; the Customize colour still reaches it
+    ldrb r2, [r2, r1]
+    cbnz r2, label_custom_none
+    ldr r3, =0x28dd7fc1
+    bx r3
+label_custom_none:
+    movs r0, #0
+    bx lr
+
+.thumb_func
 lp_led_looper:                      @ in place of the ring refresh's 0x28dd7270(lists, k), 1 when footswitch k's stock first block is the
     adr.w r2, led_synth             @ looper: 0 for a synthetic node
     ldrb r2, [r2, r1]
@@ -1721,7 +1743,7 @@ exiting:                            @ per footswitch 0..4: its press left Global
     .space 8
 press_bank:                         @ per footswitch 0..4: the bank its last press acted in, which a momentary release follows
     .space 8
-label_synth:                        @ per footswitch 0..2: lp_label_node gave a synthetic node (lp_touch_node)
+label_synth:                        @ per footswitch 0..2: lp_label_node gave a synthetic node (lp_touch_node, lp_label_custom)
     .space 8
 led_synth:                          @ the same for lp_led_node and the ring refresh (lp_led_looper, lp_led_custom)
     .space 8
