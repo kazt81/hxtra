@@ -39,6 +39,19 @@
 .equ BANK_NEXT, 9                   @ Hold value 9, FlexBnk>
 .equ VIRTUALS, 5                    @ VFS1..VFS5, virtual slots 0..4
 .equ MIDI_SLOTS, VIRTUALS + 20      @ and the banks' 20 switches on CC 82..101, slots 5..24
+.equ KIND_PARAMETER, 0              @ a controller node's kind (+0x28): a block's parameter (Controller Assign)
+.equ KIND_SETTING, 1                @ a setting by its ID
+.equ KIND_BYPASS, 2                 @ a block's bypass (Bypass Assign > MIDI In)
+.equ FIRST, 0x40                    @ synth_node's frame: cc_first's buffer
+.equ MANAGER_GET, 0x28d960a5        @ () -> the snapshot manager
+.equ SNAP_RECORDS, 0xc              @ its three records, SNAP_RECORD bytes each
+.equ SNAP_RECORD, 0x260
+.equ SNAP_ENTRIES, 0x28             @ a record's controller entries, ENTRY bytes each: the node's index, its value, then its lit
+.equ ENTRY, 7
+.equ ENTRY_LIT, 6
+.equ SNAP_COUNT, 0x741              @ the manager's count of controller entries
+.equ SNAP_CURRENT, 0x743            @ its current snapshot
+.equ SNAPSHOT_EDITS, 73             @ the setting: 0 Recall, 1 Discard
 .equ VIRTUAL_CC, 20                 @ VFS1's MIDI CC; tools/features/long_press.py's VIRTUAL_CC
 .equ BANK_CC, 82                    @ bank B's FS6, slot 5; ten CCs a bank (FS then VFS); tools/features/long_press.py's BANK_CC
 .equ STOMP_TOGGLE, 0x28dd10c1       @ (the handler's object, k): the stock toggle of footswitch k's blocks, which lp_stomp stands in for
@@ -392,6 +405,57 @@ stock_case:                         @ r1 its r5, r2 the dispatch's code to enter
     ldrd r12, r3, [sp]
     bx r12
 
+cc_first:                           @ r0 a MIDI CC, r1 a 16-byte buffer -> r0 the kind (KIND_*) of the assignment it shows, -1 for none: a
+    push {r4-r7, lr}                @ block's bypass, else its first in the MIDI CC controller's list, whose order a preset load does not
+    mov r4, r0                      @ keep newest first; the buffer gets its block (+0) and its parameter (+4: the node's +0x30, +0x34 and
+    mov r7, r1                      @ +0x38), read under the controllers' lock
+    ldr r3, =CONTROLLERS
+    blx r3
+    mov r5, r0
+    adds r0, r5, #4
+    ldr r3, =0x28e24c01
+    blx r3
+    mvn r6, #0
+    movs r0, #0                     @ the CC's first other assignment, until a bypass turns up
+    add.w r3, r5, #MIDI_CC * 8 + 0xc
+    ldr r2, [r3]
+first_next:
+    cmp r2, r3
+    it ne
+    cmpne r2, #0
+    beq first_end
+    ldr r1, [r2, #0x14]
+    cmp r1, r4
+    bne first_skip
+    ldrb r1, [r2, #0x28]
+    cmp r1, #KIND_BYPASS
+    beq first_found
+    cmp r0, #0
+    it eq
+    moveq r0, r2
+first_skip:
+    ldr r2, [r2]
+    b first_next
+first_end:
+    movs r2, r0
+    beq first_done
+first_found:
+    ldrb r6, [r2, #0x28]
+    ldr r1, [r2, #0x2c]
+    str r1, [r7]
+    ldr r1, [r2, #0x30]
+    str r1, [r7, #4]
+    ldr r1, [r2, #0x34]
+    str r1, [r7, #8]
+    ldrb r1, [r2, #0x38]
+    strb r1, [r7, #12]
+first_done:
+    adds r0, r5, #4
+    ldr r3, =0x28e24bb1
+    blx r3
+    mov r0, r6
+    pop {r4-r7, pc}
+
 cc_block:                           @ r0 a MIDI CC -> r0 the first block whose bypass is assigned to it (Bypass Assign > MIDI In), -1 for
     push {r4-r6, lr}                @ none, read under the controllers' lock and given back once it is released
     mov r4, r0
@@ -456,13 +520,16 @@ toggle_slot:                        @ r0 virtual slot: 0..4 VFS1..VFS5 on MIDI C
     blx r3
     ldrb r7, [sp]
 stateless:
-    adr r3, latched
     cmp r7, #0xff
     bne stated
-    ldrb.w r7, [r3, r8]             @ no block to read (none assigned, or the DSP not ready): the last state sent, flipped
-    eor r7, r7, #1
+    mov r0, r8                      @ no block to read (none assigned, or the DSP not ready): the last state sent, flipped; a bank's as
+    bl slot_lit                     @ its snapshot holds it
+    eor r7, r0, #1
 stated:
+    adr r3, latched
     strb.w r7, [r3, r8]             @ r7 1: they are bypassed, so turn them on
+    mov r0, r8
+    bl slot_record
     mov r0, r5
     movs r1, #MIDI_CC
     mov r2, r4
@@ -474,6 +541,124 @@ stated:
     blx r12
     add sp, #8
     pop {r4-r8, pc}
+
+slot_lit:                           @ r0 a virtual slot -> r0 its lit, latched; a bank's is read again from the current snapshot's record
+    push {r4-r6, lr}                @ after a select or a preset load, where the record holds one for its CC (Snapshot Control on)
+    mov r4, r0
+    adr.w r5, latched
+    cmp r4, #VIRTUALS
+    blo lit_out
+    adr.w r1, lit_synced
+    ldrb r2, [r1, r4]
+    adr.w r3, lit_gen
+    ldrb r3, [r3]
+    cmp r2, r3
+    beq lit_out
+    strb r3, [r1, r4]
+    ldr r3, =MANAGER_GET            @ read as the stock reads a record's byte: no lock, which the display paths may not take
+    blx r3
+    add.w r1, r4, #BANK_CC - VIRTUALS
+    movs r2, #0
+    bl next_entry
+    cbz r0, lit_out
+    ldrb r0, [r0, #ENTRY_LIT]
+    cmp r0, #0
+    it ne
+    movne r0, #1
+    strb r0, [r5, r4]
+lit_out:
+    ldrb r0, [r5, r4]
+    pop {r4-r6, pc}
+
+slot_record:                        @ r0 a virtual slot just pressed: a bank's lit into each current-record entry on its CC, as a press on
+    push {r4-r7, lr}                @ a footswitch writes its node's lit there, on Snapshot Edits Recall only (the stock records the value)
+    sub sp, #8
+    mov r4, r0
+    cmp r4, #VIRTUALS
+    blo record_out
+    movs r0, #SNAPSHOT_EDITS
+    mov r1, sp
+    ldr r3, =0x28e1f845             @ GET_VALUE
+    blx r3
+    cmp r0, #0
+    blt record_out
+    ldr r0, [sp, #4]
+    cbnz r0, record_out             @ Discard: the record keeps the snapshot's
+    ldr r3, =MANAGER_GET
+    blx r3
+    mov r5, r0
+    adds r0, #4
+    ldr r3, =0x28e24c01             @ the manager's lock, as the stock record writes take it
+    blx r3
+    adr.w r6, latched
+    ldrb r6, [r6, r4]
+    add.w r7, r4, #BANK_CC - VIRTUALS
+    movs r2, #0
+1:  mov r0, r5
+    mov r1, r7
+    bl next_entry
+    cbz r0, 2f
+    strb r6, [r0, #ENTRY_LIT]
+    mov r2, r0
+    b 1b
+2:  adds r0, r5, #4
+    ldr r3, =0x28e24bb1
+    blx r3
+record_out:
+    add sp, #8
+    pop {r4-r7, pc}
+
+next_entry:                         @ r0 the snapshot manager, r1 a MIDI CC, r2 an entry or 0 -> r0 the next entry of the current record
+    push {r4-r8, lr}                @ whose controller node is on that CC (its byte 0 is the node's index, +0x44), 0 for none
+    mov r4, r0
+    mov r5, r1
+    ldrb.w r6, [r4, #SNAP_COUNT]
+    ldrb.w r0, [r4, #SNAP_CURRENT]
+    cmp r0, #2
+    bhi entry_none
+    mov.w r1, #SNAP_RECORD
+    mla r7, r0, r1, r4
+    adds r7, #SNAP_RECORDS + SNAP_ENTRIES
+    movs r1, #ENTRY
+    mla r8, r6, r1, r7
+    cbz r2, 1f
+    add.w r7, r2, #ENTRY
+1:  ldr r3, =CONTROLLERS
+    blx r3
+    add.w r6, r0, #0xac
+entry_next:
+    cmp r7, r8
+    bhs entry_none
+    ldrb r0, [r7]
+    cmp r0, #64
+    bhs entry_skip
+    movs r1, #0x48
+    mla r1, r0, r1, r6
+    ldrb r3, [r1, #0x44]
+    cmp r3, #0x40
+    beq entry_skip
+    ldrb r3, [r1, #0x10]
+    cmp r3, #MIDI_CC
+    bne entry_skip
+    ldr r3, [r1, #0x14]
+    cmp r3, r5
+    bne entry_skip
+    mov r0, r7
+    pop {r4-r8, pc}
+entry_skip:
+    adds r7, #ENTRY
+    b entry_next
+entry_none:
+    movs r0, #0
+    pop {r4-r8, pc}
+
+.thumb_func
+lp_snap_selected:                   @ after the stock snapshot select: the banks' lits are read from the new record when next asked
+    adr.w r1, lit_gen
+    ldrb r2, [r1]
+    adds r2, #1
+    strb r2, [r1]
+    bx lr
 
 virtual_function:                   @ r0 virtual footswitch 0..4 -> r0 its FS6..FS10 Function value
     adr r3, function_ids
@@ -1003,11 +1188,24 @@ used_next:
 
 .thumb_func
 lp_loaded:                          @ before the preset parser fills the preset in: the bank its file was saved in (lp_key_found), else A;
-    adr.w r1, file_bank             @ used once, so a parse with no file read before it (an HX Edit write) opens bank A
-    ldrb r0, [r1]
+    adr.w r1, file_bank             @ used once, so a parse with no file read before it (an HX Edit write) opens bank A. The banks'
+    ldrb r0, [r1]                   @ parameters start unlit, as nothing of theirs is in the preset
     movs r2, #0
     strb r2, [r1]
+    adr.w r1, latched + 5
+    movs r3, #MIDI_SLOTS - VIRTUALS
+1:  subs r3, #1
+    strb r2, [r1, r3]
+    bne 1b
+    adr.w r1, lit_gen
+    ldrb r3, [r1]
+    adds r3, #1
+    strb r3, [r1]
     b bank_set
+
+.thumb_func
+lp_parsed:                          @ after the preset parser: the banks' lits are read from the loaded records when next asked
+    b lp_snap_selected
 
 .thumb_func
 lp_key_write:                       @ preset_keys.s's writer (stream): the live bank as key BANK_KEY, none in bank A; -> the keys written
@@ -1140,16 +1338,31 @@ lp_touch_node:                      @ in place of the touch select's 0x28dd71e4(
     ldr r2, =FS_FUNCTIONS           @ selects the block its label shows, the live bank's; other switches, and bank A, as stock
     ldrb.w r2, [r2, r1, lsl #1]
     cmp r2, #STOMP
-    beq lp_label_node
+    beq touch_stomp
     ldr r3, =0x28dd71e5
     bx r3
+touch_stomp:                        @ a later bank's parameter selects nothing: the stock would open footswitch k's Controller Assign
+    push {r4, lr}
+    mov r4, r1
+    bl lp_label_node
+    cbz r0, touch_out
+    adr.w r1, label_synth
+    ldrb r1, [r1, r4]
+    cbz r1, touch_out
+    ldrb r1, [r0, #9]
+    cmp r1, #1
+    it ne
+    movne r0, #0
+touch_out:
+    pop {r4, pc}
 .thumb_func
 lp_led_node:                        @ the same in the ring refresh's Stomp case
     adr.w r2, led_nodes
     adr.w r3, led_synth
 synth_node:                         @ r0 lists, r1 k, r2 the nodes (0x38 bytes per k), r3 the per-k flags -> r0 a node: the stock's in bank A
-    push {r4-r8, lr}                @ and past FS3; in bank b one for FS(5b+1+k)'s first block, filled as the stock assignment and toggle
-    sub sp, #0x40                   @ fill theirs, or 0 for none. 0 the block's info (0x34), 0x34 its bypass, 0x35 its category
+    push {r4-r8, lr}                @ and past FS3; in bank b one for FS(5b+1+k)'s first assignment, filled as the stock assignment and
+    sub sp, #0x50                   @ toggle fill theirs, or 0 for none. 0 the block's info (0x34), 0x34 its bypass, 0x35 its category;
+                                    @ FIRST cc_first's buffer
     mov r4, r0
     mov r5, r1
     movs r0, #0x38
@@ -1166,12 +1379,14 @@ synth_node:                         @ r0 lists, r1 k, r2 the nodes (0x38 bytes p
     mul r0, r0, r1
     adds r0, #BANK_CC - 2 * VIRTUALS
     add r0, r5
-    bl cc_block
+    mov r8, r0
+    add r1, sp, #FIRST
+    bl cc_first
     movs r1, #1                     @ synthetic from here: the flags after read 0 (synth_flag)
     strb r1, [r7, r5]
-    adds r1, r0, #1
-    beq synth_none
-    mov r8, r0
+    cmp r0, #KIND_BYPASS
+    bne synth_control
+    ldr.w r8, [sp, #FIRST]
     movs r0, #1                     @ a block's node
     strb r0, [r6, #9]
     str.w r8, [r6, #0xc]
@@ -1222,6 +1437,68 @@ synth_node:                         @ r0 lists, r1 k, r2 the nodes (0x38 bytes p
     blx r3
     mov r0, r6
     b synth_out
+synth_control:                      @ r0 KIND_PARAMETER or KIND_SETTING, r8 the CC: a type 2 or 4 node, as the stock Controller Assign fills
+    cmp r0, #KIND_SETTING           @ one on a footswitch: white, lit as toggle_slot last sent, named by the parameter or the setting
+    bhi synth_none
+    mov r4, r0
+    cmp r0, #KIND_SETTING
+    ite eq
+    moveq r0, #4
+    movne r0, #2
+    strb r0, [r6, #9]
+    ldr r0, [sp, #FIRST]
+    str r0, [r6, #0xc]
+    sub.w r0, r8, #BANK_CC - VIRTUALS
+    bl slot_lit
+    mov r1, r0
+    strb r1, [r6, #0x20]
+    movs r0, #0
+    strb r0, [r6, #0x24]            @ no name unless the lookup gives one
+    ldr r3, =0x28db7e1d             @ (0, lit) -> white, as the stock assignment and press store it
+    blx r3
+    ldrh r1, [r0]
+    ldrb r2, [r0, #2]
+    strh.w r1, [r6, #0x21]
+    strb r2, [r6, #0x23]
+    cmp r4, #KIND_SETTING
+    beq synth_setting
+    add r0, sp, #8                  @ 0x28e11338(tone, block, &parameter (0x30 bytes, name at +0x14), &5 cleared bytes, 0, 0)
+    movs r1, #0
+    movs r2, #0x38
+    ldr r3, =0x28e24b79
+    blx r3
+    ldr r0, [sp, #FIRST + 4]
+    str r0, [sp, #0x10]
+    ldr r0, [sp, #FIRST + 8]
+    str r0, [sp, #0x14]
+    ldrb r0, [sp, #FIRST + 12]
+    strb r0, [sp, #0x18]
+    movs r0, #0
+    strd r0, r0, [sp]
+    ldr r3, =0x28d92a99
+    blx r3
+    ldr r1, [sp, #FIRST]
+    add r2, sp, #0x10
+    add r3, sp, #8
+    ldr.w r12, =0x28e11339
+    blx r12
+    cmp r0, #0
+    blt synth_named
+    add.w r0, r6, #0x24
+    add r1, sp, #0x24
+    movs r2, #0x11
+    ldr r3, =0x28e24c79
+    blx r3
+    b synth_named
+synth_setting:
+    ldrh.w r0, [sp, #FIRST + 4]     @ the setting's ID, the node's +0x30: 0x28d976c8(ID, name, size), as the stock assignment names a type 4
+    add.w r1, r6, #0x24
+    movs r2, #0x11
+    ldr r3, =0x28d976c9
+    blx r3
+synth_named:
+    mov r0, r6
+    b synth_out
 synth_none:
     movs r0, #0
     b synth_out
@@ -1231,35 +1508,67 @@ synth_stock:
     ldr r3, =0x28dd71e5
     blx r3
 synth_out:
-    add sp, #0x40
+    add sp, #0x50
     pop {r4-r8, pc}
 
 .thumb_func
-lp_label_colour:                    @ in place of the label builder's 0x28dd8340(lists, k), the custom colour flag: 0 for a synthetic node
-    adr.w r2, label_synth
-    ldr r3, =0x28dd8341
-    b synth_flag
-.thumb_func
-lp_label_custom:                    @ its 0x28dd7fc0(lists, k), the custom label flag: the same
-    adr.w r2, label_synth
-    ldr r3, =0x28dd7fc1
-    b synth_flag
-.thumb_func
-lp_led_colour:                      @ the ring refresh's 0x28dd8340: the same
-    adr.w r2, led_synth
-    ldr r3, =0x28dd8341
-    b synth_flag
-.thumb_func
-lp_led_looper:                      @ its 0x28dd7270(lists, k), 1 when footswitch k's stock first block is the looper: the same
-    adr.w r2, led_synth
-    ldr r3, =0x28dd7271
-synth_flag:                         @ r0 lists, r1 k, r2 the per-k flags, r3 the stock function: 0 for a synthetic node, else the stock's
+lp_label_custom:                    @ in place of the label builder's 0x28dd7fc0(lists, k), the custom label flag: 0 for a synthetic node,
+    adr.w r2, label_synth           @ which shows its own name; the Customize colour still reaches it
     ldrb r2, [r2, r1]
-    cbnz r2, synth_flag_zero
+    cbnz r2, label_custom_none
+    ldr r3, =0x28dd7fc1
     bx r3
-synth_flag_zero:
+label_custom_none:
     movs r0, #0
     bx lr
+
+.thumb_func
+lp_led_looper:                      @ in place of the ring refresh's 0x28dd7270(lists, k), 1 when footswitch k's stock first block is the
+    adr.w r2, led_synth             @ looper: 0 for a synthetic node
+    ldrb r2, [r2, r1]
+    cbnz r2, looper_none
+    ldr r3, =0x28dd7271
+    bx r3
+looper_none:
+    movs r0, #0
+    bx lr
+
+.thumb_func
+lp_led_custom:                      @ in place of the ring refresh's 0x28dd81ec(lists, k), a customised switch's colour: for a synthetic
+    adr.w r2, led_synth             @ node, its lit with footswitch k's colour number, as the stock takes the first node's
+    ldrb r2, [r2, r1]
+    cbnz r2, custom_synth
+    ldr r3, =0x28dd81ed
+    bx r3
+custom_synth:
+    push {r4-r6, lr}
+    mov r4, r0
+    mov r5, r1
+    adds r0, r4, #4
+    ldr r3, =0x28e24c01             @ the lists' lock, as the stock takes it around the number
+    blx r3
+    add.w r3, r4, r5, lsl #5
+    ldrb r6, [r3, #0x3c]
+    adds r0, r4, #4
+    ldr r3, =0x28e24bb1
+    blx r3
+    adr.w r0, led_nodes
+    movs r1, #0x38
+    mla r0, r1, r5, r0
+    ldrb r1, [r0, #0x20]
+    subs r6, #1
+    cmp r6, #9
+    bhi custom_none
+    adr.w r2, custom_colours
+    add.w r2, r2, r6, lsl #3
+    cmp r1, #0
+    ite ne
+    ldrne r0, [r2]
+    ldreq r0, [r2, #4]
+    pop {r4-r6, pc}
+custom_none:
+    movs r0, #0
+    pop {r4-r6, pc}
 
 .thumb_func
 lp_top_paint:                       @ after the top view's paint (framebuffer, view): the bank badge; once it is no longer wanted, the
@@ -1493,13 +1802,21 @@ pending:                            @ per footswitch 0..4: its press was held ba
     .space 8
 latched:                            @ per virtual slot 0..24 (toggle_slot): 1 when the last value sent turned its blocks on
     .space 28
+lit_synced:                         @ per virtual slot 5..24: lit_gen when slot_lit last read its snapshot's record
+    .space 28
+lit_gen:                            @ moved on by each snapshot select and preset load
+    .byte 1
+.balign 4
+custom_colours:                     @ 0x28dd81ec's ring colours for colour numbers 1..10, lit then unlit
+    .word 0xceff6b, 0x0c1007, 0x0300ff, 0x02000c, 0x002dff, 0x000410, 0x00afd0, 0x000608, 0x00ff84, 0x000c08
+    .word 0x00ff06, 0x000901, 0x80ff00, 0x060d00, 0xff3200, 0x0d0400, 0xff0032, 0x0b0003, 0x2800ff, 0x07000b
 exiting:                            @ per footswitch 0..4: its press left Global EQ
     .space 8
 press_bank:                         @ per footswitch 0..4: the bank its last press acted in, which a momentary release follows
     .space 8
-label_synth:                        @ per footswitch 0..2: lp_label_node gave a synthetic node (and the label builder's flags read 0)
+label_synth:                        @ per footswitch 0..2: lp_label_node gave a synthetic node (lp_touch_node, lp_label_custom)
     .space 8
-led_synth:                          @ the same for lp_led_node and the ring refresh
+led_synth:                          @ the same for lp_led_node and the ring refresh (lp_led_looper, lp_led_custom)
     .space 8
 label_nodes:                        @ FS1..FS3's synthetic nodes for the label builder, 0x38 bytes each, as the stock's
     .space 3 * 0x38

@@ -334,6 +334,11 @@ hold_animators:
     movs r1, #1
     str r1, [r0]
 .endif
+.if FSV_IO_HELD
+    ldr r0, =FSV_IO_HELD
+    movs r1, #1
+    str r1, [r0]
+.endif
     bx lr
 
 @ r0 a text widget, r1 its font, r2 the top edge: its text centred there in white

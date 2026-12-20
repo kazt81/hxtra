@@ -270,14 +270,21 @@ class Unit:
             self.turn('knob4', 1)
         raise Fail(f'no Global Settings section {title!r}')
 
-    def page_to(self, label, steps=6):
+    def page_until(self, look, steps=8):
+        """look()'s first answer that is not None or empty, paging right and then left up to steps presses each way and looking
+        after every press: from any page of a section of up to steps + 1 pages, whether PAGE▶ wraps at the last page or not."""
+        for way in [None] + ['page_right'] * steps + ['page_left'] * steps:
+            if way:
+                self.press(way)
+            found = look()
+            if found:
+                return found
+        return None
+
+    def page_to(self, label, steps=8):
         """Pages within a section to the page that has label."""
-        for direction in ('page_right', 'page_left'):
-            for _ in range(steps):
-                if self.find(label, (0, 150, 320, 90)):
-                    return
-                self.press(direction)
-        raise Fail(f'no page with {label!r}')
+        if not self.page_until(lambda: self.find(label, (0, 150, 320, 90)), steps):
+            raise Fail(f'no page with {label!r}')
 
     def value(self, knob):
         """The value shown above knob 1..3's label, as text."""
@@ -679,17 +686,14 @@ def hold_label(n):
     return re.compile(rf'fs{"[1til|]" if n == 1 else n}hold$')
 
 
-def label_knob(u, label, steps=6):
+def label_knob(u, label, steps=8):
     """Pages a Global Settings section to the knob labelled label (a string, or a compiled pattern matched on the normalised line),
     matched on the label's last line so a value that reads the same (FS1 Hold's VFS1) is not it; returns the knob's number."""
     want = label if isinstance(label, re.Pattern) else re.compile(re.escape(norm(label)) + '$')
-    for direction in ('page_right', 'page_left'):
-        for _ in range(steps):
-            ln = u.find(want, (0, 186, 320, 54), columns(u.read()))
-            if ln:
-                return int(knob_under(ln.cx)[4])
-            u.press(direction)
-    raise Fail(f'no knob labelled {label!r}')
+    ln = u.page_until(lambda: u.find(want, (0, 186, 320, 54), columns(u.read())), steps)
+    if not ln:
+        raise Fail(f'no knob labelled {label!r}')
+    return int(knob_under(ln.cx)[4])
 
 
 def tap_colours():
@@ -907,16 +911,23 @@ def tap_on_fs3(u):
     as a run stopped inside the block would leave the setting changed."""
     u.global_settings('Footswitches')
     was = u.dial(label_knob(u, FS3_FUNCTION), FS3_FUNCTIONS[0], FS3_FUNCTIONS)
-    steps = None
+    steps, ended = None, None
     try:
         steps = u.stomp_mode()
         yield
+    except BaseException as e:
+        ended = e
+        raise
     finally:
-        if steps is not None:
-            u.restore_mode(steps)
-        u.global_settings('Footswitches')
-        u.dial(label_knob(u, FS3_FUNCTION), was, FS3_FUNCTIONS)
-        u.home()
+        try:
+            if steps is not None:
+                u.restore_mode(steps)
+            u.global_settings('Footswitches')
+            u.dial(label_knob(u, FS3_FUNCTION), was, FS3_FUNCTIONS)
+            u.home()
+        except Fail as e:
+            after = f' (after {type(ended).__name__}: {ended})' if ended else ''
+            raise Fail(f'FS3 Function not put back to {was}: {e}{after}') from ended
 
 
 @case('stomp_banks', 'Stomp banks: a preset with nothing on bank B or C shows no bank badge; with a block of the preset put on '

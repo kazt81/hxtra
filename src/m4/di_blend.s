@@ -15,7 +15,7 @@
 .equ PARAM_SEND, 0x28df35e9         @ (ctx, instance, handle, &{u8 type, u32 value}): an app parameter to the DSP
 .equ GET_VALUE, 0x28e1f845          @ (ID, &{type, value}): a Global Setting, < 0 when it has none
 .equ TRIM_NAME, 4209                @ usbInGain0_1, USB Input Trim: a float the DSP's Level gains [99] and [105] take as it comes
-.equ TRIM_ID, 3                     @ its Global Setting
+.equ TRIM_ID, 0x99                  @ USB In 1/2 Trim (an I/O setting): its type is the one the stock sends usbInGain0_1 with
 .equ OUT_A, 0x2a4                   @ [ctx] + 0x150 * path + OUT_A: the path's Output node handle (dsp 0, path A; 0x28dfd34c)
 .equ APP_INSTANCE, 0xac8            @ [app + APP_INSTANCE]: the app's instance, as usb_monitor.s reads it
 .equ PARAM_CTX, 0xc                 @ [ctx + PARAM_CTX] + 4: the parameter context, as SET_PARAM takes it (0x28dfbcb0)

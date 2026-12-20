@@ -263,6 +263,34 @@ def test_fs3_function_is_found_by_its_label_not_by_vfs3_function_before_it():
     assert dt.label_knob(unit(merged), dt.FS3_FUNCTION) == 2, 'its two lines read as one'
 
 
+class Pages(dt.Unit):
+    """A Global Settings section's pages, opened on page at: PAGE▶ and PAGE◀ move a page, and stop at the last and the first
+    (wrap: go round)."""
+
+    def __init__(self, pages, at, wrap):
+        super().__init__(FakeSession(), FakeOcr(HOME))
+        self.pages, self.at, self.wrap = pages, at, wrap
+
+    def press(self, name, settle=0):
+        at, n = self.at + {'page_right': 1, 'page_left': -1}[name], len(self.pages)
+        self.at = at % n if self.wrap else max(0, min(n - 1, at))
+
+    def read(self, img=None):
+        return dt.lines_of(json.loads(ocr_reply(self.pages[self.at])))
+
+
+@pytest.mark.parametrize('wrap', [False, True], ids=['stops', 'wraps'])
+@pytest.mark.parametrize('n', [7, 9])
+def test_the_first_page_is_found_from_any_page_of_a_section_of_up_to_nine(n, wrap):
+    """A search that did not look after its last press missed FS3 Function on page 1 from the later pages of 7."""
+    pages = [FS3_PAGE] + [HOLD_PAGE] * (n - 1)
+    for at in range(n):
+        assert dt.label_knob(Pages(pages, at, wrap), dt.FS3_FUNCTION) == 2, f'from page {at + 1} of {n}'
+        u = Pages(pages, at, wrap)
+        u.page_to('TAP/Tunr')
+        assert u.at == 0, f'page_to from page {at + 1} of {n}'
+
+
 def test_a_foot_hold_touches_with_the_press_and_holds_both():
     u = unit(HOME)
     looked = []
@@ -488,6 +516,25 @@ def test_stomp_banks_puts_fs3_function_back_when_even_tap_on_fs3_shows_no_label(
     with pytest.raises(dt.Fail, match='no TAP/TUNER'):
         dt.t_stomp_banks(u)
     assert not seen and (u.mode, u.fs3) == (1, 'Stomp 3') and u.dialled == ['TAP/Tunr', 'Stomp 3']
+
+
+def test_stomp_banks_says_fs3_function_was_left_and_how_its_checks_ended_when_it_cannot_put_it_back(monkeypatch):
+    monkeypatch.setattr(dt, 'MODE_WAIT', 0)
+    found = iter([1])
+
+    def knob(u, label):
+        if next(found, None) is None:
+            raise dt.Fail(f'no knob labelled {label!r}')
+        return 1
+
+    def skip(u):
+        raise dt.Skip('no block with a MIDI In')
+    monkeypatch.setattr(dt, 'label_knob', knob)
+    monkeypatch.setattr(dt, 'stomp_banks', skip)
+    u = Fs3Modes(1, 'Stomp 3')
+    with pytest.raises(dt.Fail, match=r'FS3 Function not put back to Stomp 3: no knob labelled .*\(after Skip: no block with a MIDI In\)'):
+        dt.t_stomp_banks(u)
+    assert (u.mode, u.fs3) == (1, 'TAP/Tunr'), 'the mode back, FS3 Function left as the message says'
 
 
 def test_stomp_banks_leaves_fs3_function_alone_when_the_run_found_stomp_mode(fs3_case):

@@ -10,16 +10,18 @@ import struct
 import pytest
 
 import features
+import patch_menu as pm
 import setting_ids
 from features import di_blend as db
-from firmware import branch_target, built
+from firmware import branch_target, built, reader, stock_e0
+from test_usb_monitor import DST, IO_FIRST, IO_KEYS, IO_LABELS, LABEL, stock_code
 
 MODS = features.load()
 IDS = setting_ids.by_name()
 MOD = 0x28e60000
 STOCK = 0x28e70000                          # stands in for the moved prologue of SET_PARAM
 GET_VALUE, PARAM_FIND, PARAM_SEND = 0x28e1f844, 0x28df35a0, 0x28df35e8
-TRIM_NAME, TRIM_ID, TRIM_TYPE = 4209, 3, 1
+TRIM_NAME, TRIM_ID, TRIM_TYPE = 4209, 0x99, 1       # usbInGain0_1, USB In 1/2 Trim, a stand-in for its store's type
 DATA = 0x30000000
 CTX, APPS, PCTX, VAL, INST, HANDLE = DATA, DATA + 0x100, DATA + 0x8000, DATA + 0x9000, 0x7777, 0x5150
 OUT_A, OUT_B, BLOCK = 7, 9, 3               # node handles: path A's Output, path B's, a block
@@ -196,6 +198,21 @@ def test_no_trim_stored_sends_type_0(di):
     di.trim = None
     di.set(OUT_A, 3, -12.0)
     assert di.sent == [(0, code(-12.0))]
+
+
+@pytest.mark.firmware
+def test_trim_id_is_usb_in_1_2_trim(m4emu):
+    """TRIM_ID, whose type db_send sends with the code, is USB In 1/2 Trim, the I/O setting whose app parameter is usbInGain0_1,
+    as in tests/test_usb_monitor.py: its label in IO_LABELS and its key in IO_KEYS. ID 3, which db_send read before, is the main
+    store's Send/Return R."""
+    read = reader(stock_e0())
+    assert read(IO_LABELS + pm.NAME_LEN * (TRIM_ID - IO_FIRST), pm.NAME_LEN).split(b'\0')[0] == b'Trim\nUSB In 1/2'
+    assert struct.unpack('<i', read(IO_KEYS + 4 * (TRIM_ID - IO_FIRST), 4)) == (TRIM_NAME,)
+    m = stock_code(m4emu)
+    for pid, label in ((TRIM_ID, b'Trim\nUSB In 1/2'), (3, b'Return R\nSend/')):
+        m.write(DST, b'\0' * pm.NAME_LEN)
+        assert m.call(LABEL, pid, DST, pm.NAME_LEN) == 0
+        assert m.read(DST, pm.NAME_LEN).split(b'\0')[0] == label, hex(pid)
 
 
 def test_a_preset_brings_the_knob(di):

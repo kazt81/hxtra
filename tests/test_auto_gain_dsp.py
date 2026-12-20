@@ -265,7 +265,7 @@ def test_off_other_readers_or_a_failed_init_post_nothing(key, val, ret):
 
 
 def test_dsp_comes_after_the_features_before_it_in_block3():
-    # newer features (DI Blend) go after it, so its place stays where it was
+    # newer features (DI Blend and the I/O meters) go after it, so its place stays where it was
     assert block3.FEATURES.index((pg.FLAG, 'patch_autogain')) == 8
     env = {f: '1' for f, _ in block3.FEATURES}
     env['HX_NAM_SLOTS'] = '0'

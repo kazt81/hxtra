@@ -43,9 +43,11 @@ INFO_SIZE = 0x34
 NODES = 0x28630000
 STOCK_TOGGLE, LED_REFRESH, HOME_GET, LAYOUT, HOME = 0x28dd10c0, 0x28dd0b3c, 0x28d960f4, 0x28dc87cc, 0x28470000
 BANK_NEXT = 9
-FIRST_NODE, CUSTOM_COLOUR, CUSTOM_LABEL, LOOPER_FIRST = 0x28dd71e4, 0x28dd8340, 0x28dd7fc0, 0x28dd7270
+FIRST_NODE, LOOPER_FIRST, CUSTOM_RING, CUSTOM_LABEL = 0x28dd71e4, 0x28dd7270, 0x28dd81ec, 0x28dd7fc0
 CATEGORY, RING_COLOUR, NAME_COPY = 0x28e0f0ec, 0x28db7e1c, 0x28e0ee1c
+PARAMETER_NAME, SETTING_NAME, MEMCPY = 0x28e11338, 0x28d976c8, 0x28e24c78
 STOCK_NODE, COLOURS = 0x28640000, 0x28650000
+MANAGER_GET, MANAGER, SNAPSHOT_EDITS = 0x28d960a4, 0x28660000, 73     # the snapshot manager: records at +0xc, 0x260 each
 FILL, TEXT, REDRAW, FB = 0x100017e8, 0x28db7aa4, 0x28db8508, 0x28660000
 COMMAND_CENTER, COMMAND_TYPE, COMMAND_PARAM, CC = 0x28d96094, 0x28de6634, 0x28de671c, 0x281252b8
 TAP_COMMAND, SNAPSHOT, LOOPER = 9, 15, 16
@@ -86,6 +88,7 @@ class Handler:
         self.m.stub(TONE_OF, lambda m: m.reg('r0', TONE))
         self.m.stub(GET_BYPASS, self._get_bypass)
         self.m.stub(CONTROL, lambda m: self.order.append(('control', m.reg('r0'), m.reg('r1'), m.reg('r2'), m.reg('r3'))))
+        self.lists = {8: []}                            # controller -> its assigned nodes, head first
         for i in range(64):
             self.node(i)
         for k in range(5):
@@ -107,13 +110,19 @@ class Handler:
             self.m.stub(fn)
         self.m.stub(HOME_GET, lambda m: m.reg('r0', HOME))
         self.m.stub(FIRST_NODE, lambda m: m.reg('r0', STOCK_NODE + m.reg('r1')))
-        for fn in (CUSTOM_COLOUR, CUSTOM_LABEL, LOOPER_FIRST):
-            self.m.stub(fn, lambda m, fn=fn: m.reg('r0', 0x70 + m.reg('r1')))
+        for fn in (LOOPER_FIRST, CUSTOM_LABEL):
+            self.m.stub(fn, lambda m: m.reg('r0', 0x70 + m.reg('r1')))
+        self.m.stub(CUSTOM_RING, lambda m: m.reg('r0', 0x800000 + m.reg('r1')))
         self.categories = {}                            # block -> category
         self.m.stub(CATEGORY, self._category)
         self.m.stub(RING_COLOUR, lambda m: (self.order.append(('colour', m.reg('r0'), m.reg('r1'))),
                                             m.write(COLOURS, bytes([m.reg('r0'), m.reg('r1'), 0x5a])), m.reg('r0', COLOURS)))
         self.m.stub(NAME_COPY, self._name)
+        self.parameters = {}                            # (block, the parameter's three fields) -> its name
+        self.m.stub(PARAMETER_NAME, self._parameter_name)
+        self.m.stub(SETTING_NAME, lambda m: (m.write(m.reg('r1'), f'SETTING {m.reg("r0")}'.encode() + b'\0'), m.reg('r0', 0)))
+        self.m.stub(MEMCPY, lambda m: m.write(m.reg('r0'), m.read(m.reg('r1'), m.reg('r2'))))
+        self.m.stub(MANAGER_GET, lambda m: m.reg('r0', MANAGER))
         self.drawn = []                                 # ('fill', x, y, w, h, colour) and ('text', letter, x, y, font, colour)
         self.m.stub(FILL, lambda m: self.drawn.append(('fill', m.reg('r1'), m.reg('r2'), m.reg('r3'), *m.stack_args(3))))
         self.m.stub(TEXT, lambda m: self.drawn.append(('text', m.read(m.reg('r1'), m.reg('r2')).decode(), m.reg('r3'),
@@ -155,6 +164,17 @@ class Handler:
     def _category(self, m):
         assert (m.reg('r0'), m.reg('r2')) == (TONE, 1)
         m.u8(m.reg('r3'), self.categories.get(m.reg('r1'), 0))
+
+    def _parameter_name(self, m):
+        """0x28e11338(tone, block, &parameter, &out, 0, 0): the parameter's name at +0x14, as the stock Controller Assign reads it."""
+        assert m.reg('r0') == TONE and list(m.stack_args(2)) == [0, 0]
+        at = m.reg('r2')
+        key = (m.reg('r1'), *struct.unpack('<IIB', m.read(at, 9)))
+        if key not in self.parameters:
+            m.reg('r0', -1)
+            return
+        m.write(at + 0x14, self.parameters[key].encode() + b'\0')
+        m.reg('r0', 0)
 
     def _name(self, m):
         """The browser entry's name: the info's +0xc is where _block_info put the block's model ID."""
@@ -224,14 +244,42 @@ class Handler:
             m.u8(m.reg('r2'), self.bypassed[m.reg('r1')])
         m.reg('r0', 0)
 
-    def node(self, i, kind=None, controller=8, cc=0, block=0):
-        """Controller node i: free (kind None), or kind 2 a bypass assignment of block to controller (8 MIDI CC) at cc."""
+    def node(self, i, kind=None, controller=8, cc=0, block=0, parameter=(0, 0, 0)):
+        """Controller node i: free (kind None), or an assignment to controller (8 MIDI CC) at cc: kind 2 block's bypass, 0 a parameter
+        of block (parameter: the node's +0x30, +0x34 and +0x38), 1 a setting (its ID at +0x30). An assignment goes to the head of its
+        controller's list, as the stock links one."""
         at = CONTROLLERS + 0xac + 0x48 * i
         self.m.u8(at + 0x44, 0x40 if kind is None else 0)
         self.m.u8(at + 0x28, kind or 0)
         self.m.u8(at + 0x10, controller)
         self.m.u32(at + 0x14, cc)
         self.m.u32(at + 0x2c, block)
+        self.m.u32(at + 0x30, parameter[0])
+        self.m.u32(at + 0x34, parameter[1])
+        self.m.u8(at + 0x38, parameter[2])
+        for nodes in self.lists.values():
+            if i in nodes:
+                nodes.remove(i)
+        if kind is not None:
+            self.lists.setdefault(controller, []).insert(0, i)
+        for c, nodes in self.lists.items():
+            head = CONTROLLERS + 8 * c + 0xc
+            chain = [head] + [CONTROLLERS + 0xac + 0x48 * n for n in nodes] + [head]
+            for a, b in zip(chain, chain[1:]):
+                self.m.u32(a, b)
+                self.m.u32(b + 4, a)
+
+    def entries(self, current, records):
+        """The snapshot manager on snapshot current, records[i] snapshot i's controller entries: (node index, lit), 7 bytes each."""
+        count = max(len(r) for r in records)
+        self.m.u8(MANAGER + 0x741, count)
+        self.m.u8(MANAGER + 0x743, current)
+        for i, record in enumerate(records):
+            for j, (node, lit) in enumerate(record):
+                self.m.write(MANAGER + 0xc + 0x260 * i + 0x28 + 7 * j, bytes([node, 0, 0, 0, 0, 0, lit]))
+
+    def entry_lit(self, i, j):
+        return self.m.read(MANAGER + 0xc + 0x260 * i + 0x28 + 7 * j + 6, 1)[0]
 
     def hold(self, code):
         self.order.clear()
@@ -1751,14 +1799,15 @@ def flags_of(h, entries, k):
     return [h.m.call(CODE + h.sym[e], LISTS, k) for e in entries]
 
 
-LABEL_FLAGS, LED_FLAGS = ('lp_label_colour', 'lp_label_custom'), ('lp_led_colour', 'lp_led_looper')
+# A synthetic node shows its own name, not footswitch k's Customize label; Customize's colour flag stays stock and reaches every bank
+LABEL_FLAGS, LED_FLAGS = ('lp_label_custom',), ('lp_led_looper',)
 
 
 @pytest.mark.parametrize('entry, flags', [('lp_label_node', LABEL_FLAGS), ('lp_led_node', LED_FLAGS)])
 def test_in_bank_a_the_labels_and_rings_read_the_stock_nodes_and_flags(h, entry, flags):
     for k in range(3):
         assert node_of(h, entry, k) == STOCK_NODE + k
-        assert flags_of(h, flags, k) == [0x70 + k, 0x70 + k]
+        assert flags_of(h, flags, k) == [0x70 + k] * len(flags)
 
 
 @pytest.mark.parametrize('entry, flags', [('lp_label_node', LABEL_FLAGS), ('lp_led_node', LED_FLAGS)])
@@ -1774,15 +1823,248 @@ def test_in_a_later_bank_fs1_to_fs3_show_a_node_for_the_banks_fs_block(h, entry,
     assert raw[0x20] == lit and raw[0x21:0x24] == bytes([4, lit, 0x5a]), 'lit while on; the ring colour for its category'
     assert raw[0x24:0x24 + 10] == b'MODEL 321\0'
     assert ('colour', 4, lit) in h.order
-    assert flags_of(h, flags, 1) == [0, 0], 'no custom colour or label, no looper test'
-    assert flags_of(h, flags, 0) == [0x70, 0x70], 'footswitch 0 was not asked for yet'
+    assert flags_of(h, flags, 1) == [0] * len(flags), 'no looper test'
+    assert flags_of(h, flags, 0) == [0x70] * len(flags), 'footswitch 0 was not asked for yet'
 
 
 @pytest.mark.parametrize('entry, flags', [('lp_label_node', LABEL_FLAGS), ('lp_led_node', LED_FLAGS)])
 def test_a_later_banks_fs_with_no_block_shows_nothing(h, entry, flags):
     set_bank(h, 1)
     assert node_of(h, entry, 0) == 0
-    assert flags_of(h, flags, 0) == [0, 0]
+    assert flags_of(h, flags, 0) == [0] * len(flags)
+
+
+@pytest.mark.parametrize('entry, flags', [('lp_label_node', LABEL_FLAGS), ('lp_led_node', LED_FLAGS)])
+@pytest.mark.parametrize('lit', [0, 1])
+def test_in_a_later_bank_a_parameter_alone_shows_white_named_by_it(h, entry, flags, lit):
+    """As the stock Controller Assign fills a type 2 node on a footswitch: white, lit as the last press left it, the parameter's name."""
+    set_bank(h, 1)
+    h.node(5, kind=0, cc=83, block=6, parameter=(0x11, 0x22, 3))      # bank B's FS7, on FS2
+    h.parameters[(6, 0x11, 0x22, 3)] = 'Drive'
+    h.m.u8(CODE + h.sym['latched'] + 83 - long_press.BANK_CC + 5, lit)
+    raw = h.m.read(node_of(h, entry, 1), 0x38)
+    assert raw[9] == 2 and struct.unpack_from('<I', raw, 0xc)[0] == 6, "a parameter's node, its block"
+    assert raw[0x20] == lit and raw[0x21:0x24] == bytes([0, lit, 0x5a]), 'the colour of category 0: white'
+    assert raw[0x24:0x24 + 6] == b'Drive\0'
+    assert flags_of(h, flags, 1) == [0] * len(flags), 'no looper test'
+
+
+def test_in_a_later_bank_a_setting_alone_shows_white_named_by_it(h):
+    set_bank(h, 2)
+    h.node(7, kind=1, cc=92, parameter=(25, 0, 0))                    # bank C's FS11, on FS1
+    raw = h.m.read(node_of(h, 'lp_label_node', 0), 0x38)
+    assert raw[9] == 4 and raw[0x20] == 0 and raw[0x24:0x24 + 11] == b'SETTING 25\0'
+
+
+def test_a_parameter_whose_name_cannot_be_read_shows_unnamed(h):
+    set_bank(h, 1)
+    h.node(5, kind=0, cc=82, block=6, parameter=(1, 2, 3))
+    raw = h.m.read(node_of(h, 'lp_label_node', 0), 0x38)
+    assert raw[9] == 2 and raw[0x24] == 0
+
+
+@pytest.mark.parametrize('kinds', [(2, 0), (0, 2), (0, 2, 1), (1, 0, 2)])
+def test_in_a_later_bank_a_block_on_the_cc_shows_before_its_parameters_wherever_the_list_has_it(h, kinds):
+    """A preset load leaves the MIDI CC controller's list in its file's order, not newest first: the block's bypass shows whatever its place."""
+    set_bank(h, 1)
+    h.models[6], h.categories[6], h.bypassed[6] = 321, 4, 0
+    h.parameters[(6, 1, 2, 3)] = 'Gain'
+    for i, kind in enumerate(reversed(kinds)):                       # each goes to the head: the list ends in kinds' order
+        h.node(3 + i, kind=kind, cc=82, block=6, parameter=(25, 0, 0) if kind == 1 else (1, 2, 3))
+    h.node(9, kind=0, cc=83, block=7, parameter=(1, 2, 3))           # another CC's parameter, ahead of them all
+    raw = h.m.read(node_of(h, 'lp_label_node', 0), 0x38)
+    assert raw[9] == 1 and raw[0x24:0x24 + 10] == b'MODEL 321\0'
+
+
+def test_in_a_later_bank_with_no_block_on_the_cc_its_first_assignment_shows(h):
+    set_bank(h, 1)
+    h.parameters[(6, 1, 2, 3)] = 'Gain'
+    h.node(3, kind=1, cc=82, parameter=(25, 0, 0))
+    h.node(4, kind=0, cc=82, block=6, parameter=(1, 2, 3))           # the list's head
+    raw = h.m.read(node_of(h, 'lp_label_node', 0), 0x38)
+    assert raw[9] == 2 and raw[0x24:0x24 + 5] == b'Gain\0'
+
+
+@pytest.mark.parametrize('kind', [2, 0])
+def test_in_a_later_bank_a_customised_switch_shows_its_banks_own_name(h, kind):
+    """The label builder reads the custom label flag after the first node: 0 once that node is synthetic, the stock's in bank A."""
+    h.models[6], h.categories[6], h.bypassed[6] = 321, 4, 0
+    h.node(5, kind=kind, cc=83, block=6, parameter=(1, 2, 3))         # bank B's FS7, on FS2
+    node_of(h, 'lp_label_node', 1)
+    assert flags_of(h, ('lp_label_custom',), 1) == [0x71]
+    set_bank(h, 1)
+    node_of(h, 'lp_label_node', 1)
+    assert flags_of(h, ('lp_label_custom',), 1) == [0]
+    assert flags_of(h, ('lp_label_custom',), 2) == [0x72], 'FS3 has no synthetic node yet'
+
+
+def test_in_a_later_bank_a_touch_on_a_parameter_selects_nothing(h):
+    """The stock's touch on a parameter node opens footswitch k's Controller Assign, which is not where a bank's CC is assigned."""
+    set_bank(h, 1)
+    h.node(5, kind=0, cc=82, block=6, parameter=(1, 2, 3))
+    h.parameters[(6, 1, 2, 3)] = 'Gain'
+    assert node_of(h, 'lp_touch_node', 0) == 0
+    assert node_of(h, 'lp_label_node', 0) not in (0, STOCK_NODE), 'its label still shows it'
+
+
+def test_presses_on_a_parameter_alone_turn_its_ring_lit_and_back(h):
+    set_bank(h, 1)
+    h.node(5, kind=0, cc=82, block=6, parameter=(1, 2, 3))
+    lits = []
+    for _ in range(3):
+        h.m.call(CODE + h.sym['toggle_slot'], 5)
+        lits.append(h.m.read(node_of(h, 'lp_led_node', 0) + 0x20, 1)[0])
+    assert lits == [1, 0, 1]
+
+
+def shown_lit(h, k=1):
+    return h.m.read(node_of(h, 'lp_led_node', k) + 0x20, 1)[0]
+
+
+def selected(h, current):
+    h.m.u8(MANAGER + 0x743, current)
+    h.m.call(CODE + h.sym['lp_snap_selected'])
+
+
+def parameter_on_fs7(h, node=5):
+    """Bank B's FS7 (CC 83, slot 6, on FS2) holds only a parameter, controller node `node`."""
+    set_bank(h, 1)
+    h.node(node, kind=0, cc=83, block=6, parameter=(1, 2, 3))
+    h.parameters[(6, 1, 2, 3)] = 'Drive'
+
+
+def test_a_banks_parameter_takes_its_lit_from_the_current_snapshots_record(h):
+    """Snapshot Control on: each record holds the parameter's entry, whose byte 6 the stock keeps for a footswitch's lit."""
+    parameter_on_fs7(h)
+    h.entries(0, [[(5, 1)], [(5, 0)], [(5, 1)]])
+    selected(h, 0)
+    assert shown_lit(h) == 1
+    selected(h, 1)
+    assert shown_lit(h) == 0
+    selected(h, 2)
+    assert shown_lit(h) == 1
+
+
+def test_with_snapshot_control_off_a_banks_parameter_keeps_its_live_lit(h):
+    parameter_on_fs7(h)
+    h.entries(0, [[(9, 1)], [(9, 1)], [(9, 1)]])                        # another node's entries only
+    h.m.call(CODE + h.sym['toggle_slot'], 6)
+    selected(h, 1)
+    assert shown_lit(h) == 1, 'no record for it: as the press left it'
+
+
+@pytest.mark.parametrize('edits, kept', [(0, 1), (1, 0)])
+def test_a_press_records_its_lit_in_the_current_snapshot_on_recall_only(h, edits, kept):
+    """Snapshot Edits Recall (0): the press's lit goes into the current record, as the stock writes a footswitch's; Discard (1): the
+    record keeps the snapshot's, so going back to it brings that lit back."""
+    parameter_on_fs7(h)
+    h.node(7, kind=0, cc=83, block=6, parameter=(4, 5, 6))             # a second parameter on the same CC
+    h.node(8, kind=0, cc=84, block=6, parameter=(1, 2, 3))             # and one on another CC
+    h.settings[SNAPSHOT_EDITS] = edits
+    h.entries(1, [[(5, 0), (7, 0), (8, 0)], [(5, 0), (7, 0), (8, 0)], [(5, 0), (7, 0), (8, 0)]])
+    selected(h, 1)
+    h.order.clear()
+    h.m.call(CODE + h.sym['toggle_slot'], 6)
+    locks = [o for o in h.order if o[0] in ('lock', 'unlock') and o[1] == MANAGER + 4]
+    assert locks == ([('lock', MANAGER + 4), ('unlock', MANAGER + 4)] if edits == 0 else [])
+    assert shown_lit(h) == 1, 'the press shows at once'
+    assert [h.entry_lit(1, j) for j in range(3)] == [kept, kept, 0], 'both entries on CC 83 of snapshot 2, not CC 84'
+    assert [h.entry_lit(i, 0) for i in (0, 2)] == [0, 0], 'the other snapshots keep theirs'
+    selected(h, 0)
+    selected(h, 1)
+    assert shown_lit(h) == kept
+
+
+def test_a_flip_to_another_snapshot_bank_takes_the_lit_of_the_records_it_brings(h):
+    """More Snapshots swaps records in and selects: the current index may stay, the records' entries are the new bank's."""
+    parameter_on_fs7(h)
+    h.entries(0, [[(5, 0)], [(5, 0)], [(5, 0)]])
+    selected(h, 0)
+    assert shown_lit(h) == 0
+    h.entries(0, [[(5, 1)], [(5, 0)], [(5, 0)]])
+    selected(h, 0)
+    assert shown_lit(h) == 1
+
+
+def test_a_preset_load_takes_the_banks_lits_from_the_loaded_records(h):
+    parameter_on_fs7(h)
+    h.entries(2, [[(5, 0)], [(5, 0)], [(5, 0)]])
+    selected(h, 2)
+    assert shown_lit(h) == 0
+    h.m.call(CODE + h.sym['lp_loaded'])
+    h.entries(2, [[(5, 0)], [(5, 0)], [(5, 1)]])
+    h.m.call(CODE + h.sym['lp_parsed'])
+    set_bank(h, 1)                                                  # a load opens the bank its file has: here B
+    assert shown_lit(h) == 1
+
+
+def test_a_press_after_a_select_flips_the_records_lit_not_a_stale_one(h):
+    parameter_on_fs7(h)
+    h.settings[SNAPSHOT_EDITS] = 0
+    h.entries(0, [[(5, 0)], [(5, 1)], [(5, 0)]])
+    selected(h, 0)
+    assert shown_lit(h) == 0
+    selected(h, 1)
+    h.order.clear()
+    h.m.call(CODE + h.sym['toggle_slot'], 6)
+    assert [o for o in h.order if o[0] == 'control'] == [('control', CONTROLLERS, 8, 83, OFF)]
+    assert shown_lit(h) == 0 and h.entry_lit(1, 0) == 0, 'snapshot 2 was lit: the press turns it off'
+
+
+def test_a_preset_load_starts_the_banks_parameters_unlit(h):
+    latched = CODE + h.sym['latched']
+    h.m.write(latched, bytes([1]) * 25)
+    h.m.call(CODE + h.sym['lp_loaded'])
+    assert h.m.read(latched, 25) == bytes([1]) * 5 + bytes(20), 'VFS1..VFS5 keep theirs, as before banks'
+
+
+CUSTOM_RINGS = (0xceff6b, 0x0c1007, 0x0300ff, 0x02000c, 0x002dff, 0x000410, 0x00afd0, 0x000608, 0x00ff84, 0x000c08,
+                0x00ff06, 0x000901, 0x80ff00, 0x060d00, 0xff3200, 0x0d0400, 0xff0032, 0x0b0003, 0x2800ff, 0x07000b)
+
+
+def custom_ring(h, k):
+    h.order.clear()
+    return h.m.call(CODE + h.sym['lp_led_custom'], LISTS, k)
+
+
+def test_in_bank_a_a_customised_ring_is_the_stocks(h):
+    for k in range(3):
+        node_of(h, 'lp_led_node', k)
+        assert custom_ring(h, k) == 0x800000 + k
+
+
+@pytest.mark.parametrize('number', range(12))
+@pytest.mark.parametrize('lit', [0, 1])
+def test_in_a_later_bank_a_customised_ring_takes_its_number_and_the_synthetic_nodes_lit(h, number, lit):
+    """Footswitch k's Customize colour reaches every bank; the stock would take bank A's first node's lit for it."""
+    set_bank(h, 1)
+    h.node(5, kind=0, cc=83, block=6, parameter=(1, 2, 3))
+    h.m.u8(CODE + h.sym['latched'] + 83 - long_press.BANK_CC + 5, lit)
+    h.m.u8(LISTS + 32 + 0x3c, number)
+    node_of(h, 'lp_led_node', 1)
+    want = CUSTOM_RINGS[2 * (number - 1) + (0 if lit else 1)] if 1 <= number <= 10 else 0
+    assert custom_ring(h, 1) == want
+    assert [o for o in h.order if o[0] in ('lock', 'unlock')] == [('lock', LISTS + 4), ('unlock', LISTS + 4)]
+
+
+@pytest.mark.firmware
+def test_a_customised_rings_colours_are_the_stocks(m4emu):
+    """lp_led_custom's colours are what the stock 0x28dd81ec gives for colour numbers 0..11, lit and unlit, run here as stock."""
+    from firmware import reader, stock_e0
+    m = m4emu.M4(reader(stock_e0())(long_press.CUSTOM_RING, 0x110), long_press.CUSTOM_RING)
+    m.stub(LOCK)
+    m.stub(UNLOCK)
+    lists, node = 0x28700000, 0x28710000
+    m.u32(lists + 32 + 0x20, node)
+    got = []
+    for number in range(1, 11):
+        for lit in (1, 0):
+            m.u8(lists + 32 + 0x3c, number)
+            m.u8(node + 0x20, lit)
+            got.append(m.call(long_press.CUSTOM_RING, lists, 1))
+    assert tuple(got) == CUSTOM_RINGS
+    code, sym = m4emu.assemble('src/m4/long_press.s', MODS, IDS, inc={'long_press.inc': long_press.long_press_inc()})
+    assert struct.unpack_from('<20I', code, sym['custom_colours']) == CUSTOM_RINGS
 
 
 def test_a_block_whose_info_cannot_be_read_shows_nothing(h):
@@ -1795,7 +2077,6 @@ def test_a_block_whose_info_cannot_be_read_shows_nothing(h):
 def test_past_fs3_the_stock_node_stays(h):
     set_bank(h, 1)
     assert node_of(h, 'lp_label_node', 3) == STOCK_NODE + 3
-    assert flags_of(h, LABEL_FLAGS, 3) == [0x73, 0x73]
 
 
 def test_the_labels_and_the_rings_build_their_nodes_apart(h):

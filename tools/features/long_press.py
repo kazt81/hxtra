@@ -77,22 +77,27 @@ CC71_VIEW_CALL, VIEW_IS = 0x28d9b1dc, 0x28d96134
 # key task), as registered, after which a bank change refreshes the rings and lays the Home labels out
 PARSE, PARSE_STOCK = 0x28de42c4, bytes.fromhex('2de9 f04f')     # push.w {r4-r11,lr}
 TICK_LIT, TICK = 0x28dd2944, 0x28dd1015
+# Snapshot select, after which a bank's parameters take their lit from the new record (src/m4/long_press.s slot_lit)
+SELECT_STOCK = bytes.fromhex('2de9 f04f')       # push.w {r4-r11,lr}
 BANK_KEY = 0x67                     # the bank a preset was saved in, in its file, through tools/patch_menu.py's preset keys (none in A)
-# In a later bank FS1..FS3's labels and rings show the bank's blocks: the Home label builder 0x28dc7e80's Stomp case and the ring
-# refresh 0x28dd0b3c's read footswitch k's first node, then its custom colour flag, and the label's custom label flag and the ring's
-# looper test, each (lists, k); a synthetic node in a later bank, and 0 for those three after it
-FIRST_NODE, CUSTOM_COLOUR, CUSTOM_LABEL, LOOPER_FIRST = 0x28dd71e4, 0x28dd8340, 0x28dd7fc0, 0x28dd7270
+# In a later bank FS1..FS3's labels and rings show the bank's assignments: the Home label builder 0x28dc7e80's Stomp case and the
+# ring refresh 0x28dd0b3c's read footswitch k's first node, and the ring's looper test, each (lists, k); a synthetic node in a later
+# bank, and 0 for the looper test after it
+FIRST_NODE, LOOPER_FIRST = 0x28dd71e4, 0x28dd7270
 # A lone touch's release in the footswitch handler reads footswitch k's first node and selects its block (Stomp Select): in bank B
 # and on, the block its label shows
 TOUCH_SELECT = 0x28dd210c
 # The top view's paint (preset number, name, snapshot icon), as registered: after it, the bank badge beside the preset number
 TOP_PAINT_LIT, TOP_PAINT = 0x28d96d90, 0x28dca359
+# A customised switch (Customize, Command Center or Bypass Assign) keeps its colour in every bank; its label only in bank A, as a later
+# bank's switch shows its own assignment's name. The ring's colour for it takes footswitch k's own first node's lit (0x28dd8216), so in
+# a later bank it takes the synthetic node's instead.
+CUSTOM_RING, CUSTOM_LABEL = 0x28dd81ec, 0x28dd7fc0
 DISPLAY_CALLS = ((0x28dc802e, FIRST_NODE, 'lp_label_node', "the Home label builder's read of a footswitch's first node"),
-                 (0x28dc8040, CUSTOM_COLOUR, 'lp_label_colour', "the Home label builder's custom colour flag"),
                  (0x28dc80be, CUSTOM_LABEL, 'lp_label_custom', "the Home label builder's custom label flag"),
                  (0x28dd0c70, FIRST_NODE, 'lp_led_node', "the ring refresh's read of a footswitch's first node"),
-                 (0x28dd0c82, CUSTOM_COLOUR, 'lp_led_colour', "the ring refresh's custom colour flag"),
-                 (0x28dd0ca0, LOOPER_FIRST, 'lp_led_looper', "the ring refresh's looper test"))
+                 (0x28dd0ca0, LOOPER_FIRST, 'lp_led_looper', "the ring refresh's looper test"),
+                 (0x28dd0d80, CUSTOM_RING, 'lp_led_custom', "the ring refresh's colour of a customised switch"))
 # The key task's hold compare (add r0,r7; cmp r0,r8 with r8 0xf423f, 1 s): a bl to lp_hold_cmp, so footswitch codes 12..16 use Hold Time.
 HOLD_CMP, HOLD_CMP_STOCK, HOLD_LIMIT = 0x28db8c66, bytes.fromhex('38444045'), 0x28db8ed0
 
@@ -198,7 +203,8 @@ def apply(p):
     p.own_call(STOMP_TAIL, STOMP_TOGGLE, "the footswitch dispatch's Stomp tail call of the toggle", m['lp_stomp'])
     p.own_call(FUNCTIONS_CALL, FS_STATE, "the footswitch dispatch's read of the functions", m['lp_functions'])
     p.own_call(CC71_VIEW_CALL, VIEW_IS, "MIDI CC 71's test for an open tuner", m['lp_cc71'])
-    p.chain_entry(PARSE, PARSE_STOCK, before=m['lp_loaded'])
+    p.chain_entry(PARSE, PARSE_STOCK, before=m['lp_loaded'], after=m['lp_parsed'])
+    p.chain_entry(more_snapshots.SELECT, SELECT_STOCK, after=m['lp_snap_selected'])
     p.preset_key(BANK_KEY, m['lp_key_write'], m['lp_key_found'])
     p.chain_ptr(TICK_LIT, TICK, after=m['lp_tick'])
     for site, stock, handler, what in DISPLAY_CALLS:
