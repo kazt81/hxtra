@@ -171,7 +171,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 *No setting of its own: Bypass Assign › MIDI In on FS6 … FS15 or VFS6 … VFS15, and FlexBnk&gt; on a Hold or on FS4 / FS5 Function*
 
-- **Banks B and C**: a preset that assigns a block or a parameter to bank B's or C's switches gets that bank besides bank A, which is FS1 … FS5 and VFS1 … VFS5, as above; a preset that assigns nothing there works as before. In bank B, a tap of FS1 … FS5 presses the virtual footswitches FS6 … FS10 instead, and a hold set to VFS1 … VFS5 presses VFS6 … VFS10; bank C has FS11 … FS15 and VFS11 … VFS15. FS1 … FS3's labels and rings show the live bank's blocks. In a preset with bank B or C, the live bank's letter (A … C) shows right of the preset number, in bank A too.
+- **Banks B and C**: a preset that assigns a block or a parameter to bank B's or C's switches gets that bank besides bank A, which is FS1 … FS5 and VFS1 … VFS5, as above; a preset that assigns nothing there works as before. In bank B, a tap of FS1 … FS5 presses the virtual footswitches FS6 … FS10 instead, and a hold set to VFS1 … VFS5 presses VFS6 … VFS10; bank C has FS11 … FS15 and VFS11 … VFS15. FS1 … FS3's labels and rings show the live bank's assignments as bank A's do: a block's name and colour, or a parameter's name in white, lit or dim per snapshot. With a block and a parameter on one switch, the block shows. A switch's Customize colour shows in every bank, its Customize name in bank A only. In a preset with bank B or C, the live bank's letter (A … C) shows right of the preset number, in bank A too.
 - **Assign a block**: in its Bypass Assign, turn MIDI In up past VFS5 and the plain CCs 25 … 48 to reach FS6 … FS15 and VFS6 … VFS15. Underneath they are MIDI CC 82 … 101, ten a bank:
 
   | Bank | Taps | Holds |
@@ -190,6 +190,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
   - A footswitch set to TAP stays TAP in every bank.
   - An external FS4 or FS5 on FlexBnk&gt; doesn't send its Command Center commands.
   - When HX Edit writes a whole preset to the HX Stomp, as importing one or restoring a backup does, the preset opens in bank A.
+  - A parameter on bank B's or C's switches whose Snapshot Control is Off starts dim after a preset loads.
   - HX Stomp only: the XL has no Stomp banks.
 
 ### <img src="docs/assets/icons/looper.svg" width="28" height="28" align="top" alt=""> Looper
