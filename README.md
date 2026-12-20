@@ -56,6 +56,8 @@ The setup page builds HXtra locally from your own firmware file, right in your b
 
 <p align="center"><a href="https://wisemandenny.github.io/hxtra/web/"><img src="docs/assets/install-hxtra.svg" alt="Install HXtra" width="60%"></a></p>
 
+HXtra runs on the HX Stomp and the HX Stomp XL. The HX Stomp XL build has most of the features, and much less testing: see the [FAQ](#faq) for what it gets.
+
 ## Features
 
 HXtra's settings and block knobs have teal labels, so you can tell them from the stock ones at a glance. Label Color (Global Settings > Displays, beside Tap LED Color) picks another colour, or White for stock labels.
@@ -114,6 +116,7 @@ HXtra's settings and block knobs have teal labels, so you can tell them from the
 - **Mtr Dir** (Normal, Reverse): Normal fills left to right or top to bottom; Reverse the other way. Useful for Left/Right position settings.
 - **Segment Size** (Large, Small, Number), in Global Settings › GR Meter: Large draws the ten lights; Small draws 24 evenly spaced segments of 1 dB; Number shows the reduction alone in tenths (e.g. -18.1dB), in the knob values' font at the right end of the middle line (the left end in Reverse), whatever the meter's position. Small at Middle and Number hide the middle line and the Breathing Line while they show; both come back when they're off. On the Home screen and in the compressor's Edit view.
 - **Show dB** (Off, On), in Global Settings › GR Meter: adds the reduction in whole dB (e.g. -8dB), in the knob values' font at the right end of the middle line (the left end in Reverse), wherever the meter is; the middle line and the Breathing Line hide while it shows and come back when it's off.
+- Segment Size and Show dB are HX Stomp only: the HX Stomp XL has no GR Meter section, and its meter always draws the ten lights.
 
 The meter also shows while you edit the compressor, so you can dial in Threshold, Ratio, Attack and Release while you play.
 
@@ -121,7 +124,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 ### <img src="docs/assets/icons/exp-display.svg" width="28" height="28" align="top" alt=""> EXP Display
 
-*Global Settings › Displays, pages 2 and 3*
+*Global Settings › Displays, pages 2 and 3. HX Stomp only*
 
 - Shows where EXP 1 and EXP 2 are on the Home screen: a bar at each edge of the screen, from 0 at the bottom to 100 just under the line across the middle, and above that line, beside the signal flow, EXP1 or EXP2 over the value from 0 to 100, in the pedal's colour (EXP 1 red, EXP 2 green, as TogglEXP lights them).
 - **Home EXP Left** and **Home EXP Right** (Off, EXP 1, EXP 2): what each side shows; both Off to start with, so the Home screen stays stock until you turn a side on.
@@ -147,6 +150,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 - **Parameters**: assign one to the same FS in Controller Assign, and it follows the footswitch too.
 - **MIDI**: **underneath, FS6 … FS10 are MIDI CC 20 … 24.** HX Edit shows them that way. Each message on one of those CCs presses its footswitch once, whatever the value, and its FS6 … FS10 Function runs as on a hold. With Stomp, the default, each message toggles the blocks: they no longer turn on at 64 … 127 and off at 0 … 63. A controller that sends 127 on press and 0 on release presses twice, so set it to send one message per press (a latching or toggle mode). HX Stomp only: on the HX Stomp XL, these CCs still turn the blocks on and off by the value.
 - **Command Center**: it has slots for FS1 … FS5 only. To send MIDI from FS6 … FS10, assign a MIDI Block to it.
+- **HX Stomp XL**: the virtual footswitches are FS9 … FS13, on the same MIDI CC 20 … 24.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#virtual-footswitches"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
@@ -159,12 +163,13 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 - **Switch a virtual footswitch**: hold the footswitch whose Hold is set to that FS. By default, holding FS1 switches FS6, and so on up to FS5 and FS10.
 - **Hold Time** (0.4 s … 1.0 s): how long a footswitch is held before its hold acts. Every footswitch hold follows it, the stock ones too (the tuner on TAP, the looper's undo); 1.0 s is stock.
 - When a hold action lands, the held switch's LED blinks twice in its own colour; Tuner shows its own screen instead. The HX Stomp XL has no blink.
+- **HX Stomp XL**: FS1 … FS8 Hold (Off by default) choose from Off, Tuner, FS4, FS5 and FS9 … FS13, and work only outside Preset and Snapshot mode. PresetUp … GlobalEQ, and FS4 and FS5 holding in every mode, are HX Stomp only.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#long-press"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
 ### <img src="docs/assets/icons/looper.svg" width="28" height="28" align="top" alt=""> Looper
 
-*Global Settings › Footswitches*
+*Global Settings › Footswitches. HX Stomp only*
 
 - **Looper Stop&gt;Ply** (Press, Release): when a press of the 1 Switch Looper's footswitch starts a stopped loop. Press, the default, plays it at once, as stock, so holding the footswitch to clear the loop plays it for a second first. Release plays it when you lift the footswitch instead: a tap plays the loop, later than on stock by as long as your foot is down, a 1 s hold clears it without playing it, and a quick double press still stops. While a loop plays, a double press whose second press you hold already clears it without playing it again, as stock: Release is for clearing a stopped loop without hearing it.
 - **Looper DblPress** (Release, Stock): how long a quick double press stops the loop. On stock, the second press has to come within about 0.2 s of the first press, while a press on a playing loop starts an overdub about 0.2 s after you lift it, so a second press between the two starts the overdub instead of stopping. Release lets the second press stop the loop until about 0.2 s after you lift the first press, the moment that overdub would start, whenever the loop is playing as you lift it (also after a press that closes the loop or ends an overdub); after the press that starts recording, and in play once, the timing stays stock. Stock, the default, keeps the stock timing. Everything else the footswitch does stays as stock.
@@ -175,12 +180,15 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 - Six snapshots per preset: hold FS1 or FS2 for 1 s and the snapshot footswitches select snapshots 1–3 or 4–6, then tap one to select it. A hold changes no sound.
 - **Snapshot BankSel** (Hold, Tap): Hold, the default, works as above. With Tap, press the lit snapshot footswitch again to flip between 1–3 and 4–6.
+- The first time you go to a preset's 4–6, each starts as a copy of its counterpart in 1–3 (4 of 1, 5 of 2, 6 of 3), then keeps its own sound.
+- On 4–6, the preset list's snapshot knob (Knob 2) shows 4, 5 or 6 and the CC 69 value that selects it, so you can rename 4–6 there as you do 1–3. Clear Snapshot Name gives back SNAPSHOT 4, 5 or 6.
 - Once a preset has snapshots 4–6, next and previous snapshot (SnpshtUp, SnpshtDn, MIDI CC 69) step through all six: next on 3 goes to 4, and next on 6 back to 1.
 - MIDI CC 69 selects any of the six directly: values 0–2 for snapshots 1–3, 3–5 for 4–6.
 - With the snapshot CC send on in Global Settings, selecting a snapshot sends MIDI CC 69 out with the same values, so other gear can tell 4–6 from 1–3 (on the HX Stomp XL, 5–8 send 4–7). A save sends none. A preset saved on snapshot 4–6 sends its CC 69 when it loads; on 1–3 it sends none, as stock does.
 - On the HX Stomp, a preset opens on the snapshot it was saved on, 4–6 included (the HX Stomp XL still opens in 1–4). One saved in 4–6 with an earlier HXtra opens in 1–3 until you save it again.
 - In Hold, a snapshot change from MIDI CC 69 or HX Edit switches the sound but leaves the footswitches on the bank they show; hold a footswitch to move them.
 - The Command Center's Snpsht selects within the bank you hear, as HX Edit's snapshot buttons do: SNAP 1 selects 4 in 4–6, and its Next and Prev stay within the bank. With Tap, SNAP on the lit snapshot flips between 1–3 and 4–6, as the lit footswitch does: on 4, SNAP 1 selects 1.
+- **HX Stomp XL**: snapshots 1–4 and 5–8. Press the lit snapshot footswitch again to switch banks; MIDI CC 69 values 0–7 select 1–8. Snapshot BankSel, the copy of 1–3 and the preset list's 4–6 are HX Stomp only.
 
 <a href="https://wisemandenny.github.io/hxtra/web/features.html#more-snapshots"><img src="docs/assets/icons/watch-demo.svg" width="124" height="28" alt="Watch demo"></a>
 
@@ -250,7 +258,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 ### <img src="docs/assets/icons/footswitch-view.svg" width="28" height="28" align="top" alt=""> Footswitch View
 
-*The VIEW button*
+*The VIEW button. HX Stomp only*
 
 - **VIEW** steps Play › Edit › Footswitches › Play. The Footswitches screen shows your switches as the HX Stomp XL does: FS6, FS7 and FS8 on top, FS1, FS2 and FS3 below, each with its block's name, lit in the block's colour when it's on and dimmed when it's off. A Command Center command shows its name, or the preset number a Preset command selects.
 - **FS6 … FS8** are the virtual footswitches: they show the blocks whose Bypass Assign has MIDI In set to FS6 … FS8 (MIDI CC 20 … 22).
@@ -258,7 +266,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 ### <img src="docs/assets/icons/midi-block.svg" width="28" height="28" align="top" alt=""> MIDI Block
 
-*New block: Modulation › MIDI. On the setup page: the DSP features' MIDI and Phones blocks box, off until ticked*
+*New block: Modulation › MIDI. On the setup page: the DSP features' MIDI and Phones blocks box, off until ticked. HX Stomp only*
 
 Sends a MIDI message out of MIDI Out and USB when the block turns on or off (a footswitch, Bypass Assign, a snapshot) and when a preset loads with it. Your sound passes through unchanged.
 
@@ -269,7 +277,7 @@ Sends a MIDI message out of MIDI Out and USB when the block turns on or off (a f
 
 ### <img src="docs/assets/icons/phones-block.svg" width="28" height="28" align="top" alt=""> Phones Block
 
-*New block: Send/Return › Phones, and Global Settings › Ins/Outs › Phones Monitor. On the setup page: the DSP features' MIDI and Phones blocks box, off until ticked*
+*New block: Send/Return › Phones, and Global Settings › Ins/Outs › Phones Monitor. On the setup page: the DSP features' MIDI and Phones blocks box, off until ticked. HX Stomp only*
 
 - **Phones Monitor** (Main L/R, Send, HP Block, Dry, Input): HP Block makes the phones play only what the Phones blocks send them, Dry the guitar inputs as USB 5/6 carries them, and Input path A's Input block after its noise gate, all still through the Volume knob: Dry and Input make the HX Stomp a splitter without a block. Main L/R, the Send jacks and USB play as usual. Main L/R and Send are the stock choices.
 - **Level** (−60 … +6 dB): what the block sends to the phones. **Dry Thru** (−60 … +6 dB): what it passes on down the chain. −60 dB is off.
@@ -283,16 +291,17 @@ Sends a MIDI message out of MIDI Out and USB when the block turns on or off (a f
 
 ### <img src="docs/assets/icons/more-blocks.svg" width="28" height="28" align="top" alt=""> More Blocks
 
-*Global Settings › More Blocks; the Edit view; the Lower Knob on the Output block*
+*Global Settings › More Blocks; the Edit view; the Lower Knob on the Output or the Merge block. HX Stomp only*
 
 Up to 16 blocks a preset, on the two rows of eight the Edit view already has: the top row, and the bottom row between the Split and the Merge.
 
-- **More Blocks** (Off, On): On lets you put blocks on both rows of a column and make a preset serial, as below. Off, the default, keeps a preset with one block in each column working as stock; presets made with it On still open, play and can be edited with it Off.
+- **More Blocks** (Off, On): On lets you put blocks on both rows of a column and make a preset serial or tail, as below. Off, the default, keeps a preset with one block in each column working as stock; presets made with it On still open, play and can be edited with it Off.
 - **Parallel**, as stock: the two rows play side by side. Between the Split and the Merge, the Upper Knob stops on both rows' cells, empty ones too, so you can put a block on either row there from the model list; elsewhere it stops as on stock. To make the bottom row longer, move a block down with the Path knob in move mode, as on stock.
 - **Serial**: the bottom row plays after the top row, one chain of up to 16 blocks, drawn as a Z. Select the Output block and turn the Lower Knob right; turn it left for parallel again. A serial preset's Output reads Serial Main L/R, and the Upper Knob steps through every cell of both rows, empty ones too.
+- **Tail**: the bottom row's cells after the Merge play after the top row's, one chain after the Mixer, drawn on past the Merge. With the Merge after column 4 to 7, select it and turn the Lower Knob right; turn it left for parallel again. The Merge reads Mixer + Serial and stays where it is while the preset is a tail one: turn tail off to move it.
 - **Move mode** moves the selected block within its own row. The Path knob moves it to the other row when that row's cell is empty.
 - A preset with no Split looks and works as stock.
-- **HX Edit** shows the top row's 8 blocks only. While a preset has two blocks in a column, or is serial with a block on the bottom row, the HX Stomp refuses HX Edit's drags that would rewrite the whole preset ("Failed to move item(s)"), so nothing on the bottom row is lost. Edit those presets on the HX Stomp.
+- **HX Edit** shows the top row's 8 blocks only. While a preset has two blocks in a column, or is serial or tail with a block on the bottom row, the HX Stomp refuses HX Edit's drags that would rewrite the whole preset ("Failed to move item(s)"), so nothing on the bottom row is lost. Edit those presets on the HX Stomp.
 
 ### <img src="docs/assets/icons/real-names.svg" width="28" height="28" align="top" alt=""> Real Block Names
 
@@ -323,7 +332,7 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 
 ### <img src="docs/assets/icons/dist-xover.svg" width="28" height="28" align="top" alt=""> Distortion Mix
 
-*Frequency, Mode and Mix knobs on the mono distortions, and Global Settings › Distortion › Auto-Gain; a DSP box on the setup page*
+*Frequency, Mode and Mix knobs on the mono distortions, and Global Settings › Distortion › Auto-Gain; a DSP box on the setup page. HX Stomp only*
 
 - **Frequency** (Off, 20 … 1000 Hz): the drive hears only the input above it, so the lows of a bass stay clean under a distorted top.
 - **Mode**: the clean signal mixed back in carries the full range (Full) or only what is below Frequency (Xover).
@@ -333,7 +342,7 @@ Up to 16 blocks a preset, on the two rows of eight the Edit view already has: th
 
 ### <img src="docs/assets/icons/hold-sustain.svg" width="28" height="28" align="top" alt=""> Hold Sustain
 
-*New block: Pitch/Synth › Mono › Hold Sustain*
+*New block: Pitch/Synth › Mono › Hold Sustain. HX Stomp only*
 
 - Turn the block on and the sound you just played rings on, as if frozen; turn it off and it fades out.
 - **Attack** (0.01 … 4 s) and **Release** (0.05 … 10 s): how long the held sound takes to come in and to fade out.
@@ -459,6 +468,16 @@ One person chose every feature and decided how each should look, feel and behave
 
 &nbsp;
 
+### <img src="docs/assets/icons/faq-xl.svg" width="28" height="28" align="top" alt=""> Does HXtra run on the HX Stomp XL?
+*Yes, with fewer features and much less testing than on the HX Stomp.*
+
+- Pick HX Stomp XL in the setup page's first step and give it your own HX Stomp XL 3.80.0 firmware file. The page builds every feature the HX Stomp XL has, with 2 NAM A2 Lite blocks; Real block names is the one choice.
+- **On the HX Stomp XL**: NAM A2 Lite, BPM Display, Breathing Line, DSP Usage Display, the gain reduction meter (without its GR Meter section), Label Color, Foot Switch Long Press and Virtual Footswitches, More Snapshots (1–4 and 5–8), Lit Snapshot Switches, Preset Mode LED Color, Real Block Names, TAP LED Color, Tap Command, the tuner settings, Volume Off, USB & Send Routing (Path A Out alone), the Metronome, FX Loop Noise Gate and Noise Gate Input Sidechain.
+- **HX Stomp only**: EXP Display, I/O Meters, Footswitch View, the Looper settings, More Blocks, the MIDI and Phones blocks, Hold Sustain, DI Blend and Distortion Mix.
+- **Less tested**: HX Stomp XL builds have had far fewer hours on a real unit. They're checked by automated tests and by the test runs HX Stomp XL owners report on [#272](https://github.com/wisemandenny/hxtra/issues/272). Its open issues are under [Known issues](#known-issues).
+
+&nbsp;
+
 </td>
 <td width="50%" valign="top">
 
@@ -467,7 +486,7 @@ One person chose every feature and decided how each should look, feel and behave
 - A preset saved with snapshots 4–6 still loads on stock firmware, as snapshots 1–3.
 - A preset that uses a block your build leaves out, such as the Metronome or a Noise Gate with Input Sidechain On, opens with no blocks on that build and on stock firmware. Don't save it there: it is still stored as it was, and opens again on a build with that feature.
 - A preset with 3 NAM blocks, saved on a build with 3 NAM slots, plays only 2 of them on a build with 2, the setup page's most: the third passes its input through, as any NAM block beyond a build's slots does. A build with `HX_NAM_SLOTS=3` ([build it yourself](docs/building.md)) plays all three again.
-- A preset with more than 8 blocks opens with no blocks on stock firmware and on older HXtra releases, and a serial one plays as parallel there. HX Edit's exports and backups of these presets haven't been checked.
+- A preset with more than 8 blocks opens with no blocks on stock firmware and on older HXtra releases, and a serial or tail one plays as parallel there. HX Edit's exports and backups of these presets haven't been checked.
 - HX Edit opens, exports and imports HXtra presets, but its exports (`.hlx`) and backups (`.hxb`) hold snapshots 1–3 only.
 - A preset saved with a Distortion Mix distortion in it probably opens with no blocks on a build without Distortion Mix and on stock firmware (not tested yet). Don't save it there: it is still stored as it was, and opens again on a build with Distortion Mix.
 - HX Edit drops the Metronome block: its exports hold the block with no values, and importing one leaves that slot empty. Add the Metronome again after an import.
@@ -548,6 +567,9 @@ Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite bl
 - With HX Edit connected, snapshots 4–6 can chop any block that differs from snapshots 1–3, which sounds like a buzz on a reverb. Each time HX Edit reads the preset, the HX Stomp briefly switches to 1–3 and back. Quit HX Edit completely (closing its window isn't enough) before playing on snapshots 4–6.
 - A preset made before 1.2 (on stock firmware or an earlier HXtra) that is close to the DSP limit may open empty. With FX Loop Noise Gate in your build, each FX Loop and Return block counts 0.2% more (0.4% stereo); with Input Sidechain, each Noise Gate block counts 0.1% more (0.2% stereo). With Distortion Mix, each mono distortion block counts 1% more. To fix it, remove a block from the preset on stock firmware, or untick those features on the setup page.
 - After loading a preset that's over the DSP limit (it loads empty), Path A Out acts as Main L/R until you change Path A Out (turn it away and back).
+- HX Stomp XL: opening the Command Center sometimes leaves the Home screen's preset number, name and snapshot icon showing under it ([#385](https://github.com/wisemandenny/hxtra/issues/385)).
+- HX Stomp XL: the Breathing Line stops moving while the TAP tempo pop-up or a header notice is up ([#387](https://github.com/wisemandenny/hxtra/issues/387)).
+- HX Stomp XL, Preset mode: as you switch presets, a footswitch's LED and tile can flash the wrong colour for a moment ([#403](https://github.com/wisemandenny/hxtra/issues/403)), and a preset's tile sometimes shows its colour with no name on it ([#404](https://github.com/wisemandenny/hxtra/issues/404)).
 
 Found something else? [Open an issue](https://github.com/wisemandenny/hxtra/issues/new/choose).
 

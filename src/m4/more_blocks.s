@@ -8,6 +8,11 @@
 @ serial (right) or parallel (left) in place, under stock's mute: turning serial, the Merge goes to the end first; then row B's
 @ blocks move to their new nodes as the clear's bind moves a kept looper. A refused send stops the switch where stock's move
 @ stops, the preset keeping its mode; a load binds row B for the preset even after one.
+@ A tail preset (routing byte | 0x20) keeps the Split and the Merge and runs row B's cells past the Merge (columns M..7, M 4..7)
+@ after row A's tail: their slots are bound to post.M..7, so row A's tail (post.0..) runs first. Its Merge stays put while it
+@ lasts, as moving it would move those positions; with no block in the span's row B, splitToLower and joinToLower are 0. The
+@ Lower Knob on the Merge turns a parallel preset tail (right) and back (left) in place, under the same mute: turning back with
+@ a block in row B's tail, the Merge goes to the end first and takes those blocks into the span.
 .syntax unified
 .thumb
 .include "more_blocks.inc"          @ EXTRA (1..8)
@@ -51,7 +56,32 @@
 .equ APP_PARAM, 0x28da82c1          @ (root, handle, &{u8 type, u32 value}): the app-parameter send 0x28df35e8 tail-calls
 .equ SAVE_CONT, 0x28e09041          @ the export after it stores the routing byte
 .equ SERIAL_FLAG, 0x10              @ in the routing byte (key 0, field 0x15); stock writes 0..4 there and never reads it back
-.equ SPLIT_KIND, 1                  @ the path struct's byte: 0 with no split, as with row B empty
+.equ SPLIT_KIND, 1                  @ the path struct's byte: 0 with no split, as with row B empty; 1 the Split and the Merge up,
+                                    @ 2 the Merge down, 3 the Split down, 4 both down
+.equ SERIAL_MODE, 1                 @ serial and bound: 0 parallel, 1 serial, 2 tail
+.equ TAIL_MODE, 2
+.equ TAIL_FLAG, 0x20                @ the routing byte's high nibble 2: a tail preset, row B's cells after the Merge run after row A's
+.equ TAIL_M_MIN, 4                  @ a tail preset's Merge column M (the first column after it): 4..7, so row A's tail takes
+.equ TAIL_M_MAX, 7                  @ post.0..3 at most and row B's tail post.4..7 at least, without sharing one
+.equ SPLIT_COL, 0xab8               @ the path struct: S, the first column after the Split; 8 - M, post's length; M - S, upper's
+.equ POST_LEN, 0xabc
+.equ UPPER_LEN, 0xac0
+.equ PRE_SLOTS, 0x7fc               @ table 0, before the Split, and table 1, between the Split and the Merge
+.equ UPPER_SLOTS, 0x8a0
+.equ SLOT_FLAGS, 0x10               @ a position slot's marks: bit 2 a block on it
+.equ SLOT_TAKEN, 4
+.equ IMG_SPLIT_ON, 0xc76            @ the decoded grid image: record ID at 1 + 0x122 ID, its on byte at +0x121
+.equ IMG_MERGE, 0x1600              @ the Merge's record (ID 19) near it: on at +0xa8, its position word (M + 1) at +0x1a
+.equ IMG_MERGE_ON, 0xa8
+.equ IMG_MERGE_POS, 0x1a
+.equ STOP, 0xfffffffc               @ -4, the move engine's answer at a row's end
+.equ MERGE_REQUEST, 0x28e041e1      @ (slot model, ...): the slot model's Merge request, which the rebuild makes to take a row-B
+                                    @ block past the Merge in
+.equ INZ_FIRST, 0x28df5869          @ (context, path, &out) -> 1 with out the first block's In-Z value (+0x48), as Auto takes it
+.equ GET_SETTING, 0x28e1f845        @ (ID, out): the stock settings getter, the value at out + 4
+.equ INZ_ON_ONLY, 0x7f              @ the setting: 1 when Auto takes the first block that is on
+.equ BLOCK_ON, 0x20                 @ a block object's bit 0: on
+.equ BLOCK_INZ, 0x48
 .equ SLOT_BLOCK, 4                  @ a position slot's block object, 0 when empty
 .equ SLOT_ROOT, 8                   @ a position slot's pointer to the pointer to the path, whose +0xac8 is the parameters' root
 .equ SLOT_DISABLE, 0xc
@@ -181,6 +211,11 @@
 .equ Z_HIDDEN, 24                   @ in a desc: after the three places (x, top, w, h)
 .equ Z_ROW_B, 32                    @ row B's line: its offset in the view, x, top, w, h
 .equ Z_OUTPUT, 42                   @ the Output's picture: its offset, x, y
+.equ Z_TAIL, 48                     @ a tail chain's left turn at x0 + dx * M, and the view's eight slot widgets' offset
+.equ T_NODES, 4 * RECT              @ a tail chain: its four rectangles, their nodes, then its state: the M they are placed for
+.equ T_STATE, 4 * RECT + 4 * NODE   @ (0: to be placed at the next paint), all of row B's pictures to be drawn again, shown
+.equ IMG_NODE, 0x20                 @ an image widget's node
+.equ HOME_SLOTS, 0x634              @ the top view's eight slot widgets, 0x24 each
 
 .equ ENGINE, 0x28d92a99             @ () -> the engine the UI's block requests take
 .equ ENGINE_LOCK, 0x28e0eb9d        @ (engine): held by the move mode around its requests (it nests)
@@ -408,14 +443,47 @@ mb_total:                           @ after the DSP total 0x28dfa31c(path) at 0x
     bx lr
 
 .thumb_func
-mb_load:                            @ before the blocks section's apply (the bl at 0x28deb1d4): r2 the decoded grid image
-    ldrb r3, [r2]                   @ its routing byte
-    and r3, r3, #0xf0
-    subs r3, #SERIAL_FLAG
-    clz r3, r3
-    lsrs r3, r3, #5                 @ 1 when serial
-    adr r2, serial
-    strb r3, [r2]
+mb_load:                            @ before the blocks section's apply (the bl at 0x28deb1d4): r2 the decoded grid image. The
+    ldrb r3, [r2]                   @ routing byte's high nibble asks for serial (1) or tail (2). A tail preset also needs the Split
+    and r0, r3, #0xf0               @ and the Merge on, the Merge up (state 1 or 3, the Split up or down) and the Merge after
+    cmp r0, #SERIAL_FLAG            @ column 4..7; else it opens parallel
+    beq 1f
+    cmp r0, #TAIL_FLAG
+    bne 7f
+    and r3, r3, #7
+    cmp r3, #1
+    beq 2f
+    cmp r3, #3
+    bne 7f
+2:  ldrb r3, [r2, #IMG_SPLIT_ON]
+    cbz r3, 7f
+    add r0, r2, #IMG_MERGE
+    ldrb r3, [r0, #IMG_MERGE_ON]
+    cbz r3, 7f
+    ldr r3, [r0, #IMG_MERGE_POS]
+    subs r3, #TAIL_M_MIN + 1
+    cmp r3, #TAIL_M_MAX - TAIL_M_MIN
+    bhi 7f
+    adds r3, #TAIL_M_MIN
+    adr r1, tail_m
+    strb r3, [r1]
+    movs r0, #TAIL_MODE
+    b 8f
+1:  movs r0, #SERIAL_MODE
+    b 8f
+7:  movs r0, #0
+8:  adr r1, serial
+    strb r0, [r1]
+    movs r0, #1
+    adr r1, loading
+    strb r0, [r1]
+    bx lr
+
+.thumb_func
+mb_loaded:                          @ after the blocks section's apply: the load's own moves are done
+    movs r0, #0
+    adr r1, loading
+    strb r0, [r1]
     bx lr
 
 .ltorg
@@ -426,8 +494,11 @@ mb_bind:                            @ after the clear 0x28df4a98 (r0 the context
     adr r2, context                 @ moves as stock's move 0x28df3798 moves a block; the restore 0x28df5ab8 leaves a looper that
     str r0, [r2]                    @ stays put where it is. A refused send binds row B all the same, as before the switch moved
     mov r5, r1                      @ it in place: the preset's blocks go where its routing asks, and its title, mb_param and a
-    adr r2, serial                  @ save keep that routing; the looper stays where the send was refused, as stock's move leaves
-    ldrb r6, [r2]                   @ a block it stops on
+    movs r3, #0                     @ save keep that routing; the looper stays where the send was refused, as stock's move leaves
+    adr r2, want_ok                 @ a block it stops on. No stock splitToLower and joinToLower seen for this preset yet
+    strb r3, [r2]
+    adr r2, serial
+    ldrb r6, [r2]
     mov r2, r6
     bl move_rows
     cmp r0, #0
@@ -439,7 +510,7 @@ mb_bind:                            @ after the clear 0x28df4a98 (r0 the context
     strb r6, [r0]
 9:  pop {r4-r6, pc}
 
-move_rows:                          @ (context, path, serial) -> <0 when a send fails: row B bound, each block whose slot's binding
+move_rows:                          @ (context, path, mode) -> <0 when a send fails: row B bound, each block whose slot's binding
     push {r3-r9, lr}                @ changes moved as stock's move moves it: its old disable to 1, then the new node and its
     mov r4, r0                      @ disable to 0. A failed send stops it there, as stock's move stops (0x28df37e8, 0x28df384c)
     mov r5, r1
@@ -451,18 +522,11 @@ move_rows:                          @ (context, path, serial) -> <0 when a send 
     addw r9, r9, #LOWER_SLOTS
     ldr r3, [r9, #SLOT_BLOCK]
     cbz r3, 3f
-    cbz r6, 2f
-    movs r3, #SLOT
-    mla r2, r7, r3, r5
-    addw r2, r2, #POST_SLOTS
-    ldr r0, [r2]
-    ldr r1, [r2, #SLOT_DISABLE]
-    b 4f
-2:  adr r2, lower_set
-    add r2, r2, r7, lsl #3
-    ldr r0, [r2]
-    ldr r1, [r2, #4]
-4:  ldr r2, [r9]
+    mov r0, r7
+    mov r1, r5
+    mov r2, r6
+    bl row_target
+    ldr r2, [r9]
     cmp r0, r2
     bne 5f
     ldr r2, [r9, #SLOT_DISABLE]
@@ -533,39 +597,52 @@ slot_disable:                       @ (context, slot, value): the slot's disable
     pop {r4, pc}
 
 .thumb_func
-bind_rows:                          @ (serial, path): row B's eight slots to post.0..7 (serial) or lower.0..7
-    push {r4, lr}
-    addw r2, r1, #LOWER_SLOTS
-    movs r3, #8
-    cmp r0, #0
-    bne 2f
-    adr r4, lower_set
-1:  ldr r0, [r4], #4                @ parallel: lower.k and disableLower.k, as init bound them
-    str r0, [r2]
-    ldr r0, [r4], #4
-    str r0, [r2, #0xc]
-    adds r2, #SLOT
-    subs r3, #1
+bind_rows:                          @ (mode, path): row B's eight slots bound for the mode (row_target)
+    push {r3-r7, lr}
+    mov r6, r0
+    mov r5, r1
+    addw r7, r1, #LOWER_SLOTS
+    movs r4, #0
+1:  mov r0, r4
+    mov r1, r5
+    mov r2, r6
+    bl row_target
+    str r0, [r7]
+    str r1, [r7, #SLOT_DISABLE]
+    adds r7, #SLOT
+    adds r4, #1
+    cmp r4, #8
     bne 1b
-    b 3f
-2:  addw r4, r1, #POST_SLOTS
-4:  ldr r0, [r4]                    @ serial: post.k and disablePost.k, which table 3 holds
-    str r0, [r2]
-    ldr r0, [r4, #0xc]
-    str r0, [r2, #0xc]
-    adds r2, #SLOT
-    adds r4, #SLOT
-    subs r3, #1
-    bne 4b
-3:  movs r3, #2                     @ neither 0 nor 1: the next split and join values are sent whatever was sent before
-    strb.w r3, [r1, #SPLIT_CACHE]
-    strb.w r3, [r1, #JOIN_CACHE]
-    pop {r4, pc}
+    movs r3, #2                     @ neither 0 nor 1: the next split and join values are sent whatever was sent before
+    strb.w r3, [r5, #SPLIT_CACHE]
+    strb.w r3, [r5, #JOIN_CACHE]
+    pop {r3-r7, pc}
+
+row_target:                         @ (k, path, mode) -> r0 node, r1 disable parameter of row B's slot k for the mode: post.k in a
+    cmp r2, #SERIAL_MODE            @ serial preset and in a tail preset's tail (k >= M), else lower.k and disableLower.k, as init
+    beq 1f                          @ bound them
+    cmp r2, #TAIL_MODE
+    bne 2f
+    adr r3, tail_m
+    ldrb r3, [r3]
+    cmp r0, r3
+    blo 2f
+1:  movs r2, #SLOT
+    mla r1, r0, r2, r1
+    addw r1, r1, #POST_SLOTS
+    ldr r0, [r1]
+    ldr r1, [r1, #SLOT_DISABLE]
+    bx lr
+2:  adr r2, lower_set
+    add r2, r2, r0, lsl #3
+    ldr r0, [r2]
+    ldr r1, [r2, #4]
+    bx lr
 
 .thumb_func
 mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn: r4 the selected block's ID, r5 the Edit view, r7 the steps
     cmp r4, #OUTPUT_B
-    beq 9f
+    beq merge_knob
     cmp r4, #OUTPUT_A
     beq 1f
     ldr pc, =KNOB_NEXT
@@ -581,7 +658,16 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     ldrb r0, [r0]
     cmp r0, r6
     beq 9f
-    adr r0, context
+    movs r7, #1                     @ serial: the Merge to the end first; parallel from tail: as the Merge's knob turns it back
+    cbz r6, 2f
+    b switch
+2:  cmp r0, #TAIL_MODE
+    ite eq
+    moveq r7, #2
+    movne r7, #0                    @ parallel from serial: the Merge stays at the end, where the serial preset had it
+
+switch:                             @ r6 the mode wanted, r7 the Merge to the end first (1), not (0) or when row B's tail holds a
+    adr r0, context                 @ block (2), r5 the Edit view: row B moved in place under stock's mute
     ldr r4, [r0]
     cmp r4, #0
     beq 9f                          @ no preset loaded yet
@@ -589,7 +675,22 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     ldr r3, =MODEL_LOCK
     blx r3
     ldr r8, =PATH
-    mov r0, r4
+    cmp r7, #2
+    bne 3f
+    adr r0, tail_m
+    ldrb r0, [r0]
+    movs r1, #SLOT
+    mla r1, r0, r1, r8
+    addw r1, r1, #LOWER_SLOTS + SLOT_BLOCK
+    movs r7, #0
+5:  ldr r2, [r1], #SLOT
+    cmp r2, #0
+    it ne
+    movne r7, #1
+    adds r0, #1
+    cmp r0, #8
+    bne 5b
+3:  mov r0, r4
     mov r1, r8
     movs r2, #1
     ldr r3, =MUTE
@@ -599,16 +700,15 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     adr r0, switched                @ past the mute something may move: the preset is marked edited at the end
     movs r1, #1
     strb r1, [r0]
-    cmp r6, #0
-    beq 1f                          @ parallel: the Merge stays at the end, where the serial preset had it
+    cbz r7, 1f
     ldrb.w r0, [r8, #SPLIT_KIND]
     cbz r0, 1f                      @ no split, no Merge
     movw r0, #ENGINE_CONTEXT
     subs r0, r4, r0
     addw r3, r0, #ENGINE_MERGE
     movs r1, #0
-    adr r2, merge_end               @ up again if it was down, then a column at a time to the end, row B still on lower.0..7
-    bl merge_stock
+    adr r2, merge_end               @ up again if it was down, then a column at a time to the end, row B still where it was: in
+    bl merge_stock                  @ a tail preset, its tail on post.M..7, which the Merge's moves leave alone
     cmp r0, #0
     blt 4f
 1:  ldrb.w r7, [r8, #SPLIT_CACHE]   @ the values the preset asked for, before the bind clears the caches
@@ -621,8 +721,14 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
     ldrb r0, [r0]
     adr r1, serial
     strb r0, [r1]
-    cmp r7, #1                      @ sent again, 0 while serial (mb_param); 2: none since the last bind, no split to send
-    bhi 2f
+    cmp r0, #TAIL_MODE
+    bne 6f
+    movs r0, #8
+    bl span_taken
+    adr r1, span_on
+    strb r0, [r1]
+6:  cmp r7, #1                      @ sent again, 0 while serial and a tail preset's empty span (mb_param); 2: none since the
+    bhi 2f                          @ last bind, no split to send
     mov r0, r4
     mov r1, r8
     mov r2, r7
@@ -675,8 +781,8 @@ mb_lower_knob:                      @ b.w from 0x28dbff78, the Lower Knob's turn
 mb_title:                           @ the bl at 0x28dbee34: a title copied (dst, src, 0x11), the Output's or the Input's
     adr r12, bound
     ldrb r12, [r12]
-    cmp r12, #0
-    beq 9f
+    cmp r12, #SERIAL_MODE
+    bne 9f
     ldr r12, =OUTPUT_TITLE
     cmp r1, r12
     bne 9f
@@ -688,6 +794,8 @@ mb_title:                           @ the bl at 0x28dbee34: a title copied (dst,
 mb_merge:                           @ the start of the Merge's insert 0x28e09570 (engine, path, &{u8 kind, u32 position}, block)
     adr r12, bound
     ldrb r12, [r12]
+    cmp r12, #TAIL_MODE
+    beq tail_merge
     cmp r12, #0
     beq 9f
     cmp r1, #0
@@ -707,7 +815,8 @@ merge_stock:                        @ the insert itself, past mb_merge
 .thumb_func
 mb_step:                            @ the start of the Edit view's block step 0x28dd3b64 (slot model, path, steps, 1)
     cmp r1, #0                      @ a serial preset: Input, A1..A8, B1..B8, Output, empty cells too, wrapping at the ends; a
-    bne 8f                          @ parallel one with a split: step_parallel; with no split: stock
+    bne 8f                          @ tail preset: its signal's order (tail_order), as a serial one's; a parallel one with a
+                                    @ split: step_parallel; with no split: stock
     cmp r2, #0
     beq 8f
     push {r0-r3, lr}                @ More Blocks Off and a preset with one block a column: stock
@@ -718,17 +827,22 @@ mb_step:                            @ the start of the Edit view's block step 0x
     beq 8f
     adr r12, bound
     ldrb r12, [r12]
-    cmp r12, #0
-    bne 0f
+    cmp r12, #SERIAL_MODE
+    beq 0f
+    cmp r12, #TAIL_MODE
+    beq 1f
     ldr r12, =PATH
     ldrb r12, [r12, #SPLIT_KIND]
     cmp r12, #0
     bne step_parallel
     b 8f
+1:  push {r0-r3, r4-r6, lr}
+    bl tail_order
+    b 6f
 0:  push {r0-r3, r4-r6, lr}
     adr r5, snake
     movs r6, #SNAKE_N
-    movs r0, #0
+6:  movs r0, #0
     ldr r3, =SELECTED
     blx r3
     movs r4, #0
@@ -842,13 +956,452 @@ step_parallel:                      @ stock's cells, one a column, and in the co
     pop {r4-r6, pc}
 
 .ltorg
+
+tail_merge:                         @ mb_merge in a tail preset: its Merge stays (M is pinned), so a request other than the load's
+    cmp r1, #0                      @ that would move it, or take it down, is refused as stock refuses; another path's is stock's
+    bne 9f
+    adr r12, loading
+    ldrb r12, [r12]
+    cmp r12, #0
+    bne 9f
+    ldrb r12, [r2]
+    cmp r12, #6
+    bne 8f
+    ldr r12, [r2, #4]
+    cmp r12, #TAIL_M_MAX
+    bhi 8f
+    push {r0}
+    ldr r0, =PATH
+    ldr r0, [r0, #POST_LEN]
+    rsb r0, r0, #8
+    cmp r0, r12
+    pop {r0}
+    bne 8f
+9:  ldr r12, =MERGE_STOCK
+    bx r12
+8:  ldr r0, =REFUSED
+    bx lr
+
+.thumb_func
+mb_engine:                          @ the start of the move engine 0x28df781c (context, &{u8 path, u8 region, u32 index}, path, block,
+    adr r12, bound                  @ [sp] op): regions 0 pre, 1 upper, 2 lower, 3 post; ops 0 left, 1 right, 2 row B up to row A,
+    ldrb r12, [r12]                 @ 3 row A down to row B. A tail preset's Merge stays: refused, as the engine refuses a step past
+    cmp r12, #TAIL_MODE             @ a row's end, are a row-A block stepping across the Merge onto a taken cell (stock moves the
+    bne 9f                          @ Merge instead) and a row-B block going up onto a taken cell of a full region of row A (stock
+    adr r12, loading                @ pushes the Split or the Merge). Across onto an empty cell the block just moves. The load's
+    ldrb r12, [r12]                 @ own moves pass
+    cmp r12, #0
+    bne 9f
+    push {r0-r7, lr}
+    ldr r4, [sp, #36]
+    ldrb r5, [r1, #1]
+    ldr r6, [r1, #4]
+    cmp r4, #0
+    bne 2f
+    cmp r5, #3                      @ left from post.0: onto upper's last cell
+    bne 8f
+    cmp r6, #0
+    bne 8f
+    ldr r7, [r2, #UPPER_LEN]
+    cmp r7, #0
+    beq 7f
+    subs r7, #1
+    addw r0, r2, #UPPER_SLOTS
+    b 6f
+2:  cmp r4, #1
+    bne 3f
+    cmp r5, #1                      @ right from upper's last cell: onto post.0
+    bne 8f
+    ldr r7, [r2, #UPPER_LEN]
+    subs r7, #1
+    cmp r6, r7
+    bne 8f
+    movs r7, #0
+    addw r0, r2, #POST_SLOTS
+6:  movs r3, #SLOT
+    mla r0, r7, r3, r0
+    ldr r0, [r0, #SLOT_FLAGS]
+    tst r0, #SLOT_TAKEN
+    bne 7f
+    b 8f
+3:  cmp r4, #2
+    bne 8f
+    cmp r5, #2
+    bne 8f
+    ldr r3, [r2, #SPLIT_COL]        @ row B's column r6 goes up into the head (table 0, S cells), the span (table 1, M - S) or the
+    ldr r7, [r2, #POST_LEN]         @ tail (table 3, 8 - M)
+    rsb r7, r7, #8
+    cmp r6, r3
+    bhs 4f
+    addw r0, r2, #PRE_SLOTS
+    mov r1, r6
+    mov r7, r3
+    b 5f
+4:  cmp r6, r7
+    bhs 41f
+    addw r0, r2, #UPPER_SLOTS
+    sub r1, r6, r3
+    sub r7, r7, r3
+    b 5f
+41: addw r0, r2, #POST_SLOTS
+    sub r1, r6, r7
+    rsb r7, r7, #8
+5:  movs r3, #SLOT                  @ refused when its cell r1 and all r7 cells of the table r0 are taken
+    mla r3, r1, r3, r0
+    ldr r3, [r3, #SLOT_FLAGS]
+    tst r3, #SLOT_TAKEN
+    beq 8f
+    cmp r7, #0
+    beq 8f
+51: ldr r3, [r0, #SLOT_FLAGS]
+    tst r3, #SLOT_TAKEN
+    beq 8f
+    adds r0, #SLOT
+    subs r7, #1
+    bne 51b
+7:  pop {r0-r7, lr}
+    ldr r0, =STOP
+    bx lr
+8:  pop {r0-r7, lr}
+9:  ldr r12, =ENGINE_STOCK
+    bx r12
+
+.thumb_func
+mb_norm:                            @ the bl at 0x28dd2c70: the slot model's rebuild asks for the Merge past a row-B block beyond it;
+    adr r12, bound                  @ in a tail preset that block is in the tail, where it stays
+    ldrb r12, [r12]
+    cmp r12, #TAIL_MODE
+    itt eq
+    moveq r0, #0
+    bxeq lr
+    ldr r12, =MERGE_REQUEST
+    bx r12
+
+.thumb_func
+mb_split_gone:                      @ after the Split's removal 0x28df3f14 (context, path): stock removes it once row B, its tail too,
+    adr r2, bound                   @ is empty; a tail preset is then plain parallel
+    ldrb r3, [r2]
+    cmp r3, #TAIL_MODE
+    bne 9f
+    ldrb r3, [r1, #SPLIT_KIND]
+    cbnz r3, 9f
+    movs r3, #0
+    strb r3, [r2]
+    adr r2, serial
+    strb r3, [r2]
+    movs r0, #0
+    b bind_rows
+9:  bx lr
+
+merge_knob:                         @ mb_lower_knob on the Merge: right makes a parallel preset whose Merge is up and after column
+    bl mb_ui_on                     @ 4..7 a tail preset, left makes a tail preset parallel again (switch); a serial preset's
+    cmp r0, #0                      @ Merge does nothing. Row B's tail is empty in a parallel preset (stock's rebuild takes the
+    beq 9f                          @ Merge past its row-B blocks), so turning on moves no block. r4..r9 are free: the return
+    cmp r7, #0                      @ pops them
+    beq 9f
+    adr r0, bound
+    ldrb r6, [r0]
+    cmp r6, #SERIAL_MODE
+    beq 9f
+    ldr r8, =PATH
+    cmp r7, #0
+    blt 5f
+    cmp r6, #TAIL_MODE
+    beq 9f
+    ldrb r0, [r8, #SPLIT_KIND]
+    cmp r0, #1
+    beq 1f
+    cmp r0, #3
+    bne 9f
+1:  ldr r9, [r8, #POST_LEN]
+    rsb r9, r9, #8
+    sub r0, r9, #TAIL_M_MIN
+    cmp r0, #TAIL_M_MAX - TAIL_M_MIN
+    bhi 9f
+    adr r0, tail_m
+    strb r9, [r0]
+    movs r6, #TAIL_MODE
+    movs r7, #0
+    b switch
+5:  cmp r6, #TAIL_MODE
+    bne 9f
+    movs r6, #0
+    movs r7, #2
+    b switch
+9:  ldr pc, =KNOB_RETURN
+
+.thumb_func
+mb_mixer_title:                     @ the bl at 0x28dbed80: the Merge's title "Mixer" copied (dst, src, 0x11); a tail preset's
+    adr r12, bound                  @ Merge is titled Mixer + Serial
+    ldrb r12, [r12]
+    cmp r12, #TAIL_MODE
+    bne 9f
+    adr r1, tail_title
+9:  ldr r12, =COPY
+    bx r12
+
+mb_inz:                             @ the bl at 0x28e0016e (context, path, &out): Guitar In-Z's Auto takes the first block, searching
+    adr r12, bound                  @ pre, upper, row B's table, then post (0x28df5868). A tail preset with no block before its Merge
+    ldrb r12, [r12]                 @ on either row runs row A's tail (post) before row B's (row B's table from M on): post first
+    cmp r12, #TAIL_MODE
+    beq 1f
+0:  ldr r12, =INZ_FIRST
+    bx r12
+1:  push {r0-r2, r4-r7, lr}
+    sub sp, #8
+    mov r4, r1
+    addw r0, r4, #PRE_SLOTS + SLOT_FLAGS
+    movs r1, #8
+    bl table_any
+    cbnz r0, 8f
+    addw r0, r4, #UPPER_SLOTS + SLOT_FLAGS
+    movs r1, #8
+    bl table_any
+    cbnz r0, 8f
+    addw r0, r4, #LOWER_SLOTS + SLOT_FLAGS
+    adr r1, tail_m
+    ldrb r1, [r1]
+    bl table_any
+    cbnz r0, 8f
+    ldr r5, [r4, #POST_LEN]
+    addw r6, r4, #POST_SLOTS + SLOT_BLOCK
+2:  cbz r5, 8f                      @ none taken in post: stock's search finds row B's tail
+    ldr r7, [r6], #SLOT
+    cbz r7, 5f
+    movs r0, #INZ_ON_ONLY
+    mov r1, sp
+    ldr r3, =GET_SETTING
+    blx r3
+    cmp r0, #0
+    blt 8f
+    ldr r2, [sp, #4]
+    cmp r2, #1
+    bne 6f
+    ldr r2, [r7, #BLOCK_ON]
+    lsls r2, r2, #31
+    bmi 7f
+    b 5f
+6:  cbz r2, 7f
+5:  subs r5, #1
+    b 2b
+7:  ldrsb r3, [r7, #BLOCK_INZ]
+    ldr r2, [sp, #16]
+    strb r3, [r2]
+    movs r0, #1
+    add sp, #20
+    pop {r4-r7, pc}
+8:  add sp, #8
+    pop {r0-r2, r4-r7, lr}
+    b 0b
+
+table_any:                          @ (the first slot's marks, n) -> r0 1 when one of n slots holds a block
+    cbz r1, 2f
+1:  ldr r2, [r0], #SLOT
+    tst r2, #SLOT_TAKEN
+    bne 3f
+    subs r1, #1
+    bne 1b
+2:  movs r0, #0
+    bx lr
+3:  movs r0, #1
+    bx lr
+
+tail_order:                         @ (slot model) -> r5 the cells of a tail preset in its signal's order, r6 their count: Input,
+    push {r4, lr}                   @ A1..A(S), the Split, each span column's A and B, the Merge, row A's tail, row B's tail, the
+    adr r5, tail_steps              @ Output. S and M from the slot model's Split and Merge columns
+    ldrb r1, [r0, #SLOT_SPLIT_COL]
+    ldrb r2, [r0, #SLOT_MERGE_COL]
+    adds r2, #1
+    movs r6, #0
+    movs r3, #0                     @ the Input
+    strb r3, [r5, r6]
+    adds r6, #1
+    movs r3, #1
+1:  cmp r3, r1
+    bhi 2f
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r3, #1
+    b 1b
+2:  movs r3, #10                    @ the Split
+    strb r3, [r5, r6]
+    adds r6, #1
+    mov r4, r1
+3:  cmp r4, r2
+    bhs 4f
+    adds r3, r4, #1
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r3, r4, #11
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r4, #1
+    b 3b
+4:  movs r3, #OUTPUT_B              @ the Merge
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r3, r2, #1
+5:  cmp r3, #8
+    bhi 6f
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r3, #1
+    b 5b
+6:  adds r3, r2, #11
+7:  cmp r3, #18
+    bhi 8f
+    strb r3, [r5, r6]
+    adds r6, #1
+    adds r3, #1
+    b 7b
+8:  movs r3, #OUTPUT_A
+    strb r3, [r5, r6]
+    adds r6, #1
+    pop {r4, pc}
+
+tail_cell:                          @ (ID) -> r0 1 for a cell of row B's tail (B k, k >= M) in a tail preset
+    subs r0, #11
+    cmp r0, #8
+    bhs 1f
+    adr r1, tail_m
+    ldrb r1, [r1]
+    cmp r0, r1
+    bhs 2f
+1:  movs r0, #0
+    bx lr
+2:  movs r0, #1
+    bx lr
+
+tail_param:                         @ mb_param in a tail preset: splitToLower and joinToLower follow its span, row B's cells before
+    push {r0-r3, r4-r8, lr}         @ the Merge (slots 0..M-1, on lower.k): 0 while no block is there, else stock's value. A send
+    ldr r4, =PATH                   @ of a span slot's disable (0 a block comes, 1 it goes) that changes that sends them again
+    ldr r5, [r4, #SPLIT_TO_LOWER]
+    cmp r1, r5
+    beq 2f
+    ldr r5, [r4, #JOIN_TO_LOWER]
+    cmp r1, r5
+    beq 2f
+    adr r5, tail_m
+    ldrb r5, [r5]
+    movs r6, #0
+    addw r7, r4, #LOWER_SLOTS
+3:  cmp r6, r5
+    bhs 8f
+    ldr r8, [r7, #SLOT_DISABLE]
+    cmp r8, r1
+    beq 4f
+    adds r6, #1
+    adds r7, #SLOT
+    b 3b
+4:  ldr r12, =APP_PARAM             @ the disable first, then the split and join values it changes
+    blx r12
+    str r0, [sp]
+    adr r0, want_ok
+    ldrb r0, [r0]
+    cbz r0, 7f
+    ldr r1, [sp, #8]
+    ldr r1, [r1, #4]
+    mov r0, r6
+    bl span_taken
+    adr r1, span_on
+    ldrb r2, [r1]
+    cmp r0, r2
+    beq 7f
+    strb r0, [r1]
+    bl resend
+7:  pop {r0-r3, r4-r8, pc}
+2:  movs r0, #8                     @ splitToLower or joinToLower, stock's value kept by mb_param: no slot counted by a value
+    bl span_taken
+    adr r1, span_on
+    strb r0, [r1]
+    cbnz r0, 8f
+    ldr r2, [sp, #8]                @ an empty span: 0, the value's type kept
+    ldrb r12, [r2]
+    adr r2, zero_value
+    strb r12, [r2]
+    movs r12, #0
+    str r12, [r2, #4]
+    str r2, [sp, #8]
+    str r2, [sp, #12]
+8:  pop {r0-r3, r4-r8, lr}
+    ldr r12, =APP_PARAM
+    bx r12
+
+span_taken:                         @ (k, value) -> r0 1 when a span slot (0..M-1 of row B's table) holds a block; slot k is counted
+    push {r4, r5, lr}               @ by its disable value about to be sent (0 a block comes), the others by their mark
+    adr r2, tail_m
+    ldrb r2, [r2]
+    ldr r3, =PATH
+    addw r3, r3, #LOWER_SLOTS
+    movs r4, #0
+1:  cmp r4, r2
+    bhs 5f
+    cmp r4, r0
+    bne 2f
+    cmp r1, #0
+    beq 6f
+    b 3f
+2:  ldr r5, [r3, #SLOT_FLAGS]
+    tst r5, #SLOT_TAKEN
+    bne 6f
+3:  adds r4, #1
+    adds r3, #SLOT
+    b 1b
+5:  movs r0, #0
+    pop {r4, r5, pc}
+6:  movs r0, #1
+    pop {r4, r5, pc}
+
+resend:                             @ (r0 1 with a block in the span): splitToLower and joinToLower sent again, stock's last values
+    push {r4-r6, lr}                @ or 0 of their type, straight to the app parameters
+    mov r4, r0
+    ldr r5, =PATH
+    movs r6, #0
+1:  adr r2, want
+    add r2, r6
+    adr r3, tail_value
+    ldrb r0, [r2]
+    strb r0, [r3]
+    movs r0, #0
+    cbz r4, 2f
+    ldr r0, [r2, #4]
+2:  str r0, [r3, #4]
+    ldr r0, [r5, #ROOT_ID]
+    cmp r6, #0
+    ite eq
+    ldreq r1, [r5, #SPLIT_TO_LOWER]
+    ldrne r1, [r5, #JOIN_TO_LOWER]
+    mov r2, r3
+    ldr r12, =APP_PARAM
+    blx r12
+    adds r6, #8
+    cmp r6, #16
+    bne 1b
+    pop {r4-r6, pc}
+
+.ltorg
+
 .balign 4
 context:                            @ the clear's context, saved by the last load's bind: the graph is its +0xc
     .word 0
-serial:                             @ the preset being loaded is serial (the low byte)
+serial:                             @ the mode the preset being loaded asks for, or the Lower Knob: 0 parallel, 1 serial, 2 tail
     .word 0
-bound:                              @ row B is bound to post.0..7 (the low byte)
+bound:                              @ the mode row B is bound for (the low byte)
     .word 0
+tail_m:                             @ a tail preset's Merge column M, 4..7 (the low byte)
+    .word 0
+loading:                            @ 1 while the blocks section is applied: its own moves and Merge request pass
+    .word 0
+want_ok:                            @ a tail preset: stock has sent splitToLower and joinToLower since its load (the low byte)
+    .word 0
+span_on:                            @ a tail preset: what they were last sent for, 1 with a block in the span (the low byte)
+    .word 0
+want:                               @ a tail preset: stock's last {u8 type, u32 value} of splitToLower, then joinToLower
+    .word 0, 0, 0, 0
+tail_value:                         @ the {type, value} a resend sends
+    .word 0, 0
+tail_steps:                         @ tail_order's cells, 20 at most
+    .space 20
 .balign 4
 zero_value:
     .word 0, 0
@@ -856,6 +1409,9 @@ merge_end:                          @ {kind 6, position 8}
     .word 6, MERGE_END
 serial_title:                       @ 16 bytes at most with its NUL
     .asciz "Serial Main L/R"
+tail_title:                         @ the Merge's in a tail preset
+    .asciz "Mixer + Serial"
+.balign 4
 snake:                              @ block IDs: Input, A1..A8, B1..B8, Output
     .byte 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 9
 .balign 4
@@ -979,6 +1535,12 @@ mb_rows:                            @ after the Edit view's layout 0x28dc1634 an
     adr r2, z_nodes
     adr r3, z_edit
     bl serial_lines
+    sub r0, r7, #EDIT_SLOTS + 8 * IMG
+    adr r1, tz_rel
+    ldr r2, [r1]
+    add r1, r2
+    adr r3, z_edit
+    bl tail_lines
     ldr r3, =W_UNLOCK
     blx r3
     add sp, #4
@@ -995,6 +1557,10 @@ serial_lines:                       @ (view, three rectangles, their nodes, desc
     bl setup_lines
     adr r0, bound
     ldrb r5, [r0]
+    cmp r5, #SERIAL_MODE
+    ite eq
+    moveq r5, #1
+    movne r5, #0
     ldr r0, =SLOT_MODEL
     ldrb r0, [r0, #SLOT_SPLIT]
     cmp r0, #0
@@ -1082,6 +1648,244 @@ setup_lines:                        @ (three rectangles, their nodes, their plac
 2:  pop {r4-r7, pc}
 
 
+tail_shown:                         @ -> r0 1 for a tail preset with a split
+    adr r0, bound
+    ldrb r0, [r0]
+    cmp r0, #TAIL_MODE
+    bne 1f
+    ldr r0, =SLOT_MODEL
+    ldrb r0, [r0, #SLOT_SPLIT]
+    cmp r0, #0
+    it ne
+    movne r0, #1
+    bx lr
+1:  movs r0, #0
+    bx lr
+
+tail_lines:                         @ (view, the tail chain's rectangles, -, desc), in a layout under the widget lock. A tail preset
+    push {r4-r8, lr}                @ with a split is drawn as one chain past the Merge: row A's line on down the right, back along
+    mov r4, r0                      @ the gap to just past the Merge, down into row B and on to the Output, moved down to row B;
+    mov r5, r1                      @ the Split, the Merge and stock's row-B line (the span's) stay. Lines placed for another M are
+    mov r6, r3                      @ hidden and shrunk here and placed at the next paint (tail_draw): moved while shown, a line's
+    ldr r0, [r5, #-4]               @ damage would be the box around its old and new places, which the next erase blacks out
+    cbnz r0, 2f
+    movs r0, #1
+    str r0, [r5, #-4]
+    movs r7, #0
+1:  movs r0, #RECT                  @ set up once: hidden, at (0, 0) and of no size
+    mla r8, r7, r0, r5
+    movs r0, #NODE
+    mla r1, r7, r0, r5
+    add r1, #T_NODES
+    mov r0, r8
+    ldr r3, =RECT_INIT
+    blx r3
+    mov r0, r8
+    movs r1, #6
+    ldr r3, =RECT_LAYER
+    blx r3
+    mov r0, r8
+    ldr r1, =LINE_GREY
+    ldr r3, =RECT_COLOR
+    blx r3
+    mov r0, r8
+    movs r1, #0
+    ldr r3, =RECT_SHOW
+    blx r3
+    adds r7, #1
+    cmp r7, #4
+    bne 1b
+2:  bl tail_shown
+    cbz r0, 6f
+    adr r0, tail_m
+    ldrb r7, [r0]
+    ldrb r0, [r5, #T_STATE]
+    cmp r0, r7
+    bne 4f
+    movs r8, #1                     @ placed for this M: shown
+    b 5f
+4:  movs r0, #0                     @ to be placed at the next paint, with every row-B picture drawn again then
+    strb r0, [r5, #T_STATE]
+    movs r0, #1
+    strb r0, [r5, #T_STATE + 1]
+    movs r8, #0
+5:  movs r7, #0
+51: movs r0, #RECT
+    mla r0, r7, r0, r5
+    mov r1, r8
+    ldr r3, =RECT_SHOW
+    blx r3
+    cmp r8, #0
+    bne 52f
+    movs r0, #RECT
+    mla r0, r7, r0, r5
+    movs r1, #0
+    movs r2, #0
+    ldr r3, =RECT_SIZE
+    blx r3
+52: adds r7, #1
+    cmp r7, #4
+    bne 51b
+    strb r8, [r5, #T_STATE + 2]
+    ldrh r0, [r6, #Z_OUTPUT]        @ the Output down on row B: every layout puts it back on row A
+    add r0, r4
+    ldrh r1, [r6, #Z_OUTPUT + 2]
+    ldrh r2, [r6, #Z_OUTPUT + 4]
+    ldr r3, =IMG_POS
+    blx r3
+    pop {r4-r8, pc}
+6:  ldrb r0, [r5, #T_STATE + 2]     @ not a tail preset: hidden where they are; once shown, row B's pictures are drawn again at
+    cbz r0, 8f                      @ the next paint, as their erase blacks out what they covered
+    movs r0, #0
+    strb r0, [r5, #T_STATE + 2]
+    movs r0, #1
+    strb r0, [r5, #T_STATE + 1]
+    movs r7, #0
+7:  movs r0, #RECT
+    mla r0, r7, r0, r5
+    movs r1, #0
+    ldr r3, =RECT_SHOW
+    blx r3
+    adds r7, #1
+    cmp r7, #4
+    bne 7b
+8:  pop {r4-r8, pc}
+
+tail_draw:                          @ (fb, view, the tail chain's rectangles, desc), after the paint under the widget lock: the chain
+    push {r4-r9, lr}                @ placed if a layout asked for it and drawn, then the pictures under it drawn again: row B's from
+    mov r4, r0                      @ the Merge on and the Output (all of row B's once after the chain moved or went)
+    mov r5, r1
+    mov r6, r2
+    mov r7, r3
+    sub sp, #4
+    ldr r0, [r6, #-4]
+    cmp r0, #0
+    beq 9f
+    bl tail_shown
+    mov r8, r0
+    cmp r8, #0
+    beq 5f
+    ldrb r0, [r6, #T_STATE]
+    cbnz r0, 3f
+    mov r0, r6
+    mov r1, r7
+    bl place_tail
+3:  add r0, r6, #T_NODES
+    movs r1, #4
+    bl mark_dirty
+    mov r0, r4
+    mov r1, r6
+    movs r2, #4
+    ldr r3, =RECT_DRAW
+    bl paint_lines
+5:  ldrb r0, [r6, #T_STATE + 1]
+    movs r9, #0
+    cbnz r0, 6f
+    cmp r8, #0
+    beq 9f
+    adr r0, tail_m
+    ldrb r9, [r0]
+6:  movs r0, #0
+    strb r0, [r6, #T_STATE + 1]
+    ldrh r8, [r7, #Z_TAIL + 4]
+    add r8, r5
+7:  cmp r9, #8
+    bhs 8f
+    movs r0, #IMG
+    mla r0, r9, r0, r8
+    bl redraw
+    adds r9, #1
+    b 7b
+8:  ldrh r0, [r7, #Z_OUTPUT]
+    add r0, r5
+    bl redraw
+9:  add sp, #4
+    pop {r4-r9, pc}
+
+redraw:                             @ (image widget) with r4 the fb: drawn again, its node marked dirty first
+    ldr r1, [r0, #IMG_NODE]
+    cbz r1, 1f
+    movs r2, #1
+    strb.w r2, [r1, #NODE_DIRTY]
+    mov r2, r0
+    mov r0, r4
+    mov r1, r4
+    ldr r3, =IMG_DRAW
+    bx r3
+1:  bx lr
+
+place_tail:                         @ (the tail chain's rectangles, desc): its four lines placed for M and shown: the right turn
+    push {r4-r11, lr}               @ (the serial chain's), back along the gap, the left turn 2 or 3 px past the Merge's picture
+    mov r4, r0                      @ and row B's tail on to the Output's place
+    mov r5, r1
+    sub sp, #4
+    adr r0, tail_m
+    ldrb r6, [r0]
+    strb r6, [r4, #T_STATE]
+    ldrh r0, [r5, #Z_TAIL]
+    ldrh r1, [r5, #Z_TAIL + 2]
+    mla r7, r6, r1, r0              @ the left turn's x
+    ldrh r8, [r5, #20]              @ the lines' width (the serial left turn's)
+    ldrh r9, [r5, #10]              @ the gap's top
+    ldrh r10, [r5, #Z_ROW_B + 4]    @ row B's line's top
+    ldrh r11, [r5]                  @ the right turn's x
+    mov r0, r4
+    ldrh r1, [r5]
+    ldrh r2, [r5, #2]
+    ldrh r3, [r5, #4]
+    ldrh r12, [r5, #6]
+    bl set_rect
+    add r0, r4, #RECT
+    mov r1, r7
+    mov r2, r9
+    add r3, r11, r8
+    sub r3, r3, r7
+    mov r12, r8
+    bl set_rect
+    add r0, r4, #2 * RECT
+    mov r1, r7
+    mov r2, r9
+    mov r3, r8
+    sub r12, r9, r10
+    add r12, r8
+    bl set_rect
+    add r0, r4, #3 * RECT
+    mov r1, r7
+    mov r2, r10
+    ldrh r3, [r5, #Z_OUTPUT + 2]
+    sub r3, r3, r7
+    mov r12, r8
+    bl set_rect
+    movs r0, #1
+    strb r0, [r4, #T_STATE + 2]
+    add sp, #4
+    pop {r4-r11, pc}
+
+set_rect:                           @ (rectangle, x, top, w; r12 h): placed, then sized (no damage from where it was: it has no
+    push {r4-r6, lr}                @ size), then shown
+    mov r4, r0
+    mov r5, r3
+    mov r6, r12
+    ldr r3, =RECT_POS
+    blx r3
+    mov r0, r4
+    mov r1, r5
+    mov r2, r6
+    ldr r3, =RECT_SIZE
+    blx r3
+    mov r0, r4
+    movs r1, #1
+    ldr r3, =RECT_SHOW
+    blx r3
+    pop {r4-r6, pc}
+
+.ltorg
+.balign 4
+tz_rel:                             @ the tail chains' data from here: the code before it has grown past an adr's reach
+    .word tz_lines - tz_rel
+home_tz_rel:
+    .word home_tz_lines - home_tz_rel
+
 show_ours:                          @ (picture, -, y) on our widget r6 at column r4's x (r10 the first column's, r11 the step), shown
     push {r0, r2, r3, lr}           @ placed before its picture is set: a widget set up at (0, 0) and given a size first would
     mul r1, r4, r11                 @ damage everything from (0, 0) to its place when it moves there
@@ -1134,13 +1938,22 @@ mb_rows_erase:                      @ before the Edit view top half's paint 0x28
     ldr r0, [sp]
     ldr r3, =RECT_ERASE
     adr r1, z_lines
+    movs r2, #3
+    bl paint_lines
+    ldr r0, [sp]
+    ldr r3, =RECT_ERASE
+    adr r1, tz_rel
+    ldr r2, [r1]
+    add r1, r2
+    movs r2, #4
     bl paint_lines
     pop {r0, r1, r4, pc}
 
 .thumb_func
 mb_rows_draw:                       @ after it: ours drawn over stock's, every paint: stock's erase of a widget it moves or hides
-    push {r4, lr}                   @ can blank ours, which would stay blank while nothing marks them dirty
-    mov r4, r0
+    push {r4, r5, r6, lr}           @ can blank ours, which would stay blank while nothing marks them dirty. The lines first, so
+    mov r4, r0                      @ our cells' pictures go over a tail chain's
+    mov r5, r1
     adr r0, row_nodes
     movs r1, #8
     bl mark_dirty
@@ -1148,18 +1961,26 @@ mb_rows_draw:                       @ after it: ours drawn over stock's, every p
     movs r1, #3
     bl mark_dirty
     mov r0, r4
+    ldr r3, =RECT_DRAW
+    adr r1, z_lines
+    movs r2, #3
+    bl paint_lines
+    mov r0, r4
+    mov r1, r5
+    adr r2, tz_rel
+    ldr r3, [r2]
+    add r2, r3
+    adr r3, z_edit
+    bl tail_draw
+    mov r0, r4
     ldr r3, =IMG_DRAW
     adr r1, row_widgets
     bl paint_rows
-    mov r0, r4
-    ldr r3, =RECT_DRAW
-    adr r1, z_lines
-    bl paint_lines
     ldr r3, =W_UNLOCK               @ mb_rows_erase's; row_numbers takes the model's lock, outside the widget lock
     blx r3
     mov r0, r4
     bl row_numbers
-    pop {r4, pc}
+    pop {r4, r5, r6, pc}
 
 row_numbers:                        @ (fb): dsp_meter's numbers on the row-A blocks ours show, as it draws them on stock's slots
     push {r4-r8, lr}                @ (it draws only those: each column's row-B block when there is one); nothing without it
@@ -1228,14 +2049,15 @@ row_numbers:                        @ (fb): dsp_meter's numbers on the row-A blo
 9:  add sp, #32
     pop {r4-r8, pc}
 
-paint_lines:                        @ (fb, three rectangles with their ready word before them, -, the widget call)
+paint_lines:                        @ (fb, n rectangles with their ready word before them, n, the widget call)
     push {r4-r7, lr}
+    movs r7, #RECT
+    mla r7, r2, r7, r1
     ldr r2, [r1, #-4]
     cbz r2, 2f
     mov r5, r0
     mov r6, r3
     mov r4, r1
-    add r7, r1, #3 * RECT
     ldr r3, =W_LOCK
     blx r3
 1:  mov r0, r5
@@ -1264,6 +2086,14 @@ mb_home_erase:                      @ before the top view's paint 0x28dca358 (fb
     ldr r0, [sp]
     ldr r3, =RECT_ERASE
     adr r1, home_z_lines
+    movs r2, #3
+    bl paint_lines
+    ldr r0, [sp]
+    ldr r3, =RECT_ERASE
+    adr r1, home_tz_rel
+    ldr r2, [r1]
+    add r1, r2
+    movs r2, #4
     bl paint_lines
 9:  pop {r0, r1, r4, pc}
 
@@ -1279,13 +2109,21 @@ mb_home_draw:                       @ ours drawn every paint of the slots, as th
     movs r1, #3
     bl mark_dirty
     ldr r0, [sp]
+    ldr r3, =RECT_DRAW
+    adr r1, home_z_lines
+    movs r2, #3
+    bl paint_lines
+    ldr r0, [sp]
+    ldr r1, [sp, #4]
+    adr r2, home_tz_rel
+    ldr r3, [r2]
+    add r2, r3
+    adr r3, z_home
+    bl tail_draw
+    ldr r0, [sp]
     ldr r3, =IMG_DRAW
     adr r1, home_widgets
     bl paint_rows
-    ldr r0, [sp]
-    ldr r3, =RECT_DRAW
-    adr r1, home_z_lines
-    bl paint_lines
 9:  ldr r3, =W_UNLOCK               @ mb_home_erase's
     blx r3
     pop {r0, r1, r4, pc}
@@ -1385,6 +2223,12 @@ mb_home_rows:                       @ after the top view's layout 0x28dc9638 and
     adr r2, home_z_nodes
     adr r3, z_home
     bl serial_lines
+    mov r0, r9
+    adr r1, home_tz_rel
+    ldr r2, [r1]
+    add r1, r2
+    adr r3, z_home
+    bl tail_lines
     ldr r3, =W_UNLOCK
     blx r3
     pop {r4-r11, pc}
@@ -1436,7 +2280,25 @@ mb_move:                            @ the start of the move mode's step 0x28dd34
     beq 8f
     subs r8, r4, #1
     subs r6, r5, #1
-3:  ldr r3, =ENGINE                 @ r5 the column, r6 the target's, r8 the target's ID
+3:  cmp r4, #11                     @ r5 the column, r6 the target's, r8 the target's ID. A tail preset's row-B block stays on its
+    blo 9f                          @ side of the Merge: the span's and the tail's cells are on different positions
+    adr r0, bound
+    ldrb r0, [r0]
+    cmp r0, #TAIL_MODE
+    bne 9f
+    adr r0, tail_m
+    ldrb r0, [r0]
+    cmp r5, r0
+    ite lo
+    movlo r1, #1
+    movhs r1, #0
+    cmp r6, r0
+    ite lo
+    movlo r2, #1
+    movhs r2, #0
+    cmp r1, r2
+    bne 8f
+9:  ldr r3, =ENGINE
     blx r3
     str r0, [sp, #4]
     ldr r3, =ENGINE_LOCK
@@ -1489,10 +2351,16 @@ mb_move:                            @ the start of the move mode's step 0x28dd34
 .thumb_func
 mb_path_knob:                       @ the start of the Path knob's turn 0x28dd3e2c (slot model, steps) in the move mode
     push {r0-r3, r4, lr}            @ with the other row's cell of the column taken, nothing: stock takes the column's row-B
-    movs r0, #0                     @ block for the selected one and its move would overwrite a block
-    ldr r3, =SELECTED
-    blx r3
-    ldr r1, [sp]
+    movs r0, #0                     @ block for the selected one and its move would overwrite a block. A tail preset's Merge:
+    ldr r3, =SELECTED               @ nothing, as its column is pinned (stock writes the slot model before it asks for the Merge
+    blx r3                          @ down, which mb_merge would refuse)
+    cmp r0, #OUTPUT_B
+    bne 0f
+    adr r1, bound
+    ldrb r1, [r1]
+    cmp r1, #TAIL_MODE
+    beq 4f
+0:  ldr r1, [sp]
     subs r2, r0, #1
     cmp r2, #8
     bhs 1f
@@ -1505,7 +2373,7 @@ mb_path_knob:                       @ the start of the Path knob's turn 0x28dd3e
     add r1, r2
     ldrb r1, [r1, #SLOT_CAT_A]
 2:  cbz r1, 3f
-    add sp, #16
+4:  add sp, #16
     pop {r4, pc}
 3:  pop {r0-r3, r4, lr}
     ldr r12, =PATH_KNOB_STOCK
@@ -1629,8 +2497,19 @@ mb_hx_load:                         @ the bl at 0x28e1c1c2, 0x15's load of a who
 
 .thumb_func
 mb_hx_move:                         @ the bl at 0x28e1c4b2, HX Edit's move 0x2b (engine, from, to): refused onto a taken cell,
-    push {r0-r2, lr}                @ whose block the move would overwrite; HX Edit does not see row B's blocks behind row A's
-    subs r3, r2, #1
+    push {r0-r2, lr}                @ whose block the move would overwrite; HX Edit does not see row B's blocks behind row A's. In
+    adr r3, bound                   @ a tail preset, refused from or to a cell of row B's tail, which HX Edit takes for path B's
+    ldrb r3, [r3]
+    cmp r3, #TAIL_MODE
+    bne 0f
+    mov r0, r1
+    bl tail_cell
+    cbnz r0, 8f
+    ldr r0, [sp, #8]
+    bl tail_cell
+    cbnz r0, 8f
+    ldr r2, [sp, #8]
+0:  subs r3, r2, #1
     cmp r3, #8
     blo 1f
     subs r3, r2, #11
@@ -1781,8 +2660,30 @@ record_taken:                       @ (record index) -> r0 1 when the DSP model'
 
 .thumb_func
 mb_param:                           @ the b.w at 0x28df35ee, every app-parameter send: r0 the root, r1 the handle, r2 = r3 the value
+    push {r4, r5}                   @ stock's splitToLower and joinToLower kept whatever the mode, for a tail preset's resends
+    ldr r12, =PATH
+    ldr r4, [r12, #SPLIT_TO_LOWER]
+    movs r5, #0
+    cmp r1, r4
+    beq 1f
+    ldr r4, [r12, #JOIN_TO_LOWER]
+    movs r5, #8
+    cmp r1, r4
+    bne 2f
+1:  adr r4, want
+    add r4, r5
+    ldrb r5, [r2]
+    strb r5, [r4]
+    ldr r5, [r2, #4]
+    str r5, [r4, #4]
+    movs r5, #1
+    adr r4, want_ok
+    strb r5, [r4]
+2:  pop {r4, r5}
     adr r12, bound
     ldrb r12, [r12]
+    cmp r12, #TAIL_MODE
+    beq tail_param
     cmp r12, #0
     beq 9f
     ldr r12, =PATH
@@ -1807,9 +2708,7 @@ mb_save:                            @ b.w from 0x28e0903c, the export's routing 
     ldrb r3, [r3, #1]
     adr r12, serial
     ldrb r12, [r12]
-    cmp r12, #0
-    it ne
-    orrne r3, r3, #SERIAL_FLAG
+    orr r3, r3, r12, lsl #4         @ serial 0x10, tail 0x20
     strb r3, [r4]
     ldr r12, =SAVE_CONT
     bx r12
@@ -1820,7 +2719,7 @@ mb_output_guard:                    @ the start of the output setter 0x28e0a2fc 
     ldrb r12, [r12]
     cmp r12, #0
     beq 9f
-    cmp r2, #6                      @ path B's output to Send: the Merge moved down, which a serial preset cannot have
+    cmp r2, #6                      @ path B's output to Send: the Merge moved down, which a serial or tail preset cannot have
     bne 9f
     ldr r3, [r1, #4]
     tst r3, #1
@@ -1829,6 +2728,7 @@ mb_output_guard:                    @ the start of the output setter 0x28e0a2fc 
     bx lr
 9:  ldr r12, =OUTPUT_STOCK
     bx r12
+
 
 .balign 4
 rows_ready:                         @ our row widgets are set up
@@ -1845,6 +2745,7 @@ z_edit:                             @ the Edit view's chain: right turn, the lin
     .hword EDIT_SPLIT_ICON, EDIT_SPLIT_DOT, EDIT_MERGE_ICON, EDIT_MERGE_DOT
     .hword EDIT_ROW_B_LINE, Z_LEFT, ROW_B_LINE_TOP, OUTPUT_X - Z_LEFT, 2
     .hword EDIT_OUTPUT_ICON, OUTPUT_X, ROW_B_Y
+    .hword 27, SLOT_DX, EDIT_SLOTS                                          @ a tail chain: left turn at 34 (M - 1) + 61
 z_home:                             @ the top view's, 1 px lines: row A's ends at x 247 under the Output (x 72, w 176)
     .hword HOME_Z_RIGHT, HOME_A_LINE_TOP, 1, HOME_A_LINE_TOP - HOME_GAP_TOP + 1
     .hword HOME_Z_LEFT, HOME_GAP_TOP, HOME_Z_RIGHT + 1 - HOME_Z_LEFT, 1
@@ -1852,6 +2753,7 @@ z_home:                             @ the top view's, 1 px lines: row A's ends a
     .hword HOME_SPLIT_ICON, HOME_SPLIT_ALT, HOME_MERGE_ICON, HOME_MERGE_ALT
     .hword HOME_ROW_B_LINE, HOME_Z_LEFT, HOME_B_LINE_TOP, HOME_OUTPUT_X - HOME_Z_LEFT, 1
     .hword HOME_OUTPUT_ICON, HOME_OUTPUT_X, HOME_B_Y
+    .hword 82, HOME_DX, HOME_SLOTS                                          @ left turn at 20 (M - 1) + 102
 .balign 4
 z_ready:
     .word 0
@@ -1871,6 +2773,22 @@ home_widgets:
     .space 8 * IMG
 home_nodes:
     .space 8 * NODE
+tz_ready:                           @ the Edit view's tail chain: set up
+    .word 0
+tz_lines:                           @ its four lines, their nodes, its state (T_STATE)
+    .space 4 * RECT
+tz_nodes:
+    .space 4 * NODE
+tz_state:
+    .word 0
+home_tz_ready:                      @ the top view's
+    .word 0
+home_tz_lines:
+    .space 4 * RECT
+home_tz_nodes:
+    .space 4 * NODE
+home_tz_state:
+    .word 0
 .ltorg
 .balign 4
 e_objs:
