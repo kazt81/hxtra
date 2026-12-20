@@ -14,9 +14,9 @@ FLAG = 'HX_DSP_METER'
 TITLE = 'DSP Usage Display'
 XL_PORTED = True
 SETTINGS = (
-    Setting('browser', b'Browser\nModel', (b'On', b'Off')),     # On first: 0 is what a unit that set 0xd1 reads here
+    Setting('browser', b'Browser\nModel', (b'On', b'Off')),     # On first: 0 is what a unit that set DSP Disp reads here
     Setting('blocks', b'Blocks\nEdit', (b'On', b'Off')),
-    Setting('total', b'Total', (b'Small', b'Large', b'Off')),     # Small first: 0 is what a unit that set 0xd1 reads here
+    Setting('total', b'Total', (b'Small', b'Large', b'Off')),     # Small first: 0 is what a unit that set DSP Disp reads here
 )
 XL_SETTINGS = SETTINGS
 

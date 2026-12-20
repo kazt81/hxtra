@@ -47,7 +47,7 @@ def test_settings():
         ('browser', b'Browser\nModel', (b'On', b'Off'), 0), ('blocks', b'Blocks\nEdit', (b'On', b'Off'), 0),
         ('total', b'Total', (b'Small', b'Large', b'Off'), 0)]
     v = {e[0]: e[:5] for e in setting_ids.VIRTUAL}
-    assert v[0xd1] == (0xd1, 107, 0, 4, None) and 'dsp_meter.disp' not in IDS
+    assert (None, 107, 0, 4, None) in v.values() and 'dsp_meter.disp' not in IDS
     assert v[0xe3] == (0xe3, 107, 4, 4, 'dsp_meter.blocks') and v[0xe4] == (0xe4, 107, 8, 4, 'dsp_meter.total')
     assert v[0xe5] == (0xe5, 107, 12, 4, 'dsp_meter.browser')
 

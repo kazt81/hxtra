@@ -55,7 +55,8 @@ VIRTUAL = (   # (virtual ID or None, container ID, first bit, bits, the '<featur
     (0xce, 106, 0, 4, 'bpm.font', ''),
     (0xcf, 106, 4, 4, 'bpm.color', ''),
     (0xd0, 106, 8, 4, 'bpm.dot', ''),
-    (0xd1, 107, 0, 4, None, 'dsp_meter.disp (Used/All, Free, Used%) until it was removed; units may hold a value here'),
+    (None, 107, 0, 4, None, 'dsp_meter.disp (Used/All, Free, Used%) on 0xd1 until it was removed; units may hold a value here'),
+    (0xd1, 115, 10, 4, 'fs_mode_cycle.skip', "beside gr's bits 4..9; no field has held bits 10..13, so units read 0, stock"),
     (0xd2, 108, 0, 4, 'long_press.fs1', ''),
     (0xd3, 108, 4, 4, 'long_press.fs2', ''),
     (0xd4, 108, 8, 4, 'long_press.fs3', ''),
@@ -75,7 +76,7 @@ VIRTUAL = (   # (virtual ID or None, container ID, first bit, bits, the '<featur
     (0xe0, 112, 0, 2, 'usb_monitor.path_a', ''),
     (0xe1, 113, 0, 4, 'preset_color.color', ''),
     (0xe2, 113, 4, 4, 'preset_color.this', ''),
-    (0xe3, 107, 4, 4, 'dsp_meter.blocks', "past 0xd1's bits, which units may hold the removed DSP Display in"),
+    (0xe3, 107, 4, 4, 'dsp_meter.blocks', "past bits 0..3, which units may hold the removed DSP Display in"),
     (0xe4, 107, 8, 4, 'dsp_meter.total', ''),
     (0xe5, 107, 12, 4, 'dsp_meter.browser', ''),
     (0xe6, 114, 0, 2, 'more_snapshots.bank_switch', ''),
@@ -97,7 +98,6 @@ VIRTUAL = (   # (virtual ID or None, container ID, first bit, bits, the '<featur
     (0xef, 116, 8, 4, 'long_press.fs8_hold', ''),
     (0xfb, 111, 8, 2, 'dist_xover.auto_gain', "beside label_color's bits 4..7; units read 0 here, Off, the default"),
     (0xfc, 108, 20, 4, 'long_press.hold_time', "past the five Holds' bits 0..19; from_default, so a unit that stored 108 reads 1.0 s"),
-    (0xfe, 115, 10, 4, 'fs_mode_cycle.skip', "beside gr's bits 4..9; no field has held bits 10..13, so units read 0, stock"),
 )
 
 
