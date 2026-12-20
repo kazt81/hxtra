@@ -1535,6 +1535,107 @@ def test_a_set_edit_buffer_it_cannot_read_keeps_bank_b(mgr, value):
     assert mgr.data(1) == 1
 
 
+BUFFER_CAVE, BUFFER_CALLED = 0x287d0000, 0x287e0000     # the chain at 0x28df204c, and 0x28df1fa4 behind it: stand-ins
+
+
+def written_back(mgr, tail=b'', cur=0, result=0, parse=True):
+    """Set edit buffer as 0x28df2038 runs it, under D: snaps_buffer_start before its call of 0x28df1fa4, the buffer's parse
+    (set_edit_buffer, with bank A's current snapshot cur), then 0x28df1fa4's result through the chain cave to snaps_buffer_end. A
+    buffer 0x28deb1f4 gives no parse (parse False) reaches neither pk_buffer nor the parser."""
+    if not hasattr(mgr, 'buffer_result'):
+        mgr.m.stub(BUFFER_CALLED, lambda m: m.reg('r0', mgr.buffer_result))
+        mgr.m.load(BUFFER_CAVE, pm.chain_cave(BUFFER_CAVE, BUFFER_CALLED, [], [mgr.at + mgr.sym['snaps_buffer_end']]))
+    mgr.buffer_result = result
+    mgr.call('snaps_buffer_start', MGR, 0, 0, 0)
+    if parse:
+        set_edit_buffer(mgr, tail)
+        mgr.m.u8(MGR + CUR, cur)
+    mgr.selects.clear()
+    assert mgr.m.call(BUFFER_CAVE, MGR, 0, 0, 0) == result & 0xffffffff, "0x28df1fa4's result, as the chain returns it"
+
+
+@pytest.mark.parametrize('sel', [TAP_SEL, HOLD_SEL], ids=['tap', 'hold'])
+@pytest.mark.parametrize('cur', [0, 1, 2])
+def test_a_set_edit_buffer_without_our_keys_while_bank_b_is_live_goes_back_to_it(m4emu, sel, cur):
+    """HX Edit's write-back (or a reapply) while 4..6 play: the buffer's snapshots load as bank A, then, once the whole call is
+    done, one select crosses to the same snapshot of the kept bank B, as a load's end does; the footswitches on bank B."""
+    m = Manager(m4emu, bank_switch=sel)
+    load_file_with_bank_b(m, bank_b_records())
+    m.call('snaps_value', MGR, 3, CODE + m.sym['snaps_data'])
+    assert m.bank_b_live()
+    live = [m.rec(i) for i in range(3)]
+    written_back(m, cur=cur)
+    assert m.bank_b_live() and m.cur() == cur and m.at_snapshot() == cur + 4
+    (new, _, old_rec, new_rec), = m.selects
+    assert (new, old_rec, new_rec) == (cur, bank_a(cur), live[cur])
+    assert [m.rec(i)[:VALID] for i in range(3)] == [r[:VALID] for r in live] and m.inits == []
+    shadow = CODE + m.sym['snaps_shadow']
+    assert [m.m.read(shadow + REC * i, REC) for i in range(3)] == [bank_a(i) for i in range(3)]
+    assert m.data(VIEW) == 1 and m.data(PREV6) == NONE and m.data(OPEN) == 0
+
+
+def test_a_set_edit_buffer_that_goes_back_to_bank_b_posts_select_s_0x2102_once(mgr):
+    load_file_with_bank_b(mgr, bank_b_records())
+    mgr.press(0)
+    mgr.posts.clear()
+    written_back(mgr)
+    assert [(p[0], p[2], p[3]) for p in mgr.posts if p[0] == SELECTED_EV] == [(SELECTED_EV, False, 'module')]
+    assert mgr.data(REPOST) == 0
+
+
+@pytest.mark.parametrize('cur', [0, 1, 2])
+def test_a_set_edit_buffer_that_goes_back_to_bank_b_sends_its_bank_b_value(mgr, cur):
+    """The cross back is a load's end's, so its select runs under CROSSING and CC 69 out sends 3..5; a failed one sends none."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    mgr.press(0)
+    mgr.cc69_sent()
+    written_back(mgr, cur=cur)
+    assert mgr.cc69_sent() == [cur + 3]
+    written_back(mgr, cur=cur, result=-1)
+    assert mgr.cc69_sent() == []
+
+
+def test_a_set_edit_buffer_that_fails_stays_in_bank_a(mgr):
+    """0x28df1fa4's result below 0: the preset is not whole, so nothing crosses; bank B stays the preset's, waiting."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    mgr.press(0)
+    written_back(mgr, result=-1)
+    assert not mgr.bank_b_live() and mgr.data(1) == 1 and mgr.selects == [] and mgr.data(OPEN) == 0
+
+
+def test_a_set_edit_buffer_while_bank_a_plays_stays_there(mgr):
+    """Bank B waiting: KEEP keeps it waiting, and the buffer's snapshot plays, as before."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    written_back(mgr, cur=1)
+    assert not mgr.bank_b_live() and mgr.data(1) == 1 and mgr.cur() == 1 and mgr.selects == [] and mgr.data(OPEN) == 0
+
+
+@pytest.mark.parametrize('mark, back', [(1, True), (0, False), (2, False)], ids=['marked', 'unmarked', 'unknown mark'])
+def test_a_set_edit_buffer_with_key_0x64_opens_where_its_mark_says(mgr, mark, back):
+    """A buffer that carries key 0x64 is read as a file's section 10: its bank B, and its mark, so marked it opens on the same
+    snapshot of its bank B, whatever bank played before."""
+    written_back(mgr, b'\x0c\x90' + head(mark) + bank_b_records(0xc0), cur=2)
+    assert mgr.data(1) == 1 and mgr.bank_b_live() == back and mgr.data(OPEN) == 0
+    if back:
+        assert mgr.at_snapshot() == 6 and mgr.selects[-1][3] == bank_b_records(0xc0)[2 * REC:]
+
+
+def test_a_set_edit_buffer_with_other_keys_only_stays_in_bank_a(mgr):
+    load_file_with_bank_b(mgr, bank_b_records())
+    mgr.press(0)
+    written_back(mgr, b'\x0c\x90' + bytes([0x65, 0xc4, 5]) + b'PCOL\x02')
+    assert not mgr.bank_b_live() and mgr.data(1) == 0 and mgr.selects == []
+
+
+def test_a_set_edit_buffer_takes_no_mark_from_before_it(mgr):
+    """OPEN is the buffer's alone: a mark left from an earlier read, and a buffer whose call never reaches the parser, cross
+    nothing."""
+    load_file_with_bank_b(mgr, bank_b_records())
+    mgr.data(OPEN, 1)
+    written_back(mgr, parse=False)
+    assert not mgr.bank_b_live() and mgr.selects == [] and mgr.data(OPEN) == 0
+
+
 def test_pk_skip_passes_one_messagepack_value(mgr):
     """pk_skip(p, end): past exactly one value of each kind, nested ones whole, and 0 for a value cut short or 0xc1."""
     import msgpack
@@ -3466,7 +3567,7 @@ def test_build_sends_the_snapshot_footswitch_to_the_module_and_wraps_load_and_sa
         stub = branch_target(fn, read(fn, 4))
         assert chain_handlers(read, stub, 1, int(bool(after))) == ([module + sym[before]], [module + sym[after]] if after else [])
     for site, before, after in ((ms.PARSED_CALL, 'snaps_parsed', None), (ms.PENDING_SELECT_CALL, 'snaps_load_pending', None),
-                                (ms.LOAD_CALL, None, 'snaps_load_end')):
+                                (ms.LOAD_CALL, None, 'snaps_load_end'), (ms.BUFFER_CALL, 'snaps_buffer_start', 'snaps_buffer_end')):
         stub = branch_target(site, read(site, 4))
         assert stub != ms.PARSED and chain_handlers(read, stub, int(bool(before)), int(bool(after))) == (
             [module + sym[before]] if before else [], [module + sym[after]] if after else [])

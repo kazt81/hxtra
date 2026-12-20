@@ -81,19 +81,20 @@ def test_holds_the_play_views_animators_while_shown(m4emu):
     """hold_animators writes each animator's 'not visible' state where the modules built before it keep it; the paint calls it only
     while the screen shows."""
     data = {path: {sym: HOLD + 0x100 * k} for k, (_, path, sym, _) in enumerate(fv.HOLDS)}
-    line, shown, sides, held = (data[path][sym] + offset for _, path, sym, offset in fv.HOLDS)
+    line, shown, sides, held, io = (data[path][sym] + offset for _, path, sym, offset in fv.HOLDS)
     v = View(m4emu, data)
-    for at in (line, shown, sides, held):
+    for at in (line, shown, sides, held, io):
         v.m.write(at, b'\2\2\2\2')
     v.m.u8(SCREEN, 0)
     v.m.write(CODE + v.sym['state'], bytes([0, 0, 0, 0]))
     v.m.call(CODE + v.sym['footswitch_view_paint'], 0)
-    assert all(v.m.read(at, 4) == b'\2\2\2\2' for at in (line, shown, sides, held)), 'not while the screen is off'
+    assert all(v.m.read(at, 4) == b'\2\2\2\2' for at in (line, shown, sides, held, io)), 'not while the screen is off'
     v.m.call(CODE + v.sym['hold_animators'])
     assert v.m.u32(line) == 0xffffffff, 'the breathing line: past HOME_GONE_MS'
     assert v.m.read(shown, 4) == b'\0\2\2\2', 'the BPM display: its shown byte only'
     assert v.m.u32(sides) == 0, 'the EXP display: no sides'
     assert v.m.u32(held) == 1, 'the GR meter: held'
+    assert v.m.u32(io) == 1, 'the I/O meters: held'
 
 
 def test_holds_nothing_without_the_animators():

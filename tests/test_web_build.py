@@ -276,7 +276,7 @@ def test_page_default_is_two_nam_slots_and_every_dsp_feature_and_fits():
     picked = slots[0][1]
     assert nam and slots[0][0] and not slots[1][0] and picked == 2
     assert {f for f, on in boxes.items() if not on} == UNTICKED
-    assert block3.fits(picked, m4cache.with_riders([f for f, on in boxes.items() if on]))
+    assert block3.fits(picked, m4cache.web_always() + m4cache.with_riders([f for f, on in boxes.items() if on]))
 
 
 def test_worker_builds_a_boxs_riders_with_it():
@@ -393,7 +393,7 @@ def page_combo(slots, leave_out=(), add=()):
     boxes unticked at first, the Hold Sustain block (it fits beside 1 NAM slot or none) and Distortion Mix, only when add has
     them."""
     dsp = [f for f in m4cache.web_dsp() if f not in leave_out and (f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER') or f in add)]
-    while not block3.fits(slots, m4cache.with_riders(dsp)):
+    while not block3.fits(slots, m4cache.web_always() + m4cache.with_riders(dsp)):
         dsp.pop(0)
     return m4cache.web_flags() + m4cache.with_riders(dsp) + [m4cache.slots_flag(slots)]
 
