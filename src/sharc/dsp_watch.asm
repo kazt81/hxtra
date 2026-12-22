@@ -11,7 +11,7 @@
 //     R0, R1, R2, R4, R8, R12, I4 and I12 and returns as the executor does.
 // g is a block's graph time (dw_exit's EMUCLK less dw_ent's), L the time from the latest release dw_ent saw to the exit:
 // EMUCLK differences are unsigned, right across its wrap (about 9.5 s). Every 16th exit times 8 DDR2 reads with interrupts
-// off; every 256th (a window, about 85 ms) writes frame words 224..239 of both frames and starts the window's figures anew.
+// off; every 256th (a window, about 85 ms) writes frame words 225..240 of both frames and starts the window's figures anew.
 
 .equ SEM,        0xc5b3c                // the audio task's semaphore: its count, which a post saturates at 1 (0x8eb15)
 .equ TAKES,      0xc5b52                // the stock count of the audio task's loops, low word (0x176408)
@@ -29,21 +29,21 @@
 .equ G90,        135000                 // 0.90 P
 .equ G95,        142500                 // 0.95 P
 .equ IRPTEN,     0x1000                 // MODE1: interrupts on
-.equ TAIL,       224                    // the frame words written: TAIL..TAIL + 15, under the trailer's 255
-.equ MARK,       0x0D5A0000             // word 239: MARK | the window's number
+.equ TAIL,       225                    // the frame words written: TAIL..TAIL + 15, past I/O Meters' 224, below GR's 250
+.equ MARK,       0x0D5A0000             // word 240: MARK | the window's number
 
 .section dm DW_DM_BASE
-DW_LOST:       .space 1                 // frame word 224: posts lost, the semaphore's count already 1
-DW_REL_N:      .space 1                 // 225: releases (226 is TAKES)
-DW_RUNS:       .space 1                 // 227: graph runs (exits)
-DW_BEHIND_IN:  .space 1                 // 228: entries with the next block already released
-DW_BEHIND_OUT: .space 1                 // 229: exits with the next block already released
-DW_GMAX:       .space 1                 // 230: the window's largest g
-DW_LMAX:       .space 1                 // 231: the window's largest L
-DW_GLOSS:      .space 1                 // 232: the window's largest g of an exit that saw a lost post since the last
-DW_G80:        .space 4                 // 233..236: exits with g at least 0.80, 0.90, 0.95 and 1.00 P
-DW_SDMAX:      .space 1                 // 237: the window's longest DDR2 read time
-DW_SDSUM:      .space 1                 // the sum of the window's 16 (frame word 238 is IDLE_PCT x 1000)
+DW_LOST:       .space 1                 // frame word 225: posts lost, the semaphore's count already 1
+DW_REL_N:      .space 1                 // 226: releases (227 is TAKES)
+DW_RUNS:       .space 1                 // 228: graph runs (exits)
+DW_BEHIND_IN:  .space 1                 // 229: entries with the next block already released
+DW_BEHIND_OUT: .space 1                 // 230: exits with the next block already released
+DW_GMAX:       .space 1                 // 231: the window's largest g
+DW_LMAX:       .space 1                 // 232: the window's largest L
+DW_GLOSS:      .space 1                 // 233: the window's largest g of an exit that saw a lost post since the last
+DW_G80:        .space 4                 // 234..237: exits with g at least 0.80, 0.90, 0.95 and 1.00 P
+DW_SDMAX:      .space 1                 // 238: the window's longest DDR2 read time
+DW_SDSUM:      .space 1                 // the sum of the window's 16 (frame word 239 is IDLE_PCT x 1000)
 DW_REL_T:      .space 1                 // EMUCLK at the latest release
 DW_ENT_T:      .space 1                 // EMUCLK at the entry
 DW_ENT_REL:    .space 1                 // DW_REL_T at the entry
@@ -202,7 +202,7 @@ dx_slow:                                // g at least 0.80 P: count it at each t
 
 dx_frame:                               // the frame at R0: its words TAIL..TAIL + 15, unless its payload (word 1's low half,
     I4 = R0;                            // from word 2) reaches them; uses R1, R2. A later refill can still put a long payload
-                                        // over them and leave word 239, so the M4 must check word 1 as well
+                                        // over them and leave word 240, so the M4 must check word 1 as well
     R1 = DM(1, I4);
     R1 = FEXT R1 BY 0:16;
     R2 = TAIL - 2;

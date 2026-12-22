@@ -104,8 +104,7 @@ def test_features_pack_down_from_the_top_in_order():
     assert dist[0][1] <= dist[1][0] <= dist[1][1] <= hold[0][0]
     assert di[0][1] <= di[1][0] <= di[1][1] <= dist[0][0]
     assert io[0][1] <= io[1][0] <= io[1][1] <= di[0][0]
-    measuring = [f for f in ALL if f != 'HX_IO_METER']        # DSP Watch is not built with the I/O meters
-    last, watch = (ranges(f, env_of(measuring, 0)) for f in (EVERY[-1], 'HX_DSP_WATCH'))
+    last, watch = (ranges(f, env_of(ALL, 0)) for f in (EVERY[-1], 'HX_DSP_WATCH'))
     assert watch[0][1] <= watch[1][0] <= watch[1][1] <= last[0][0]
 
 

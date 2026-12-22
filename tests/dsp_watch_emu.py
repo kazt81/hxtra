@@ -16,8 +16,9 @@ TICK = 0x10081008
 KERNEL_RAM = (0x10080000, 0x10000)
 DEMCR, TRCENA = 0xe000edfc, 0x01000000
 DWT, CYCCNTENA = 0xe0001000, 1
-WORD_239 = 239
-TAIL_WORDS = tuple(f[0] for f in dw.FIELDS[dw.index('lost'):dw.index('sidle') + 1])     # words 224..238
+TAIL = 225                                                                               # src/m4/dsp_watch.s TAIL
+MARK_WORD = TAIL + 15
+TAIL_WORDS = tuple(f[0] for f in dw.FIELDS[dw.index('lost'):dw.index('sidle') + 1])     # words 225..239
 RX_WORDS = ('seq', 'frames') + TAIL_WORDS + ('again', 'seen')                            # dw_rx, as dsp_watch.s lays it out
 IDLE_WORDS = ('cycles', 'clean', 'gaps', 'min', 'max', 'taken', 'asked')     # dw_idle, as dsp_watch.s lays it out
 REP_WORDS = ('ticks', 'next', 'number', 'skipped', 'tick', 'idle', 'clean', 'gaps', 'cyc')
@@ -29,14 +30,14 @@ def rot16(u):
 
 
 def frame(words, window=0, mark=0x0d5a, payload=0, magic=0xfacef00d):
-    """A frame's 256 words as the M4 sees them: words {index: value}, word 239 = mark << 16 | window, and a batch of payload
+    """A frame's 256 words as the M4 sees them: words {index: value}, word 240 = mark << 16 | window, and a batch of payload
     message words from word 2 written over them (each 0x7e7e0000 + its index), as the SHARC's send callback fills a buffer: word 0
     the magic, word 1 the count in its low half, the trailer at 255."""
     w = [0] * 256
     w[0], w[255] = rot16(magic), rot16(0xd00fecaf)
     for i, v in words.items():
         w[i] = rot16(v)
-    w[WORD_239] = rot16((mark << 16) | (window & 0xffff))
+    w[MARK_WORD] = rot16((mark << 16) | (window & 0xffff))
     w[1] = rot16((0x05 << 24) | (0x03 << 16) | payload)
     for i in range(2, 2 + payload):
         w[i] = rot16(0x7e7e0000 + i)

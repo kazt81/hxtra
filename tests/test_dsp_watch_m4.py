@@ -25,9 +25,9 @@ C = dw.IDLE_C_DEFAULT
 
 
 def words(**fields):
-    """Frame words 224..238 by field name (lost .. sidle)."""
+    """Frame words 225..239 by field name (lost .. sidle)."""
     names = [f[0] for f in dw.FIELDS[dw.index('lost'):dw.index('sidle') + 1]]
-    return {224 + names.index(k): v for k, v in fields.items()}
+    return {dwe.TAIL + names.index(k): v for k, v in fields.items()}
 
 
 def decoded(w):
@@ -66,8 +66,8 @@ def test_the_feature_switch_and_inputs():
 
 def test_a_marked_frame_is_taken(m4emu):
     w = Watch(m4emu)
-    w.window({224 + i: 1000 + i for i in range(15)}, window=7)
-    assert w.word('dw_rx', 0) == 0x0d5a0007, 'word 239, swapped back'
+    w.window({dwe.TAIL + i: 1000 + i for i in range(15)}, window=7)
+    assert w.word('dw_rx', 0) == 0x0d5a0007, 'word 240, swapped back'
     assert w.word('dw_rx', 1) == 2, 'two marked frames'
     assert [w.word('dw_rx', 2 + i) for i in range(15)] == [1000 + i for i in range(15)]
 
@@ -77,15 +77,15 @@ def test_a_frame_without_the_mark_is_left_alone(m4emu, mark):
     w = Watch(m4emu)
     before = w.m.read(w.at('dw_rx'), 4 * len(RX_WORDS))
     for _ in range(2):
-        w.frame({**{224 + i: 1000 + i for i in range(15)}, 200: 0x600df00d}, window=3, mark=mark)
+        w.frame({**{dwe.TAIL + i: 1000 + i for i in range(15)}, 200: 0x600df00d}, window=3, mark=mark)
     assert w.m.read(w.at('dw_rx'), 4 * len(RX_WORDS)) == before
 
 
-@pytest.mark.parametrize('payload, read', [(0, True), (221, True), (222, True), (223, False), (226, False), (231, False),
-                                           (237, False), (238, False), (253, False)])
+@pytest.mark.parametrize('payload, read', [(0, True), (222, True), (223, True), (224, False), (227, False), (232, False),
+                                           (238, False), (239, False), (253, False)])
 def test_a_frame_whose_messages_reach_the_tail_is_not_read(m4emu, payload, read):
-    """The SHARC's send callback writes a batch of messages from word 2 and leaves the rest of the buffer: a batch of 223 words
-    or more overwrites words 224.. with messages while word 239 keeps the window's mark (238 and more overwrite it too)."""
+    """The SHARC's send callback writes a batch of messages from word 2 and leaves the rest of the buffer: a batch of 224 words
+    or more overwrites words 225.. with messages while word 240 keeps the window's mark (239 and more overwrite it too)."""
     w = Watch(m4emu)
     w.window(words(lost=5, rel=3000, gmax=16 * 1000), window=10)
     before = w.m.read(w.at('dw_rx'), 4 * len(RX_WORDS))
@@ -104,7 +104,7 @@ def test_a_long_batch_whose_last_word_looks_like_a_mark_changes_nothing(m4emu):
     w = Watch(m4emu)
     w.window(words(lost=1, rel=1000), window=10)
     f = dwe.frame(words(lost=1, rel=1000), 110, payload=253)
-    f[239] = dwe.rot16(0x0d5a0000 | 110)            # a message word that happens to read as window 110's mark
+    f[dwe.MARK_WORD] = dwe.rot16(0x0d5a0000 | 110)            # a message word that happens to read as window 110's mark
     before = w.m.read(w.at('dw_rx'), 4 * len(RX_WORDS))
     for _ in range(2):
         w.m.write(FRAME, struct.pack('<256I', *f))
@@ -553,11 +553,12 @@ def test_the_gr_meter_and_dsp_watch_both_read_the_frames(m4emu):
         assert [regs[:2] for regs in m.calls(dw.RX_CB)] == [(LINK_ARG, FRAME)], 'the stock callback, once, on the frame'
         return m.u32(gr_data + 8), m.u32(gr_data + 12), m.u32(rx + 4), m.u32(rx + 8)
 
-    assert frame({200: 0x600df00d, 224: 41}, 9) == (0, 1, 1, 0), 'GR heard its marker; DSP Watch counted the frame'
-    assert frame({200: 0x600df00d, 224: 41}, 9) == (0, 1, 2, 41), 'and took word 224 from the next of its window'
-    assert frame({224: 42}, 10)[0] != 0, 'no GR marker in this one'
-    assert frame({224: 42}, 10)[2:] == (4, 42)
-    assert frame({200: 0x600df00d, 224: 43}, 11, mark=0)[:2] == (0, 1) and m.u32(rx + 4) == 4, 'no DSP Watch mark: GR alone'
+    t = dwe.TAIL
+    assert frame({200: 0x600df00d, t: 41}, 9) == (0, 1, 1, 0), 'GR heard its marker; DSP Watch counted the frame'
+    assert frame({200: 0x600df00d, t: 41}, 9) == (0, 1, 2, 41), 'and took word TAIL from the next of its window'
+    assert frame({t: 42}, 10)[0] != 0, 'no GR marker in this one'
+    assert frame({t: 42}, 10)[2:] == (4, 42)
+    assert frame({200: 0x600df00d, t: 43}, 11, mark=0)[:2] == (0, 1) and m.u32(rx + 4) == 4, 'no DSP Watch mark: GR alone'
 
 
 @pytest.mark.firmware
@@ -571,10 +572,10 @@ def test_the_midi_block_and_dsp_watch_share_the_post():
         'push {r0-r6,lr}, then two before-handlers, each after ldm sp,{r0-r3}'
 
 
-def test_not_built_with_the_io_meters():
+def test_built_with_the_io_meters_on_frame_words_of_its_own():
     import features
+    from features import io_meter
     mods = [m for m in features.load() if features.name(m) in ('dsp_watch', 'io_meter')]
     assert len(mods) == 2
-    with pytest.raises(SystemExit, match='dsp_watch cannot be built with io_meter'):
-        features.enabled(mods, {'HX_DSP_WATCH': '1', 'HX_IO_METER': '1'})
-    assert features.enabled(mods, {'HX_DSP_WATCH': '1'}) == [m for m in mods if features.name(m) == 'dsp_watch']
+    assert features.enabled(mods, {'HX_DSP_WATCH': '1', 'HX_IO_METER': '1'}) == mods
+    assert io_meter.WORD + io_meter.WORDS == dwe.TAIL

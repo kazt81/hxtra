@@ -25,7 +25,7 @@ import nam_multi
 
 FLAG = 'HX_DSP_WATCH'
 ASM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'sharc', 'dsp_watch.asm')
-TAIL = 224                          # dsp_watch.asm's: frame words TAIL..TAIL + 15
+TAIL = 225                          # dsp_watch.asm's: frame words TAIL..TAIL + 15
 TAIL_WORDS = 16
 FRAME_LAST = 254                    # a frame's last word under its trailer (255); 0xc40b6, past the second frame, is a task's TCB
 # {address: (dsp_watch.asm's symbol, the two stock instructions there)}: the first becomes JUMP symbol, the second stays

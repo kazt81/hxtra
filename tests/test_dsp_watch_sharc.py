@@ -332,8 +332,8 @@ def test_no_link_yet_writes_no_frame_but_starts_a_new_window(sim):
     assert all(m & IRPTEN for _, v, m in log if v is not None)
 
 
-@pytest.mark.parametrize('len0, len1, written', [(222, 0, [True, True]), (223, 5, [False, True]), (5, 0xFFFF, [True, False]),
-                                                 (300, 223, [False, False])])
+@pytest.mark.parametrize('len0, len1, written', [(TAIL - 2, 0, [True, True]), (TAIL - 1, 5, [False, True]),
+                                                 (5, 0xFFFF, [True, False]), (300, TAIL - 1, [False, False])])
 def test_a_frame_whose_payload_reaches_the_tail_is_left_alone(sim, len0, len1, written):
     s, syms = sim
     frames(s, len0, len1, hi=0xFFFF0000)

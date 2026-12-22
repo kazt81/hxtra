@@ -4,12 +4,12 @@ writes them into the outgoing SPI frames' tail; this M4 side (src/m4/dsp_watch.s
 and an idle-task meter of the M4, and sends a report once a second as MIDI CCs on channel 16.
 
 The M4 side has two handlers and an idle task:
-- before the DSP stream's receive callback (the literal 0x28da6134, shared with the GR meter): a frame whose word 239 reads
-  0x0D5A in its high half (halfwords swapped, as every frame word) carries words 224..238 of the window in its low half, when
-  the frame is whole (word 0 the magic) and its messages (from word 2, as many as word 1's low half says) stop before word 224:
+- before the DSP stream's receive callback (the literal 0x28da6134, shared with the GR meter): a frame whose word 240 reads
+  0x0D5A in its high half (halfwords swapped, as every frame word) carries words 225..239 of the window in its low half, when
+  the frame is whole (word 0 the magic) and its messages (from word 2, as many as word 1's low half says) stop before word 225:
   the SHARC fills a send buffer from its start and leaves the rest, so a longer batch overwrites the words and keeps the mark.
   The first such frame of a window is only noted, as it may be torn; the next one gives every word, once: the totals kept as
-  received, the window maxima (230..232, 237) as the largest since the last report, and its word 239 as seq. A frame of an
+  received, the window maxima (231..233, 238) as the largest since the last report, and its word 240 as seq. A frame of an
   older window (a send buffer the SHARC left as it was) is not read;
 - before the UI events' post (0x28db8830, shared with the MIDI block and the screen mirror): every 100th class-3 event (the key
   task's 100 Hz tick) takes a snapshot of every field, and the ticks after it send the report, at most PER_TICK CCs each,
@@ -24,14 +24,11 @@ The M4 side has two handlers and an idle task:
   sends 0 in fields 31..36.
 
 The report (FIELDS, in this order): CC 102 with the report's number & 0x7f, then each field as k CCs 103 of 7 bits, least
-significant first, then CC 104 with the sum of the CC 103 values & 0x7f; tools/qa/dsp_watch_rx.py reads it back.
-
-It cannot be built with I/O Meters: both write the outgoing frames' word 224."""
+significant first, then CC 104 with the sum of the CC 103 values & 0x7f; tools/qa/dsp_watch_rx.py reads it back."""
 from features import Input
 
 FLAG = 'HX_DSP_WATCH'
 WEB = False
-CONFLICTS = ('io_meter',)
 XL_PORTED = False
 MODULE = 'src/m4/dsp_watch.s'
 
@@ -64,14 +61,14 @@ TOTAL, SATURATED, VALUE = 'total', 'saturated', 'value'     # a running count se
 FIELDS = (          # (name, CCs, kind), in the report's order
     ('version', 1, VALUE),
     ('dtick', 3, VALUE),            # the kernel tick (0x10081008, 100 kHz) since the last report
-    ('seq', 2, TOTAL),              # word 239's window number, of the last marked frame
+    ('seq', 2, TOTAL),              # word 240's window number, of the last marked frame
     ('frames', 2, SATURATED),       # marked frames since the last report
     ('lost', 3, TOTAL), ('rel', 3, TOTAL), ('takes', 3, TOTAL), ('runs', 3, TOTAL),
-    ('behind_in', 3, TOTAL), ('behind_out', 3, TOTAL),                          # words 224..229
-    ('gmax', 3, SATURATED), ('lmax', 3, SATURATED), ('gloss', 3, SATURATED),    # words 230..232: the most since the last report / 16
-    ('g80', 3, TOTAL), ('g90', 3, TOTAL), ('g95', 3, TOTAL), ('g100', 3, TOTAL),  # words 233..236
-    ('sdmax', 2, SATURATED),        # word 237: the most since the last report
-    ('sidle', 3, SATURATED),        # word 238: the stock idle task's idle % x 1000, the last (it lags: see dsp_watch.asm)
+    ('behind_in', 3, TOTAL), ('behind_out', 3, TOTAL),                          # words 225..230
+    ('gmax', 3, SATURATED), ('lmax', 3, SATURATED), ('gloss', 3, SATURATED),    # words 231..233: the most since the last report / 16
+    ('g80', 3, TOTAL), ('g90', 3, TOTAL), ('g95', 3, TOTAL), ('g100', 3, TOTAL),  # words 234..237
+    ('sdmax', 2, SATURATED),        # word 238: the most since the last report
+    ('sidle', 3, SATURATED),        # word 239: the stock idle task's idle % x 1000, the last (it lags: see dsp_watch.asm)
     ('link_rx', 3, TOTAL), ('link_rx_data', 3, TOTAL), ('link_rx_words', 3, TOTAL), ('link_tx', 3, TOTAL),
     ('link_tx_data', 3, TOTAL), ('link_tx_words', 3, TOTAL), ('link_msgs', 3, TOTAL), ('link_closed', 3, TOTAL),
     ('link_behind', 3, TOTAL), ('link_gaps', 3, TOTAL), ('link_nobuf', 3, TOTAL),

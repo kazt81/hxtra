@@ -1,8 +1,8 @@
 @ dsp_watch.s - the M4 side of DSP Watch (tools/features/dsp_watch.py), a measuring build for the DSP-limit test.
 @ dsp_watch_frame, before the DSP stream's receive callback (in the link task, prio 0x46, interrupts on): a whole frame (the magic
-@ in word 0) whose messages stop before word 224 and whose word 239 reads 0x0D5A in its high half carries the SHARC's counters in
-@ words 224..238; each window's words are read once, from its second such frame: the totals as received, the window maxima
-@ (230..232, 237) as the largest since the last report. It sends nothing and waits for nothing.
+@ in word 0) whose messages stop before word 225 and whose word 240 reads 0x0D5A in its high half carries the SHARC's counters in
+@ words 225..239; each window's words are read once, from its second such frame: the totals as received, the window maxima
+@ (231..233, 238) as the largest since the last report. It sends nothing and waits for nothing.
 @ dsp_watch_post, before the UI events' post (in the consumer task, prio 0x3c): every DW_TICKS-th class-3 event (the key task's
 @ 100 Hz tick) takes a snapshot of every field into the report's CCs; the ticks after it send them, DW_PER_TICK at most each,
 @ through the stock MIDI sender as midi_block.s does, and only when the sender's lock is free: a tick never waits for it. A
@@ -17,9 +17,9 @@
 .thumb
 .include "dsp_watch.inc"
 
-.equ MARK, 0x0d5a                   @ word 239's high half
+.equ MARK, 0x0d5a                   @ word 240's high half
 .equ MAGIC, 0xf00dface              @ word 0, 0xFACEF00D halfword-swapped: the stock callback drops a frame without it
-.equ TAIL, 224                      @ the SHARC's words from here: a frame whose messages (from word 2) reach it is not read
+.equ TAIL, 225                      @ the SHARC's words from here: a frame whose messages (from word 2) reach it is not read
 .equ STALE, 256                     @ windows (about 22 s): a frame this far behind the last one noted is left
 .equ SENDER, 0x281252f0             @ the MIDI sender's object (midi_block.s)
 .equ SEND, 0x28dacf6c               @ (sender, message of 16 bytes); it takes LOCK itself, which is recursive
@@ -32,13 +32,13 @@
 .equ TRCENA, 0x01000000
 .equ DWT, 0xe0001000                @ DWT_CTRL, CYCCNT at +4
 .equ CYCCNTENA, 1
-.equ MAXIMA, (1 << 6) | (1 << 7) | (1 << 8) | (1 << 13)    @ words 230..232 and 237, from 224
+.equ MAXIMA, (1 << 6) | (1 << 7) | (1 << 8) | (1 << 13)    @ words 231..233 and 238, from 225
 
-.equ RX_SEQ, 0                      @ dw_rx: word 239 of the frame RX_WORDS came from; up to RX_AGAIN in the report's order
+.equ RX_SEQ, 0                      @ dw_rx: word 240 of the frame RX_WORDS came from; up to RX_AGAIN in the report's order
 .equ RX_FRAMES, 4                   @ marked frames since the last report
-.equ RX_WORDS, 8                    @ words 224..238
+.equ RX_WORDS, 8                    @ words 225..239
 .equ RX_AGAIN, 68                   @ 1: the words of the window last noted are not read yet
-.equ RX_SEEN, 72                    @ word 239 of the last frame noted (0: none yet)
+.equ RX_SEEN, 72                    @ word 240 of the last frame noted (0: none yet)
 .equ IDLE_CYCLES, 0                 @ dw_idle: the idle task's registers, as each gap stores them (r4, r5, r6, r8, r10, r11)
 .equ IDLE_CLEAN, 4
 .equ IDLE_GAPS, 8
@@ -57,7 +57,7 @@
 .equ REP_CYC, 32
 
 .if DW_F_SIDLE - DW_F_SEQ != 16 || DW_F_FRAMES != DW_F_SEQ + 1 || DW_F_LOST != DW_F_SEQ + 2
-.error "seq, frames and words 224..238 must be fields in a row, as dw_rx holds them"
+.error "seq, frames and words 225..239 must be fields in a row, as dw_rx holds them"
 .endif
 .if DW_F_LINK_MAXMSG - DW_F_LINK_RX != DW_LINK_WORDS - 1 || DW_F_DCYC - DW_F_IDLE != 5
 .error "the link's words and the idle task's fields must be fields in a row"
@@ -70,14 +70,14 @@
 
 
 @ dsp_watch_frame(link, frame): before the DSP stream's receive callback (0x28da6134); words halfword-swapped. The SHARC leaves
-@ the tail alone when it fills a send buffer, so a batch of messages that reaches word 224 overwrites the counters and keeps the
+@ the tail alone when it fills a send buffer, so a batch of messages that reaches word 225 overwrites the counters and keeps the
 @ mark: such a frame is not read. Each frame repeats its window's words until the next window. The first frame of a window may
 @ be torn (the SHARC wrote the words while it went out) and is only noted; the next one gives every word, so a window's maxima
 @ count once. A frame up to STALE windows behind the last one noted is a send buffer the SHARC left as it was (its guard for a
 @ long message batch): its words would step the totals back, and are not read
 .thumb_func
 dsp_watch_frame:
-    ldr.w r2, [r1, #4 * 239]
+    ldr.w r2, [r1, #4 * (TAIL + 15)]
     ror.w r2, r2, #16
     lsrs r3, r2, #16
     movw r12, #MARK
@@ -122,7 +122,7 @@ dw_same:
     push {r4, lr}
     adds r0, #RX_WORDS
     add.w r1, r1, #4 * TAIL
-    movw r12, #MAXIMA               @ bit i: word 224 + i is a window's maximum
+    movw r12, #MAXIMA               @ bit i: word TAIL + i is a window's maximum
     movs r2, #0
 1:  ldr.w r3, [r1, r2, lsl #2]
     ror.w r3, r3, #16
@@ -427,7 +427,7 @@ dw_idle_end:
 
 .ltorg
 .align 2
-dw_rx:                              @ RX_SEQ, RX_FRAMES, RX_WORDS (230..232, 237: the most since the last report), RX_AGAIN, RX_SEEN
+dw_rx:                              @ RX_SEQ, RX_FRAMES, RX_WORDS (231..233, 238: the most since the last report), RX_AGAIN, RX_SEEN
     .space 76
 dw_idle:                            @ the idle task's registers at its last gap (IDLE_*), then the reporter's request
     .word 0, 0, 0, 0xffffffff, 0, 0, 0

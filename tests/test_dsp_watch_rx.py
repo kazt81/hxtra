@@ -43,7 +43,7 @@ def test_a_report_comes_back_field_by_field():
     assert r['delta'] is None, 'the first report has nothing to take a difference from'
 
 
-def test_a_version_1_report_keeps_its_word_238_as_sdsum():
+def test_a_version_1_report_keeps_sdsum_where_version_2_sends_sidle():
     reports, bad = rx.decode(items(rx.encode(fields(version=1, sidle=777), number=1),
                                    rx.encode(fields(sidle=74_812), number=2)))
     assert bad == 0
@@ -121,13 +121,13 @@ def test_the_cc_stream_the_assembled_reporter_sends(m4emu):
     """The reporter in unicorn (tests/dsp_watch_emu.py): its CCs, as they came, decode to what it was given, twice over."""
     from dsp_watch_emu import Watch, messages
     w = Watch(m4emu)
-    w.window({224: 17, 225: 6000, 226: 6001, 227: 5990, 230: 140_000, 231: 160_000, 237: 900, 238: 12_000}, window=300)
+    w.window({225: 17, 226: 6000, 227: 6001, 228: 5990, 231: 140_000, 232: 160_000, 238: 900, 239: 12_000}, window=300)
     w.link(link_rx=1000, link_tx=1001, link_maxmsg=3)
     w.kernel_tick(100_123)
     w.cyccnt = 205_000_000
     w.idle(cycles=180_000_000, clean=490_000, gaps=100_001, min=340, max=415)
     first = w.report()
-    w.window({224: 18, 225: 9000, 226: 9001, 227: 8990, 230: 150_000}, window=311)
+    w.window({225: 18, 226: 9000, 227: 9001, 228: 8990, 231: 150_000}, window=311)
     w.link(link_rx=2000, link_tx=2001)
     w.kernel_tick(200_250)
     w.cyccnt = 409_000_000
