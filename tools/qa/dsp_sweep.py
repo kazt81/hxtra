@@ -7,6 +7,7 @@
     python tools/qa/dsp_sweep.py run OUT --boot LABEL [--minutes 45]
     python tools/qa/dsp_sweep.py report OUT                                                # OUT/results.json, .md
     python tools/qa/dsp_sweep.py tw OUT --boot LABEL [--sweep SWEEP_OUT] [--levels 95,97,98.5] [--rewrites 9]
+    python tools/qa/dsp_costs.py COSTS.csv OUT [OUT ...] [--his HIS.csv]                  # a cost a model, rule D
 
 The unit is the one HX Stomp on USB (tools/qa/hx_unit.py), running the build from RAM (tools/hxf_ram.py) or installed, its
 Input and outputs on USB; build/soak_mac must be built (tools/qa/soak_run.py). LABEL names the unit's boot: give a new one
@@ -307,6 +308,9 @@ def knob_points(ids, models, stock_fw, built_fw=None, one=()):
     pts, bad = [], {}
     for mid in ids:
         m = models[mid]
+        if m.get('halves', 1) > 1:
+            bad[mid] = 'a dual cab: its values set one half only'
+            continue
         k = choose_k(m) or (1 if mid in one else 0)
         if k == 0:
             bad[mid] = 'one copy predicted over the limit'

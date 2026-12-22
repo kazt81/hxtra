@@ -865,3 +865,8 @@ def test_a_model_set_model_finds_only_with_its_cab_gets_its_browser_kind(tmp_pat
 def test_without_the_models_files_it_says_how_to_make_them(tmp_path):
     with pytest.raises(SystemExit, match='dsp_models.py'):
         sw.model_table(str(tmp_path / 'none.json'))
+
+
+def test_a_dual_cab_gets_no_knob_point():
+    pts, bad = sw.knob_points((700,), {700: dict(model(500, (16,)), halves=2)}, FakeFW({}))
+    assert pts == [] and bad == {700: 'a dual cab: its values set one half only'}
