@@ -8,6 +8,7 @@
 // pixel; at an odd one, colours bleed across pixel edges. It finishes the file and exits when stdin ends or the window closes.
 // With AUDIO_DEVICE (part of an input's name, e.g. HX Stomp; - for none) it records that device's sound beside the video;
 // serial:SERIAL names the one input whose unique ID (its Core Audio UID) carries that USB serial, and without exactly one it stops.
+// serial:SERIAL@PRODUCT also needs the UID's product (HX Stomp, HX Stomp XL), for units that share a serial.
 import AVFoundation
 import AppKit
 
@@ -27,11 +28,16 @@ let audioName = args.count > 8 && args[8] != "-" ? args[8] : nil
 let sw = w * scale, sh = h * scale, rw = w * rscale, rh = h * rscale
 func say(_ s: String) { FileHandle.standardError.write(("mirror_mac: " + s + "\n").data(using: .utf8)!) }
 
-// An audio device's uniqueID is its Core Audio UID, AppleUSBAudioEngine:LINE 6:HX Stomp:<USB serial>:2,3; the serial may carry spaces
-func uidSerial(_ uid: String) -> String? {
-    let f = uid.components(separatedBy: ":")
-    return f.count > 3 ? f[3].trimmingCharacters(in: .whitespacesAndNewlines) : nil
+// serial-pick begin
+// A Core Audio UID is AppleUSBAudioEngine:LINE 6:<product>:<USB serial>:2,3 (the serial may carry spaces). want is what
+// follows serial:, SERIAL or SERIAL@PRODUCT; the product (HX Stomp, HX Stomp XL) tells apart units that share a serial.
+func uidMatches(_ uid: String, _ want: String) -> Bool {
+    let trim = { (s: String) -> String in s.trimmingCharacters(in: .whitespacesAndNewlines) }
+    let f = uid.components(separatedBy: ":"), w = want.components(separatedBy: "@")
+    guard f.count > 3, w.count <= 2, !trim(w[0]).isEmpty, trim(f[3]) == trim(w[0]) else { return false }
+    return w.count == 1 || trim(f[2]) == trim(w[1])
 }
+// serial-pick end
 
 func audioInput(_ want: String) -> AVCaptureDevice? {
     let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified)
@@ -44,7 +50,7 @@ func audioInput(_ want: String) -> AVCaptureDevice? {
     }
     let serial = want.dropFirst("serial:".count).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !serial.isEmpty else { say("no USB serial after serial:"); exit(2) }
-    let hits = found.filter { uidSerial($0.uniqueID) == serial }
+    let hits = found.filter { uidMatches($0.uniqueID, serial) }
     guard hits.count == 1 else {
         let have = found.map { "\($0.localizedName) (\($0.uniqueID))" }.joined(separator: ", ")
         say((hits.isEmpty ? "no sound input with USB serial '\(serial)'" : "several sound inputs with USB serial '\(serial)'")

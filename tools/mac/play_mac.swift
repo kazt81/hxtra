@@ -2,6 +2,7 @@
 //   swiftc -O tools/mac/play_mac.swift -o build/play_mac
 //   ./build/play_mac "HX Stomp" 6 5,6 [LEVEL]
 //   ./build/play_mac serial:1234567 6 5,6          (the HX Stomp with that USB serial, when several are connected)
+//   ./build/play_mac "serial:4294967295@HX Stomp" 6 5,6   (also by product: an HX Stomp and an HX Stomp XL may share a serial)
 // Picks the first output device whose name contains the first argument, or with serial:SERIAL the one output device
 // whose Core Audio UID carries that USB serial (exactly one, else it stops), and plays, for SECONDS,
 // a "pluck" every 0.5 s on the listed channels (1-based): a 110 Hz sawtooth with a 0.25 s decay,
@@ -13,7 +14,7 @@ import Foundation
 
 let args = CommandLine.arguments
 guard args.count >= 4, let seconds = Double(args[2]) else {
-    FileHandle.standardError.write("usage: play_mac DEVICE-NAME|serial:SERIAL SECONDS CH[,CH..] [LEVEL]\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: play_mac DEVICE-NAME|serial:SERIAL[@PRODUCT] SECONDS CH[,CH..] [LEVEL]\n".data(using: .utf8)!)
     exit(2)
 }
 let want = args[1]
@@ -52,11 +53,16 @@ func outputDevices() -> [(id: AudioDeviceID, name: String, uid: String)] {
     return found
 }
 
-// A USB audio device's UID is AppleUSBAudioEngine:LINE 6:HX Stomp:<USB serial>:2,3; the serial may carry spaces
-func uidSerial(_ uid: String) -> String? {
-    let f = uid.components(separatedBy: ":")
-    return f.count > 3 ? f[3].trimmingCharacters(in: .whitespacesAndNewlines) : nil
+// serial-pick begin
+// A Core Audio UID is AppleUSBAudioEngine:LINE 6:<product>:<USB serial>:2,3 (the serial may carry spaces). want is what
+// follows serial:, SERIAL or SERIAL@PRODUCT; the product (HX Stomp, HX Stomp XL) tells apart units that share a serial.
+func uidMatches(_ uid: String, _ want: String) -> Bool {
+    let trim = { (s: String) -> String in s.trimmingCharacters(in: .whitespacesAndNewlines) }
+    let f = uid.components(separatedBy: ":"), w = want.components(separatedBy: "@")
+    guard f.count > 3, w.count <= 2, !trim(w[0]).isEmpty, trim(f[3]) == trim(w[0]) else { return false }
+    return w.count == 1 || trim(f[2]) == trim(w[1])
 }
+// serial-pick end
 
 func pickOutput(_ want: String) -> (id: AudioDeviceID, name: String, uid: String) {
     let outs = outputDevices()
@@ -66,7 +72,7 @@ func pickOutput(_ want: String) -> (id: AudioDeviceID, name: String, uid: String
     }
     let serial = want.dropFirst("serial:".count).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !serial.isEmpty else { say("no USB serial after serial:"); exit(2) }
-    let hits = outs.filter { uidSerial($0.uid) == serial }
+    let hits = outs.filter { uidMatches($0.uid, serial) }
     guard hits.count == 1 else {
         let have = outs.map { "\($0.name) (\($0.uid))" }.joined(separator: ", ")
         say((hits.isEmpty ? "no audio output with USB serial '\(serial)'" : "several audio outputs with USB serial '\(serial)'")

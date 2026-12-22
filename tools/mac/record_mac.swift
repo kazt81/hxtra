@@ -2,6 +2,7 @@
 //   swiftc -O tools/mac/record_mac.swift -o build/record_mac
 //   ./build/record_mac "HX Stomp" 2.5 out.wav
 //   ./build/record_mac serial:1234567 2.5 out.wav     (the HX Stomp with that USB serial, when several are connected)
+//   ./build/record_mac "serial:4294967295@HX Stomp" 2.5 out.wav   (also by product: an HX Stomp and an XL may share a serial)
 // Picks the first audio capture device whose name contains the first argument, or with serial:SERIAL the one
 // whose unique ID (its Core Audio UID) carries that USB serial (exactly one, else it stops),
 // and writes every sample buffer it delivers, as 32-bit float, all channels.
@@ -14,17 +15,22 @@ import Foundation
 
 let args = CommandLine.arguments
 guard args.count == 4, let seconds = Double(args[2]) else {
-    FileHandle.standardError.write("usage: record_mac DEVICE-NAME|serial:SERIAL SECONDS OUT.wav\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: record_mac DEVICE-NAME|serial:SERIAL[@PRODUCT] SECONDS OUT.wav\n".data(using: .utf8)!)
     exit(2)
 }
 let want = args[1], outPath = args[3]
 func say(_ s: String) { FileHandle.standardError.write((s + "\n").data(using: .utf8)!) }
 
-// An audio device's uniqueID is its Core Audio UID, AppleUSBAudioEngine:LINE 6:HX Stomp:<USB serial>:2,3; the serial may carry spaces
-func uidSerial(_ uid: String) -> String? {
-    let f = uid.components(separatedBy: ":")
-    return f.count > 3 ? f[3].trimmingCharacters(in: .whitespacesAndNewlines) : nil
+// serial-pick begin
+// A Core Audio UID is AppleUSBAudioEngine:LINE 6:<product>:<USB serial>:2,3 (the serial may carry spaces). want is what
+// follows serial:, SERIAL or SERIAL@PRODUCT; the product (HX Stomp, HX Stomp XL) tells apart units that share a serial.
+func uidMatches(_ uid: String, _ want: String) -> Bool {
+    let trim = { (s: String) -> String in s.trimmingCharacters(in: .whitespacesAndNewlines) }
+    let f = uid.components(separatedBy: ":"), w = want.components(separatedBy: "@")
+    guard f.count > 3, w.count <= 2, !trim(w[0]).isEmpty, trim(f[3]) == trim(w[0]) else { return false }
+    return w.count == 1 || trim(f[2]) == trim(w[1])
 }
+// serial-pick end
 
 func pickInput(_ want: String) -> AVCaptureDevice {
     let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio,
@@ -38,7 +44,7 @@ func pickInput(_ want: String) -> AVCaptureDevice {
     }
     let serial = want.dropFirst("serial:".count).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !serial.isEmpty else { say("no USB serial after serial:"); exit(2) }
-    let hits = found.filter { uidSerial($0.uniqueID) == serial }
+    let hits = found.filter { uidMatches($0.uniqueID, serial) }
     guard hits.count == 1 else {
         let have = found.map { "\($0.localizedName) (\($0.uniqueID))" }.joined(separator: ", ")
         say((hits.isEmpty ? "no audio input with USB serial '\(serial)'" : "several audio inputs with USB serial '\(serial)'")
