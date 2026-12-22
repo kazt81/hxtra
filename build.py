@@ -34,7 +34,8 @@ Steps:
        Global Setting Auto-Gain's DSP code;
      with HX_IO_METER=1 (HX Stomp only), tools/patch_iometer.py: the I/O meters' DSP code;
      with HX_GR=1, tools/patch_comp.py: the GR meter's compressor knobs and DSP code;
-     with HX_DIST_XOVER=1, last, tools/e4_compact.py: Entry 4 without dead copies, and the space each limited part uses)
+     with HX_DIST_XOVER=1, last on Entry 4, tools/e4_compact.py: Entry 4 without dead copies, and the space each limited
+       part uses; with HX_DSP_WATCH=1, last, tools/patch_dspwatch.py: DSP Watch's counters, a measuring build)
   4. tools/l6ia_verify.py: every checksum of the result
   5. tools/hxf.py pack: the .hxf
 """
@@ -193,6 +194,10 @@ def main():
     if os.environ.get("HX_DIST_XOVER"):
         # last on Entry 4: drops the dead copies later steps leave behind patch_dist's compact layout, and reports the space used
         run(py, "tools/e4_compact.py", image, titled, "--report", hex(E3_MAX))
+        os.replace(titled, image)
+    if os.environ.get("HX_DSP_WATCH"):
+        # a measuring build's counters, after every other DSP step
+        run(py, "tools/patch_dspwatch.py", image, titled)
         os.replace(titled, image)
     verify = [py, "tools/l6ia_verify.py", image]
     if unit == "HX_Stomp":

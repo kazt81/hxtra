@@ -196,9 +196,10 @@ def test_without_usb_monitoring_its_own_mode_word_is_main():
 
 
 def test_dsp_is_last_in_block3():
-    # last, so every other DSP feature keeps its place in a build with DI Blend
-    assert block3.FEATURES[-1] == (pd.FLAG, 'patch_diblend')
-    env = {f: '1' for f, _ in block3.FEATURES if f != 'HX_HOLD_SUSTAIN'}
+    # last of the page's, so every other DSP feature keeps its place in a build with DI Blend; only the measuring builds' follow it
+    page = [x for x in block3.FEATURES if x[0] not in block3.OFF_PAGE]
+    assert page[-1] == (pd.FLAG, 'patch_diblend')
+    env = {f: '1' for f, _ in page if f != 'HX_HOLD_SUSTAIN'}
     env['HX_NAM_SLOTS'] = '0'
     dm, pm = block3.place(pd.FLAG, env)
     n_dm, n_pm = pd.dsp_size()

@@ -389,6 +389,15 @@ def set_model(sec, path, pos, model_id, params=None, kind=None, enabled=True, cl
     return sec
 
 
+def put_block(sec, path, pos, entry, clear_after=False, clear_path_b=False):
+    """Edit sections in place: put a whole grid entry {19: type, 20: body} at (path, pos), as set_model clears."""
+    bl = blocks(sec)
+    bl[slot_index(path, pos)] = entry
+    _clear(bl, path, pos, clear_after, clear_path_b)
+    check_position_free(sec, path, pos)
+    return sec
+
+
 def _clear(bl, path, pos, clear_after, clear_path_b):
     if clear_after:
         idxs = PATH_A_SLOTS if path == 0 else PATH_B_SLOTS

@@ -7,11 +7,13 @@ from pathlib import Path
 import pytest
 
 import block3
+import features
 import m4cache
 import nam_multi
 
 ROOT = Path(__file__).resolve().parent.parent
-EVERY = [f for f, _ in block3.FEATURES]
+ALL = [f for f, _ in block3.FEATURES]
+EVERY = [f for f in ALL if f not in block3.OFF_PAGE]      # the web page's
 
 
 def env_of(flags, slots=None):
@@ -64,11 +66,11 @@ def test_room_ends_at_an_even_instruction():
 
 
 def test_costs_are_whole_instruction_pairs():
-    assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
-                                                        'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
-                                                        'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
-                                                        'HX_IO_METER': 363}
-    for f in EVERY:
+    assert {f: block3.cost(f) for f in ALL} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
+                                                      'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
+                                                      'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
+                                                      'HX_IO_METER': 363, 'HX_DSP_WATCH': 279}
+    for f in ALL:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
 
@@ -102,6 +104,14 @@ def test_features_pack_down_from_the_top_in_order():
     assert dist[0][1] <= dist[1][0] <= dist[1][1] <= hold[0][0]
     assert di[0][1] <= di[1][0] <= di[1][1] <= dist[0][0]
     assert io[0][1] <= io[1][0] <= io[1][1] <= di[0][0]
+    measuring = [f for f in ALL if f != 'HX_IO_METER']        # DSP Watch is not built with the I/O meters
+    last, watch = (ranges(f, env_of(measuring, 0)) for f in (EVERY[-1], 'HX_DSP_WATCH'))
+    assert watch[0][1] <= watch[1][0] <= watch[1][1] <= last[0][0]
+
+
+def test_a_measuring_build_moves_no_page_feature():
+    on = env_of(EVERY, 0)
+    assert all(ranges(f, on) == ranges(f, on | {'HX_DSP_WATCH': '1'}) for f in EVERY)
 
 
 def test_a_feature_keeps_its_place_whatever_comes_after_it():
@@ -128,6 +138,7 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.cost('HX_HOLD_SUSTAIN') + block3.cost('HX_GR') <= block3.words(1)    # Block 3 has room beside 1 slot,
     assert block3.entry2(1, ['HX_HOLD_SUSTAIN', 'HX_GR']) > block3.ENTRY2_MAX          # Entry 2 not
     assert block3.slots(env_of(EVERY)) == 0
+    assert block3.slots(env_of(['HX_DSP_WATCH'])) == 3
 
 
 def test_slots_count_entry2_as_well(monkeypatch):
@@ -177,6 +188,13 @@ def test_features_are_the_web_pages_dsp_features():
     # each a box of its own, built with one (WEB_WITH: the Phones block with the MIDI block's), or in every build (the I/O meters)
     assert sorted(EVERY) == sorted(m4cache.with_riders(m4cache.web_dsp()) + m4cache.web_always())
     assert m4cache.web_always() == ['HX_IO_METER']
+
+
+def test_off_page_features_are_the_measuring_builds():
+    # a DSP feature that is not on the page is a feature with WEB False, last in FEATURES
+    off = {m4cache.switch(m) for m in features.load() if getattr(m, 'WEB', True) is False}
+    assert block3.OFF_PAGE and set(block3.OFF_PAGE) <= off
+    assert ALL[-len(block3.OFF_PAGE):] == list(block3.OFF_PAGE)
 
 
 def test_build_py_kernel_takes_the_slot_count():
@@ -241,7 +259,7 @@ WORST = (1, ['HX_FX_GATE', 'HX_USB_MONITOR', 'HX_HOLD_SUSTAIN'])
 
 
 def test_entry2_has_every_features_bytes():
-    assert list(block3.ENTRY2) == EVERY and sorted(block3.ENTRY2_BASE) == sorted(block3.SLOTS)
+    assert list(block3.ENTRY2) == ALL and sorted(block3.ENTRY2_BASE) == sorted(block3.SLOTS)
     assert all(n > 0 for n in block3.ENTRY2.values())
 
 
@@ -258,6 +276,7 @@ def test_every_selection_that_fits_fits_entry2():
     assert block3.ENTRY2_MAX - n == ENTRY2_LEFT, \
         f'update ENTRY2_LEFT in tests/test_block3.py and the Entry 2 row of docs/resource-limits.md to {block3.ENTRY2_MAX - n:,}'
     assert (slots, list(flags)) == WORST
+    assert not set(flags) & set(block3.OFF_PAGE)
 
 
 def test_fits_refuses_a_selection_entry2_has_no_room_for():
@@ -272,10 +291,11 @@ def test_resource_limits_states_entry2s_room():
     assert f'{nam:,} B' in row, f'the Entry 2 row of docs/resource-limits.md should give 3 NAM slots alone {nam:,} B'
 
 
-# each feature alone (with no NAM, the quickest build: its bytes are the same beside any slot count), every feature but
-# Distortion Mix, DI Blend and the I/O meters beside 2 slots, every one but the I/O meters beside 1, the I/O meters beside every
-# other but the Phones block at 1 (with it they need 584 B more Entry 2 than 1 slot leaves), and the worst case
-ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
+# each feature alone, the measuring one too (with no NAM, the quickest build: its bytes are the same beside any slot count),
+# every page feature but Distortion Mix, DI Blend and the I/O meters beside 2 slots, every one but the I/O meters beside 1, the
+# I/O meters beside every other but the Phones block at 1 (with it they need 584 B more Entry 2 than 1 slot leaves), and the
+# worst case
+ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in ALL]
                  + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND", "HX_IO_METER"))}']
                  + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_IO_METER"))}']
                  + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_PHONES_BLOCK"))}']

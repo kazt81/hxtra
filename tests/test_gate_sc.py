@@ -267,8 +267,9 @@ def test_dsp_sits_at_the_bottom_of_the_room():
     usb_dm, _ = block3.place('HX_USB_MONITOR', env)
     assert pg.nw(pm + n_pm) <= usb_dm and dm >= block3.room(2)[0]
     after = block3.FEATURES[block3.FEATURES.index(('HX_GATE_SC', 'patch_sidechain')) + 1:]
-    assert [f for f, _ in after] == ['HX_MIDI_BLOCK', 'HX_PHONES_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DIST_XOVER',
-                                    'HX_IO_METER', 'HX_DI_BLEND'], 'only the added blocks below it'
+    assert [f for f, _ in after if f not in block3.OFF_PAGE] == ['HX_MIDI_BLOCK', 'HX_PHONES_BLOCK', 'HX_HOLD_SUSTAIN',
+                                                               'HX_DIST_XOVER', 'HX_IO_METER', 'HX_DI_BLEND'], \
+        'only the added blocks below it'
 
 
 # ---- the firmware tools/patch_sidechain.py builds
