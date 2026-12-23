@@ -6,6 +6,7 @@ import struct
 
 import pytest
 
+import midi_stand_in
 import setting_ids
 from test_fs_xl_ids import MODS, RECORD, RECORDS, Unit, every_feature
 
@@ -14,8 +15,7 @@ pytestmark = pytest.mark.firmware
 SCREEN, PANEL, REQUESTS = 0x28128260, 0x28128258, 0x2812d27c
 TEMPO_OBJ, TEMPO_FN = 0x2812d03c, 0x28dcc8d0          # the tempo panel, its show/hide (r0 0, r1 show, r2 the panel)
 FS_FUNCTIONS = 0x28128a74
-CC_WORK, KEY_POST = 0x28d9ae88, 0x28db90ec             # the CC 49..53 work item; (code, down) -> PRESS / RELEASE, CLICK
-RING, RING_WRITE = 0x281ccab0, 0x281ccaf1
+KEY_POST = 0x28db90ec                                  # (code, down) -> PRESS / RELEASE, CLICK
 POST, WALK_CALL = 0x28db8830, 0x28db8852
 TAP_CORE, TEMPO_KEYS, FS_HANDLER = 0x28d9bfa8, 0x28d912cc, 0x28dd1978
 RESET = 0x28e20328
@@ -124,14 +124,9 @@ class Rig:
             if not self.ui_first:
                 self.ui()
 
-    def cc(self, code, value, label):
-        """A MIDI CC 49..53 message as the MIDI task's producer 0x28d9b22e queues it, then the UI's work item 0x28d9ae88."""
-        m = self.m
-        w = m.read(RING_WRITE, 1)[0]
-        m.write(RING + 2 * w, bytes([code, value]))
-        m.u8(RING_WRITE, (w + 1) & 0x1f)
+    def cc(self, cc, value, label):
         self.now = label
-        self.u.call('the CC work item', CC_WORK)
+        midi_stand_in.send(self.u, cc, value)
         assert self.u.failure is None, self.u.report()
 
     def key(self, code, down, label):
@@ -169,7 +164,7 @@ def test_cc_53_taps_keep_fine_tune(rig, mode, ui_first):
     r.tick(3)
     states = []
     for n in range(1, 4):
-        r.cc(FS5, 127, f'CC 53 {n}')
+        r.cc(53, 127, f'CC 53 {n}')
         r.tick(40)
         states.append(r.state())
     assert r.taps == 3, r.log
