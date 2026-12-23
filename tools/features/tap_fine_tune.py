@@ -6,11 +6,11 @@ the Play view shows and no external MIDI clock runs; not a Tap command's, whose 
 The stock tempo panel (Tempo and BPM, the BPM to a tenth) then stays up in place of the footswitch labels for as long as it lasts.
 FS1 is -1 and FS2 +1 from the BPM the panel shows; held, they jump to the next multiple of ten after 0.5 s and on every 0.4 s,
 within 20..240. FS3 ends it, its press and release kept from the snapshot or block it would select. A footswitch that is TAP keeps
-tapping (FS3 in Stomp and Scroll, which then cannot end it; FS4 and FS5, whose release is taken as it would close the panel), and
-its hold is stock's: the tuner opens, which ends it. Each tap and each step restarts the time; when it runs out (1, 2 or 4 s;
-FS3/8s: never, but 8 s while FS3 is TAP), a press of FS3 within 0.4 s after is dropped, so one that meant to end it does not
-select snapshot 3. Leaving the Play view, closing the panel (the tuner, the Menu, VIEW, a turn of the Upper or Lower Knob, any other
-footswitch's release) or an external clock starting ends it too.
+tapping (FS3 in Stomp and Scroll, which then cannot end it; FS4 and FS5, and MIDI CC 52 and 53 for them, whose release is taken as
+it would close the panel), and its hold is stock's: the tuner opens, which ends it. Each tap and each step restarts the time; when
+it runs out (1, 2 or 4 s; FS3/8s: never, but 8 s while FS3 is TAP), a press of FS3 within 0.4 s after is dropped, so one that meant
+to end it does not select snapshot 3. Leaving the Play view, closing the panel (the tuner, the Menu, VIEW, a turn of the Upper or
+Lower Knob, any other footswitch's release) or an external clock starting ends it too.
 
 A step writes the tempo as a tap does (the settings setter, Global or Preset BPM by Tempo Select), so the BPM display, the TAP
 ring's blink and a snapshot's tempo follow, and clears the tap history, so the next tap starts a new measure. Footswitch events are

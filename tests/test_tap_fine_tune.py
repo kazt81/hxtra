@@ -21,7 +21,7 @@ GET_VALUE, SETTER, SETTER_CTX, MODEL, TAP_PITCH = 0x28e1f844, 0x28e1f8f4, 0x28e0
 EXT_CLOCK, CLOCK, SHOW, HIDE = 0x28d9685c, 0x28da6458, 0x28d964e8, 0x28d96538
 SETTING = IDS['tap_fine_tune.timeout']
 PRESS, RELEASE, CLICK, HOLD = 1, 2, 3, 5
-FS1, FS2, FS3, FS4 = 12, 13, 14, 15
+FS1, FS2, FS3, FS4, FS5 = 12, 13, 14, 15, 16
 OFF, S1, S2, S4, FS3_8S = range(5)
 NOW = 50_000_000
 
@@ -96,6 +96,33 @@ class Tune:
 
     def mode(self):
         return self.m.read(CODE + self.sym['ft_data'], 1)[0]
+
+    def stand_in(self, code, kind):
+        """An event MIDI CC 49..53 posts: 0x28d9ae88 sets the stand-in byte around 0x28db90ec's post (0x28d9af04, 0x28d9aee0)."""
+        self.m.u8(FS_OBJ + 0x6d, 1)
+        got = self.key(code, kind)
+        self.m.u8(FS_OBJ + 0x6d, 0)
+        return got
+
+    def midi(self, code, kinds=(PRESS, RELEASE, CLICK)):
+        """A latching switch's message: PRESS, RELEASE and CLICK back to back (0x28d9af2c..0x28d9af38), each run past the stock
+        listeners (listen)."""
+        return [self.listen(code, kind, self.stand_in(code, kind)) for kind in kinds]
+
+    def listen(self, code, kind, got):
+        """The stock listeners on an event that passed (got == kind): the footswitch handler sets and clears the pressed byte and a
+        TAP press taps (r0 its function slot); the tempo panel's listener 0x28d912cc closes the panel on a release with a code
+        above 14 or out of the mask 0x4e26 (the UI task's put-back modelled at once)."""
+        k = code - FS1
+        if got == PRESS:
+            self.m.u8(FS_OBJ + 0x78 + k, 1)
+            if self.m.read(FS_FUNCTIONS + 2 * k, 1)[0] == 1:
+                self.tap(FS_FUNCTIONS - 4 + 2 * k, 0)
+        elif got == RELEASE:
+            self.m.u8(FS_OBJ + 0x78 + k, 0)
+            if self.m.read(PANEL, 1)[0] == 11 and (code > 14 or not 0x4e26 >> code & 1):
+                self.m.u8(PANEL, 1)
+        return got
 
     def start(self):
         """A tap, the UI task showing the panel, and the tick that sees it."""
@@ -347,12 +374,14 @@ def test_a_press_from_before_stays_stock(m4emu):
     assert t.writes == []
 
 
-def test_a_midi_stand_in_stays_stock(m4emu):
+@pytest.mark.parametrize('code, function', ((FS1, 2), (FS2, 2), (FS3, 2), (FS3, 1)))
+def test_a_midi_stand_in_stays_stock(m4emu, code, function):
+    """MIDI CC 49..51 stand in for FS1..FS3: press, release and click go to stock, a TAP FS3 too (its release is in the tempo
+    panel's mask, so it stays up)."""
     t = Tune(m4emu)
+    t.m.u8(FS_FUNCTIONS + 2 * (code - 12), function)
     t.start()
-    t.m.u8(FS_OBJ + 0x6d, 1)
-    assert t.key(FS1, PRESS) == PRESS
-    t.m.u8(FS_OBJ + 0x6d, 0)
+    assert t.midi(code) == [PRESS, RELEASE, CLICK]
     assert t.writes == []
 
 
@@ -549,3 +578,93 @@ def test_firmware():
         assert struct.unpack('<12H', read(page_table(read, 4, site), 24)) == stock_ids + (SETTING, pm.EMPTY_SLOT), site
     pages = struct.unpack('<I', read(pm.ARRAYS['pages'][1][0], 4))[0]
     assert struct.unpack('<6I', read(pages, 24))[4] == 4
+
+
+@pytest.mark.parametrize('code', (FS4, FS5))
+def test_midi_cc_52_53_tap_on_as_fs4_fs5(m4emu, code):
+    """MIDI CC 52/53 on a TAP FS4/FS5 go the footswitch's way (stock reads the stand-in byte for codes 12..14 only, 0x28dd1a24): the
+    press taps, the release and click are taken and the pressed byte cleared, so every message keeps the panel up."""
+    t = Tune(m4emu)
+    t.m.u8(FS_FUNCTIONS + 2 * (code - FS1), 1)
+    t.start()
+    for _ in range(3):
+        assert t.midi(code) == [PRESS, 0, 0]
+        assert t.m.read(FS_OBJ + 0x78 + code - FS1, 1)[0] == 0
+        t.tick(3)
+        assert t.mode() == 2
+
+
+@pytest.mark.parametrize('midi', (True, False))
+def test_every_tap_of_fs5_keeps_it(m4emu, midi):
+    """Only FS5 taps, from off: each tap starts it or keeps it, by MIDI CC 53 as by the footswitch."""
+    t = Tune(m4emu)
+    t.m.u8(FS_FUNCTIONS + 8, 1)
+    modes = []
+    for _ in range(5):
+        if midi:
+            t.midi(FS5)
+        else:
+            t.listen(FS5, PRESS, t.key(FS5, PRESS))
+            t.tick(10)
+            t.listen(FS5, RELEASE, t.key(FS5, RELEASE))
+            t.key(FS5, CLICK)
+        t.tick()
+        if t.mode() == 1:
+            t.m.u8(PANEL, 11)
+            t.tick()
+        modes.append(t.mode())
+        t.tick(20)
+    assert modes == [2] * 5
+
+
+def test_midi_cc_53_that_starts_it(m4emu):
+    """Off: CC 53's three events all go to stock (it taps; the panel is not up for its release to close), and the tick starts it;
+    the release came before the tick, so no WAY_TAP is left over."""
+    t = Tune(m4emu)
+    t.m.u8(FS_FUNCTIONS + 8, 1)
+    assert t.midi(FS5) == [PRESS, RELEASE, CLICK]
+    t.start_ticks()
+    assert t.midi(FS5) == [PRESS, 0, 0] and t.mode() == 2
+
+
+def test_midi_cc_53_momentary(m4emu):
+    """A preset that makes FS5 momentary: 127 posts the PRESS alone and 0 the RELEASE and CLICK later, which are taken; an on-value
+    held to a HOLD (0x28db911a..0x28db91dc) is stock's with the release after it, so the tuner opens as from the footswitch."""
+    t = Tune(m4emu)
+    t.m.u8(FS_FUNCTIONS + 8, 1)
+    t.start()
+    assert t.midi(FS5, (PRESS,)) == [PRESS]
+    t.tick(20)
+    assert t.midi(FS5, (RELEASE, CLICK)) == [0, 0] and t.mode() == 2
+    assert t.midi(FS5, (PRESS, HOLD, RELEASE)) == [PRESS, HOLD, RELEASE]
+
+
+def test_midi_cc_53_momentary_press_that_starts_it(m4emu):
+    """Momentary, off: the PRESS taps, the run's start finds the pressed byte set and takes the RELEASE that comes later."""
+    t = Tune(m4emu)
+    t.m.u8(FS_FUNCTIONS + 8, 1)
+    assert t.midi(FS5, (PRESS,)) == [PRESS]
+    t.start_ticks()
+    assert t.midi(FS5, (RELEASE, CLICK)) == [0, 0]
+    t.tick(3)
+    assert t.mode() == 2
+
+
+@pytest.mark.parametrize('code', (FS4, FS5))
+def test_midi_cc_52_53_not_tap_stay_stock(m4emu, code):
+    """FS4/FS5 not TAP: stock, as the footswitch; the release closes the panel, which ends it."""
+    t = Tune(m4emu)
+    t.start()
+    assert t.midi(code) == [PRESS, RELEASE, CLICK]
+    t.tick()
+    assert t.mode() == 0
+
+
+def test_midi_cc_53_while_keys_are_dropped(m4emu):
+    """The post drops key events (0x281f71f4): a stand-in is left to stock as before, whatever the footswitch."""
+    t = Tune(m4emu)
+    t.m.u8(FS_FUNCTIONS + 8, 1)
+    t.start()
+    t.m.u8(0x281f71f4, 1)
+    assert [t.stand_in(FS5, kind) for kind in (PRESS, RELEASE, CLICK)] == [PRESS, RELEASE, CLICK]
+    t.m.u8(0x281f71f4, 0)

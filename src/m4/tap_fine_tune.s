@@ -236,13 +236,16 @@ ft_key:
     cmp r1, #4
     it hi
     bxhi lr
-    ldr r2, =FS_OBJ
-    ldrb r3, [r2, #FS_STAND_IN]
     ldr r2, =INPUT_OFF
     ldrb r2, [r2]
-    orrs r3, r3, r2
-    beq ft_key_go
-    ldr r3, [r0, #4]                @ MIDI CC 49..53 standing in for a footswitch, or keys dropped for now: stock, a press
+    cbnz r2, ft_key_stock
+    cmp r1, #3                      @ FS4, FS5: stock reads the stand-in byte for FS1..FS3 only (0x28dd1a24), so MIDI CC 52, 53
+    bhs ft_key_go                   @ go the footswitch's way (as TAP their release would close the tempo panel)
+    ldr r2, =FS_OBJ
+    ldrb r3, [r2, #FS_STAND_IN]
+    cbz r3, ft_key_go
+ft_key_stock:
+    ldr r3, [r0, #4]                @ MIDI CC 49..51 standing in for a footswitch, or keys dropped for now: stock, a press
     cmp r3, #PRESS                  @ recorded so, so that its release and click follow it
     it ne
     bxne lr
