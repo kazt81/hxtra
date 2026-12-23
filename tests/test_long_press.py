@@ -1529,6 +1529,18 @@ def test_a_tap_in_a_later_bank_lays_the_labels_out_without_a_full_repaint(h):
     assert tick(h) == ([(OBJ, 0)], [(HOME, 0)]) and repaints(h) == []
 
 
+@pytest.mark.parametrize('kind', [0, 2])
+def test_a_midi_press_on_a_banks_cc_refreshes_the_rings_and_labels_as_a_tap_does(h, kind):
+    """A parameter's ring and label show the value CC 82 last sent, which no stock refresh follows: the tick does them."""
+    set_bank(h, 1)
+    h.node(5, kind=kind, cc=82, block=6, parameter=(1, 2, 3))
+    h.midi(82, 127)
+    assert tick(h) == ([], []), 'not before the UI task runs the press'
+    h.drain()
+    assert tick(h) == ([(OBJ, 0)], [(HOME, 0)]) and repaints(h) == []
+    assert tick(h) == ([], [])
+
+
 def test_the_same_bank_again_asks_for_nothing(h):
     h.m.call(CODE + h.sym['lp_loaded'])
     assert tick(h) == ([], [])

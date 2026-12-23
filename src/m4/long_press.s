@@ -744,6 +744,7 @@ midi_bank_press:                    @ r0 slot 5..24: a press of a bank's FS or V
     blx r3
     mov r0, r4
     bl toggle_slot
+    bl redo_tap
     ldr r0, =LISTENERS
     ldr r3, =LOCK_GIVE
     blx r3
@@ -969,13 +970,7 @@ lp_stomp:                           @ in place of the dispatch's Stomp tail call
     subs r0, #VIRTUALS
     add r0, r5
     bl toggle_slot
-    movs r0, #1                     @ FS1..FS3's labels and rings show the block (lp_label_node, lp_led_node); a bank change's full
-    adr.w r1, redo                  @ repaint, asked for already, stays
-    strb r0, [r1]
-    ldrb r2, [r1, #1]
-    cbnz r2, stomp_done
-    strb r0, [r1, #1]
-stomp_done:
+    bl redo_tap
     pop {r4-r6, pc}
 stomp_release:
     ldrb r0, [r6, r5]
@@ -1048,6 +1043,15 @@ stored_bank:                        @ -> r0 the live bank, 0 A .. 2 C, whatever 
 .thumb_func
 lp_bank_live:                       @ -> r0 the live Stomp bank, 0 A .. 2 C: Tap command's rings blink in bank A only
     b current_bank
+
+redo_tap:                           @ after a later bank's toggle_slot, from a tap or CC 82..101: FS1..FS3's labels and rings show a
+    movs r0, #1                     @ parameter as toggle_slot last sent it (lp_label_node, lp_led_node), which no stock refresh
+    adr.w r1, redo                  @ follows. A bank change's full repaint, asked for already, stays
+    strb r0, [r1]
+    ldrb r2, [r1, #1]
+    cbnz r2, 1f
+    strb r0, [r1, #1]
+1:  bx lr
 
 bank_set:                           @ r0 a bank: the live one; a change has redo_now refresh the rings, lay the Home labels out again and
     adr.w r1, bank                  @ repaint the whole screen, the bank badge with it
