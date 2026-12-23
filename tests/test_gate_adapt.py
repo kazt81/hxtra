@@ -291,6 +291,88 @@ def test_a_reused_entry_starts_clear():
     assert [s.rd(e + w) for w in (0, 1, 2, 5)] == [0x2800, 0, f2u(0.5), 0]
 
 
+INIT, SEEN_INIT = 0x90600, 0x6f80     # a stand-in for the stock init function, and what it saw
+
+
+def dsp_init():
+    """dsp() with a stand-in stock init function that notes R4, L4, MODE1, R8 and R12 as it got them."""
+    src, n = re.subn(r'(\.equ ORIG_INIT_2720,\s*)0x[0-9a-fA-F]+', r'\g<1>%#x' % INIT, ga.dsp_asm(0xe7a00, 0xe5200))
+    assert n == 1
+    return dsp(src + f"""
+.section pm {INIT:#x}
+    DM({SEEN_INIT:#x}) = R4;
+    DM({SEEN_INIT + 1:#x}) = L4;
+    DM({SEEN_INIT + 2:#x}) = MODE1;
+    DM({SEEN_INIT + 3:#x}) = R8;
+    DM({SEEN_INIT + 4:#x}) = R12;
+    R0 = 0x999;
+    DM({SEEN_INIT + 5:#x}) = R0;
+    RTS;
+""")
+
+
+def tracked(s, syms):
+    """(state, Adapt) of each entry in the table."""
+    tab, ent = syms['SC_TAB'], ga_ent(syms)
+    return [(s.rd(tab + ent * k), s.rd(tab + ent * k + 2)) for k in range(16) if s.rd(tab + ent * k)]
+
+
+def init(s, syms, state, wrapped=True):
+    """The core's init function as the framework calls it, a pointer to the state in R4 (its first word the core's I0): INIT_2720,
+    or with wrapped False the stock one alone."""
+    s.wr(0x6100, state)
+    s.u[4], s.u[8], s.u[12], s.u[0x34] = 0x6100, 0x8888, 0x9999, 7
+    s.u[ssim.U_MODE1] = ssim.PEYEN | ssim.BDCST9
+    s.call(syms['INIT_2720'] if wrapped else INIT)
+    assert s.rd(SEEN_INIT + 5) == 0x999, 'the stock init ran'
+    assert [s.rd(SEEN_INIT + k) for k in range(5)] == [0x6100, 7, ssim.PEYEN | ssim.BDCST9, 0x8888, 0x9999], 'as called'
+    assert (s.u[4], s.u[8], s.u[12], s.u[0x34], s.u[ssim.U_MODE1]) == (0x6100, 0x8888, 0x9999, 7, ssim.PEYEN | ssim.BDCST9)
+    s.u[0x34], s.u[ssim.U_MODE1] = 0, 0           # as C code calls the control function and the framework the core
+
+
+@pytest.mark.parametrize('wrapped', [True, False])
+def test_a_core_made_at_a_gone_noise_gates_state_runs_as_stock(wrapped):
+    """A Noise Gate at 0x3000 had Adapt 100 %; then a core the knobs never reach (the Input block's gate) is made at its state.
+    With INIT_2720 it runs as stock; with the stock init alone, with the gone Noise Gate's Adapt."""
+    s, syms = dsp_init()
+    gate(s, syms, state=0x3000, adapt=1.0)
+    gate(s, syms, state=0x3100, adapt=0.7)
+    block(s, syms, peak(0.3), state=0x3000)
+    assert tracked(s, syms) == [(0x3000, f2u(1.0)), (0x3100, f2u(0.7))]
+    init(s, syms, 0x3000, wrapped)
+    s.wr(0x3000, f2u(U_KNOB))
+    tick = s.rd(syms['SC_TICK'])
+    _, u, _ = block(s, syms, peak(0.3), state=0x3000, env=0.01)
+    if wrapped:
+        assert tracked(s, syms) == [(0x3100, f2u(0.7))]
+        assert u == U_KNOB and s.rd(0x3000) == f2u(U_KNOB) and s.rd(syms['SC_TICK']) == tick
+    else:
+        assert tracked(s, syms) == [(0x3000, f2u(1.0)), (0x3100, f2u(0.7))]
+        assert u != pytest.approx(U_KNOB, rel=0.5) and s.rd(syms['SC_TICK']) == tick + 1
+
+
+def test_a_noise_gate_made_again_takes_its_own_knobs():
+    s, syms = dsp_init()
+    gate(s, syms, state=0x3000, adapt=1.0)
+    init(s, syms, 0x3000)
+    gate(s, syms, state=0x3000, adapt=0.5)
+    assert tracked(s, syms) == [(0x3000, f2u(0.5))]
+    _, u, _ = block(s, syms, peak(0.3), state=0x3000, env=0.01)
+    assert u != pytest.approx(U_KNOB, rel=0.5)
+
+
+def test_init_of_an_untracked_state_leaves_the_table():
+    s, syms = dsp_init()
+    gate(s, syms, state=0x3000, adapt=1.0)
+    before = [s.rd(syms['SC_TAB'] + k) for k in range(16 * ga_ent(syms))]
+    init(s, syms, 0x3200)
+    assert [s.rd(syms['SC_TAB'] + k) for k in range(16 * ga_ent(syms))] == before
+
+
+def test_init_enters_the_stock_init_the_patcher_checks():
+    assert re.search(r'\.equ ORIG_INIT_2720,\s*(0x[0-9a-fA-F]+)', open(ga.ASM).read()).group(1) == f'{ga.ORIG_INIT:#x}'
+
+
 def test_mode1_is_back_before_and_after_the_core():
     s, syms = dsp()
     gate(s, syms, adapt=0.7)
@@ -428,11 +510,22 @@ def test_the_core_jack_reader_and_meter_enter_the_wrapper(adapted):
     dm, pm = ga.dsp_place()
     _, syms = pa.sasm.assemble(ga.dsp_asm(dm, pm), 'gate_adapt.asm')
     rec = [b for t, a, b in ldr_blocks(new) if t == 4 and len(b) == 8 and b[0] == sc.CORE]
-    assert rec[-1][4:6] == (syms['CTRL_2720'], syms['ENTRY_2720'])
+    assert rec[-1][4:6] == (syms['CTRL_2720'], syms['ENTRY_2720']) and rec[-1][1] == syms['INIT_2720']
     jack = [b for t, a, b in ldr_blocks(new) if t == 4 and len(b) == 8 and b[0] == sc.JACK]
     assert jack[-1][5] == syms['ENTRY_2A94'] and jack[-1][4] == 0x60a5b9
     meter = [b for t, a, b in ldr_blocks(new) if t == 4 and len(b) == 8 and b[0] == sc.METER]
     assert meter[-1][5] == syms['ENTRY_2390'] and meter[-1][4] == 0x610441
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('var', ['HX_STOMP_HXF', 'HX_STOMP_XL_HXF'])
+def test_the_stock_init_reads_the_cores_i0_where_init_2720_does(var):
+    import visa_dis
+    path = os.environ.get(var)
+    if not path:
+        pytest.skip(f'{var} is not set')
+    text = [visa_dis.fmt(i) for i in visa_dis.disasm(visa_dis.load(path).sw, ga.ORIG_INIT, ga.ORIG_INIT + 0xa)]
+    assert any('I4 = R4;' in t for t in text) and any('I5 = DM(M5,I4);' in t for t in text), text
 
 
 @pytest.mark.firmware
@@ -491,7 +584,7 @@ def test_refuses_input_sidechain_after_it(adapted):
 
 
 ADAPT_BUILT_MD5 = {
-    'HX_GATE_ADAPT': 'cd5401da1813b4404acfa6de5f879c84',
+    'HX_GATE_ADAPT': '6ac9aaf80cbee5f284a2263ed1f95262',
 }
 
 

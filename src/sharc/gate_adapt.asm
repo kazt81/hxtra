@@ -12,6 +12,8 @@
 //   1 / threshold = (c + (1 - c) min(3 k^2, 1)) / Teff, c = (1 - Adapt)^2: the stock curve to 4.8 dB under Teff, steeper below
 // and after the block the knob's 1 / threshold goes back, unless the control function wrote one meanwhile. Env is written only
 // at the clamp: RECIPS's 8-bit seed in a round trip each block would move it. Adapt 0 leaves the core as stock.
+// A core's init (INIT_2720, then the stock one) drops the entry of its state: a core made where a Noise Gate was, the Input
+// block's, which never gets the knobs, runs as stock, not with the gone Noise Gate's Adapt.
 // tools/patch_gate_adapt.py places it in Block 3 (SC_DM_BASE, SC_PM_BASE), and CTRL_2720 where gate_sidechain.asm's goes
 // (SC_CTRL_PM, tools/block3.py STOCK_PM): at most 56 instructions there.
 
@@ -22,6 +24,7 @@
 .equ ORIG_2390, 0x8da6a                 // the meter's
 .equ HALF,    0x3F000000
 .equ ORIG_CTRL_2720, 0x614b8b           // and its stock control function (compiled C, VISA code in DDR2)
+.equ ORIG_INIT_2720, 0x614c71           // and its stock init function, which reads the core's I0 at DM(0, R4) too
 .equ SC_PID,  100                       // Input Sidechain (0 or 1); SC_PID + 1 Adapt (0..1)
 .equ N_INST,  16                        // cores tracked: eight stereo Noise Gates
 .equ ENT,     6                         // an entry: state, Input Sidechain, Adapt, last call's tick, captures seen, the level
@@ -35,6 +38,8 @@ SC_TICK:  .space 1                      // calls of any tracked core: entries' a
 SC_SEQ:   .space 1                      // captures so far
 SC_CTMP:  .space 1
 SC_CPID:  .space 1                      // the knob the control function takes: 0 Input Sidechain, 1 Adapt
+SC_INIT_MODE: .space 1
+SC_INIT_L4: .space 1
 SC_CAP:   .space 16
 SC_TAB:   .space N_INST * ENT
 SC_END:   .space ENT + 1                // the search's sentinel entry, and the word it reads past it
@@ -219,3 +224,26 @@ a_out:
     MODE1 = DM(SC_SAVE + 0);
     NOP;
     RTS (LR);                           // as the core returns
+
+INIT_2720:                              // a core made where another was: not that one's knobs and level
+    DM(SC_INIT_MODE) = MODE1;
+    BIT CLR MODE1 PEYEN | BDCST9;
+    NOP;
+    DM(SC_INIT_L4) = L4;
+    L4 = 0;
+    I4 = R4;
+    R0 = DM(0, I4);
+    I4 = SC_TAB;
+    R2 = N_INST;
+    R3 = 0;
+i_find:
+    R1 = DM(0, I4);
+    COMP(R1, R0);
+    IF EQ DM(0, I4) = R3;
+    MODIFY(I4, ENT);
+    R2 = R2 - 1;
+    IF NE JUMP i_find;
+    L4 = DM(SC_INIT_L4);
+    MODE1 = DM(SC_INIT_MODE);
+    NOP;
+    JUMP ORIG_INIT_2720;

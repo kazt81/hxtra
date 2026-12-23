@@ -11,8 +11,8 @@ silence, and loud playing gets a tighter gate. Input Sidechain comes with it, so
 Adapt. gate_adapt.asm wraps the gate core, primitive 0x2720, in place of gate_sidechain.asm's ENTRY_2720 and CTRL_2720, with that
 file's jack reader and meter wrappers (ENTRY_2A94, ENTRY_2390) appended:
   Entry 2: gate_adapt.asm in Block 3 where tools/block3.py places it (dsp_place), but for its control function CTRL_2720, which goes
-           where gate_sidechain.asm's does (block3.STOCK_PM); 0x2720's process and control functions and the process functions
-           of 0x2a94 and 0x2390 entering it.
+           where gate_sidechain.asm's does (block3.STOCK_PM); 0x2720's process, control and init functions and the process
+           functions of 0x2a94 and 0x2390 entering it.
   Entry 4: each Noise Gate blob gets both knobs' input nodes, root defaults and writers to each of its cores as pids SC_PID and
            SC_PID + 1.
   Entry 3: Input Sidechain's records, as tools/patch_sidechain.py makes them, and Adapt's, the Megaphone's Mix (0..1, in percent).
@@ -38,6 +38,7 @@ KNOB = 'Adapt'
 MIX_SRC = ('HD2_DistMegaphoneMono', 'Mix')     # float 0..1, shown in percent
 META = {'taper': 'linear', 'displayType': 'percent'}
 AD_PID = sc.SC_PID + 1              # gate_adapt.asm's: Adapt
+ORIG_INIT = 0x614c71                # the gate core's stock init function, which INIT_2720 enters first
 AD_COST = 20                        # a core: 130 instructions over the core's 132 in ssim, ~200 cycles [hypothesis: cycles not measured]
 
 
@@ -68,8 +69,8 @@ def dsp_place():
 
 
 def patch_dsp(l6ia_bytes, log=print):
-    """Entry 2: gate_adapt.asm at dsp_place(), and the core's process and control functions and the jack reader's and the meter's
-    process functions entering it."""
+    """Entry 2: gate_adapt.asm at dsp_place(), and the core's process, control and init functions and the jack reader's and the
+    meter's process functions entering it."""
     dm, pm = dsp_place()
     secs, syms = pa.sasm.assemble(dsp_asm(dm, pm), 'gate_adapt.asm')
     entries = pa.l6ia.parse(l6ia_bytes)
@@ -80,7 +81,10 @@ def patch_dsp(l6ia_bytes, log=print):
         ldr += (pa.pack_init_l48 if sec.kind == 'pm' else pa.pack_init_l32)(sec.addr, sec.words)
         log(f"[+] Entry 2: adaptive gate {len(sec.words)} {'instructions' if sec.kind == 'pm' else 'words'} "
             f"@ {sec.kind.upper()} {sec.addr:#x}")
-    ldr += pa.wrap_primitive(e2, f'{sc.CORE:#x}:{sc.ORIG:#x}', syms['ENTRY_2720'], (sc.ORIG_CTRL, syms['CTRL_2720']))
+    core = pa.wrap_primitive(e2, f'{sc.CORE:#x}:{sc.ORIG:#x}', syms['ENTRY_2720'], (sc.ORIG_CTRL, syms['CTRL_2720']))
+    assert core[0:2] == [4, 8] and core[4] == ORIG_INIT
+    core[4] = syms['INIT_2720']
+    ldr += core
     ldr += pa.wrap_primitive(e2, f'{sc.JACK:#x}:{sc.JACK_ORIG:#x}', syms['ENTRY_2A94'])
     ldr += pa.wrap_primitive(e2, f'{sc.METER:#x}:{sc.METER_ORIG:#x}', syms['ENTRY_2390'])
     new, _, _ = pa.l6ia.rebuild_archive(l6ia_bytes, {2: pa.l6ia.swap32(pa.inject_sharc_ldr_blocks(e2, ldr))})
