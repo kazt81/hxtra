@@ -17,6 +17,7 @@ import block3
 import patch_amp as pa
 import patch_autogain as pg
 import patch_diblend as pd
+import patch_gate_adapt as ga
 import patch_phones as pp
 import patch_sidechain as psc
 import patch_usbmon as pu
@@ -904,7 +905,8 @@ def test_a_build_s_level_gain_reads_k_30_through_its_registry_row(every_dsp_feat
         level[0] = ag['CTRL_80']
     if env.get(pd.FLAG):
         # DI Blend's control function is outermost and hands everything outside its band on to the wrapper above
-        sc = sasm.assemble(psc.dsp_asm(*block3.place(psc.FLAG, env)), 'gate_sidechain.asm')[1]
+        sc = (sasm.assemble(ga.dsp_asm(*block3.place(ga.FLAG, env)), 'gate_adapt.asm')[1] if env.get(ga.FLAG) else
+              sasm.assemble(psc.dsp_asm(*block3.place(psc.FLAG, env)), 'gate_sidechain.asm')[1])
         dsecs, di = sasm.assemble(pd.dsp_asm(*block3.place(pd.FLAG, env), (ph or syms)['ENTRY_2AAC'], sc['ENTRY_2390'], None,
                                              level[0], pd.mode_word(env)), 'di_blend.asm')
         for sec in (s for s in dsecs if s.kind == 'pm'):

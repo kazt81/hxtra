@@ -66,7 +66,8 @@ def test_room_ends_at_an_even_instruction():
 def test_costs_are_whole_instruction_pairs():
     assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
                                                         'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
-                                                        'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306}
+                                                        'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
+                                                        'HX_GATE_ADAPT': 393}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -89,8 +90,8 @@ def test_every_selection_that_fits_places_clear_of_each_other_and_inside_the_roo
 
 
 def test_features_pack_down_from_the_top_in_order():
-    env = env_of(EVERY, 0)
-    click, gate, gr, usb, sc, midi, phones, hold, dist, di = (ranges(f, env) for f in EVERY)
+    env = env_of(EVERY[:-1], 0)
+    click, gate, gr, usb, sc, midi, phones, hold, dist, di = (ranges(f, env) for f in EVERY[:-1])
     assert click[1][1] == block3.room(0)[1]
     assert sc[0][1] <= sc[1][0] <= sc[1][1] <= usb[0][0]
     assert usb[0][1] <= usb[1][0] <= usb[1][1] <= gr[0][0]
@@ -100,6 +101,8 @@ def test_features_pack_down_from_the_top_in_order():
     assert hold[0][1] <= hold[1][0] <= hold[1][1] <= phones[0][0]
     assert dist[0][1] <= dist[1][0] <= dist[1][1] <= hold[0][0]
     assert di[0][1] <= di[1][0] <= di[1][1] <= dist[0][0]
+    adapt, di = (ranges(f, env_of(EVERY, 0)) for f in ('HX_GATE_ADAPT', 'HX_DI_BLEND'))
+    assert adapt[0][1] <= adapt[1][0] <= adapt[1][1] <= di[0][0] and EVERY[-1] == 'HX_GATE_ADAPT'
 
 
 def test_a_feature_keeps_its_place_whatever_comes_after_it():
@@ -113,10 +116,14 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots({}) == 3
     assert block3.slots(env_of(['HX_CLICK', 'HX_FX_GATE'])) == 3
     assert block3.slots(env_of(['HX_GR'])) == 2
-    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')])) == 2
-    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DI_BLEND')])) == 1     # Auto-Gain's 147 words more
-    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER')])) == 1   # DI Blend's 306 more
-    assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 1
+    without = ('HX_HOLD_SUSTAIN', 'HX_GATE_ADAPT')
+    assert block3.slots(env_of([f for f in EVERY if f not in without + ('HX_DIST_XOVER', 'HX_DI_BLEND')])) == 2
+    assert block3.slots(env_of([f for f in EVERY if f not in without + ('HX_DI_BLEND',)])) == 1     # Auto-Gain's 147 words more
+    assert block3.slots(env_of([f for f in EVERY if f not in without + ('HX_DIST_XOVER',)])) == 1   # DI Blend's 306 more
+    assert block3.slots(env_of([f for f in EVERY if f not in without])) == 1
+    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')])) == 1   # Adapt's 114
+    assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 0
+    assert block3.entry2(1, [f for f in EVERY if f != 'HX_HOLD_SUSTAIN']) == block3.ENTRY2_MAX + 128   # Entry 2 has no room beside 1
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN'])) == 1
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN', 'HX_GR'])) == 0
     assert block3.cost('HX_HOLD_SUSTAIN') + block3.cost('HX_GR') <= block3.words(1)    # Block 3 has room beside 1 slot,
@@ -147,7 +154,7 @@ def test_usb_monitoring_beside_the_phones_block_leaves_out_ctrl_80():
     """The Phones block's Level gain control function takes USB monitoring's mode, so usb_monitor.asm's CTRL_80 (28 instructions)
     is never installed beside it: not placed, not counted. Its CTRL_T34 stays: the Phones block's CTRL_80 jumps there for K 30."""
     usb, phones = 'HX_USB_MONITOR', 'HX_PHONES_BLOCK'
-    assert block3.BESIDE == {usb: phones}
+    assert block3.BESIDE[usb] == phones
     assert block3.size(usb) == (82, 194) and block3.size(usb, True) == (82, 166)
     assert block3.cost(usb) == 375 and block3.cost(usb, [usb, phones]) == block3.cost(usb, [phones]) == 333
     assert block3.cost(usb, [usb, 'HX_MIDI_BLOCK']) == 375 and block3.cost(phones, [usb, phones]) == block3.cost(phones)
@@ -266,10 +273,10 @@ def test_resource_limits_states_entry2s_room():
 
 
 # each feature alone (with no NAM, the quickest build: its bytes are the same beside any slot count), every feature but
-# Distortion Mix and DI Blend beside 2 slots, every one beside 1, and the worst case
+# Distortion Mix, DI Blend and Adapt beside 2 slots, every one but Adapt beside 1, and the worst case
 ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
-                 + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND"))}']
-                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f != "HX_HOLD_SUSTAIN")}']
+                 + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND", "HX_GATE_ADAPT"))}']
+                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_GATE_ADAPT"))}']
                  + [f'HX_NAM_SLOTS={WORST[0]} {" ".join(WORST[1])}'])
 
 

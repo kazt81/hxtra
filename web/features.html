@@ -229,6 +229,12 @@
     <td data-i18n="gate-sidechain.where">The block's Input Sidechain knob</td>
     </tr>
     <tr>
+    <td><a href="#gate-adapt" data-i18n="gate-adapt.name">Noise Gate Adapt</a></td>
+    <td data-i18n="gate-adapt.desc">An Adapt knob on the Noise Gate block: the gate's threshold follows how loud you play, so it closes on the hiss right after loud playing and keeps the knob's threshold when you play softly.</td>
+    <td data-i18n="gate-adapt.floc">The Noise Gate block, mono and stereo</td>
+    <td data-i18n="gate-adapt.where">The block's Adapt knob</td>
+    </tr>
+    <tr>
     <td><a href="#preset-led-color" data-i18n="preset-led-color.name">Preset Mode LED Color</a></td>
     <td data-i18n="preset-led-color.desc">In Preset footswitch mode, each preset's own colour, kept when you save the preset: its ring and Home screen icon are lit in it while it is selected, and dimmed while it is not.</td>
     <td data-i18n="preset-led-color.floc">The preset footswitches, in Preset footswitch mode</td>
@@ -1044,6 +1050,36 @@
         </table></div>
       </div>
     </section>
+    <section class="card feat" id="gate-adapt">
+      <h2><img class="ico" src="../docs/assets/icons/gate-adapt.svg" width="28" height="28" alt=""><span data-i18n="gate-adapt.name">Noise Gate Adapt</span></h2>
+      <p data-i18n="gate-adapt.p1">The Noise Gate block can move its threshold with your playing. With Adapt above 0%, the gate keeps track of how loud you have just played: the level jumps up with each note and falls 60 dB a second. The gate's threshold is that level times Adapt / 4 (12 dB under it at 100%, 15 dB at 70%), but never under the Threshold knob. Right after loud playing, the gate closes as soon as the note fades into the noise, instead of waiting for it to fall to the knob's threshold; with soft playing, the knob's threshold holds. A note picked 10 dB or more over the threshold opens the gate at once. More than about 5 dB under the threshold, the gate closes more steeply the higher Adapt is.</p>
+  <ul>
+  <li data-i18n="gate-adapt.exp"><strong>Experimental:</strong> tested in a simulator with recorded signals, not yet on the unit or with a played instrument, so it may need tuning.</li>
+  <li data-i18n="gate-adapt.li1"><strong>DSP:</strong> each Noise Gate block counts 0.2% more toward the DSP limit (0.4% stereo), whatever Adapt is set to; that includes Input Sidechain's 0.1% (0.2%). A preset already at the limit with a Noise Gate may not load.</li>
+  <li data-i18n="gate-adapt.li2"><strong>Input Sidechain</strong> comes with it. On, Adapt follows the input's level, as the gate does.</li>
+  <li data-i18n="gate-adapt.li3"><strong>Presets</strong> saved with a Noise Gate on a build with Adapt probably open with no blocks on firmware without it: stock firmware, older HXtra, or a build with Input Sidechain alone (not tested yet). Presets saved without Adapt open with it at 0%.</li>
+  </ul>
+      <div class="settings">
+        <h3 data-i18n="settings">Settings</h3>
+        <p class="where" data-i18n="gate-adapt.where">The block's Adapt knob</p>
+        <div class="tbl"><table>
+        <thead>
+        <tr>
+        <th data-i18n="th.knob">Knob</th>
+        <th data-i18n="th.values">Values</th>
+        <th data-i18n="th.what">What it does</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+        <td><strong>Adapt</strong></td>
+        <td><strong>0%</strong> … 100%</td>
+        <td data-i18n="gate-adapt.what1">How far the threshold follows your playing. 0%: as on stock firmware. 70%: 15 dB under your playing level. 100%: 12 dB under, with the steepest close.</td>
+        </tr>
+        </tbody>
+        </table></div>
+      </div>
+    </section>
 
     <section class="card feat" id="preset-led-color">
       <h2><img class="ico" src="../docs/assets/icons/preset-color.svg" width="28" height="28" alt=""><span data-i18n="preset-led-color.name">Preset Mode LED Color</span></h2>
@@ -1682,6 +1718,16 @@ var LANGS = {
     "gate-sidechain.p1": "El bloque Noise Gate puede tomar su clave de la entrada en lugar de su propia señal (<a href=\"https://github.com/wisemandenny/hxtra/issues/131\">#131</a>). Con Input Sidechain activado, la puerta se abre y se cierra según lo que oye la puerta del bloque Input (tu guitarra antes de cualquier bloque, izquierda y derecha sumadas), pero sigue actuando sobre la señal que le llega. Una puerta después de una distorsión de mucha ganancia sigue entonces a la guitarra limpia: se cierra cuando dejas de tocar, y el soplido de la distorsión ya no la mantiene abierta.",
     "gate-sidechain.exp": "<strong>Experimental:</strong> probado con señales grabadas, aún no con un instrumento tocado, así que puede necesitar ajustes. Solo funciona con un cable en la entrada de guitarra del HX Stomp.",
     "gate-sidechain.li1": "<strong>DSP:</strong> cada bloque Noise Gate cuesta un 0.1% más (0.2% en estéreo), tenga Input Sidechain activado o no. Puede que un preset que ya está en el límite con un Noise Gate no cargue.",
+    "gate-adapt.name": "Adapt de Noise Gate",
+    "gate-adapt.desc": "Una perilla Adapt en el bloque Noise Gate: el umbral de la puerta sigue lo fuerte que tocas, así que se cierra sobre el ruido justo después de tocar fuerte y mantiene el umbral de la perilla cuando tocas suave.",
+    "gate-adapt.where": "La perilla Adapt del bloque",
+    "gate-adapt.p1": "El bloque Noise Gate puede mover su umbral según cómo tocas. Con Adapt por encima de 0%, la puerta sigue lo fuerte que acabas de tocar: el nivel sube de golpe con cada nota y baja 60 dB por segundo. El umbral de la puerta es ese nivel por Adapt / 4 (12 dB por debajo a 100%, 15 dB a 70%), pero nunca por debajo de la perilla Threshold. Justo después de tocar fuerte, la puerta se cierra en cuanto la nota se pierde en el ruido, en vez de esperar a que baje hasta el umbral de la perilla; al tocar suave, se mantiene el umbral de la perilla. Una nota pulsada 10 dB o más por encima del umbral abre la puerta al instante. A más de unos 5 dB por debajo del umbral, la puerta se cierra con más pendiente cuanto más alto está Adapt.",
+    "gate-adapt.exp": "<strong>Experimental:</strong> probado en un simulador con señales grabadas, aún no en el equipo ni con un instrumento tocado, así que puede necesitar ajustes.",
+    "gate-adapt.li1": "<strong>DSP:</strong> cada bloque Noise Gate cuesta un 0.2% más (0.4% en estéreo), sea cual sea el valor de Adapt; eso incluye el 0.1% (0.2%) de Input Sidechain. Puede que un preset que ya está en el límite con un Noise Gate no cargue.",
+    "gate-adapt.li2": "<strong>Input Sidechain</strong> viene incluido. Activado, Adapt sigue el nivel de la entrada, igual que la puerta.",
+    "gate-adapt.li3": "<strong>Los presets</strong> guardados con un Noise Gate en una compilación con Adapt probablemente se abran sin bloques en un firmware sin él: el de fábrica, un HXtra anterior o una compilación solo con Input Sidechain (aún sin probar). Los presets guardados sin Adapt se abren con Adapt en 0%.",
+    "gate-adapt.what1": "Cuánto sigue el umbral a tu forma de tocar. 0%: como con el firmware de fábrica. 70%: 15 dB por debajo de tu nivel al tocar. 100%: 12 dB por debajo, con el cierre más pronunciado.",
+    "gate-adapt.floc": "El bloque Noise Gate, mono y estéreo",
     "gate-sidechain.li2": "<strong>Threshold</strong> se compara entonces con el nivel de la entrada, así que ajústalo como la puerta del bloque Input. La puerta propia del bloque Input (Input Gate) puede estar activada o no.",
     "gate-sidechain.li3": "<strong>Los presets</strong> guardados con Input Sidechain conservan la perilla. HX Edit no la muestra, porque tiene su propia lista de perillas de cada bloque; aún no se ha probado abrir uno de esos presets con el firmware original.",
     "gate-sidechain.what1": "Activado, la puerta sigue a la entrada en lugar de a la señal que llega al bloque. En Off, el bloque funciona como con el firmware original.",
@@ -2065,6 +2111,16 @@ var LANGS = {
     "gate-sidechain.p1": "O bloco Noise Gate pode tirar sua chave da entrada em vez do próprio sinal (<a href=\"https://github.com/wisemandenny/hxtra/issues/131\">#131</a>). Com Input Sidechain ligado, o gate abre e fecha conforme o que o gate do bloco Input ouve (sua guitarra antes de qualquer bloco, esquerda e direita somadas), mas continua atuando no sinal que chega a ele. Um gate depois de uma distorção de alto ganho passa a seguir a guitarra limpa: fecha quando você para de tocar, e o chiado da distorção não o mantém mais aberto.",
     "gate-sidechain.exp": "<strong>Experimental:</strong> testado com sinais gravados, ainda não com um instrumento tocado, então pode precisar de ajustes. Só funciona com um cabo na entrada de guitarra do HX Stomp.",
     "gate-sidechain.li1": "<strong>DSP:</strong> cada bloco Noise Gate custa 0.1% a mais (0.2% em estéreo), com Input Sidechain ligado ou não. Um preset que já está no limite com um Noise Gate pode não carregar.",
+    "gate-adapt.name": "Adapt do Noise Gate",
+    "gate-adapt.desc": "Um controle Adapt no bloco Noise Gate: o limiar do gate segue a força com que você toca, então ele fecha sobre o ruído logo depois de tocar forte e mantém o limiar do controle quando você toca suave.",
+    "gate-adapt.where": "O controle Adapt do bloco",
+    "gate-adapt.p1": "O bloco Noise Gate pode mover o seu limiar conforme você toca. Com Adapt acima de 0%, o gate acompanha a força com que você acabou de tocar: o nível sobe de uma vez a cada nota e cai 60 dB por segundo. O limiar do gate é esse nível vezes Adapt / 4 (12 dB abaixo a 100%, 15 dB a 70%), mas nunca abaixo do controle Threshold. Logo depois de tocar forte, o gate fecha assim que a nota se perde no ruído, em vez de esperar que ela caia até o limiar do controle; tocando suave, vale o limiar do controle. Uma nota tocada 10 dB ou mais acima do limiar abre o gate na hora. A mais de uns 5 dB abaixo do limiar, o gate fecha de forma mais íngreme quanto mais alto estiver Adapt.",
+    "gate-adapt.exp": "<strong>Experimental:</strong> testado em um simulador com sinais gravados, ainda não no aparelho nem com um instrumento tocado, então pode precisar de ajustes.",
+    "gate-adapt.li1": "<strong>DSP:</strong> cada bloco Noise Gate custa 0.2% a mais (0.4% em estéreo), qualquer que seja o valor de Adapt; isso inclui os 0.1% (0.2%) do Input Sidechain. Um preset que já está no limite com um Noise Gate pode não carregar.",
+    "gate-adapt.li2": "<strong>Input Sidechain</strong> vem junto. Ligado, Adapt segue o nível da entrada, como o gate.",
+    "gate-adapt.li3": "<strong>Presets</strong> salvos com um Noise Gate em uma versão com Adapt provavelmente abrem sem blocos em um firmware sem ele: o de fábrica, um HXtra anterior ou uma versão só com Input Sidechain (ainda não testado). Presets salvos sem Adapt abrem com Adapt em 0%.",
+    "gate-adapt.what1": "Quanto o limiar segue o seu jeito de tocar. 0%: como no firmware de fábrica. 70%: 15 dB abaixo do seu nível ao tocar. 100%: 12 dB abaixo, com o fechamento mais íngreme.",
+    "gate-adapt.floc": "O bloco Noise Gate, mono e estéreo",
     "gate-sidechain.li2": "<strong>Threshold</strong> passa a ser comparado com o nível da entrada, então ajuste-o como o gate do bloco Input. O Input Gate do próprio bloco Input pode estar ligado ou desligado.",
     "gate-sidechain.li3": "<strong>Os presets</strong> salvos com Input Sidechain mantêm o controle. O HX Edit não o mostra, pois tem sua própria lista de controles de cada bloco; abrir um desses presets no firmware original ainda não foi testado.",
     "gate-sidechain.what1": "Ligado, o gate segue a entrada em vez do sinal que chega ao bloco. Em Off, o bloco funciona como no firmware original.",
@@ -2448,6 +2504,16 @@ var LANGS = {
     "gate-sidechain.p1": "Le bloc Noise Gate peut prendre sa clé sur l'entrée plutôt que sur son propre signal (<a href=\"https://github.com/wisemandenny/hxtra/issues/131\">#131</a>). Avec Input Sidechain activé, le gate s'ouvre et se ferme selon ce qu'entend le gate du bloc Input (ta guitare avant tout bloc, gauche et droite additionnées), tout en agissant sur le signal qui lui arrive. Un gate placé après une saturation à fort gain suit alors la guitare claire : il se ferme dès que tu arrêtes de jouer, et le souffle de la saturation ne le garde plus ouvert.",
     "gate-sidechain.exp": "<strong>Expérimental :</strong> testé avec des signaux enregistrés, pas encore avec un instrument joué, il peut donc demander des réglages. Ne fonctionne qu'avec un câble dans l'entrée guitare du HX Stomp.",
     "gate-sidechain.li1": "<strong>DSP :</strong> chaque bloc Noise Gate coûte 0.1 % de plus (0.2 % en stéréo), qu'Input Sidechain soit activé ou non. Un preset déjà à la limite avec un Noise Gate risque de ne pas se charger.",
+    "gate-adapt.name": "Adapt du Noise Gate",
+    "gate-adapt.desc": "Un réglage Adapt sur le bloc Noise Gate : le seuil du gate suit la force de votre jeu, il se ferme donc sur le souffle juste après un passage fort et garde le seuil du réglage quand vous jouez doucement.",
+    "gate-adapt.where": "Le réglage Adapt du bloc",
+    "gate-adapt.p1": "Le bloc Noise Gate peut déplacer son seuil selon votre jeu. Avec Adapt au-dessus de 0 %, le gate suit la force avec laquelle vous venez de jouer : le niveau monte d'un coup à chaque note et redescend de 60 dB par seconde. Le seuil du gate vaut ce niveau fois Adapt / 4 (12 dB en dessous à 100 %, 15 dB à 70 %), mais jamais sous le réglage Threshold. Juste après un passage fort, le gate se ferme dès que la note se perd dans le souffle, au lieu d'attendre qu'elle descende jusqu'au seuil du réglage ; quand vous jouez doucement, le seuil du réglage reste. Une note attaquée 10 dB ou plus au-dessus du seuil ouvre le gate aussitôt. À plus d'environ 5 dB sous le seuil, le gate se ferme d'autant plus franchement qu'Adapt est haut.",
+    "gate-adapt.exp": "<strong>Expérimental :</strong> testé dans un simulateur avec des signaux enregistrés, pas encore sur l'appareil ni avec un instrument joué, il peut donc demander des réglages.",
+    "gate-adapt.li1": "<strong>DSP :</strong> chaque bloc Noise Gate coûte 0.2 % de plus (0.4 % en stéréo), quelle que soit la valeur d'Adapt ; cela comprend les 0.1 % (0.2 %) d'Input Sidechain. Un preset déjà à la limite avec un Noise Gate risque de ne pas se charger.",
+    "gate-adapt.li2": "<strong>Input Sidechain</strong> est fourni avec. Activé, Adapt suit le niveau de l'entrée, comme le gate.",
+    "gate-adapt.li3": "<strong>Les presets</strong> enregistrés avec un Noise Gate sur une version avec Adapt s'ouvriront probablement sans blocs sur un firmware qui ne l'a pas : le firmware d'origine, un HXtra plus ancien ou une version avec Input Sidechain seul (pas encore testé). Les presets enregistrés sans Adapt s'ouvrent avec Adapt à 0 %.",
+    "gate-adapt.what1": "À quel point le seuil suit votre jeu. 0 % : comme avec le firmware d'origine. 70 % : 15 dB sous votre niveau de jeu. 100 % : 12 dB en dessous, avec la fermeture la plus franche.",
+    "gate-adapt.floc": "Le bloc Noise Gate, mono et stéréo",
     "gate-sidechain.li2": "<strong>Threshold</strong> est alors comparé au niveau de l'entrée : règle-le comme le gate du bloc Input. L'Input Gate du bloc Input peut être activé ou non.",
     "gate-sidechain.li3": "<strong>Les presets</strong> enregistrés avec Input Sidechain gardent le réglage. HX Edit ne l'affiche pas, car il a sa propre liste des réglages de chaque bloc ; ouvrir un tel preset avec le firmware d'origine n'est pas encore testé.",
     "gate-sidechain.what1": "Activé, le gate suit l'entrée plutôt que le signal qui arrive au bloc. Sur Off, le bloc fonctionne comme avec le firmware d'origine.",
@@ -2831,6 +2897,16 @@ var LANGS = {
     "gate-sidechain.p1": "Der Noise-Gate-Block kann sein Steuersignal vom Eingang statt von seinem eigenen Signal nehmen (<a href=\"https://github.com/wisemandenny/hxtra/issues/131\">#131</a>). Mit Input Sidechain an öffnet und schließt das Gate nach dem, was das Gate des Input-Blocks hört (deine Gitarre vor jedem Block, links und rechts summiert), bearbeitet aber weiter das Signal, das bei ihm ankommt. Ein Gate hinter einer High-Gain-Verzerrung folgt dann der cleanen Gitarre: Es schließt, sobald du aufhörst zu spielen, und das Rauschen der Verzerrung hält es nicht mehr offen.",
     "gate-sidechain.exp": "<strong>Experimentell:</strong> mit aufgenommenen Signalen getestet, noch nicht mit einem gespielten Instrument, braucht also eventuell Feinschliff. Funktioniert nur mit einem Kabel im Gitarreneingang des HX Stomp.",
     "gate-sidechain.li1": "<strong>DSP:</strong> Jeder Noise-Gate-Block kostet 0.1 % mehr (0.2 % in Stereo), ob Input Sidechain an ist oder nicht. Ein Preset, das mit einem Noise Gate schon am Limit ist, lädt dann vielleicht nicht.",
+    "gate-adapt.name": "Noise Gate Adapt",
+    "gate-adapt.desc": "Ein Adapt-Regler im Noise-Gate-Block: Die Schwelle des Gates folgt Ihrer Spielstärke, so schließt es direkt nach lautem Spiel gegen das Rauschen und behält bei leisem Spiel die Schwelle des Reglers.",
+    "gate-adapt.where": "Der Regler Adapt des Blocks",
+    "gate-adapt.p1": "Der Noise-Gate-Block kann seine Schwelle mit Ihrem Spiel verschieben. Mit Adapt über 0 % verfolgt das Gate, wie laut Sie gerade gespielt haben: Der Pegel springt mit jeder Note nach oben und fällt um 60 dB pro Sekunde. Die Schwelle des Gates ist dieser Pegel mal Adapt / 4 (12 dB darunter bei 100 %, 15 dB bei 70 %), aber nie unter dem Threshold-Regler. Direkt nach lautem Spiel schließt das Gate, sobald die Note im Rauschen untergeht, statt zu warten, bis sie auf die Schwelle des Reglers fällt; bei leisem Spiel gilt die Schwelle des Reglers. Eine Note, die 10 dB oder mehr über der Schwelle angeschlagen wird, öffnet das Gate sofort. Mehr als etwa 5 dB unter der Schwelle schließt das Gate umso steiler, je höher Adapt steht.",
+    "gate-adapt.exp": "<strong>Experimentell:</strong> im Simulator mit aufgenommenen Signalen getestet, noch nicht am Gerät oder mit einem gespielten Instrument, braucht also eventuell Feinschliff.",
+    "gate-adapt.li1": "<strong>DSP:</strong> Jeder Noise-Gate-Block kostet 0.2 % mehr (0.4 % in Stereo), egal wie Adapt steht; darin sind die 0.1 % (0.2 %) von Input Sidechain enthalten. Ein Preset, das mit einem Noise Gate schon am Limit ist, lädt dann vielleicht nicht.",
+    "gate-adapt.li2": "<strong>Input Sidechain</strong> kommt mit. Auf On folgt Adapt dem Pegel am Eingang, wie das Gate.",
+    "gate-adapt.li3": "<strong>Presets</strong>, die mit einem Noise Gate auf einem Build mit Adapt gespeichert wurden, öffnen sich wahrscheinlich ohne Blöcke auf einer Firmware ohne Adapt: der Original-Firmware, einem älteren HXtra oder einem Build nur mit Input Sidechain (noch nicht getestet). Presets, die ohne Adapt gespeichert wurden, öffnen sich mit Adapt auf 0 %.",
+    "gate-adapt.what1": "Wie weit die Schwelle Ihrem Spiel folgt. 0 %: wie mit der Original-Firmware. 70 %: 15 dB unter Ihrem Spielpegel. 100 %: 12 dB darunter, mit dem steilsten Schließen.",
+    "gate-adapt.floc": "Der Noise-Gate-Block, mono und stereo",
     "gate-sidechain.li2": "<strong>Threshold</strong> wird dann mit dem Pegel am Eingang verglichen; stell ihn also ein wie beim Gate des Input-Blocks. Das Input Gate des Input-Blocks selbst kann an oder aus sein.",
     "gate-sidechain.li3": "<strong>Presets</strong>, die mit Input Sidechain gespeichert sind, behalten den Regler. HX Edit zeigt ihn nicht an, da es eine eigene Liste der Regler jedes Blocks hat; ein solches Preset mit der Original-Firmware zu öffnen, ist noch nicht getestet.",
     "gate-sidechain.what1": "An folgt das Gate dem Eingang statt dem Signal, das beim Block ankommt. Auf Off arbeitet der Block wie mit der Original-Firmware.",
@@ -3214,6 +3290,16 @@ var LANGS = {
     "gate-sidechain.p1": "Il blocco Noise Gate può prendere la chiave dall'ingresso invece che dal proprio segnale (<a href=\"https://github.com/wisemandenny/hxtra/issues/131\">#131</a>). Con Input Sidechain attivo, il gate si apre e si chiude seguendo ciò che sente il gate del blocco Input (la chitarra prima di qualsiasi blocco, sinistro e destro sommati), ma continua ad agire sul segnale che gli arriva. Un gate dopo una distorsione ad alto gain segue così la chitarra pulita: si chiude appena smetti di suonare, e il fruscio della distorsione non lo tiene più aperto.",
     "gate-sidechain.exp": "<strong>Sperimentale:</strong> provato con segnali registrati, non ancora con uno strumento suonato, quindi potrebbe richiedere qualche ritocco. Funziona solo con un cavo nell'ingresso chitarra dell'HX Stomp.",
     "gate-sidechain.li1": "<strong>DSP:</strong> ogni blocco Noise Gate costa lo 0.1% in più (0.2% in stereo), con Input Sidechain attivo o no. Un preset già al limite con un Noise Gate potrebbe non caricarsi.",
+    "gate-adapt.name": "Adapt del Noise Gate",
+    "gate-adapt.desc": "Un controllo Adapt nel blocco Noise Gate: la soglia del gate segue l'intensità con cui suoni, così si chiude sul fruscio subito dopo un passaggio forte e mantiene la soglia del controllo quando suoni piano.",
+    "gate-adapt.where": "Il controllo Adapt del blocco",
+    "gate-adapt.p1": "Il blocco Noise Gate può spostare la soglia secondo come suoni. Con Adapt sopra lo 0%, il gate tiene conto di quanto forte hai appena suonato: il livello sale di colpo a ogni nota e scende di 60 dB al secondo. La soglia del gate è quel livello per Adapt / 4 (12 dB sotto al 100%, 15 dB al 70%), ma mai sotto il controllo Threshold. Subito dopo un passaggio forte, il gate si chiude appena la nota si perde nel fruscio, invece di aspettare che scenda fino alla soglia del controllo; suonando piano resta la soglia del controllo. Una nota attaccata 10 dB o più sopra la soglia apre subito il gate. Oltre circa 5 dB sotto la soglia, il gate si chiude in modo tanto più ripido quanto più alto è Adapt.",
+    "gate-adapt.exp": "<strong>Sperimentale:</strong> provato in un simulatore con segnali registrati, non ancora sull'unità né con uno strumento suonato, quindi potrebbe richiedere qualche ritocco.",
+    "gate-adapt.li1": "<strong>DSP:</strong> ogni blocco Noise Gate costa lo 0.2% in più (0.4% in stereo), qualunque sia il valore di Adapt; questo comprende lo 0.1% (0.2%) di Input Sidechain. Un preset già al limite con un Noise Gate potrebbe non caricarsi.",
+    "gate-adapt.li2": "<strong>Input Sidechain</strong> è incluso. Attivo, Adapt segue il livello dell'ingresso, come il gate.",
+    "gate-adapt.li3": "<strong>I preset</strong> salvati con un Noise Gate su una build con Adapt probabilmente si aprono senza blocchi su un firmware che non lo ha: quello originale, un HXtra precedente o una build con il solo Input Sidechain (non ancora provato). I preset salvati senza Adapt si aprono con Adapt allo 0%.",
+    "gate-adapt.what1": "Quanto la soglia segue il tuo modo di suonare. 0%: come con il firmware originale. 70%: 15 dB sotto il tuo livello. 100%: 12 dB sotto, con la chiusura più ripida.",
+    "gate-adapt.floc": "Il blocco Noise Gate, mono e stereo",
     "gate-sidechain.li2": "<strong>Threshold</strong> viene allora confrontato con il livello dell'ingresso: regolalo come il gate del blocco Input. L'Input Gate del blocco Input può essere attivo o no.",
     "gate-sidechain.li3": "<strong>I preset</strong> salvati con Input Sidechain mantengono il controllo. HX Edit non lo mostra, perché ha un proprio elenco dei controlli di ogni blocco; aprire uno di questi preset con il firmware originale non è ancora stato provato.",
     "gate-sidechain.what1": "Attivo, il gate segue l'ingresso invece del segnale che arriva al blocco. Su Off, il blocco funziona come con il firmware originale.",
@@ -3597,6 +3683,16 @@ var LANGS = {
     "gate-sidechain.p1": "Noise Gate ブロックは、自分の信号ではなく入力をキーにできます（<a href=\"https://github.com/wisemandenny/hxtra/issues/131\">#131</a>）。Input Sidechain を On にすると、ゲートは Input ブロックのゲートが聞く信号（どのブロックも通る前のギター、L と R の合計）で開閉し、ゲートをかけるのはブロックに届いた信号のままです。ハイゲインの歪みの後のゲートがクリーンなギターに追従し、弾くのをやめると閉じ、歪み自体のノイズで開いたままになることがなくなります。",
     "gate-sidechain.exp": "<strong>試験的機能：</strong>録音した信号でテスト済みですが、実際に演奏した楽器ではまだ試していないため、調整が必要になるかもしれません。HX Stomp のギター入力にケーブルが挿さっているときだけ動作します。",
     "gate-sidechain.li1": "<strong>DSP：</strong>Input Sidechain の On／Off にかかわらず、Noise Gate ブロックはそれぞれ0.1%（ステレオは 0.2%）多く使います。Noise Gate を含んで上限に達しているプリセットは読み込めないことがあります。",
+    "gate-adapt.name": "Noise Gate の Adapt",
+    "gate-adapt.desc": "Noise Gate ブロックに Adapt ノブを追加します。ゲートのスレッショルドが弾いている音量に付いていくので、強く弾いた直後はノイズにすぐ閉じ、弱く弾くときはノブのスレッショルドのままです。",
+    "gate-adapt.where": "ブロックの Adapt ノブ",
+    "gate-adapt.p1": "Noise Gate ブロックのスレッショルドを、弾き方に合わせて動かせます。Adapt が 0% より上のとき、ゲートは直前に弾いた音量を追います。この音量は音ごとにすぐ上がり、1 秒に 60 dB ずつ下がります。ゲートのスレッショルドはこの音量に Adapt / 4 を掛けた値です（100% で 12 dB 下、70% で 15 dB 下）。ただし Threshold ノブより下にはなりません。強く弾いた直後は、音がノイズに埋もれた時点でゲートが閉じます。ノブのスレッショルドまで下がるのを待ちません。弱く弾くときはノブのスレッショルドのままです。スレッショルドより 10 dB 以上大きく弾いた音では、ゲートがすぐに開きます。スレッショルドより 5 dB ほど以上下では、Adapt が大きいほどゲートが急に閉じます。",
+    "gate-adapt.exp": "<strong>試験的機能：</strong>録音した信号を使ってシミュレータでテスト済みですが、実機や実際に演奏した楽器ではまだ試していないため、調整が必要になるかもしれません。",
+    "gate-adapt.li1": "<strong>DSP：</strong>Adapt の値にかかわらず、Noise Gate ブロックはそれぞれ 0.2%（ステレオは 0.4%）多く使います。Input Sidechain の 0.1%（0.2%）を含みます。Noise Gate を含んで上限に達しているプリセットは読み込めないことがあります。",
+    "gate-adapt.li2": "<strong>Input Sidechain</strong> も一緒に付きます。On にすると、Adapt はゲートと同じく入力の音量を追います。",
+    "gate-adapt.li3": "<strong>プリセット</strong>：Adapt 入りのビルドで Noise Gate を含めて保存したプリセットは、Adapt のないファームウェア（純正ファームウェア、以前の HXtra、Input Sidechain だけのビルド）では、ブロックが 1 つもない状態で開く見込みです（未確認）。Adapt のないビルドで保存したプリセットは、Adapt 0% で開きます。",
+    "gate-adapt.what1": "スレッショルドが弾き方にどこまで付いていくか。0%：純正ファームウェアと同じ。70%：弾いている音量の 15 dB 下。100%：12 dB 下で、閉じ方がいちばん急。",
+    "gate-adapt.floc": "Noise Gate ブロック（モノ・ステレオ）",
     "gate-sidechain.li2": "<strong>Threshold</strong> は入力のレベルと比べられるので、Input ブロックのゲートと同じように設定してください。Input ブロック自体の Input Gate は On でも Off でもかまいません。",
     "gate-sidechain.li3": "Input Sidechain を使って保存した<strong>プリセット</strong>はノブの設定を保持します。HX Edit は各ブロックのノブの一覧を独自に持っているため、このノブを表示しません。そのプリセットを純正ファームウェアで開くことはまだテストしていません。",
     "gate-sidechain.what1": "On でゲートはブロックに届く信号ではなく入力に追従します。Off では純正ファームウェアと同じように動作します。",
@@ -3980,6 +4076,16 @@ var LANGS = {
     "gate-sidechain.p1": "Noise Gate 模块可以用输入信号而不是自身信号作为触发（<a href=\"https://github.com/wisemandenny/hxtra/issues/131\">#131</a>）。开启 Input Sidechain 后，噪声门按 Input 模块的噪声门所听到的信号（经过任何模块之前的吉他信号，左右声道相加）开关，但仍作用于送到它的信号。放在高增益失真之后的噪声门因此会跟随干净的吉他信号：停止弹奏时就关闭，失真本身的底噪不再让它保持打开。",
     "gate-sidechain.exp": "<strong>实验性功能：</strong>已用录制的信号测试，尚未用实际演奏的乐器测试，可能需要调整。仅在 HX Stomp 的吉他输入插有线缆时有效。",
     "gate-sidechain.li1": "<strong>DSP：</strong>无论 Input Sidechain 是否开启，每个 Noise Gate 模块都会多占用 0.1%（立体声 0.2%）。已经接近上限且含有 Noise Gate 的预设可能无法加载。",
+    "gate-adapt.name": "Noise Gate 的 Adapt",
+    "gate-adapt.desc": "为 Noise Gate 模块添加 Adapt 旋钮：噪声门的阈值跟随你的弹奏音量，因此大声弹奏之后会立即对底噪关闭，轻声弹奏时则保持旋钮设定的阈值。",
+    "gate-adapt.where": "模块的 Adapt 旋钮",
+    "gate-adapt.p1": "Noise Gate 模块的阈值可以随你的弹奏移动。Adapt 高于 0% 时，噪声门会跟踪你刚才弹奏的音量：每个音符一来电平就立即升高，然后每秒下降 60 dB。噪声门的阈值是这个电平乘以 Adapt / 4（100% 时低 12 dB，70% 时低 15 dB），但不会低于 Threshold 旋钮。大声弹奏之后，音符一淹没在底噪中噪声门就关闭，而不必等它降到旋钮的阈值；轻声弹奏时则保持旋钮的阈值。比阈值高出 10 dB 以上的拨弦会立即打开噪声门。在阈值以下约 5 dB 之外，Adapt 越高，噪声门关得越陡。",
+    "gate-adapt.exp": "<strong>实验性功能：</strong>已在模拟器中用录制的信号测试，尚未在设备上或用实际演奏的乐器测试，可能需要调整。",
+    "gate-adapt.li1": "<strong>DSP：</strong>无论 Adapt 设为多少，每个 Noise Gate 模块都会多占用 0.2%（立体声 0.4%），其中包括 Input Sidechain 的 0.1%（0.2%）。已经接近上限且含有 Noise Gate 的预设可能无法加载。",
+    "gate-adapt.li2": "<strong>Input Sidechain</strong> 随之一同添加。开启时，Adapt 与噪声门一样跟随输入的电平。",
+    "gate-adapt.li3": "<strong>预设</strong>：在带 Adapt 的构建上保存的含 Noise Gate 的预设，在没有 Adapt 的固件（原厂固件、较早的 HXtra，或只有 Input Sidechain 的构建）上打开时可能一个模块也没有（尚未测试）。不带 Adapt 保存的预设打开时 Adapt 为 0%。",
+    "gate-adapt.what1": "阈值跟随弹奏的程度。0%：与原厂固件相同。70%：比弹奏电平低 15 dB。100%：低 12 dB，关闭最陡。",
+    "gate-adapt.floc": "Noise Gate 模块（单声道和立体声）",
     "gate-sidechain.li2": "<strong>Threshold</strong> 此时与输入电平比较，所以请像设置 Input 模块的噪声门那样设置它。Input 模块自身的 Input Gate 开或关均可。",
     "gate-sidechain.li3": "使用 Input Sidechain 保存的<strong>预设</strong>会保留该旋钮。HX Edit 有自己的模块旋钮列表，因此不显示它；在原厂固件中打开这类预设尚未测试。",
     "gate-sidechain.what1": "开启时，噪声门跟随输入信号，而不是送到模块的信号。Off 时，模块与原厂固件相同。",
@@ -4363,6 +4469,16 @@ var LANGS = {
     "gate-sidechain.p1": "Noise Gate 블록은 자기 신호 대신 입력을 키로 쓸 수 있습니다(<a href=\"https://github.com/wisemandenny/hxtra/issues/131\">#131</a>). Input Sidechain을 켜면 게이트는 Input 블록의 게이트가 듣는 신호(어떤 블록도 거치기 전의 기타, 왼쪽과 오른쪽 합)에 따라 열리고 닫히지만, 게이트를 거는 대상은 블록에 도착한 신호 그대로입니다. 그래서 하이게인 드라이브 뒤의 게이트가 클린 기타를 따라갑니다. 연주를 멈추면 닫히고, 드라이브 자체의 잡음이 게이트를 열어 두지 못합니다.",
     "gate-sidechain.exp": "<strong>실험적 기능:</strong> 녹음된 신호로 테스트했고 실제로 연주한 악기로는 아직 테스트하지 않아 조정이 필요할 수 있습니다. HX Stomp의 기타 입력에 케이블이 꽂혀 있을 때만 동작합니다.",
     "gate-sidechain.li1": "<strong>DSP:</strong> Input Sidechain을 켜든 끄든 Noise Gate 블록마다 0.1%(스테레오 0.2%) 더 듭니다. Noise Gate가 있고 이미 한도에 다다른 프리셋은 불러오지 못할 수 있습니다.",
+    "gate-adapt.name": "Noise Gate Adapt",
+    "gate-adapt.desc": "Noise Gate 블록에 Adapt 노브를 추가합니다. 게이트의 스레숄드가 연주하는 음량을 따라가므로, 세게 연주한 직후에는 노이즈에 바로 닫히고 약하게 연주할 때는 노브의 스레숄드를 유지합니다.",
+    "gate-adapt.where": "블록의 Adapt 노브",
+    "gate-adapt.p1": "Noise Gate 블록의 스레숄드를 연주에 맞춰 움직일 수 있습니다. Adapt가 0%보다 크면 게이트는 방금 연주한 음량을 따라갑니다. 이 레벨은 음마다 바로 올라가고 1초에 60 dB씩 내려갑니다. 게이트의 스레숄드는 이 레벨에 Adapt / 4를 곱한 값이며(100%에서 12 dB 아래, 70%에서 15 dB 아래), Threshold 노브보다 낮아지지는 않습니다. 세게 연주한 직후에는 음이 노이즈에 묻히는 순간 게이트가 닫히며, 노브의 스레숄드까지 내려가기를 기다리지 않습니다. 약하게 연주할 때는 노브의 스레숄드가 그대로입니다. 스레숄드보다 10 dB 이상 크게 친 음은 게이트를 바로 엽니다. 스레숄드보다 5 dB쯤 넘게 아래에서는 Adapt가 클수록 게이트가 더 가파르게 닫힙니다.",
+    "gate-adapt.exp": "<strong>실험적 기능:</strong> 녹음된 신호로 시뮬레이터에서 테스트했고, 실제 기기나 실제로 연주한 악기로는 아직 테스트하지 않아 조정이 필요할 수 있습니다.",
+    "gate-adapt.li1": "<strong>DSP:</strong> Adapt 값과 상관없이 Noise Gate 블록마다 0.2%(스테레오 0.4%) 더 듭니다. Input Sidechain의 0.1%(0.2%)를 포함합니다. Noise Gate가 있고 이미 한도에 다다른 프리셋은 불러오지 못할 수 있습니다.",
+    "gate-adapt.li2": "<strong>Input Sidechain</strong>도 함께 들어갑니다. 켜면 Adapt는 게이트와 마찬가지로 입력의 레벨을 따라갑니다.",
+    "gate-adapt.li3": "<strong>프리셋</strong>: Adapt가 들어간 빌드에서 Noise Gate를 넣어 저장한 프리셋은 Adapt가 없는 펌웨어(순정 펌웨어, 이전 HXtra, Input Sidechain만 있는 빌드)에서 블록이 하나도 없는 상태로 열릴 가능성이 높습니다(아직 테스트하지 않음). Adapt 없이 저장한 프리셋은 Adapt 0%로 열립니다.",
+    "gate-adapt.what1": "스레숄드가 연주를 얼마나 따라가는지. 0%: 순정 펌웨어와 같음. 70%: 연주 레벨보다 15 dB 아래. 100%: 12 dB 아래, 가장 가파르게 닫힘.",
+    "gate-adapt.floc": "Noise Gate 블록(모노, 스테레오)",
     "gate-sidechain.li2": "<strong>Threshold</strong>는 이때 입력 레벨과 비교되므로 Input 블록의 게이트처럼 설정하세요. Input 블록 자체의 Input Gate는 켜도 되고 꺼도 됩니다.",
     "gate-sidechain.li3": "Input Sidechain으로 저장한 <strong>프리셋</strong>은 노브 설정을 유지합니다. HX Edit는 블록마다 자체 노브 목록을 갖고 있어 이 노브를 표시하지 않습니다. 그런 프리셋을 순정 펌웨어에서 여는 것은 아직 테스트하지 않았습니다.",
     "gate-sidechain.what1": "켜면 게이트가 블록에 도착하는 신호 대신 입력을 따라갑니다. Off면 순정 펌웨어처럼 동작합니다.",
@@ -4746,6 +4862,16 @@ var LANGS = {
     "gate-sidechain.p1": "Блок Noise Gate может брать управляющий сигнал со входа, а не из собственного сигнала (<a href=\"https://github.com/wisemandenny/hxtra/issues/131\">#131</a>). С включённым Input Sidechain гейт открывается и закрывается по тому, что слышит гейт блока Input (гитара до всех блоков, левый и правый каналы вместе), но по-прежнему обрабатывает сигнал, который приходит к нему. Гейт после хай-гейн перегруза тогда следует за чистой гитарой: закрывается, как только вы перестаёте играть, и собственный шум перегруза больше не держит его открытым.",
     "gate-sidechain.exp": "<strong>Экспериментально:</strong> проверено на записанных сигналах, но ещё не на живом инструменте, поэтому может потребовать доработки. Работает, только когда в гитарный вход HX Stomp вставлен кабель.",
     "gate-sidechain.li1": "<strong>DSP:</strong> каждый блок Noise Gate стоит на 0.1% больше (0.2% в стерео), включён Input Sidechain или нет. Пресет, который уже на пределе и содержит Noise Gate, может не загрузиться.",
+    "gate-adapt.name": "Adapt для Noise Gate",
+    "gate-adapt.desc": "Регулятор Adapt в блоке Noise Gate: порог гейта следует за громкостью игры, поэтому сразу после громкой игры гейт закрывается, как только остаётся один шум, а при тихой игре держится порог регулятора.",
+    "gate-adapt.where": "Регулятор Adapt блока",
+    "gate-adapt.p1": "Блок Noise Gate может сдвигать порог вслед за вашей игрой. Когда Adapt выше 0%, гейт следит за тем, насколько громко вы только что играли: уровень сразу поднимается с каждой нотой и падает на 60 dB в секунду. Порог гейта равен этому уровню, умноженному на Adapt / 4 (на 12 dB ниже при 100%, на 15 dB при 70%), но никогда не ниже регулятора Threshold. Сразу после громкой игры гейт закрывается, как только нота тонет в шуме, а не ждёт, пока она опустится до порога регулятора; при тихой игре остаётся порог регулятора. Нота, взятая на 10 dB или больше выше порога, сразу открывает гейт. Более чем примерно на 5 dB ниже порога гейт закрывается тем круче, чем выше Adapt.",
+    "gate-adapt.exp": "<strong>Экспериментально:</strong> проверено в симуляторе на записанных сигналах, но ещё не на устройстве и не на живом инструменте, поэтому может потребовать доработки.",
+    "gate-adapt.li1": "<strong>DSP:</strong> каждый блок Noise Gate стоит на 0.2% больше (0.4% в стерео), при любом значении Adapt; сюда входят 0.1% (0.2%) Input Sidechain. Пресет, который уже на пределе и содержит Noise Gate, может не загрузиться.",
+    "gate-adapt.li2": "<strong>Input Sidechain</strong> идёт вместе с ним. Во включённом положении Adapt следует за уровнем входа, как и гейт.",
+    "gate-adapt.li3": "<strong>Пресеты</strong>, сохранённые с Noise Gate на сборке с Adapt, вероятно, откроются без блоков на прошивке без него: заводской, более старой HXtra или сборке только с Input Sidechain (ещё не проверено). Пресеты, сохранённые без Adapt, открываются с Adapt на 0%.",
+    "gate-adapt.what1": "Насколько порог следует за вашей игрой. 0%: как на заводской прошивке. 70%: на 15 dB ниже уровня игры. 100%: на 12 dB ниже, с самым крутым закрытием.",
+    "gate-adapt.floc": "Блок Noise Gate, моно и стерео",
     "gate-sidechain.li2": "<strong>Threshold</strong> тогда сравнивается с уровнем на входе, поэтому настраивайте его как гейт блока Input. Собственный Input Gate блока Input может быть включён или выключен.",
     "gate-sidechain.li3": "<strong>Пресеты</strong>, сохранённые с Input Sidechain, сохраняют регулятор. HX Edit его не показывает, так как у него свой список регуляторов каждого блока; открытие такого пресета на заводской прошивке ещё не проверено.",
     "gate-sidechain.what1": "Когда включён, гейт следует за входом, а не за сигналом, который приходит в блок. В положении Off блок работает как на заводской прошивке.",

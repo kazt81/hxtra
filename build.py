@@ -29,7 +29,8 @@ Steps:
      Sustain block; with HX_MIDI_BLOCK=1, tools/patch_midi.py: the MIDI block;
      with HX_PHONES_BLOCK=1, tools/patch_phones.py: the Phones block and HP Block;
      with HX_FX_GATE=1, tools/patch_gate.py: the gate in
-     the FX Loop and Return blocks; with HX_GATE_SC=1, tools/patch_sidechain.py: the Noise Gate's Input Sidechain;
+     the FX Loop and Return blocks; with HX_GATE_SC=1, tools/patch_sidechain.py: the Noise Gate's Input Sidechain; with
+     HX_GATE_ADAPT=1, tools/patch_gate_adapt.py in its place: the Noise Gate's Input Sidechain and Adapt;
      with HX_DIST_XOVER=1, tools/patch_dist.py: Freq, Mode and Mix on the mono distortions, and tools/patch_autogain.py:
        Global Setting Auto-Gain's DSP code;
      with HX_GR=1, tools/patch_comp.py: the GR meter's compressor knobs and DSP code;
@@ -148,8 +149,8 @@ def main():
         run(py, "tools/patch_hold_sustain.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_MIDI_BLOCK"):
-        # beside the Metronome, before patch_gate and patch_sidechain move Entry 3's strings and model table back home: an add-model
-        # after them copies both to the tail again
+        # beside the Metronome, before patch_gate and patch_sidechain (patch_gate_adapt) move Entry 3's strings and model table back
+        # home: an add-model after them copies both to the tail again
         run(py, "tools/patch_midi.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_PHONES_BLOCK"):
@@ -159,7 +160,11 @@ def main():
     if os.environ.get("HX_FX_GATE"):
         run(py, "tools/patch_gate.py", image, titled)
         os.replace(titled, image)
-    if os.environ.get("HX_GATE_SC"):
+    if os.environ.get("HX_GATE_ADAPT"):
+        # Input Sidechain with it, whether HX_GATE_SC is set or not
+        run(py, "tools/patch_gate_adapt.py", image, titled)
+        os.replace(titled, image)
+    elif os.environ.get("HX_GATE_SC"):
         run(py, "tools/patch_sidechain.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_USB_MONITOR"):
@@ -175,8 +180,8 @@ def main():
         run(py, "tools/patch_autogain.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_DI_BLEND"):
-        # after patch_phones, patch_sidechain and patch_usbmon: it wraps what they leave in the registry, 0x80's control
-        # function outermost
+        # after patch_phones, patch_sidechain (patch_gate_adapt) and patch_usbmon: it wraps what they leave in the registry, 0x80's
+        # control function outermost
         run(py, "tools/patch_diblend.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_GR"):

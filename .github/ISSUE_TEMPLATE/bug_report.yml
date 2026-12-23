@@ -63,6 +63,7 @@ body:
         - label: Metronome block (HX_CLICK)
         - label: Noise gate in the FX Loop and Return blocks (HX_FX_GATE)
         - label: Input Sidechain on the Noise Gate block (HX_GATE_SC)
+        - label: Adapt on the Noise Gate block (HX_GATE_ADAPT)
         - label: "USB monitoring: Path A Out (HX_USB_MONITOR)"
         - label: MIDI and Phones blocks (HX_MIDI_BLOCK)
         - label: Hold Sustain block (HX_HOLD_SUSTAIN)
