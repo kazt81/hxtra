@@ -19,12 +19,17 @@ CONTEXT = 0x28470000
 def page_mode(m4emu):
     code, symbols = m4emu.assemble('src/m4/page_mode_xl.s', features.load(), setting_ids.by_name(), layout=pm.XL_MENU)
     machine = m4emu.M4(code, CODE)
-    state = {'play': True, 'mode': 0, 'changes': [], 'writes': []}
+    state = {'play': True, 'panel': 0, 'mode': 0, 'changes': [], 'writes': []}
 
     def view_is(m):
         assert m.reg('sp') % 8 == 0
         assert m.reg('r0') == 8
         m.reg('r0', int(state['play']))
+
+    def panel_is(m):
+        assert m.reg('sp') % 8 == 0
+        assert m.reg('r0') == 0
+        m.reg('r0', int(state['panel'] == 0))
 
     def mode_getter(m):
         assert m.reg('sp') % 8 == 0
@@ -46,6 +51,7 @@ def page_mode(m4emu):
         state['writes'].append((m.reg('r0'), m.reg('r1'), m.u32(m.reg('r2') + 4), m.reg('r3')))
 
     machine.stub(0x28d98ce4, view_is)
+    machine.stub(0x28d98cf8, panel_is)
     machine.stub(0x28d98cb4, mode_getter)
     machine.stub(0x28dd9300, set_mode)
     machine.stub(0x28e0690c, get_context)
@@ -85,6 +91,44 @@ def test_page_does_not_change_mode_outside_play_or_after_a_hold(page_mode):
     state['play'] = True
     for kind in (1, 5, 2, 3):
         event(8, kind)
+    assert state['changes'] == []
+
+
+@pytest.mark.parametrize('key', [7, 8])
+def test_page_inside_the_menu_turns_only_its_pages(page_mode, key):
+    state, event = page_mode
+    state['panel'] = 2
+    for _ in range(3):
+        for kind in (1, 2, 3):
+            event(key, kind)
+    assert state['changes'] == []
+    assert state['writes'] == []
+
+
+def test_menu_opened_paged_and_closed_leaves_the_mode(page_mode):
+    state, event = page_mode
+    event(7, 1)
+    event(8, 1)
+    state['panel'] = 2              # the chord's second press opens the Menu
+    for key, kind in ((7, 2), (7, 3), (8, 2), (8, 3), (8, 1), (8, 2), (8, 3), (7, 1), (7, 2), (7, 3), (7, 1), (8, 1)):
+        event(key, kind)
+    state['panel'] = 0              # and its next chord closes it
+    for key, kind in ((7, 2), (7, 3), (8, 2), (8, 3)):
+        event(key, kind)
+    assert state['changes'] == []
+    for kind in (1, 2, 3):
+        event(8, kind)
+    assert state['changes'] == [1]
+
+
+def test_page_click_is_discarded_when_the_menu_opens_mid_press(page_mode):
+    state, event = page_mode
+    event(8, 1)
+    state['panel'] = 2
+    event(8, 2)
+    event(8, 3)
+    state['panel'] = 0
+    event(8, 3)
     assert state['changes'] == []
 
 
@@ -153,7 +197,7 @@ def test_xl_build_always_chains_page_mode_with_other_event_handlers(monkeypatch,
 
 
 @pytest.mark.firmware
-@pytest.mark.parametrize('address', [0x28d98ce4, 0x28d98cb4, 0x28dd9300, 0x28e0690c, 0x28e25d20])
+@pytest.mark.parametrize('address', [0x28d98ce4, 0x28d98cf8, 0x28d98cb4, 0x28dd9300, 0x28e0690c, 0x28e25d20])
 def test_xl_build_rejects_changed_page_mode_helpers(address):
     stock = os.environ.get('HX_STOMP_XL_HXF')
     if not stock:

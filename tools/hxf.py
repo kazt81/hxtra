@@ -47,6 +47,11 @@ def info(path):
             extra = f" -> {len(dec):#x} bytes, md5={hashlib.md5(dec).hexdigest()}"
         print(f"  {cid.decode()} @{pos:#x} size={sz:#x}{extra}")
 
+def payload_md5(path):
+    """The MD5 of the image the .hxf at path holds, as its HEAD records it (pack writes it from the image it packs)."""
+    head = [b for c, p, s, b in _chunks(open(path, 'rb').read()) if c == b'HEAD'][0]
+    return head[20:36].hex()
+
 def unpack(path, out):
     raw = open(path, 'rb').read()
     data = [b for c, p, s, b in _chunks(raw) if c == b'data'][0]

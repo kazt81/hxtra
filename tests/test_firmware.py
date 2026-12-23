@@ -21,6 +21,8 @@ import patch_gate
 import patch_sidechain
 import patch_usbmon
 import setting_ids
+from features import blocks_off, bpm
+from firmware import branch_target, reader
 
 ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.firmware
@@ -28,17 +30,17 @@ pytestmark = pytest.mark.firmware
 # The ten-knob NAM A2 Lite with its tone stack in Amp > NAM on Xenomorph Fuzz Mono's ID 555 (build.py's STEPS),
 # the kernel's --mid-sweep, DSP cost 2275, tools/patch_menu.py's HXtra entry and boot screen.
 BUILT_MD5 = {
-    "HX_STOMP_HXF": "79cf37b4ebd927b5580d762c320963f8",
+    "HX_STOMP_HXF": "67d24cacfff8da7c7a23250aa8e825df",
 }
 STOMP_FEATURE_ENTRY0_MD5 = {
-    "HX_BPM": "cbc0151e0c3a7ee769ebae897574a472",
-    "HX_BREATHING_LINE": "5c64b7898744f8dfb9866d50ef259f83",
-    "HX_DSP_METER": "c1bf4caaee1c3696eadad95263313806",
-    "HX_LONG_PRESS": "802376df7e321bf5df911e90f9279813",
-    "HX_MORE_SNAPSHOTS": "3a356a9cb08d1e91c3b8ef175cb653a5",
-    "HX_CC_TAP": "76ed4566893b2ab11535bf705e5e1283",
-    "HX_CC_SNAP_LIT": "178babb6adf4e227f7fa7f26b704ea21",
-    "all": "b53db8aee0f6afa39eeded22052f9840",
+    "HX_BPM": "af326ee31dabcf095d816cdc3409f884",
+    "HX_BREATHING_LINE": "59af67b5f92f10cb0b96d6e7575edf7e",
+    "HX_DSP_METER": "327fd5089e56a093e54d6826e40db309",
+    "HX_LONG_PRESS": "3194536edb56911e6edbe34887406854",
+    "HX_MORE_SNAPSHOTS": "1167622f81d41c0f75f6da6dd93d289b",
+    "HX_CC_TAP": "9c4f8264d4c709b63b5ee1de4ce79168",
+    "HX_CC_SNAP_LIT": "df88ebfe470965f3cf3d6efd58d93248",
+    "all": "c6ce0f56ab895156764789ce9ff132fe",
 }
 
 
@@ -75,7 +77,7 @@ def test_xl_ported_features_build_together(tmp_path):
     flags = {"HX_TUNER": "1", "HX_LABEL_COLOR": "1", "HX_REAL_NAMES": "1", "HX_USB_MONITOR": "1"}
     entries, enabled = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index),
                                        features.load(), flags, layout=pm.XL_MENU)
-    assert {features.name(feature) for feature in enabled} == {"label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor"}
+    assert {features.name(feature) for feature in enabled} == {"draw_wait", "hang_guard", "label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor"}
     image = l6ia.rebuild_archive(archive, entries)[0]
     image = patch_usbmon.patch_dsp(image, log=lambda *_: None)
     output = tmp_path / "xl.l6ia"
@@ -91,13 +93,22 @@ def test_xl_nam_and_ported_features_build_together(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("hxtra_build", ROOT / "build.py")
     build = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(build)
-    flags = {"HX_NAM_SLOTS": "2", "HX_TUNER": "1", "HX_LABEL_COLOR": "1", "HX_REAL_NAMES": "1", "HX_USB_MONITOR": "1", "HX_CLICK": "1",
-             "HX_FX_GATE": "1", "HX_GATE_SC": "1"}
+    flags = {"HX_NAM_SLOTS": "2", "HX_TUNER": "1", "HX_LABEL_COLOR": "1", "HX_REAL_NAMES": "1", "HX_USB_MONITOR": "1",
+             "HX_CLICK": "1", "HX_BPM": "1", "HX_FX_GATE": "1", "HX_GATE_SC": "1"}
     for name in tuple(os.environ):
         if name.startswith("HX_"):
             monkeypatch.delenv(name)
     for name, value in flags.items():
         monkeypatch.setenv(name, value)
+
+    modules, module = {}, pm.Patch.module
+
+    def capture(patch, path, inc=None):
+        result = module(patch, path, inc)
+        modules[path] = result
+        return result
+
+    monkeypatch.setattr(pm.Patch, "module", capture)
 
     def run(*args):
         result = subprocess.run([sys.executable, *map(str, args)], cwd=ROOT, capture_output=True, text=True)
@@ -115,7 +126,7 @@ def test_xl_nam_and_ported_features_build_together(tmp_path, monkeypatch):
     entries, enabled = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index),
                                        features.load(), flags, layout=pm.XL_MENU)
     assert {features.name(feature) for feature in enabled} == {
-        "label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor", "metronome", "fx_gate", "gate_sidechain"}
+        "bpm", "draw_wait", "hang_guard", "label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor", "metronome", "blocks_off", "fx_gate", "gate_sidechain"}
     menu = tmp_path / "menu.l6ia"
     menu.write_bytes(l6ia.rebuild_archive(archive, entries)[0])
     kernel = tmp_path / "kernel.l6ia"
@@ -129,6 +140,12 @@ def test_xl_nam_and_ported_features_build_together(tmp_path, monkeypatch):
     info = pa.parse_entry3_full(pa.get_entry_swapped(image, 3))
     assert pa.find_model(info, "HD2_DistNAMLite")
     assert pa.find_model(info, patch_click.NAME)
+    read = reader(pa.get_entry_swapped(image, 0))
+    site = bpm.XL.led_send
+    assert branch_target(site, read(site, 4)) == modules[bpm.MODULE]["bpm_ledsend"]
+    site = blocks_off.XL_APPLY_SITE
+    stub = branch_target(site, read(site, 4))
+    assert branch_target(stub + 6, read(stub + 6, 4)) == modules[blocks_off.MODULE]["blocks_off_rec_off"]
     assert "ALL OK" in run("tools/l6ia_verify.py", output, "--e3-max", hex(build.E3_MAX))
 
 

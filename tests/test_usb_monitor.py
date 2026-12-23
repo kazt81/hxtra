@@ -214,17 +214,22 @@ def test_xl_monitor_uses_the_same_signal_routing(m4emu):
     assert mon.apply('um_changed', 0x3333, ID) == [(0x2844adcc, 9, MAIN)]
 
 
-def test_xl_leaves_usb34_trim_out(m4emu):
-    """The XL takes Path A Out alone (XL_SETTINGS), so its hxtra.inc has no SETTING_USB_MONITOR_USB34_TRIM: its M4 code has none
-    of the trim's handlers or state, and a send of path A puts the mode word alone on usbInGain0_1, no code 30 word before it."""
-    assert pm.feature_settings(um, pm.XL_MENU) == um.SETTINGS[:1] and pm.feature_settings(um) == um.SETTINGS
+def test_xl_sends_usb34_trim_before_the_mode(m4emu):
+    assert pm.feature_settings(um, pm.XL_MENU) == um.SETTINGS
     mon = Monitor(m4emu, um.XL, pm.XL_MENU)
-    assert not [s for s in mon.sym if s.startswith(('um_io', 'um_t34', 'um_trim', 'um_resend', 'um_ctx'))]
-    assert {'um_io_init', 'um_io_init_save', 'um_io_reset', 'um_t34_send', 'um_t34_apply', 'um_t34_sent', 'um_trim_saved',
-            'um_resend', 'um_ctx'} <= set(Monitor(m4emu).sym)
     mon.value = SEND_USB
+    mon.t34 = T34_ZERO - 12
     mon.send(CTX, APP, 0, MAIN)
-    assert [round(value / 1000) for _, value in mon.words] == [SEND_USB + 1]
+    assert mon.words == [(3, 29994.0), (TRIM_TYPE, 2000.0 - 12.5)]
+    mon.t34 = T34_ZERO
+    mon.apply('um_changed', 0x3333, T34)
+    assert mon.words[-2:] == [(3, 30000.0), (TRIM_TYPE, 2000.0 - 12.5)]
+    mon.t34 = T34_ZERO - 12
+    mon.apply('um_page', 0x3333)
+    assert mon.words[-2:] == [(3, 29994.0), (TRIM_TYPE, 2000.0 - 12.5)]
+    mon.t34 = T34_ZERO
+    mon.apply('um_io_reset', 0x3333)
+    assert mon.words[-2:] == [(3, 30000.0), (TRIM_TYPE, 2000.0 - 12.5)]
 
 
 @pytest.mark.firmware
@@ -240,15 +245,90 @@ def test_xl_firmware_routes_monitor_and_settings():
     assert stock(profile.send + 0x4a, 4) == bytes.fromhex('d6f8c81a')
     assert branch_target(profile.send + 0x5a, stock(profile.send + 0x5a, 4)) == profile.param_send
     assert stock(profile.find, 6) == bytes.fromhex('084611461a46')
+    assert stock(profile.io_init, 4) == um.IO_INIT_STOCK
+    assert branch_target(profile.io_reset_call, stock(profile.io_reset_call, 4)) == profile.io_reset
     entries, on = pm.menu_entries(load, [splash, um], {'HX_USB_MONITOR': '1'}, IDS, layout=pm.XL_MENU)
     assert um in on
     read = reader(entries[0])
-    for fn in (profile.send, profile.changed, profile.page):
+    for fn in (profile.send, profile.changed, profile.page, profile.io_init, profile.io_reset_call):
         assert branch_target(fn, read(fn, 4)) >= pm.XL_MENU.base
     stock_ids = (0x1f, 0x5e, 2, 3, 0x9a, 0x99, 0x9e, 0x9c)
     for site in pm.XL_MENU.sites:
         table = page_table(read, 0, site, pm.XL_MENU)
-        assert struct.unpack('<9H', read(table, 18)) == (*stock_ids, ID)
+        assert struct.unpack('<10H', read(table, 20)) == (*stock_ids, ID, T34)
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('before, copied, expected', [(-6.0, 29980.0, -6.0), (2000.0, 29980.0, 0.0), (-6.0, -12.5, -12.5)])
+def test_xl_built_init_restores_usb12_trim(m4emu, before, copied, expected):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    load = lambda n: pa.get_entry_swapped(archive, n)
+    original = reader(load(0))
+    stock = reader(stock_e0())
+    calls = ((0x0e, 0x28e24c00, 0x28e2ae80), (0x48, 0x28df3550, 0x28df9674),
+             (0x58, 0x28df356c, 0x28df9690), (0x7e, 0x28df3574, 0x28df9698),
+             (0xa2, 0x28e24c78, 0x28e2af78), (0xb0, 0x28df35fc, 0x28df9720),
+             (0xc4, 0x28e24bb0, 0x28e2aef8))
+    left, right = bytearray(stock(um.IO_INIT, 0xe0)), bytearray(original(um.XL.io_init, 0xe0))
+    for offset, old_target, xl_target in calls:
+        assert branch_target(um.IO_INIT + offset, left[offset:offset + 4]) == old_target
+        assert branch_target(um.XL.io_init + offset, right[offset:offset + 4]) == xl_target
+        left[offset:offset + 4] = right[offset:offset + 4] = bytes(4)
+    assert left == right
+    assert struct.unpack('<2I', original(um.XL.io_init + 0xe0, 8)) == (um.XL.store_lock, um.XL.io_store)
+
+    entries, _ = pm.menu_entries(load, [splash, um], {'HX_USB_MONITOR': '1'}, IDS, layout=pm.XL_MENU)
+    e0 = entries[0]
+    segs = pa._parse_e0_segments(e0)
+    _, off, size, va, _ = segs[6]
+    b = Built.__new__(Built)
+    b.m = m = m4emu.M4(e0[off:off + size], va)
+    for _, off, size, va, _ in segs[4:6]:
+        m.load(va, e0[off:off + size])
+    b.e3 = load(3)
+    app = pa.parse_entry3_full(b.e3)['models'][0]
+    count, table = app['words'][7], app['words'][11]
+    b.params = [b.e3[table + 32 * i:table + 32 * i + 32] for i in range(count)]
+    b.last, b.got = {T34_HANDLE: struct.pack('<f', copied)}, []
+    for fn in (um.XL.mutex_lock, um.XL.mutex_unlock):
+        m.stub(fn)
+    m.stub(0x28e2af78, lambda m: m.write(m.reg('r0'), m.read(m.reg('r1'), m.reg('r2'))))
+    m.stub(0x28df9674, lambda m: m.reg('r0', INST))
+    m.stub(0x28df9690, lambda m: m.reg('r0', count))
+    m.stub(0x28df9698, b.desc)
+    m.stub(0x28df9720, b.get)
+    m.u32(SCTX + 0xc, PCTX - 4)
+    record = um.XL.io_store + IO_RECORD * (TRIM_ID - IO_FIRST)
+    m.write(record + 4, struct.pack('<B3xf', FLOAT, before))
+    assert m.call(um.XL.io_init, SCTX) == 0
+    assert (T34_HANDLE, FLOAT, copied) in b.got
+    assert struct.unpack('<B3xf', m.read(record + 4, 8)) == (FLOAT, expected)
+    assert m.call(pm.XL_MENU.get, TRIM_ID, OUT) == 0
+    assert struct.unpack('<B3xf', m.read(OUT, 8)) == (FLOAT, expected)
+    container = pm.XL_MENU.virtual_addresses['RECORDS'] + 40 * 112 + 8
+    m.write(container, struct.pack('<BxxxI', 2, 1))
+    assert m.call(pm.XL_MENU.get, T34, OUT) == 0
+    assert struct.unpack('<BxxxI', m.read(OUT, 8)) == (2, T34_ZERO)
+    m.stub(um.XL.io_reset, lambda m: m.reg('r0', 0))
+    reset = branch_target(um.XL.io_reset_call, reader(e0)(um.XL.io_reset_call, 4))
+    assert m.call(reset, SCTX) == 0
+    assert m.calls(um.XL.io_reset)[-1][0] == SCTX
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('field', ['mutex_lock', 'mutex_unlock', 'store_lock', 'io_store'])
+def test_xl_build_stops_on_a_wrong_io_store_address(monkeypatch, field):
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    monkeypatch.setattr(um.XL, field, getattr(um.XL, field) + 4)
+    with pytest.raises(SystemExit, match='is not at its stock address'):
+        pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), [splash, um], {'HX_USB_MONITOR': '1'}, IDS,
+                        layout=pm.XL_MENU)
 
 
 def test_send_usb_to_usb_only_sends_again(mon):
@@ -370,11 +450,9 @@ def test_um_resend_sends_nothing_before_a_send(m4emu):
 
 
 def test_without_the_phones_block_the_trim_keeps_the_resend(mon, m4emu):
-    """um_resend and its context serve USB In 3/4 Trim too, so every HX Stomp build has them; the XL without the Phones block has
-    neither."""
     assert 'um_resend' in mon.sym and 'um_ctx' in mon.sym
     xl = Monitor(m4emu, um.XL, pm.XL_MENU)
-    assert 'um_resend' not in xl.sym and 'um_ctx' not in xl.sym
+    assert 'um_resend' in xl.sym and 'um_ctx' in xl.sym
 
 
 class Stop(Exception):

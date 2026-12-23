@@ -98,6 +98,14 @@ XL_STOCK_CHECKS = (
     (0x28dd9300, '10b580f84d10'),
     (0x28dd99ac, '062302aa15214cf0b5f9'),
 )
+# The Command Center getters command_keeps_stock calls: the object, a slot's type at cc + 0x74 + slot, parameter p at
+# cc + 0x84 + 7 * slot + p.
+XL_COMMAND_CENTER, XL_COMMAND_TYPE, XL_COMMAND_PARAM = 0x28d98c24, 0x28dec634, 0x28dec71c
+XL_COMMAND_CHECKS = (
+    (XL_COMMAND_CENTER, '0048 7047 40531228', 'the XL Command Center getter'),
+    (XL_COMMAND_TYPE, '0144 91f87400 7047', 'the XL Command Center type getter'),
+    (XL_COMMAND_PARAM, 'c1ebc101 0844 1044 90f88400 7047', 'the XL Command Center parameter getter'),
+)
 
 
 def hold_time_inc(first_code, codes):
@@ -128,6 +136,8 @@ def apply_xl(p):
         'long_press_xl.inc': xl_long_press_inc(snapshot_cc69)})
     for address, stock in XL_STOCK_CHECKS:
         p.expect(address, bytes.fromhex(stock), 'an XL footswitch function')
+    for address, stock, what in XL_COMMAND_CHECKS:
+        p.expect(address, bytes.fromhex(stock), what)
     p.expect(XL_LISTENER, (XL_HANDLER | 1).to_bytes(4, 'little'), 'the XL footswitch event listener')
     p.own_entry(XL_HANDLER, XL_HANDLER_STOCK, 'the XL footswitch event handler', module['xl_hold_event'])
     p.expect(XL_MIDI_IN_FIRST, XL_MIDI_IN_STOCK, 'the XL MIDI In knob first CC')

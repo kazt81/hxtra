@@ -1,7 +1,9 @@
 """tools/m4asm.py's precomputed modules (HX_M4_CACHE) and tools/m4cache.py, which makes them at a release for the web page."""
+import hashlib
 import html.parser
 import json
 import os
+import struct
 
 import pytest
 
@@ -68,7 +70,8 @@ def test_web_flags_are_every_feature():
     assert set(m4cache.web_flags()) == {"HX_TUNER", "HX_BPM", "HX_DSP_METER", "HX_BREATHING_LINE", "HX_LONG_PRESS",
                                         "HX_MORE_SNAPSHOTS", "HX_TAP_COLOR", "HX_PRESET_COLOR", "HX_CC_TAP", "HX_LABEL_COLOR",
                                         "HX_LOOPER", "HX_EXP_DISPLAY", "HX_FOOTSWITCH_VIEW", "HX_VOLUME_OFF",
-                                        "HX_MORE_BLOCKS", "HX_CC_SNAP_LIT", "HX_IO_METER", "HX_TAP_FINE_TUNE"}
+                                        "HX_MORE_BLOCKS", "HX_CC_SNAP_LIT", "HX_IO_METER", "HX_OVERLOAD_GUARD",
+                                        "HX_TAP_FINE_TUNE"}
 
 
 def test_web_options_are_the_opt_in_features():
@@ -108,7 +111,7 @@ def test_the_io_meters_count_in_every_combination():
     """Built always (no box), the I/O meters take their Block 3 words and Entry 2 bytes beside every selection: the page offers 2
     NAM slots at most, and beside 3 USB monitoring and DI Blend would each have fit alone."""
     import block3
-    assert m4cache.web_always() == ["HX_IO_METER"] and m4cache.web_always(m4cache.XL_UNIT) == []
+    assert m4cache.web_always() == ["HX_OVERLOAD_GUARD", "HX_IO_METER"] and m4cache.web_always(m4cache.XL_UNIT) == []
     every = m4cache.combos()
     assert all("HX_IO_METER" in c for c in every)
     picked = {(m4cache.flag_env(c)[block3.VAR], tuple(f for f in c if f in m4cache.web_dsp())) for c in every}
@@ -152,7 +155,7 @@ def test_make_pins_every_combination_that_fits(monkeypatch):
     def built_md5(stock, flags, cache=None, unit=m4cache.UNIT):
         assert unit == m4cache.UNIT
         built[m4cache.combo_key(flags)] = json.load(open(cache))["modules"]
-        return m4cache.combo_key(flags)
+        return m4cache.combo_key(flags), "image " + m4cache.combo_key(flags)
 
     def modules(stock, flags, nam=True, out=None, unit=m4cache.UNIT):
         assert unit == m4cache.UNIT
@@ -168,6 +171,8 @@ def test_make_pins_every_combination_that_fits(monkeypatch):
     want = sorted(m4cache.combo_key(["HX_A", "HX_B", f"HX_NAM_SLOTS={s}"] + d + o) for s in (2, 0)
                   for d in ([], ["HX_D"], ["HX_E"]) for o in ([], ["HX_X"]))
     assert sorted(cache["md5"]["HX_Stomp"]) == want
+    # every image too, which the page compares when another zlib packed the .hxf (#452)
+    assert cache["payload_md5"] == {"HX_Stomp": {k: "image " + k for k in want}}
     # every combination's modules, NAM A2 Lite's image but with 0 slots, and each build reads them all, as the page does
     assert cache["modules"] == {k: "HX_NAM_SLOTS=0" not in k for k in want}
     assert built == {k: cache["modules"] for k in want}
@@ -190,7 +195,7 @@ def test_make_xl_uses_nam_slots_and_xl_profile(monkeypatch):
         return out
 
     monkeypatch.setattr(m4cache, "modules", modules)
-    monkeypatch.setattr(m4cache, "built_md5", lambda stock, flags, cache, unit: unit)
+    monkeypatch.setattr(m4cache, "built_md5", lambda stock, flags, cache, unit: (unit, unit))
     result = m4cache.make("stock-xl.hxf", "v1", 1, unit=m4cache.XL_UNIT)
     assert seen == [(True, m4cache.XL_UNIT, "2")] * 2
     assert result["unit"] == m4cache.XL_UNIT and result["dsp"]["slots"] == [2]
@@ -258,7 +263,7 @@ def test_built_md5_has_a_work_directory_of_its_own(monkeypatch, tmp_path):
 
     def run(argv, env, **kw):
         seen.extend(argv)
-        (tmp_path / "out.hxf").write_bytes(b"x")
+        (tmp_path / "out.hxf").write_bytes(_hxf())
         return type("R", (), {"returncode": 0, "stdout": "ALL OK", "stderr": ""})()
     monkeypatch.setattr(m4cache.subprocess, "run", run)
     monkeypatch.setattr(m4cache.tempfile, "TemporaryDirectory", lambda: _Dir(tmp_path))
@@ -295,7 +300,7 @@ def test_built_md5_sets_valued_flags(monkeypatch, tmp_path, cache):
 
     def run(argv, env, **kw):
         seen.update(env)
-        (tmp_path / "out.hxf").write_bytes(b"x")
+        (tmp_path / "out.hxf").write_bytes(_hxf())
         return type("R", (), {"returncode": 0, "stdout": "ALL OK", "stderr": ""})()
     monkeypatch.setenv(m4asm.CACHE, "stale.json")
     monkeypatch.setattr(m4cache.subprocess, "run", run)
@@ -313,6 +318,23 @@ def test_built_md5_stops_at_a_failed_build(monkeypatch, tmp_path):
     monkeypatch.setattr(m4cache.tempfile, "TemporaryDirectory", lambda: _Dir(tmp_path))
     with pytest.raises(SystemExit, match="HX_GR failed:\n.*no code for bpm.s"):
         m4cache.built_md5("stock.hxf", ["HX_GR"], "m4cache.json")
+
+
+def _hxf(image_md5=bytes(range(16))):
+    """An .hxf of a HEAD alone, which records image_md5 as its image's MD5."""
+    head = bytearray(0x34)
+    head[20:36] = image_md5
+    return b"FORM" + struct.pack(">I", 4 + 8 + len(head)) + b"L6FF" + b"HEAD" + struct.pack(">I", len(head)) + bytes(head)
+
+
+def test_built_md5_pins_the_hxf_and_the_image_it_holds(monkeypatch, tmp_path):
+    # the image's MD5 is the one HEAD records, which no zlib changes (#452)
+    def run(argv, env, **kw):
+        (tmp_path / "out.hxf").write_bytes(_hxf(b"\xab" * 16))
+        return type("R", (), {"returncode": 0, "stdout": "ALL OK", "stderr": ""})()
+    monkeypatch.setattr(m4cache.subprocess, "run", run)
+    monkeypatch.setattr(m4cache.tempfile, "TemporaryDirectory", lambda: _Dir(tmp_path))
+    assert m4cache.built_md5("stock.hxf", ["HX_GR"]) == (hashlib.md5(_hxf(b"\xab" * 16)).hexdigest(), "ab" * 16)
 
 
 class _Dir:

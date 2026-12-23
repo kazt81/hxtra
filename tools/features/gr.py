@@ -42,6 +42,12 @@ XL = types.SimpleNamespace(rx_cb_lit=0x28da90b4, rx_cb=RX_CB, redraw=0x28dbb631,
                            selected=0x28df62bd, dsp_ptr=0x2844c5e8, dsp_lock=0x28e0db89,
                                     dsp_unlock=0x28e0dba1, layout=pm.XL_MENU, play_paint_lit=0x28d99a44, play_paint=0x28dcc98d,
                            edit_paint_lit=0x28d99a38, edit_paint=0x28dc5939)
+# The XL's panel byte, and the panels its views paint under: Edit's own, and Pedal Edit's over Play (Play's own is 0); while another,
+# such as the Menu, has the screen, the views' paints run on under it and the meter stays off
+XL_PANEL, XL_EDIT_PANEL, XL_PEDAL_PANEL = 0x28128550, 1, 14
+# The XL Play view's middle line is 36 rows above Edit's (breathing_line.py); 37 centres the lights on it, and a 13-row gap between the
+# preset name and the tiles takes at most M's 10 px there
+XL_PLAY_LIFT, XL_PLAY_MAX = 37, 10
 # The XL's Pedal Edit view, MODE held: its tiles are where Play's are, so Play's drawing fits it
 PEDAL_PAINT_LIT, PEDAL_PAINT = 0x28d99a60, 0x28dcf911
 # Its transitions lock widgets then the view-list mutex, the paint task's reverse: the recursive mutex goes first, as for Play (bpm.py)
@@ -57,6 +63,13 @@ def pedal_edit(p, paint, lock, unlock):
         p.chain_bl(site, WIDGET_LOCK, before=lock)
     for site in PEDAL_SYNCS:
         p.chain_bl(site, VIEW_SYNC, after=unlock)
+
+
+def xl_play_middle_rows(t):
+    """middle_rows in the XL Play and Pedal Edit views, as top-down screen rows: lifted XL_PLAY_LIFT rows, at most XL_PLAY_MAX px high."""
+    t = min(t, XL_PLAY_MAX)
+    bottom = (t + 1) // 2 + 118 - t + XL_PLAY_LIFT
+    return 239 - (bottom + t - 1), 239 - bottom
 
 
 def middle_rows(t):
@@ -84,7 +97,9 @@ def profile_inc(profile):
               'GR_SELECTED': profile.selected, 'GR_DSP_PTR': profile.dsp_ptr,
               'GR_DSP_LOCK': profile.dsp_lock, 'GR_DSP_UNLOCK': profile.dsp_unlock}
     if profile is XL:
-        values.update({'GR_VIEW_MUTEX': VIEW_MUTEX, 'GR_MUTEX_LOCK': MUTEX_LOCK, 'GR_MUTEX_UNLOCK': MUTEX_UNLOCK})
+        values.update({'GR_VIEW_MUTEX': VIEW_MUTEX, 'GR_MUTEX_LOCK': MUTEX_LOCK, 'GR_MUTEX_UNLOCK': MUTEX_UNLOCK,
+                       'GR_PANEL': XL_PANEL, 'GR_EDIT_PANEL': XL_EDIT_PANEL, 'GR_PEDAL_PANEL': XL_PEDAL_PANEL,
+                       'GR_PLAY_LIFT': XL_PLAY_LIFT, 'GR_PLAY_MAX': XL_PLAY_MAX})
     return ''.join(f'.equ {name}, {address:#x}\n' for name, address in values.items())
 
 

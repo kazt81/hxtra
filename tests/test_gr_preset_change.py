@@ -11,7 +11,8 @@ import struct
 
 import pytest
 
-from test_gr import DIVIDER, FRAME, FRAME_VA, MODULE, Meter, block, knobs, lit, probe, rot16
+import patch_menu as pm
+from test_gr import COMP_NAMES, DIVIDER, FRAME, FRAME_VA, MODULE, Meter, block, knobs, lit, probe, rot16, swapped
 
 SEL = 0                                   # Meter's GET_VALUE stub reads setting 0x15 as 0: segment 0 is the selected one
 METERED, OTHER = 0x96000, 0x97000         # the metered compressor's state; another compressor's
@@ -164,3 +165,32 @@ def test_next_metered_compressor_brings_the_meter_back(m4emu):
         shown.append(m.word('data', 5))
     assert shown == [0] * 63 + [1]
     assert lit(m, TOP) == 7
+
+
+def test_xl_meter_goes_off_1024_frames_after_the_last_window(m4emu):
+    """The XL's frames keep the stopped core's tail too: frames that repeat its last window turn the meter off at 1024, as on
+    the HX Stomp, and the layout word that the breathing line's gr_line_middle follows goes to 0."""
+    import features.gr as gr
+    code, sym = m4emu.assemble('src/m4/gr.s', [], {}, inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.XL)},
+                               layout=pm.XL_MENU)
+    m = m4emu.M4(code, MODULE)
+    m.stub(gr.XL.redraw)
+    data = MODULE + sym['data']
+    words = [0] * 256
+    words[200] = 0xf00d600d
+    words[218] = rot16(0x6b000000 | MIDDLE << 16 | 2)
+    words[216], words[217], words[251] = swapped(1.0), swapped(0.5), swapped(0.5)
+
+    def receive(window):
+        """(frames since a new window, shown) after one frame carrying `window` in word 250."""
+        words[250] = rot16(window)
+        m.write(FRAME_VA, struct.pack('<256I', *words))
+        m.call(MODULE + sym['frame'], 0, FRAME_VA)
+        return m.u32(data + 4), m.u32(data + 20)
+
+    for window in range(1, 1101):
+        assert receive(window) == (0, 1), 'a running core keeps the meter on'
+    for k in range(1, 1024):
+        assert receive(1100) == (k, 1), k
+    assert receive(1100) == (1024, 0)
+    assert m.u32(data + 40) == 0

@@ -6,7 +6,7 @@ It is created off, as the stock 3 Note Generator is: the block constructor and t
 index against a list of names; a listed model is created off (the 3 Note Generator's group with bypassMode 3, the other with 0),
 and the command then leaves its on/off alone. After each list a test of this module's sends the Metronome's name to the 3 Note
 Generator's group, and tools/patch_click.py writes the name over NO_NAME once the model is in Entry 3; with NO_NAME, which no
-model has, every block goes on as stock. On the HX Stomp it also loads off, and snapshots leave it alone, through blocks_off.py."""
+model has, every block goes on as stock. On both units it also loads off, and snapshots leave it alone, through blocks_off.py."""
 import struct
 import types
 

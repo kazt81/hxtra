@@ -620,6 +620,26 @@ console.log(JSON.stringify([
     result = subprocess.run(["node", "-e", script, str(ROOT / "web/firmware-worker.js")],
                             capture_output=True, text=True, check=True)
     assert json.loads(result.stdout) == [
-        {"pinned": True, "by": "hxf", "want": "hxf1"}, {"pinned": False, "by": "hxf", "want": "hxf1"},
+        {"pinned": True, "by": "hxf", "want": "hxf1"}, {"pinned": True, "by": "image", "want": "img1", "hxf": "hxf1"},
         {"pinned": True, "by": "image", "want": "img2"}, {"pinned": False, "by": "image", "want": "img2"},
         {"pinned": None}, {"pinned": None}, True]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_worker_takes_the_image_where_another_zlib_packed_the_pinned_hxf():
+    """#452: a cache made where Python links zlib-ng pins another .hxf for the same image; only an image miss is untested."""
+    script = r"""
+const vm = require('vm'), fs = require('fs');
+global.self = {postMessage() {}};
+vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));
+const cache = {md5: {HX_Stomp_XL: {k: 'ng'}}, payload_md5: {HX_Stomp_XL: {k: 'img'}}};
+console.log(JSON.stringify([
+  pinFor(cache, 'HX_Stomp_XL', 'k', 'zlib', 'img'), pinFor(cache, 'HX_Stomp_XL', 'k', 'zlib', 'other'),
+  pinFor({md5: {HX_Stomp_XL: {k: 'ng'}}}, 'HX_Stomp_XL', 'k', 'zlib', 'img')]));
+"""
+    result = subprocess.run(["node", "-e", script, str(ROOT / "web/firmware-worker.js")],
+                            capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == [
+        {"pinned": True, "by": "image", "want": "img", "hxf": "ng"},
+        {"pinned": False, "by": "image", "want": "img", "hxf": "ng"},
+        {"pinned": False, "by": "hxf", "want": "ng"}]
