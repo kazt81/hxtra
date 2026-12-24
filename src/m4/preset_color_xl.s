@@ -151,8 +151,8 @@ invalid_slot:
 
 .thumb_func
 .global preset_paint_xl
-preset_paint_xl:
-    push {r4-r10, lr}
+preset_paint_xl:                    @ after the Play paint, r1 the view: a colour no tile build has drawn yet goes on the current preset's tile
+    push {r4-r8, lr}
     mov r4, r1
     ldrb r0, [r4, #3]
     cmp r0, #0
@@ -164,63 +164,70 @@ preset_paint_xl:
     ldrb r0, [r1]
     cmp r0, r8
     beq paint_done
+    call_stock 0x28d98cb5
+    ldrb r0, [r0, #0x41]
+    cmp r0, #0
+    bne paint_done                  @ a bank pending: the build when it lands draws the colour, so try again then
+    adr r1, painted_color
     strb r8, [r1]
+    call_stock 0x28df62a9
+    mov r6, r0
     call_stock 0x28d98c0d
-    add r6, r0, #4
-    adr r9, selected_icons
-    add r5, r4, #0x60
+    add r5, r0, #4
+    ldr r2, =0x28e411ec             @ each tile's place in the bank, 0xff for none
     movs r7, #0
-    mov.w r10, #0
-    call_stock 0x28e2ad41
-paint_switch:
-    ldrb r0, [r6, r7, lsl #1]
+paint_find_tile:
+    ldrb r0, [r5, r7, lsl #1]
     cmp r0, #13
-    bne paint_next
-    ldr r3, [r5]
-    movs r2, #0
-paint_find:
-    ldrh.w r1, [r9, r2, lsl #1]
-    cmp r3, r1
-    beq paint_match
-    adds r2, #1
-    cmp r2, #20
-    blo paint_find
-    b paint_next
-paint_match:
-    cmp r2, #10
-    ite lo
-    movlo r2, r8
-    addhs r2, r8, #10
-    mov r0, r5
-    ldrh.w r1, [r9, r2, lsl #1]
-    call_stock 0x28e2ade1
-    movs r0, #1
-    lsl.w r0, r0, r7
-    orr r10, r0
-paint_next:
-    adds r5, #0x24
+    bne paint_next_tile
+    ldrb r0, [r2, r7]
+    and r1, r6, #3
+    cmp r0, r1
+    beq paint_tile
+paint_next_tile:
     adds r7, #1
     cmp r7, #6
-    blo paint_switch
-    call_stock 0x28e2adf1
-    movs r7, #0
-paint_ring:
-    lsrs.w r10, r10, #1
-    bcc paint_ring_next
+    blo paint_find_tile
+    b paint_done
+paint_tile:                         @ only the current preset's switch: before its build, the one being left still looks selected
     ldr r1, =0x281f561c
     ldrb r1, [r1, r7]
     cmp r1, #1
-    bne paint_ring_next
+    bne paint_image
     adr r1, ring_colors
     ldr r1, [r1, r8, lsl #2]
     mov r0, r7
     call_stock 0x28dbb309
-paint_ring_next:
-    adds r7, #1
-    cmp r10, #0
-    bne paint_ring
+paint_image:
+    movs r0, #0x24
+    mla r0, r0, r7, r4
+    ldr r3, [r0, #0x60]
+    adr r1, selected_icons
+    movs r2, #0
+paint_find_icon:
+    ldrh.w r0, [r1, r2, lsl #1]
+    cmp r3, r0
+    beq paint_icon_found
+    adds r2, #1
+    cmp r2, #20
+    blo paint_find_icon
+    b paint_done                    @ not drawn selected yet: the build to come draws it in this colour
+paint_icon_found:
+    cmp r2, #10
+    ite lo
+    movlo r2, r8
+    addhs r2, r8, #10
+    ldrh.w r0, [r1, r2, lsl #1]
+    cmp r3, r0
+    beq paint_done                  @ set_image blits at once, so setting a built tile's image again covers its texts
+    call_stock 0x28e2ad41
+    mov r0, r4
+    mov r1, r7
+    mov r2, r6
+    call_stock 0x28dcb6ed           @ the stock tile build: the image through preset_icon_xl, then the texts over it
+    call_stock 0x28e2adf1
 paint_done:
-    pop {r4-r10, pc}
+    pop {r4-r8, pc}
 
 .ltorg
 .balign 4

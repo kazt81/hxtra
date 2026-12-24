@@ -24,7 +24,8 @@ its steps in a worker process (no interpreter per step, NAM A2 Lite's steps once
 assembles; then the written cache must hold every one of them, and builds through it of the page's default combination (what
 web/index.html ticks as it opens) and of each NAM slot count must give the same MD5. --payload pins the image each .hxf holds
 (its HEAD's MD5), skipping the zlib level 9 pack, most of a build's time; then "md5" pins only those sample builds' .hxf, which
-the page still checks byte for byte.
+the page still checks byte for byte. Without --one-pass both are pinned for every combination: a zlib other than Pyodide's
+(zlib-ng, as some Linux Pythons link) packs the same image to another .hxf, and the page then compares the image.
 """
 import argparse
 import concurrent.futures as cf
@@ -47,6 +48,7 @@ import traceback
 
 import block3
 import features
+import hxf
 import m4asm
 import patch_amp as pa
 import patch_menu as pm
@@ -219,9 +221,9 @@ def modules(stock, flags, nam=True, out=None, unit=UNIT):
 
 
 def built_md5(stock, flags, cache=None, unit=UNIT):
-    """The MD5 of build.py's .hxf with flags on (a 'VAR=value' one set to its value) and no other HX_ variable, its modules from
-    the m4cache.json cache, as the page builds, when given. Its files go in a directory of its own (build.py --work), so builds
-    can run at once."""
+    """(the MD5 of build.py's .hxf, of the image it holds) with flags on (a 'VAR=value' one set to its value) and no other HX_
+    variable, its modules from the m4cache.json cache, as the page builds, when given. Its files go in a directory of its own
+    (build.py --work), so builds can run at once."""
     env = {k: v for k, v in os.environ.items() if not k.startswith('HX_')}
     env.update(flag_env(flags))
     if cache:
@@ -233,7 +235,7 @@ def built_md5(stock, flags, cache=None, unit=UNIT):
                            env=env, cwd=ROOT, capture_output=True, text=True)
         if r.returncode or 'ALL OK' not in r.stdout:
             raise SystemExit(f'm4cache: the build with {combo_key(flags) or "no features"} failed:\n{r.stdout}{r.stderr}')
-        return hashlib.md5(open(out, 'rb').read()).hexdigest()
+        return hashlib.md5(open(out, 'rb').read()).hexdigest(), hxf.payload_md5(out)
 
 
 MEMO_STEPS = ('tools/sharc/nam_multi.py', 'tools/patch_amp.py')    # read no HX_ variable: same arguments and inputs, same output
@@ -538,8 +540,10 @@ def make(stock, release=None, n=None, only=None, unit=UNIT, one_pass=False, payl
         # each build is a build.py process: threads only wait for them
         with cf.ThreadPoolExecutor(n) as pool:
             sums = _all(pool, built_md5, [(stock, c, cache, unit) for c in every], 'builds')
-        md5 = {combo_key(c): s for c, s in zip(every, sums)}
-    return out | {'md5': {unit: md5}, 'modules': mods}
+        md5 = {combo_key(c): s for c, (s, _) in zip(every, sums)}
+        images = {combo_key(c): i for c, (_, i) in zip(every, sums)}
+    # the image pins too: another zlib (zlib-ng) packs the same image to another .hxf, which the page then checks by its image
+    return out | {'md5': {unit: md5}, 'payload_md5': {unit: images}, 'modules': mods}
 
 
 def main():

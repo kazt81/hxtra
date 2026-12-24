@@ -19,6 +19,11 @@ EDIT = [('007 BAS:Studio Jaz31/75', 6, 6, 300, 16), ('MXR 10-Band EQ', 42, 127, 
         ('+0.1dB', 233, 160, 60, 16), ('31.25Hz', 8, 205, 70, 16)]
 MENU = [('007', 114, 3, 90, 34), ('BAS:Studio Jazz®', 17, 43, 270, 30), ('Menu', 40, 130, 70, 22), ('Global', 22, 190, 60, 18),
         ('Settings', 118, 215, 80, 18)]
+# A Command Center page whose top half still showed Home's preset number (seen once on the unit, 2026-12-22)
+COMMAND_CENTER_UNDER_HOME = [('007', 114, 3, 90, 39), ('Preset', 110, 45, 60, 30), (', Footswitch 1', 10, 128, 150, 24),
+                             ('Snpsht', 10, 159, 80, 16), ('Prs/Rel', 110, 159, 80, 16), ('SNAP 2', 225, 160, 70, 16),
+                             ('Com-', 20, 190, 50, 18), ('Behavior', 100, 204, 90, 18), ('mand', 20, 210, 50, 18),
+                             ('Press', 230, 206, 60, 18)]
 
 
 def ocr_reply(lines):
@@ -103,6 +108,15 @@ def test_lines_are_in_screen_pixels_and_found_by_text_pattern_and_region():
 def test_home_is_the_large_preset_number_without_the_menu():
     assert unit(HOME).at_home()
     assert not unit(EDIT).at_home() and not unit(MENU).at_home()
+
+
+def test_a_command_center_page_is_not_home_even_under_homes_preset_number():
+    assert not unit(COMMAND_CENTER_UNDER_HOME).at_home()
+    u = unit(COMMAND_CENTER_UNDER_HOME, HOME)
+    u.home()
+    keys = lambda typ: b''.join(dt.hx_input.keys('view', typ))
+    click = [keys(dt.hx_input.PRESS), keys(dt.hx_input.RELEASE) + keys(dt.hx_input.RELEASED)]
+    assert [blob for _, _, blob in u.s.sent] == click, 'one View click leaves the Command Center'
 
 
 def test_see_waits_and_fails_with_what_was_on_the_screen():

@@ -2,8 +2,9 @@
 kernel; this is the M4 side, src/m4/midi_block.s). Its knobs: Chan (All or 1..16), Type (CC or PC), Num (the CC or the
 program number), On and Off (a CC's value as the block turns on and off). When the block turns on or off (a footswitch, Bypass
 Assign, a snapshot), and when a preset loads with it, it sends a CC of Num with On or Off, or a PC of Num when it turns on;
-All sends it on all 16 channels. The messages go out of MIDI Out and USB, as the stock's own MIDI does. Several MIDI blocks in a
-preset each send their own.
+All sends it on all 16 channels. A block just placed (in Edit, by HX Edit, or as the model browser's cursor lands on it) sends
+nothing until it turns on or off: its defaults, Num 0 with On 127, would be a Bank Select. The messages go out of MIDI Out and
+USB, as the stock's own MIDI does. Several MIDI blocks in a preset each send their own.
 
 Twenty times a second, from the key task's 100 Hz tick (class-3 events, seen before the key events' post), the module looks at the
 current preset's blocks; the sound passes the block unchanged. A load is the stock's {1,6}, posted by the preset change at the end

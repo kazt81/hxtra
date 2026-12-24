@@ -24,7 +24,12 @@ page_check_view:
     movs r0, #8
     ldr r3, =0x28d98ce5
     blx r3
+    cbz r0, page_left
+    movs r0, #0                     @ the Menu is panel 2 over Play, which stays view 8: its PAGE presses turn its pages only
+    ldr r3, =0x28d98cf9
+    blx r3
     cbnz r0, page_in_play
+page_left:
     movs r0, #0
     str r0, [r5]
     b page_done

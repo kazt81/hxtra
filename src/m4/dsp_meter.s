@@ -107,6 +107,12 @@ slots_done:
 .if DSP_XL
 .thumb_func
 dsp_paint_xl:                       @ r0 the framebuffer, r1 the XL Edit view after its stock paint
+    ldr r2, =DSP_PANEL
+    ldrb r2, [r2]
+    cmp r2, #EDIT_PANEL
+    itt ne
+    movne r0, #0
+    bxne lr                         @ a panel such as the Menu has the screen, and this paint runs on under it
     push {r4-r7, lr}
     sub sp, #48
     mov r4, r0
@@ -194,6 +200,14 @@ xl_slots_done:
 .equ LABEL_SCALE, 2
 .thumb_func
 dsp_browser:                        @ r0 the framebuffer, r1 the model browser, after its stock paint
+.if DSP_XL
+    ldr r2, =DSP_PANEL
+    ldrb r2, [r2]
+    cmp r2, #BROWSER_PANEL
+    itt ne
+    movne r0, #0
+    bxne lr                         @ a panel such as the Menu has the screen, and this paint runs on under it
+.endif
     push {r4-r8, lr}
     sub sp, #24                     @ 0 the browser level, 4 a model's browser item, then its cost, 8 the blocks' sum,
                                     @ 12 DSP > Total, 16 which numbers are off

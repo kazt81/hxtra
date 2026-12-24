@@ -347,6 +347,58 @@ def test_xl_holds_default_off_and_pass_all_native_switch_events(m4emu):
 
 # FS1..FS8 Hold's switches: 6 and 7 are the dedicated ones (7 is TAP), so FS7, FS8 are 8, 9 (codes 25, 26)
 XL_SWITCHES = (0, 1, 2, 3, 4, 5, 8, 9)
+XL_CC = 0x28125340
+XL_SNAPSHOT_ACTION, XL_LOOPER_ACTION = 0x28deb83c, 0x28deb8ac
+XL_LISTS, XL_NODES, XL_TONE = 0x28480000, 0x28488000, 0x28490000
+XL_GET_LISTS, XL_WIDGET_LOCK, XL_WIDGET_UNLOCK, XL_MEMSET = 0x28d98c14, 0x28e2ad40, 0x28e2adf0, 0x28e2afb8
+XL_TONE_OF, XL_BLOCK_INFO, XL_IS_LOOPER, XL_IS_SHUFFLING_LOOPER = 0x28d95248, 0x28e162bc, 0x28ded7c0, 0x28ded7d0
+
+
+def xl_commands(machine, commands=()):
+    """The XL Command Center getters over a zeroed object, with (slot, type, Behavior) commands in it."""
+    machine.stub(long_press.XL_COMMAND_CENTER, lambda m: m.reg('r0', XL_CC))
+    machine.stub(long_press.XL_COMMAND_TYPE, lambda m: m.reg('r0', m.read(m.reg('r0') + m.reg('r1') + 0x74, 1)[0]))
+    machine.stub(long_press.XL_COMMAND_PARAM,
+                 lambda m: m.reg('r0', m.read(m.reg('r0') + 7 * m.reg('r1') + m.reg('r2') + 0x84, 1)[0]))
+    for slot, kind, behavior in commands:
+        machine.u8(XL_CC + 0x74 + slot, kind)
+        machine.u8(XL_CC + 0x84 + 7 * slot + 1, behavior)
+
+
+def xl_blocks(machine, lists=None, models=None, fails=(), order=None):
+    """The XL bypass assignment lists, lists {slot: (kind, block) nodes} with kind 1 a block (the rest empty), and the stock
+    lookups the looper walk takes: models {block: preset model ID}, fails the blocks whose lookup fails; the widget lock, its
+    release and each lookup (block, whether its info came cleared) go to order."""
+    models, order = models or {}, order if order is not None else []
+    for slot in range(8):
+        head = XL_LISTS + 0x20 * (slot + 1)
+        nodes = (lists or {}).get(slot, ())
+        at = [XL_NODES + 0x400 * slot + 0x40 * i for i in range(len(nodes))]
+        for i, (kind, block) in enumerate(nodes):
+            machine.u32(at[i], at[i + 1] if i + 1 < len(nodes) else head)
+            machine.u8(at[i] + 9, kind)
+            machine.u32(at[i] + 0xc, block)
+        machine.u32(head, at[0] if nodes else head)
+
+    def block_info(m):
+        assert m.reg('r0') == XL_TONE
+        block, info = m.reg('r1'), m.reg('r2')
+        order.append(('info', block, m.read(info, INFO_SIZE) == bytes(INFO_SIZE)))
+        if block in fails:
+            m.reg('r0', -44)
+            return
+        if block in models:
+            m.write(info + 1, struct.pack('<H', models[block]))
+        m.reg('r0', 0)
+
+    machine.stub(XL_GET_LISTS, lambda m: m.reg('r0', XL_LISTS))
+    machine.stub(XL_WIDGET_LOCK, lambda m: order.append(('wlock',)))
+    machine.stub(XL_WIDGET_UNLOCK, lambda m: order.append(('wunlock',)))
+    machine.stub(XL_MEMSET, lambda m: m.write(m.reg('r0'), bytes([m.reg('r1')]) * m.reg('r2')))
+    machine.stub(XL_TONE_OF, lambda m: m.reg('r0', XL_TONE))
+    machine.stub(XL_BLOCK_INFO, block_info)
+    machine.stub(XL_IS_LOOPER, lambda m: m.reg('r0', int(m.reg('r0') in (504, 505))))
+    machine.stub(XL_IS_SHUFFLING_LOOPER, lambda m: m.reg('r0', int(m.reg('r0') in (570, 571, 616, 617))))
 
 
 @pytest.mark.parametrize('physical, action, cc', [(0, 2, 20), (1, 3, 21), (2, 4, 22), (3, 5, 23), (6, 4, 22), (7, 6, 24)])
@@ -372,8 +424,9 @@ def test_xl_long_press_maps_physical_holds_to_virtual_ccs(m4emu, physical, actio
     machine.stub(pm.XL_MENU.get, get_setting)
     machine.stub(0x28d98ce4, lambda m: m.reg('r0', 0))
     machine.stub(0x28d98c0c, lambda m: m.reg('r0', manager))
-    machine.stub(0x28d98c14, lambda m: m.reg('r0', 0))
     machine.stub(0x28de05ac, lambda m: m.reg('r0', 0))
+    xl_commands(machine)
+    xl_blocks(machine)
     machine.stub(0x28d98c1c, lambda m: m.reg('r0', controllers))
     machine.stub(0x28e2ae80)
     machine.stub(0x28e2aef8)
@@ -397,13 +450,14 @@ def test_xl_long_press_maps_physical_holds_to_virtual_ccs(m4emu, physical, actio
 XL_SWITCH_SLOTS = 0x2800228c         # stock: each switch's Command Center slot, which the momentary check takes
 
 
-@pytest.mark.parametrize('fs, switch, slot', [(1, 0, 0), (6, 5, 5), (7, 8, 6), (8, 9, 7)])
-def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu, fs, switch, slot):
+def xl_tuner_hold(m4emu, fs, switch, commands=(), hold=1, **blocks):
+    """FS<fs> Hold = Tuner (hold 1) on stock switch <switch>, with commands and xl_blocks' blocks, pressed, held and released ->
+    (tuner requests, the (code, kind) events stock got, the slots the momentary check took)."""
     code, symbols = m4emu.assemble('src/m4/long_press_xl.s', MODS, IDS, inc={
         'long_press_xl.inc': long_press.xl_long_press_inc()}, layout=pm.XL_MENU)
     machine = m4emu.M4(code, CODE)
     hold_id = IDS[f'long_press.fs{fs}_hold' if fs > 5 else f'long_press.fs{fs}']
-    settings = {21: 0, hold_id: 1}
+    settings = {21: 0, hold_id: hold}
     seen, requests, slots = [], [], []
 
     def get_setting(m):
@@ -418,8 +472,9 @@ def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu, fs, swit
     machine.stub(pm.XL_MENU.get, get_setting)
     machine.stub(0x28d98ce4, lambda m: m.reg('r0', 0))
     machine.stub(0x28d98c0c, lambda m: m.reg('r0', 0x28470000))
-    machine.stub(0x28d98c14, lambda m: m.reg('r0', 0))
     machine.stub(0x28de05ac, lambda m: (slots.append(m.reg('r1')), m.reg('r0', 0)))
+    xl_commands(machine, commands)
+    xl_blocks(machine, **blocks)
     machine.stub(0x28d9919c, lambda m: requests.append('tuner'))
     machine.stub(long_press.XL_HANDLER + 4, lambda m: seen.append(m.read(m.reg('r0'), 8)),
                  code=bytes.fromhex('bde8f083'))
@@ -429,9 +484,173 @@ def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu, fs, swit
     for kind in (1, 5, 2):
         machine.write(EVENT, bytes([1, 17 + switch, 0, 0]) + struct.pack('<I', kind))
         machine.call(CODE + symbols['xl_hold_event'], EVENT, OBJ, 0)
+    return requests, [(item[1], struct.unpack_from('<I', item, 4)[0]) for item in seen], slots
+
+
+@pytest.mark.parametrize('fs, switch, slot', [(1, 0, 0), (6, 5, 5), (7, 8, 6), (8, 9, 7)])
+def test_xl_hold_to_tuner_withholds_the_press_and_releases_stock(m4emu, fs, switch, slot):
+    requests, seen, slots = xl_tuner_hold(m4emu, fs, switch)
     assert requests == ['tuner']
     assert set(slots) == {slot}
-    assert [(item[1], struct.unpack_from('<I', item, 4)[0]) for item in seen] == [(17 + switch, 2)]
+    assert seen == [(17 + switch, 2)]
+
+
+XL_COMMAND_SLOTS = [(1, 0, 6), (6, 5, 11), (7, 8, 12), (8, 9, 13)]     # (FS, stock switch, its Command Center slot)
+
+
+@pytest.mark.parametrize('kind', [SNAPSHOT, LOOPER])
+@pytest.mark.parametrize('fs, switch, slot', XL_COMMAND_SLOTS)
+def test_xl_a_snapshot_or_looper_command_on_prs_hld_stays_stock(m4emu, kind, fs, switch, slot):
+    """Behavior Prs/Hld gives the slot a hold of stock's own (0x28dda2c8), so its switch keeps every event, with a block on it
+    too."""
+    requests, seen, _ = xl_tuner_hold(m4emu, fs, switch, [(slot, kind, 1)])
+    assert requests == []
+    assert seen == [(17 + switch, 1), (17 + switch, 5), (17 + switch, 2)]
+
+
+@pytest.mark.parametrize('kind', [SNAPSHOT, LOOPER])
+def test_xl_a_snapshot_or_looper_command_on_prs_rel_keeps_the_hold_action(m4emu, kind):
+    requests, seen, _ = xl_tuner_hold(m4emu, 1, 0, [(6, kind, 0)])
+    assert requests == ['tuner']
+    assert seen == [(17, 2)]
+
+
+@pytest.mark.parametrize('fs, switch, slot', XL_COMMAND_SLOTS)
+def test_xl_a_tap_command_stays_stock(m4emu, fs, switch, slot):
+    """Tap taps on the press, as the TAP switch does, rather than on the release."""
+    requests, seen, _ = xl_tuner_hold(m4emu, fs, switch, [(slot, TAP_COMMAND, 0)])
+    assert requests == []
+    assert seen == [(17 + switch, 1), (17 + switch, 5), (17 + switch, 2)]
+
+
+@pytest.mark.parametrize('kind', [1, 2, 4, 5, 6, 12])
+def test_xl_other_commands_keep_the_hold_action(m4emu, kind):
+    """They are held back with the switch's blocks; only Snpsht and Looper read the Behavior byte."""
+    requests, seen, _ = xl_tuner_hold(m4emu, 1, 0, [(6, kind, 1)])
+    assert requests == ['tuner']
+    assert seen == [(17, 2)]
+
+
+def test_xl_a_command_on_another_switch_leaves_the_hold_alone(m4emu):
+    requests, seen, _ = xl_tuner_hold(m4emu, 1, 0, [(7, TAP_COMMAND, 0), (12, SNAPSHOT, 1)])
+    assert requests == ['tuner']
+    assert seen == [(17, 2)]
+
+
+XL_LOOPER_SWITCHES = [(1, 0, 0), (6, 5, 5), (7, 8, 6), (8, 9, 7)]    # (FS, stock switch, its bypass list's slot)
+
+
+@pytest.mark.parametrize('model', LOOPERS)
+@pytest.mark.parametrize('fs, switch, slot', XL_LOOPER_SWITCHES)
+def test_xl_a_looper_footswitch_stays_stock(m4emu, model, fs, switch, slot):
+    """The looper latches on the press and its hold (undo, clear) acts only then, so its switch keeps every event as stock."""
+    requests, seen, _ = xl_tuner_hold(m4emu, fs, switch, lists={slot: [(1, 7)]}, models={7: model})
+    assert requests == []
+    assert seen == [(17 + switch, 1), (17 + switch, 5), (17 + switch, 2)]
+
+
+def test_xl_a_looper_anywhere_in_the_list_counts(m4emu):
+    requests, seen, _ = xl_tuner_hold(m4emu, 3, 2, lists={2: [(1, 4), (2, 0), (1, 9)]}, models={4: 100, 9: 505})
+    assert requests == []
+    assert seen == [(19, 1), (19, 5), (19, 2)]
+
+
+@pytest.mark.parametrize('model', [0, 100, 503, 506, 569, 572, 615, 618])
+def test_xl_other_blocks_keep_the_hold_action(m4emu, model):
+    requests, seen, _ = xl_tuner_hold(m4emu, 1, 0, lists={0: [(1, 7)]}, models={7: model})
+    assert requests == ['tuner']
+    assert seen == [(17, 2)]
+
+
+def test_xl_a_looper_on_another_switch_leaves_the_hold_alone(m4emu):
+    requests, seen, _ = xl_tuner_hold(m4emu, 1, 0, lists={1: [(1, 7)], 6: [(1, 8)]}, models={7: 504, 8: 570})
+    assert requests == ['tuner']
+    assert seen == [(17, 2)]
+
+
+def test_xl_only_block_nodes_are_looked_up_and_a_failed_lookup_is_skipped(m4emu):
+    order = []
+    requests, seen, _ = xl_tuner_hold(m4emu, 1, 0, lists={0: [(2, 3), (1, 5), (1, 6)]}, models={3: 504, 5: 504}, fails={5},
+                                      order=order)
+    assert requests == ['tuner']
+    assert {o[1] for o in order if o[0] == 'info'} == {5, 6}
+
+
+def test_xl_the_list_is_walked_under_the_widget_lock_with_a_cleared_info(m4emu):
+    order = []
+    xl_tuner_hold(m4emu, 2, 1, lists={1: [(1, 5), (1, 6)]}, order=order)
+    walk = [('wlock',), ('info', 5, True), ('info', 6, True), ('wunlock',)]
+    assert order and order == walk * (len(order) // len(walk))
+
+
+def test_xl_a_footswitch_with_no_hold_action_skips_the_walk(m4emu):
+    order = []
+    requests, seen, _ = xl_tuner_hold(m4emu, 1, 0, hold=0, lists={0: [(1, 7)]}, models={7: 504}, order=order)
+    assert order == []
+    assert seen == [(17, 1), (17, 5), (17, 2)]
+
+
+def test_xl_a_command_that_stays_stock_skips_the_walk(m4emu):
+    order = []
+    xl_tuner_hold(m4emu, 1, 0, [(6, TAP_COMMAND, 0)], lists={0: [(1, 7)]}, models={7: 504}, order=order)
+    assert order == []
+
+
+@pytest.mark.firmware
+def test_xl_the_looper_check_follows_the_stock_press():
+    """The XL stock press walks switch k's bypass list, head lists + 0x20 * (SWITCH_SLOTS[k] + 1), under the widget lock; for a
+    block node it clears a 0x34-byte info, looks the block up and tests the preset ID at info+1 with the 1 Switch and Shuffling
+    Looper predicates, the HX Stomp's code at other addresses."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    read = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    assert read(0x28dd91f4, 4) == struct.pack('<I', XL_SWITCH_SLOTS), 'the press reads its slot from SWITCH_SLOTS'
+    assert branch_target(0x28dd8f12, read(0x28dd8f12, 4)) == XL_WIDGET_LOCK
+    assert branch_target(0x28dd8f1a, read(0x28dd8f1a, 4)) == XL_GET_LISTS
+    assert read(0x28dd8f22, 2) == bytes.fromhex('f15c'), 'ldrb r1, [r6, r3]: SWITCH_SLOTS[k]'
+    assert branch_target(0x28dd8f24, read(0x28dd8f24, 4)) == 0x28ddfb70
+    assert read(0x28ddfb70, 2) == bytes.fromhex('0729'), 'cmp r1, #7'
+    assert read(0x28ddfb7c, 2) + read(0x28ddfb84, 2) == bytes.fromhex('0134 6301'), 'adds r4, #1; lsls r3, r4, #5'
+    assert read(0x28dd8f48, 2) == bytes.fromhex('637a'), 'ldrb r3, [r4, #9]: the node kind'
+    assert read(0x28dd8fdc, 4) == bytes.fromhex('0021 3422'), 'movs r1, #0; movs r2, #0x34'
+    assert branch_target(0x28dd8fe2, read(0x28dd8fe2, 4)) == XL_MEMSET
+    assert branch_target(0x28dd8fe6, read(0x28dd8fe6, 4)) == XL_TONE_OF
+    assert read(0x28dd8fea, 2) == bytes.fromhex('e168'), 'ldr r1, [r4, #0xc]: the block'
+    assert branch_target(0x28dd8fee, read(0x28dd8fee, 4)) == XL_BLOCK_INFO
+    assert read(0x28dd9176, 4) == bytes.fromhex('ddf81d00'), 'ldr.w r0, [sp, #0x1d]: the preset ID at info + 1'
+    assert branch_target(0x28dd917c, read(0x28dd917c, 4)) == XL_IS_LOOPER
+    assert branch_target(0x28dd9202, read(0x28dd9202, 4)) == XL_IS_SHUFFLING_LOOPER
+    assert branch_target(0x28dd8fb8, read(0x28dd8fb8, 4)) == XL_WIDGET_UNLOCK
+    assert read(XL_GET_LISTS, 4) == bytes.fromhex('0048 7047'), 'ldr r0, [pc]; bx lr'
+    assert read(XL_IS_LOOPER, 4) == bytes.fromhex('a0f5fc70'), 'sub.w r0, r0, #504'
+    assert read(XL_IS_SHUFFLING_LOOPER, 4) + read(XL_IS_SHUFFLING_LOOPER + 8, 4) == bytes.fromhex('a0f23a23 a0f51a70'), \
+        'subw r3, r0, #570; sub.w r0, r0, #616'
+
+
+@pytest.mark.firmware
+def test_xl_the_command_check_follows_the_stock_hold():
+    """The XL getters read a slot's type at cc + 0x74 + slot and parameter p at cc + 0x84 + 7 * slot + p, and the XL stock hold
+    runs Snpsht's or Looper's Release side when Behavior (p 1) is 1, for slot SWITCH_SLOTS[k] + 6."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    read = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    for address, stock, what in long_press.XL_COMMAND_CHECKS:
+        assert read(address, len(bytes.fromhex(stock))) == bytes.fromhex(stock), what
+    assert read(0x28dda2c8, 2) == bytes.fromhex('8c4d'), 'ldr r5, =SWITCH_SLOTS'
+    assert read(0x28dda4fc, 4) == struct.pack('<I', XL_SWITCH_SLOTS)
+    for at in (0x28dda2d4, 0x28dda2e8):
+        assert read(at - 4, 2) == bytes.fromhex('0631'), 'adds r1, #6: slot SWITCH_SLOTS[k] + 6'
+        assert branch_target(at, read(at, 4)) == long_press.XL_COMMAND_TYPE
+    assert read(0x28dda2d8, 2) == bytes.fromhex('0f28'), 'cmp r0, #15'
+    assert read(0x28dda2ec, 2) == bytes.fromhex('1028'), 'cmp r0, #16'
+    for at, action in ((0x28dda2fc, XL_LOOPER_ACTION), (0x28dda47a, XL_SNAPSHOT_ACTION)):
+        assert read(at, 2) == bytes.fromhex('0122'), 'movs r2, #1: Behavior'
+        assert branch_target(at + 2, read(at + 2, 4)) == long_press.XL_COMMAND_PARAM
+        assert read(at + 6, 2) == bytes.fromhex('0128'), 'cmp r0, #1: Prs/Hld'
+        assert read(at + 22, 2) == bytes.fromhex('0022'), 'movs r2, #0: the Release side'
+        assert branch_target(at + 24, read(at + 24, 4)) == action
 
 
 def test_xl_dedicated_switches_never_take_the_fs7_fs8_holds(m4emu):
@@ -453,8 +672,9 @@ def test_xl_dedicated_switches_never_take_the_fs7_fs8_holds(m4emu):
     machine.stub(pm.XL_MENU.get, get_setting)
     machine.stub(0x28d98ce4, lambda m: m.reg('r0', 0))
     machine.stub(0x28d98c0c, lambda m: m.reg('r0', 0x28470000))
-    machine.stub(0x28d98c14, lambda m: m.reg('r0', 0))
     machine.stub(0x28de05ac, lambda m: m.reg('r0', 0))
+    xl_commands(machine)
+    xl_blocks(machine)
     machine.stub(0x28d9919c, lambda m: requests.append('tuner'))
     machine.stub(long_press.XL_HANDLER + 4, lambda m: seen.append(m.read(m.reg('r0'), 8)),
                  code=bytes.fromhex('bde8f083'))
@@ -501,8 +721,9 @@ def test_xl_hold_snapshot_steps_return_through_real_snapshot_module(m4emu, physi
     machine.stub(pm.XL_MENU.get, get_setting)
     machine.stub(0x28d98ce4, lambda m: m.reg('r0', 0))
     machine.stub(0x28d98c0c, lambda m: m.reg('r0', manager))
-    machine.stub(0x28d98c14, lambda m: m.reg('r0', 0))
     machine.stub(0x28de05ac, lambda m: m.reg('r0', 0))
+    xl_commands(machine)
+    xl_blocks(machine)
     machine.stub(more_snapshots.XL.manager_get, lambda m: m.reg('r0', manager))
     def select(m):
         selected.append((m.reg('r0'), m.reg('r1')))
@@ -1230,7 +1451,7 @@ def test_each_label_entry_reads_its_callers_node(h, m4emu):
 @pytest.mark.firmware
 def test_build_owns_the_handler_and_hands_lp_event_the_stock_handler():
     read, on = built({'HX_LONG_PRESS': '1'})
-    assert on == ['long_press', 'save_fix', 'splash']
+    assert on == ['edit_keep', 'fs_xl_ids', 'hang_guard', 'long_press', 'save_fix', 'splash']
     veneer = branch_target(long_press.HANDLER, read(long_press.HANDLER, 4))
     hw = struct.unpack('<4H', read(veneer, 8))
     imm = lambda a, b: ((a & 0xf) << 12) | (((a >> 10) & 1) << 11) | (((b >> 12) & 7) << 8) | (b & 0xff)
@@ -1277,7 +1498,7 @@ def test_without_the_flag_the_handler_stays_stock():
 @pytest.mark.firmware
 def test_builds_alongside_the_tuner_bpm_and_dsp_meter():
     _, on = built({'HX_LONG_PRESS': '1', 'HX_BPM': '1', 'HX_DSP_METER': '1', 'HX_TUNER': '1'})
-    assert on == ['tuner', 'bpm', 'dsp_meter', 'long_press', 'save_fix', 'splash']
+    assert on == ['tuner', 'bpm', 'dsp_meter', 'edit_keep', 'fs_xl_ids', 'hang_guard', 'long_press', 'save_fix', 'splash']
 
 
 # Hold Time (src/m4/hold_time.inc)

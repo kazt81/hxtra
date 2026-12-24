@@ -589,3 +589,117 @@ def test_builds_alongside_every_other_feature():
     env = {f: '1' for m in MODS for f in features.flags(m)}
     _, on = built(env)
     assert {'tap_color', 'preset_color', 'bpm', 'breathing_line', 'more_snapshots'} <= set(on)
+
+
+XL_VIEW, XL_FS_TABLE, XL_FS_OBJ, XL_LED_STATES = 0x28400000, 0x28128d68, 0x28128e90, 0x281f561c
+XL_LOCK, XL_UNLOCK, XL_SET_IMAGE, XL_RING, XL_BUILD = 0x28e2ad40, 0x28e2adf0, 0x28e2ade0, 0x28dbb308, 0x28dcb6ec
+XL_SELECTED, XL_DIMMED = tuple(range(0x700, 0x714)), tuple(range(0x720, 0x734))   # stand-ins: Red .. White, then the Medium style
+XL_UNSELECTED = 0x1ae
+TEAL, BLUE, RED = 5, 6, 0
+P_TILE, Q_TILE = 5, 1               # 32B and 32C: the bottom row is PRST, A, B and the top PRST, C, D
+
+
+class XlPlay:
+    """preset_paint_xl after the XL Play paint, against a fake view: six tiles, the switch table (PRST, C, D / PRST, A, B), the
+    stock tiles' places in the bank, the footswitch object's pending bank, the current preset and each switch's LED state."""
+
+    def __init__(self, m4emu):
+        code, symbols = m4emu.assemble(pc.XL_MODULE, MODS, IDS, inc={
+            'xl_preset_color.inc': pc.xl_include(0x28e50001, XL_SELECTED, XL_DIMMED)})
+        self.m = m = m4emu.M4(code, MOD)
+        self.paint_fn = MOD + symbols['preset_paint_xl']
+        self.colour, self.current, self.pending = TEAL, 125, 0
+        m.stub(0x28e50000, lambda m: m.reg('r0', self.colour))
+        m.stub(0x28d98cb4, lambda m: (m.u8(XL_FS_OBJ + 0x41, self.pending), m.reg('r0', XL_FS_OBJ)))
+        m.stub(0x28df62a8, lambda m: m.reg('r0', self.current))
+        m.stub(0x28d98c0c, lambda m: m.reg('r0', XL_FS_TABLE))
+        for fn in (XL_LOCK, XL_UNLOCK, XL_SET_IMAGE, XL_RING, XL_BUILD):
+            m.stub(fn)
+        m.write(pc.XL['bank_places'][0], pc.XL['bank_places'][1])
+        m.write(XL_FS_TABLE + 4, bytes([16, 0, PRESET, 0, PRESET, 0, 17, 0, PRESET, 0, PRESET, 0]))
+        for tile in range(6):
+            self.tile(tile, XL_UNSELECTED)
+        self.leds(P_TILE)
+
+    def tile(self, index, image):
+        self.m.u32(XL_VIEW + 0x60 + 0x24 * index, image)
+
+    def leds(self, *lit):
+        self.m.write(XL_LED_STATES, bytes(int(i in lit) for i in range(6)))
+
+    def paint(self):
+        """One paint -> the calls that draw: ('image', tile, id), ('build', tile, preset), ('ring', switch, colour), lock, unlock."""
+        self.m.log.clear()
+        self.m.call(self.paint_fn, 0, XL_VIEW)
+        tile = lambda widget: (widget - XL_VIEW - 0x60) // 0x24
+        named = {XL_SET_IMAGE: lambda r: ('image', tile(r[0]), r[1]), XL_BUILD: lambda r: ('build', r[1], r[2]),
+                 XL_RING: lambda r: ('ring', r[0], r[1]), XL_LOCK: lambda r: ('lock',), XL_UNLOCK: lambda r: ('unlock',)}
+        return [named[fn](regs) for fn, regs in self.m.log if fn in named]
+
+
+def drawn(calls):
+    return [call for call in calls if call[0] in ('image', 'build')]
+
+
+def test_xl_preset_paint_leaves_a_tile_its_build_drew_in_the_new_colour(m4emu):
+    """#404: a fast switch from a Teal preset to a Blue one, whose tile build already drew it Blue before the paint saw the colour
+    change: drawing its image again would blit over its name, so nothing is drawn."""
+    play = XlPlay(m4emu)
+    play.tile(P_TILE, XL_SELECTED[TEAL])
+    assert drawn(play.paint()) == []
+    play.colour, play.current = BLUE, 126
+    play.tile(P_TILE, XL_UNSELECTED)
+    play.tile(Q_TILE, XL_SELECTED[BLUE])
+    play.leds(Q_TILE)
+    assert play.paint() == [('ring', Q_TILE, LEDS[BLUE])]
+    play.colour, play.current = TEAL, 125
+    play.tile(Q_TILE, XL_UNSELECTED)
+    play.tile(P_TILE, XL_SELECTED[10 + TEAL])
+    play.leds(P_TILE)
+    assert play.paint() == [('ring', P_TILE, LEDS[TEAL])]
+
+
+def test_xl_preset_paint_leaves_the_tile_being_left(m4emu):
+    """#403: the new preset's colour is known before its tiles are built; the tile and ring being left keep their own colour."""
+    play = XlPlay(m4emu)
+    play.tile(P_TILE, XL_SELECTED[TEAL])
+    play.paint()
+    play.colour, play.current = BLUE, 126
+    assert play.paint() == []
+
+
+def test_xl_preset_paint_rebuilds_the_current_tile_after_a_colour_setting_change(m4emu):
+    """A Preset LED Color or This Preset change builds no tile: the stock tile build redraws the current preset's tile (its image
+    through preset_icon_xl, then its texts over it) under the widget lock, once, and relights its ring."""
+    play = XlPlay(m4emu)
+    play.tile(P_TILE, XL_SELECTED[TEAL])
+    play.paint()
+    play.colour = RED
+    assert play.paint() == [('ring', P_TILE, LEDS[RED]), ('lock',), ('build', P_TILE, 125), ('unlock',)]
+    assert play.paint() == []
+    play.colour = BLUE
+    play.tile(P_TILE, XL_SELECTED[10 + RED])
+    assert drawn(play.paint()) == [('build', P_TILE, 125)]
+
+
+def test_xl_preset_paint_waits_for_a_pending_bank(m4emu):
+    """While a bank is pending its tiles blink and show another bank: nothing is drawn, and the change is drawn once it lands."""
+    play = XlPlay(m4emu)
+    play.tile(P_TILE, XL_SELECTED[TEAL])
+    play.paint()
+    play.colour, play.pending = RED, 1
+    assert play.paint() == []
+    play.pending = 0
+    assert drawn(play.paint()) == [('build', P_TILE, 125)]
+
+
+def test_xl_preset_paint_skips_hidden_tiles_and_other_modes(m4emu):
+    play = XlPlay(m4emu)
+    play.tile(P_TILE, XL_SELECTED[TEAL])
+    play.paint()
+    play.colour = RED
+    play.m.u8(XL_VIEW + 3, 1)
+    assert play.paint() == []
+    play.m.u8(XL_VIEW + 3, 0)
+    play.m.write(XL_FS_TABLE + 4, bytes(12))
+    assert play.paint() == []

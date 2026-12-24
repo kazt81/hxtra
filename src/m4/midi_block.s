@@ -10,7 +10,7 @@
 @ and a lookup there can fail (-51) at a block that stays: midi_block_write raises a flag for that time, and the looks wait and keep
 @ what they knew, so after the write only a block it changed sends.
 @ Every block position is looked up after a load and once a second (RESCAN); the looks between take only the positions a MIDI
-@ block held, so a preset without one costs a byte compare, and a block added in Edit sends within a second.
+@ block held, so a preset without one costs a byte compare. A block just placed sends nothing until it turns on or off.
 .syntax unified
 .thumb
 .include "midi_block.inc"
@@ -21,7 +21,8 @@
 .equ SENDER, 0x281252f0             @ the Command Center + 0x38: the MIDI sender's object
 .equ KIND_CC, 3
 .equ KIND_PC, 5
-.equ UNKNOWN, 0xff
+.equ UNKNOWN, 0xff                  @ a slot's state after a load: the block found there sends
+.equ PLACED, 0xfe                   @ no MIDI block at the last look: one found there was just placed, and sends nothing
 .equ WRITING, 5 + 2 * SLOTS          @ md_data + WRITING: 1 while HX Edit's edit-buffer write rebuilds the preset
 
 .macro CALL fn
@@ -130,7 +131,7 @@ md_count:
 md_slot:
     mov r5, r4                      @ its block position (0x28df0280's kind): every one, 0..SLOTS-1
     add r6, r11, #5
-    add r6, r4                      @ its last state: 0 off, 1 on, UNKNOWN; SLOTS on, 1 if a MIDI block was there
+    add r6, r4                      @ its last state: 0 off, 1 on, UNKNOWN, PLACED; SLOTS on, 1 if a MIDI block was there
     ldr r0, [sp, #0x60]
     cmp r0, #0
     bne md_look
@@ -170,6 +171,8 @@ md_look:
     cmp r0, r7
     beq md_next
     strb r7, [r6]
+    cmp r0, #PLACED
+    beq md_next                     @ a block just placed: its default Num 0 with On 127 would be a Bank Select
     mov r0, r5
     movs r1, #0
     bl md_param
@@ -233,7 +236,7 @@ md_none:
     ldrb r0, [r11, #WRITING]
     cmp r0, #0
     bne md_next                     @ a look that began before the write: the lookup may have failed at a block that stays
-    movs r0, #UNKNOWN               @ no MIDI block here: when one comes, its message
+    movs r0, #PLACED                @ no MIDI block here: one that comes takes its state silently
     strb r0, [r6]
     movs r0, #0
     strb r0, [r6, #SLOTS]

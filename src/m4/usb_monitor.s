@@ -3,11 +3,11 @@
 @ sends back on USB 1/2. USB Only also silences the Send jacks: the setting rides to the DSP inside USB Input Trim, sent after each
 @ send of path A's destination as trim + 1000 * (mode + 1), which the DSP splits again (src/sharc/usb_monitor.asm, its mode word;
 @ tools/patch_usbmon.py). Main+Snd keeps path A on Main; the DSP adds Main into the Send jacks (src/sharc/main_send.asm). The swap happens where the destination goes to the DSP, so every preset follows the setting.
-@ USB In 3/4 Trim (an HX Stomp build's virtual setting, -60..+18 dB in 0.5 dB steps) goes to USB Input Trim too, as the trim in dB
-@ + 1000 * 30: a code word as the mode's is, which the DSP tells from the mode word by its 30, above every K a mode word carries
-@ (usb_monitor.asm's CTRL_80, or with the Phones block phones_block.asm's, which hands it to usb_monitor.asm's CTRL_T34). um_mode
-@ sends it just before the mode word, 0 dB too, and a turn, a click or a Global Settings reset of it sends both again, so the mode
-@ word is always the last value usbInGain0_1 got.
+@ USB In 3/4 Trim (a virtual setting, -60..+18 dB in 0.5 dB steps, on the HX Stomp and the HX Stomp XL) goes to USB Input Trim too,
+@ as the trim in dB + 1000 * 30: a code word as the mode's is, which the DSP tells from the mode word by its 30, above every K a mode
+@ word carries (usb_monitor.asm's CTRL_80, or with the Phones block phones_block.asm's, which hands it to usb_monitor.asm's
+@ CTRL_T34). um_mode sends it just before the mode word, 0 dB too, and a turn, a click or a Global Settings reset of it sends both
+@ again, so the mode word is always the last value usbInGain0_1 got.
 .syntax unified
 .thumb
 .include "hxtra.inc"
@@ -25,14 +25,10 @@
 .ifdef UM_PHONES
 .set UM_CTX, 1                      @ um_send keeps its context and app for um_resend
 .endif
-.ifdef SETTING_USB_MONITOR_USB34_TRIM      @ USB In 3/4 Trim: an HX Stomp build (tools/features/usb_monitor.py XL_SETTINGS)
+.ifdef SETTING_USB_MONITOR_USB34_TRIM
 .set UM_CTX, 1
 .equ FLOAT, 3                       @ a setting's type: a float
-.equ IO_STORE, 0x2845e98c           @ the I/O settings' records from ID 0x96, 0x2c bytes: key +0, type +4, value +8
 .equ TRIM_RECORD, IO_STORE + 0x2c * (TRIM_ID - 0x96)
-.equ STORE_LOCK, 0x2845ee88         @ the settings stores' mutex
-.equ MUTEX_LOCK, 0x28e24c01
-.equ MUTEX_UNLOCK, 0x28e24bb1
 .equ T34_MIN, 0xc2700000            @ -60.0f: USB In 3/4 Trim's value 0, each value 0.5 dB above the one before
 .endif
 

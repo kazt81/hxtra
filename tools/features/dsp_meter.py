@@ -43,12 +43,16 @@ XL = types.SimpleNamespace(dsp_ptr=0x2844c5e8, dsp_lock=0x28e0db89, dsp_unlock=0
                            names_x=0x28d93722, names_x_stock=NAMES_X_STOCK, names_x_labelled=NAMES_X_LABELLED,
                                     text_init=0x28e2b009, text_pos=0x28e2af01, text_anchor=0x28e2ade9,
                                     text_font=0x28e2ae41, text_color=0x28e2ae79, text_set=0x28e2adc9,
-                                    text_visible=0x28e2ae89, text_erase=0x28e2aef1, text_draw=0x28e2ae39)
+                                    text_visible=0x28e2ae89, text_erase=0x28e2aef1, text_draw=0x28e2ae39,
+                           panel=0x28128550)
+# XL panels: the Edit view's own is 1 and the browser's 3; the Menu (2) and the others replace it while the view's paint runs on
+XL_EDIT_PANEL, XL_BROWSER_PANEL = 1, 3
 
 
 def dsp_meter_inc(profile=STOMP):
     return ''.join(f'.equ {name}, {value:#x}\n' for name, value in (
-        ('DSP_XL', int(profile is XL)),
+        ('DSP_XL', int(profile is XL)), ('DSP_PANEL', getattr(profile, 'panel', 0)),
+        ('EDIT_PANEL', XL_EDIT_PANEL), ('BROWSER_PANEL', XL_BROWSER_PANEL),
         ('DSP_PTR', profile.dsp_ptr), ('DSP_LOCK', profile.dsp_lock), ('DSP_UNLOCK', profile.dsp_unlock),
         ('SLOT_MODEL', profile.slot_model), ('WIDGET_LOCK', profile.widget_lock), ('WIDGET_UNLOCK', profile.widget_unlock),
         ('BROWSER_LEVEL', profile.browser_level), ('BROWSER_COUNT', profile.browser_count),
