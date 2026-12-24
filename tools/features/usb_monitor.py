@@ -17,9 +17,10 @@ container 112 another build wrote starts at 0 dB. usb_monitor.s sends it to USB 
 above the mode words' K 1..24), just before each mode word and again after a turn, a click or a Global Settings reset, which
 src/sharc/usb_monitor.asm takes as the gain of USB 3/4 into the Send jacks (with the Phones block, its control wrapper
 src/sharc/phones_block.asm hands code 30 on to usb_monitor.asm's). The I/O init copies the app's usbInGain0_1 into USB In 1/2
-Trim's record, and the app may hold the last word sent on it: on the HX Stomp, when the copy is a code word (above 500), USB In 1/2
-Trim gets back the value it held before the init, or 0 dB when that was a code word too. An HX Stomp XL build has Path A Out alone
-(XL_SETTINGS): the XL's I/O store addresses are not known, and no XL build of the trim has been checked."""
+Trim's record, and the app may hold the last word sent on it: when the copy is a code word (above 500), USB In 1/2 Trim gets back
+the value it held before the init, or 0 dB when that was a code word too. The build checks each unit's I/O init for the store's
+lock, unlock and addresses that usb_monitor.s takes from its profile."""
+import struct
 import types
 
 from features import Setting
@@ -35,8 +36,6 @@ SETTINGS = (     # Ins/Outs' last empty slot, then a page of their own; a label'
     Setting('usb34_trim', b'Trim\nUSBIn 3/4', tuple(b'0.0dB' if db == 0 else b'%+.1fdB' % db for db in T34_DB),
             default=T34_DB.index(0), from_default=True),     # the text as USB In 1/2 Trim's: '-6.0dB', '0.0dB', '+18.0dB'
 )
-XL_SETTINGS = SETTINGS[:1]
-
 SEND_FN = 0x28df5760                # (ctx, app, path, value): a path's destination to the DSP, after 0x28e002a8's range check
 SEND_FN_STOCK = bytes.fromhex('f0b5 85b0')          # push {r4-r7, lr}; sub sp, #0x14
 CHANGED = 0x28dceb30                # (view, ID): the Global Settings slot repaint after a change, stock or virtual
@@ -45,18 +44,26 @@ PAGE = 0x28dce854                   # (view): the Global Settings page repaint, 
 PAGE_STOCK = bytes.fromhex('2de9 f047')             # push.w {r4-r10, lr}
 IO_INIT = 0x28e20368                # (ctx): the I/O store's init, at boot, a Global Settings reset and HX Edit's globals
 IO_INIT_STOCK = bytes.fromhex('2de9 f04f')          # push.w {r4-r11, lr}
+IO_INIT_LOCK, IO_INIT_UNLOCK, IO_INIT_POOL = 0x0e, 0xc4, 0xe0     # in the I/O init: bl lock, bl unlock, then {store lock, records}
 PARAM_SEND = 0x28df35e8             # (ctx, instance, handle, &{type, value}): an app parameter to the DSP
 IO_RESET_CALL, IO_RESET = 0x28dcf346, 0x28e1fe98    # the Global Settings reset's call of the I/O reset (ctx), after the main store's
 STOMP = types.SimpleNamespace(send=SEND_FN, changed=CHANGED, page=PAGE, engine=0x28d92a98, output=0x28e03c68,
-                              find=0x28df35a0, param_send=PARAM_SEND, get=pm.GET_VALUE)
+                              find=0x28df35a0, param_send=PARAM_SEND, get=pm.GET_VALUE, io_init=IO_INIT,
+                              io_reset_call=IO_RESET_CALL, io_reset=IO_RESET, io_store=0x2845e98c, store_lock=0x2845ee88,
+                              mutex_lock=0x28e24c00, mutex_unlock=0x28e24bb0)
 XL = types.SimpleNamespace(send=0x28dfb884, changed=0x28dd45e0, page=0x28dd4304, engine=0x28d95248, output=0x28e09d88,
-                           find=0x28df96c4, param_send=0x28df970c, get=0x28e25c70)
+                           find=0x28df96c4, param_send=0x28df970c, get=0x28e25c70, io_init=0x28e26794,
+                           io_reset_call=0x28dd4df6, io_reset=0x28e262c4, io_store=0x28461144, store_lock=0x28461640,
+                           mutex_lock=0x28e2ae80, mutex_unlock=0x28e2aef8)
 
 
 def monitor_inc(profile):
     addresses = {'ENGINE': profile.engine, 'SET_OUTPUT': profile.output, 'PARAM_FIND': profile.find,
-                 'PARAM_SEND': profile.param_send, 'GET_VALUE': profile.get}
-    return ''.join(f'.equ {name}, {address | 1:#x}\n' for name, address in addresses.items())
+                 'PARAM_SEND': profile.param_send, 'GET_VALUE': profile.get,
+                 'MUTEX_LOCK': profile.mutex_lock, 'MUTEX_UNLOCK': profile.mutex_unlock}
+    memory = {'IO_STORE': profile.io_store, 'STORE_LOCK': profile.store_lock}
+    return (''.join(f'.equ {name}, {address | 1:#x}\n' for name, address in addresses.items())
+            + ''.join(f'.equ {name}, {address:#x}\n' for name, address in memory.items()))
 
 
 def apply(p):
@@ -64,14 +71,16 @@ def apply(p):
     profile = XL if layout.base == pm.XL_MENU.base else STOMP
     hook = p.own_entry(profile.send, SEND_FN_STOCK, 'the send of a path\'s destination to the DSP')
     phones = 'phones_block' in p.values     # built with it (p.mods is every feature): its mode rides in the same code word (phones_block.asm)
-    trim = profile is STOMP                 # XL_SETTINGS leaves USB In 3/4 Trim out
     inc = monitor_inc(profile) + ('.equ UM_PHONES, 1\n' if phones else '@ no Phones block\n')
     m = p.module('src/m4/usb_monitor.s', inc={'usb_monitor.inc': inc})
     p.chain_entry(profile.changed, CHANGED_STOCK, after=m['um_changed'])
     p.chain_entry(profile.page, PAGE_STOCK, after=m['um_page'])
-    if trim:
-        p.chain_entry(IO_INIT, IO_INIT_STOCK, before=m['um_io_init_save'], after=m['um_io_init'])
-        p.chain_bl(IO_RESET_CALL, IO_RESET, after=m['um_io_reset'])
+    init = profile.io_init
+    p.expect(init + IO_INIT_LOCK, pm.bl(init + IO_INIT_LOCK, profile.mutex_lock), "the I/O init's store lock")
+    p.expect(init + IO_INIT_UNLOCK, pm.bl(init + IO_INIT_UNLOCK, profile.mutex_unlock), "the I/O init's store unlock")
+    p.expect(init + IO_INIT_POOL, struct.pack('<2I', profile.store_lock, profile.io_store), "the I/O init's store lock and records")
+    p.chain_entry(init, IO_INIT_STOCK, before=m['um_io_init_save'], after=m['um_io_init'])
+    p.chain_bl(profile.io_reset_call, profile.io_reset, after=m['um_io_reset'])
     a = pm.Asm(p.next())
     a.movw_movt(12, hook.stock | 1)
     a.bw(m['um_send'])

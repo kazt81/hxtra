@@ -40,6 +40,8 @@ XL = {
     'dim_ring': 0x28dd8bf2,
     'dim_icons': (0x28dcb7ca, 0x28dcb90c),
     'paint_pointer': (0x28d99a44, 0x28dcc98d),
+    'tile_build': (0x28dcb6ec, bytes.fromhex('2de9f04f054699b0')),     # (view, tile, preset): image, then the texts over it
+    'bank_places': (0x28e411ec, bytes.fromhex('ff0203ff0001')),        # each Play tile's place in the bank, 0xff for none
 }
 
 
@@ -112,6 +114,8 @@ def apply(p):
             p.own_call(site, 0x28e2ade0, 'the XL dim preset tile', xl['preset_icon_dim_xl'])
         p.expect(0x28dcb7b2, bytes.fromhex('00f02d81'), 'the XL dim tile branch')
         p.put(0x28dcb7b2, bytes.fromhex('00bf00bf'), 'the XL dim tile branch')
+        p.expect(*XL['tile_build'], 'the XL Play tile build')
+        p.expect(*XL['bank_places'], "the XL Play tiles' places in the bank")
         p.chain_ptr(*XL['paint_pointer'], after=xl['preset_paint_xl'])
         p.preset_key(PRESET_KEY, m['preset_key_write'], m['preset_key_found'])
         return

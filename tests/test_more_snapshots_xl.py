@@ -472,7 +472,8 @@ def xl_machine(m4emu, patch):
 
 @pytest.mark.firmware
 def test_xl_load_parse_resets_the_bank_state_even_when_it_fails(m4emu):
-    """The section loop's parser call (0x28df189a) drops bank B before the parse; HX Edit's 0x15 parse (0x28df138a) stays stock."""
+    """The section loop's parser call (0x28df189a) drops bank B before the parse, keeping key 0x64 and its mark for the load's
+    end; HX Edit's 0x15 parse (0x28df138a) stays stock."""
     path = os.environ.get('HX_STOMP_XL_HXF')
     if not path:
         pytest.skip('HX_STOMP_XL_HXF is not set')
@@ -484,9 +485,9 @@ def test_xl_load_parse_resets_the_bank_state_even_when_it_fails(m4emu):
     assert branch_target(0x28df138a, read(0x28df138a, 4)) == parser
     seen = []
     machine.stub(parser, lambda m: (seen.append(m.read(data, 12)), m.reg('r0', 0xffffffff)))
-    machine.write(data, bytes([1, 1, 0, 0, 1, 1, 1, 0, 0xff, 0x3f, 0, 0]))     # bank B live, a staged key 0x64, slots marked
+    machine.write(data, bytes([1, 1, 0, 1, 1, 1, 1, 1, 0xff, 0x3f, 0, 0]))     # bank B live, key 0x64 staged and marked
     assert machine.call(branch_target(site, read(site, 4)), 0x28470000, 0x11, 0x12, 1) == 0xffffffff
-    assert seen == [bytes([0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0])]
+    assert seen == [bytes([0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0])]
     assert machine.calls(parser) == [(0x28470000, 0x11, 0x12, 1)]
 
 
@@ -636,3 +637,218 @@ def test_xl_command_center_snap_in_bank_b_selects_there_as_before(m4emu, command
     selects, data, redraws = command_center_snap(m4emu, path, cur=1, bank_b=True, command=command)
     assert selects == [(0x28470000, index)]
     assert data == bytes([1, 1]) and redraws == 0
+
+
+STREAM, WRITE, FILE_AT, FINISH_AT = 0x28490000, 0x284a0000, 0x284b0000, 0x284c0000
+START, FILE_KEY = 0xffffffff, 0x64
+XL_REC = ms.XL.record
+FILE_LEN = 8 + ms.XL.extra * XL_REC
+
+
+def open_machine(m4emu):
+    """The module with select, the redraw, the manager getter, CC 69's post and a stream's write stubbed, and FINISH_AT: the
+    load's epilogue as stock reaches it, push.w {r4-r8, lr} then the own_entry's b.w to snaps_xl_load_finish."""
+    selects, writes = [], []
+
+    def select(m):
+        selects.append(m.reg('r1'))
+        m.u8(MATCH_MANAGER + ms.XL.cur, m.reg('r1'))
+        m.reg('r0', 1)
+
+    machine, symbols = match_machine(m4emu, select)
+    machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', MATCH_MANAGER))
+    machine.stub(ms.XL_CC69_POST)
+    machine.stub(WRITE, lambda m: writes.append(m.read(m.reg('r1'), m.reg('r2'))))
+    machine.u32(STREAM, 0x1234)
+    machine.u32(STREAM + 4, WRITE | 1)
+    machine.u8(MATCH_AT + symbols['snaps_data'] + 1, 0)
+    machine.load(FINISH_AT, bytes.fromhex('2de9 f041') + pm.thumb_bw(FINISH_AT + 4, MATCH_AT + symbols['snaps_xl_load_finish']))
+    return machine, symbols, selects, writes
+
+
+def bank_a(k):
+    return bytes([0xa0 + k]) * XL_REC
+
+
+def bank_b(k):
+    return bytes([0xb0 + k]) * XL_REC
+
+
+@pytest.mark.parametrize('bank, saving, mark', [(0, True, 0), (1, True, 1), (1, False, 0)],
+                         ids=['save in A', 'save in B', 'read in B outside a save'])
+def test_xl_a_save_marks_key_0x64_with_the_bank_it_flipped_from(m4emu, bank, saving, mark):
+    """Key 0x64's first spare byte is 1 only when the save's flips took it from bank B to A: the file's map is then bank A's
+    place of the snapshot playing, and a load crosses back. HX Edit's read (0x16) writes without the flips, and so with no mark."""
+    machine, symbols, selects, writes = open_machine(m4emu)
+    data = MATCH_AT + symbols['snaps_data']
+    machine.write(data, bytes([bank, 1]))
+    if saving:
+        machine.call(MATCH_AT + symbols['snaps_saving'])
+    assert machine.call(MATCH_AT + symbols['snaps_key_write'], STREAM) == 1
+    if saving:
+        machine.call(MATCH_AT + symbols['snaps_saved'])
+    assert writes[0] == bytes([FILE_KEY, 0xc5, FILE_LEN >> 8, FILE_LEN & 0xff]) + b'HX8B' + bytes([1, mark, 0, 0])
+    assert len(writes) == 2 and len(writes[1]) == ms.XL.extra * XL_REC
+
+
+def read_file(machine, symbols, mark, records=None):
+    """Section 10's read of key 0x64, as preset_keys.s hands it on: START, then the key's data."""
+    machine.call(MATCH_AT + symbols['snaps_key_found'], START, 0, 0)
+    records = records or [bank_b(k) for k in range(ms.XL.extra)]
+    machine.write(FILE_AT, b'HX8B' + bytes([1, mark, 0, 0]) + b''.join(records))
+    machine.call(MATCH_AT + symbols['snaps_key_found'], FILE_KEY, FILE_AT, FILE_LEN)
+
+
+@pytest.mark.parametrize('mark, opened', [(0, 0), (1, 1), (2, 0)])
+def test_xl_key_0x64s_mark_is_read_with_bank_b(m4emu, mark, opened):
+    machine, symbols, _, _ = open_machine(m4emu)
+    data = MATCH_AT + symbols['snaps_data']
+    read_file(machine, symbols, mark)
+    assert machine.read(data + 6, 2) == bytes([1, opened])
+    machine.call(MATCH_AT + symbols['snaps_key_found'], START, 0, 0)       # the next file's read starts with no mark
+    assert machine.read(data + 6, 2) == bytes(2)
+
+
+def load(machine, symbols, mark, cur, result=0, asked=False):
+    """A stored preset's load as the build hooks it: key 0x64 read, the parse's chain (snaps_xl_parsing, then stock's bank A at
+    current snapshot cur), a select of a snapshot asked for during the load if any, then the section loop's exit -> its result."""
+    read_file(machine, symbols, mark)
+    machine.call(MATCH_AT + symbols['snaps_xl_parsing'])
+    for k in range(ms.XL.native):
+        machine.write(manager_record(k), bank_a(k))
+    machine.u8(MATCH_MANAGER + ms.XL.cur, cur)
+    machine.u8(MATCH_MANAGER + ms.XL.prev, 3 - cur)
+    machine.u8(MATCH_MANAGER + ms.XL.busy, 1)
+    if asked:
+        machine.call(MATCH_AT + symbols['snaps_cc69_out'], cur)            # select's last call, its CC 69 out
+    return machine.call(FINISH_AT, result)
+
+
+@pytest.mark.parametrize('cur', range(4))
+def test_xl_a_preset_saved_in_bank_b_opens_on_its_snapshot_there(m4emu, cur):
+    """Saved on 5..8 (the map's current snapshot 1..4): at the load's end one flip, as the lit one tapped, opens it on 5..8
+    with the file's bank B live and bank A waiting; the previous snapshot and the busy byte stay as the load left them."""
+    machine, symbols, selects, _ = open_machine(m4emu)
+    data = MATCH_AT + symbols['snaps_data']
+    assert load(machine, symbols, 1, cur) == 0
+    assert selects == [cur]
+    assert machine.read(data, 2) == bytes([1, 1]) and machine.read(data + 6, 2) == bytes([0, 0])
+    assert [machine.read(manager_record(k), XL_REC) for k in range(4)] == [bank_b(k) for k in range(4)]
+    shadow = MATCH_AT + symbols['snaps_shadow']
+    assert [machine.read(shadow + k * XL_REC, XL_REC) for k in range(4)] == [bank_a(k) for k in range(4)]
+    assert machine.read(MATCH_MANAGER + ms.XL.prev, 1)[0] == 3 - cur
+    assert machine.read(MATCH_MANAGER + ms.XL.busy, 1) == b'\x01'
+
+
+@pytest.mark.parametrize('mark, result, asked', [(0, 0, False), (1, 0xffffffff, False), (1, 0, True)],
+                         ids=['saved in A', 'load failed', 'a snapshot asked for during the load'])
+def test_xl_a_load_opens_in_bank_a_unless_saved_in_bank_b(m4emu, mark, result, asked):
+    machine, symbols, selects, _ = open_machine(m4emu)
+    data = MATCH_AT + symbols['snaps_data']
+    assert load(machine, symbols, mark, 2, result, asked) == result
+    assert selects == []
+    assert machine.read(data, 1) == b'\x00' and machine.read(data + 7, 1) == b'\x00'
+    assert [machine.read(manager_record(k), XL_REC) for k in range(4)] == [bank_a(k) for k in range(4)]
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('layout, view, widget', [(0x28dca8f0, 8, 0x14), (0x28dcf39c, 10, 0x1cc)], ids=['Play header', 'Pedal Edit Select'])
+@pytest.mark.parametrize('red', [0, 1])
+@pytest.mark.parametrize('index', range(8))
+def test_xl_snapshot_camera_follows_the_event_index_into_bank_b(m4emu, layout, view, widget, red, index):
+    """Select's event {2, 0x0d, index} sets the camera with the index CC 69 out gave it, 4..7 in bank B: each layout picks the
+    bank's place, and its image set, through snaps_xl_play_set, shows that place's 5..8 while bank B is live."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, load = xl_snapshot_patch(path)
+    machine, read = xl_machine(m4emu, patch)
+    module = patch.modules[ms.XL_MODULE]
+    names = image_store.names(load(7))
+    view_at, sets = 0x28480000, []
+    for site in ms.XL_CAMERA_INDEX:
+        assert read(site, 4) == ms.XL_CAMERA_INDEX_ANY
+    machine.stub(0x28e25c70, lambda m: m.u32(m.reg('r1') + 4, red))        # setting 0x49, the camera's red style
+    machine.stub(0x28d98ce4, lambda m: m.reg('r0', int(m.reg('r0') == view)))
+    for fn in (0x28e2ad40, 0x28e2adf0, 0x28dbb630):
+        machine.stub(fn)
+    machine.stub(0x28e2ade0, lambda m: sets.append((m.reg('r0') - view_at, m.reg('r1'))))
+    machine.u8(module['snaps_data'], index >> 2)
+    machine.call(layout, view_at, index)
+    camera = names.index(b'Icon_Snapshot%d%s' % (index % 4 + 1, b'Red' if red else b''))
+    originals = struct.unpack('<24H', machine.read(module['snaps_xl_play_originals'], 48))
+    variants = struct.unpack('<24H', machine.read(module['snaps_xl_play_variants'], 48))
+    assert sets == [(widget, variants[originals.index(camera)] if index >= 4 else camera)]
+
+
+@pytest.mark.firmware
+def test_xl_load_ends_reach_snaps_xl_load_finish():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, _ = xl_snapshot_patch(path)
+    read = reader(patch.entry0())
+    for site, _ in ms.XL.load_finish_sites:
+        assert branch_target(site, read(site, 4)) == patch.modules[ms.XL_MODULE]['snaps_xl_load_finish']
+
+
+def xl_bl_sites(e0, targets):
+    """{target: [address of every bl or b.w to it]} over the XL app's code segments."""
+    found = {t: [] for t in targets}
+    for _, at, size, dst, _ in pa._parse_e0_segments(e0):
+        code = e0[at:at + size]
+        for o in range(0, size - 3, 2):
+            h1, h2 = struct.unpack_from('<2H', code, o)
+            if h1 & 0xf800 == 0xf000 and h2 & 0xd000 == 0xd000 and branch_target(dst + o, code[o:o + 4]) in found:
+                found[branch_target(dst + o, code[o:o + 4])].append(dst + o)
+    return found
+
+
+XL_CUR_GET = 0x28de958c                                        # ldrb.w r0, [r0, #0xa03]; bx lr
+XL_CAMERA_CALLERS = {
+    0x28dca8f0: {0x28dcc6f8: (0x28dcc6e6, 'bl', '0446'), 0x28dcc7e0: (0x28dcc7d4, '1479', ''),
+                 0x28dcc88e: (0x28dcc87e, '93f8034a', ''), 0x28dcc958: (0x28dcc93e, 'bl', '0446')},
+    0x28dcf39c: {0x28dcf8b4: (0x28dcf8ac, 'bl', '0146'), 0x28dcfa74: (0x28dcfa6c, 'bl', '0146'),
+                 0x28dcfade: (0x28dcfad6, 'bl', '0146'), 0x28dcfb60: (0x28dcfb58, 'bl', '0146'),
+                 0x28dd64ec: (0x28dd64ea, '1979', '')}}
+XL_CUR_WRITERS = {0x28de799c, 0x28de79b0, 0x28de7a0a, 0x28de8e32, 0x28de925e, 0x28de9aaa, 0x28dea17a, 0x28dea3c2}
+XL_CUR_BOUNDS = {0x28de8e18: 'bbf1030f', 0x28de8e20: '00f27483',  # select: cmp.w r11, #3; bhi.w before its store at 0x28de8e32
+                 0x28de925a: '94f804ba',                     # select's way back: ldrb.w r11, [r4, #0xa04], the last one
+                 0x28de79fe: '0022', 0x28de9a8a: '0025', 0x28dea174: '0023'}   # resets: movs r2/r5/r3, #0
+
+
+@pytest.mark.firmware
+def test_xl_snapshot_cameras_get_more_than_3_only_from_cc69_out():
+    """and.w r4, r4, #3 only changes what an index over 3 draws, and only CC 69 out's event gives one. Each camera caller passes
+    the current snapshot (via 0x28de958c or ldrb.w r4, [r3, #0xa03]) or the {2, 0x0d, index} event's index (ldrb [rN, #4]); the
+    event's only post, 0x28df66c0, has one call, select's at 0x28de911a, which More Snapshots owns. Of the current snapshot's
+    writers, select's is bounded to 0..3, the way back copies the last one, three store 0, and the reorder and the file loader
+    write record indices that stock already uses as one of the 4 records'."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, load = xl_snapshot_patch(path)
+    stock = load(0)
+    read = reader(stock)
+    sites = xl_bl_sites(stock, [*XL_CAMERA_CALLERS, 0x28df66c0])
+    assert read(XL_CUR_GET, 6) == bytes.fromhex('90f8030a7047')
+    for layout, callers in XL_CAMERA_CALLERS.items():
+        assert sites[layout] == sorted(callers)
+        for call, (at, source, then) in callers.items():
+            if source == 'bl':
+                assert branch_target(at, read(at, 4)) == XL_CUR_GET and read(at + 4, 2) == bytes.fromhex(then)
+            else:
+                assert read(at, len(source) // 2) == bytes.fromhex(source)
+            # r1 straight from the source (mov r1, r0, or ldrb r1, [r3, #4]), or via r4, which the view test between keeps
+            direct = then == '0146' or source == '1979'
+            assert call in (at + 8, at + 2) if direct else read(call - 4, 4)[:2] == bytes.fromhex('2146')   # mov r1, r4; mov r0, rN
+    assert sites[0x28df66c0] == [0x28de911a]
+    assert branch_target(0x28de911a, reader(patch.entry0())(0x28de911a, 4)) == patch.modules[ms.XL_MODULE]['snaps_cc69_out']
+    writers = []
+    for _, at, size, dst, _ in pa._parse_e0_segments(stock):
+        writers += [dst + o for o in range(0, size - 3, 2)
+                    if struct.unpack_from('<H', stock, at + o)[0] & 0xfff0 == 0xf880
+                    and struct.unpack_from('<H', stock, at + o + 2)[0] & 0xfff == 0xa03]
+    assert set(writers) == XL_CUR_WRITERS
+    for at, code in XL_CUR_BOUNDS.items():
+        assert read(at, len(code) // 2) == bytes.fromhex(code)

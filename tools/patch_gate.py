@@ -34,7 +34,7 @@ READER, ORIG, ORIG_CTRL = 0x2618, 0x8d872, 0x60f99a     # the return reader, its
 GATE_PID = 100                      # fx_gate.asm's: Gate, Threshold, Decay as pids 100..102, past the reader's own pid 1
 MODELS = tuple(f'HD2_{kind}Mono{k}' for kind in ('FXLoop', 'Return') for k in range(1, 5)) + \
          tuple(f'HD2_{kind}Stereo{k}' for kind in ('FXLoop', 'Return') for k in ('1_2', '3_4'))
-GATE_COST = 20                      # a reader: ~260 cycles a 16-sample block, 0.2% of the DSP [hypothesis: not measured]
+GATE_COST = 20                      # a reader: 0.22% of the DSP with Gate On, 0.07% with it Off (unit, docs/research/features/fx-gate.md)
 
 
 def f2u(x):

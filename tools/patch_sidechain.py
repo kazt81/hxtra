@@ -37,7 +37,7 @@ MODELS = ('HD2_GateNoiseGateMono', 'HD2_GateNoiseGateStereo')
 INPUT_MODEL = pg.INPUT_MODEL
 KNOB = 'InputSidechain'
 META = {'false': 'Off', 'true': 'On', 'displayName': 'Input Sidechain', 'displayNameShort': 'Input SC'}
-SC_COST = 10                        # a core: ~100 cycles a 16-sample block [hypothesis: not measured]
+SC_COST = 10                        # a core: 0.05% of the DSP, Input SC On or Off (unit, docs/research/features/gate-sidechain.md)
 
 
 def dsp_asm(dm, pm):

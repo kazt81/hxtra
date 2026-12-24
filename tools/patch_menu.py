@@ -995,6 +995,8 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
     if layout is not None and layout.base == XL_MENU.base:
         on = [m for m in on if not getattr(m, 'STOMP_ONLY', False)]      # left out on the XL, not refused
         on = sorted(on, key=lambda m: getattr(m, 'XL_ORDER', getattr(m, 'ORDER', 100)))
+    else:
+        on = [m for m in on if not getattr(m, 'XL_ONLY', False)]         # left out on the HX Stomp
     if layout is not None and layout.base == XL_MENU.base and any(hasattr(m, 'apply') and not getattr(m, 'XL_PORTED', False) for m in on):
         raise SystemExit('patch-menu: HX Stomp XL features are not ported yet')
     values = {features.name(m): features.values(m, env, cwd) for m in on}
@@ -1053,9 +1055,9 @@ def menu_entries(load, mods=None, env=os.environ, ids=None, cwd=None, virtual=No
             m.apply(p)
     if layout.base == XL_MENU.base:
         p.owner = 'xl_page_mode'
-        for address, stock in ((0x28d98ce4, '034b1b78181ab0fa'), (0x28d98cb4, '00487047908e1228'),
-                       (0x28dd9300, '10b580f84d100446'), (0x28e0690c, '014b1868704700bf'),
-                       (0x28e25d20, '2de9f043b1f5bf7f')):
+        for address, stock in ((0x28d98ce4, '034b1b78181ab0fa'), (0x28d98cf8, '034b1b78181ab0fa'),
+                       (0x28d98cb4, '00487047908e1228'), (0x28dd9300, '10b580f84d100446'),
+                       (0x28e0690c, '014b1868704700bf'), (0x28e25d20, '2de9f043b1f5bf7f')):
             p.expect(address, bytes.fromhex(stock), 'an XL PAGE mode helper')
         page = p.module('src/m4/page_mode_xl.s')
         p.chain_entry(0x28dbb958, bytes.fromhex('f8b5 0446'), before=page['xl_page_event'])

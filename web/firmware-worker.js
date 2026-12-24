@@ -8,6 +8,7 @@
 // tests/test_firmware.py's with no features, the release's with them; where the
 // release pins only the image the .hxf holds (its "payload_md5"), the image's MD5
 // is compared. A match means the bytes are the very ones that build makes on a desktop.
+// Where the .hxf misses its pin, a pinned image decides: another zlib (zlib-ng) packs the same image differently.
 //
 // Messages in:  { stock: ArrayBuffer, device: "HX_Stomp" | "HX_Stomp_XL", features: ["HX_BPM", ...], slots: 3 | 2 | 1 | 0 (NAM A2 Lite's blocks; 0: none) }
 // It also lays out the RAM run of the result (tools/hxf_ram.py plan), for
@@ -28,7 +29,7 @@ var STOCK_MD5 = {
   "329e3a26d60d3de1988b6785fa833ee1": "HX_Stomp_XL",
 };
 var BUILT_MD5 = {
-  "HX_Stomp": "79cf37b4ebd927b5580d762c320963f8",
+  "HX_Stomp": "67d24cacfff8da7c7a23250aa8e825df",
 };
 
 // build.py's KERNEL, STEPS and E3_MAX (tests/test_web_build.py keeps them equal): the kernel
@@ -75,6 +76,7 @@ var SOURCES = [
   "tools/patch_usbmon.py",
   "tools/patch_diblend.py",
   "tools/patch_iometer.py",
+  "tools/patch_overload.py",
   "tools/patch_comp.py",
   "tools/patch_dist.py",
   "tools/patch_autogain.py",
@@ -96,13 +98,17 @@ var SOURCES = [
   "tools/features/cc_snap_lit.py",
   "tools/features/di_blend.py",
   "tools/features/dist_xover.py",
+  "tools/features/draw_wait.py",
   "tools/features/dsp_meter.py",
+  "tools/features/edit_keep.py",
   "tools/features/exp_display.py",
   "tools/features/footswitch_view.py",
   "tools/features/fs_mode_cycle.py",
+  "tools/features/fs_xl_ids.py",
   "tools/features/fx_gate.py",
   "tools/features/gate_sidechain.py",
   "tools/features/gr.py",
+  "tools/features/hang_guard.py",
   "tools/features/hold_sustain.py",
   "tools/features/io_meter.py",
   "tools/features/label_color.py",
@@ -112,6 +118,7 @@ var SOURCES = [
   "tools/features/midi_block.py",
   "tools/features/more_blocks.py",
   "tools/features/more_snapshots.py",
+  "tools/features/overload_guard.py",
   "tools/features/phones_block.py",
   "tools/features/preset_color.py",
   "tools/features/real_names.py",
@@ -142,7 +149,9 @@ var SOURCES = [
   "src/m4/cc_snap_lit.s",
   "src/m4/di_blend.s",
   "src/m4/dist_xover.s",
+  "src/m4/draw_wait.s",
   "src/m4/dsp_meter.s",
+  "src/m4/edit_keep.s",
   "src/m4/exp_display.s",
   "src/m4/footswitch_view.s",
   "src/m4/fs_mode_cycle.s",
@@ -160,6 +169,7 @@ var SOURCES = [
   "src/m4/more_snapshots.s",
   "src/m4/more_snapshots_xl.s",
   "src/m4/numbox.s",
+  "src/m4/overload_guard.s",
   "src/m4/page_mode_xl.s",
   "src/m4/phones_block.s",
   "src/m4/preset_color.s",
@@ -188,6 +198,7 @@ var SOURCES = [
   "src/sharc/dist_xover.asm",
   "src/sharc/di_blend.asm",
   "src/sharc/io_meter.asm",
+  "src/sharc/overload_guard.asm",
 ];
 // The release's M4 code for the features (tools/m4cache.py); a page from a checkout has none, and offers no features.
 var CACHE = { HX_Stomp: "m4cache.json", HX_Stomp_XL: "m4cache-xl.json" };
@@ -428,6 +439,11 @@ async function build(stock, flags, slots, requestedUnit) {
            ["tools/patch_iometer.py", "build/nam_lite.l6ia", "build/nam_lite_iometer.l6ia"]);
       p.FS.rename("/repo/build/nam_lite_iometer.l6ia", "/repo/build/nam_lite.l6ia");
     }
+    if (flags.indexOf("HX_OVERLOAD_GUARD") >= 0) {
+      step(5, "Adding the overload guard to the DSP program…",
+           ["tools/patch_overload.py", "build/nam_lite.l6ia", "build/nam_lite_overload.l6ia"]);
+      p.FS.rename("/repo/build/nam_lite_overload.l6ia", "/repo/build/nam_lite.l6ia");
+    }
     if (flags.indexOf("HX_GR") >= 0) {
       // last, as in build.py: every step that adds a model rebuilds the tails its knobs live in
       step(5, "Adding the kernel to the DSP program…",
@@ -465,9 +481,14 @@ async function build(stock, flags, slots, requestedUnit) {
   });
   var buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   var pin = pinFor(cache, unit, flags.concat(["HX_NAM_SLOTS=" + slots]).sort().join("+"), outMd5, imageMd5);
+  if (pin.hxf)
+    post({ type: "log", text: ".hxf MD5 " + outMd5 + ", not the pinned " + pin.hxf +
+                              (pin.pinned ? " (the same image, packed by another zlib)\n" : "\n") });
   if (pin.by === "image")
     post({ type: "log",
            text: "image MD5 " + imageMd5 + (pin.pinned ? " (the release's pin)\n" : ", not the release's " + pin.want + "\n") });
+  else if (pin.pinned === false)
+    post({ type: "log", text: ".hxf MD5 " + outMd5 + ", not the pinned " + pin.want + "\n" });
   var name =
     "HXtra" +
     (unit === "HX_Stomp_XL" ? "_XL" : "") +
@@ -478,11 +499,12 @@ async function build(stock, flags, slots, requestedUnit) {
 }
 
 // A release pins every build's image (tools/m4cache.py --payload) but only a sample's whole .hxf.
+// An .hxf pin that misses falls back to the image's pin, with the missed one as "hxf".
 function pinFor(cache, unit, key, outMd5, imageMd5) {
   var want = cache ? (cache.md5[unit] || {})[key] : BUILT_MD5[unit];
-  if (want) return { pinned: outMd5 === want, by: "hxf", want: want };
   var image = (cache && cache.payload_md5 && cache.payload_md5[unit]) || {};
-  if (image[key]) return { pinned: imageMd5 === image[key], by: "image", want: image[key] };
+  if (want && (outMd5 === want || !image[key])) return { pinned: outMd5 === want, by: "hxf", want: want };
+  if (image[key]) return { pinned: imageMd5 === image[key], by: "image", want: image[key], hxf: want };
   return { pinned: null };
 }
 

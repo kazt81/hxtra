@@ -4,14 +4,7 @@
 .syntax unified
 .thumb
 .include "blocks_off.inc"           @ BLOCKS_OFF_COUNT and BLOCKS_OFF_IDS: the blocks' preset model IDs (tools/features/blocks_off.py)
-.equ GRAPH, 0x28d92a99              @ () -> the block graph, as the footswitch toggle passes it
-.equ MEMSET, 0x28e24b79             @ (p, value, n)
-.equ BLOCK_INFO, 0x28e0fe95         @ (graph, block, &info[0x34]): the preset model ID at info + 1; an unknown block leaves it
-.equ BYPASSED, 0x28e04515           @ (graph, block, &byte): 1 when bypassed; an unknown block leaves it
-.equ COLOUR, 0x28e0f0ed             @ (graph, block, 1, &byte): the block's LED colour
-.equ RGB, 0x28db7e1d                @ (colour, lit) -> its {r, g, b}
-.equ SET_BYPASS, 0x28e0f885         @ (graph, block, bypassed, source) -> <0 on error
-.equ IS_OUTPUT, 0x28e0f9bd          @ (block, flag) -> 1 for the Output block
+.include "blocks_off_addresses.inc"
 .equ REC_FX, 6                      @ a block record's type for an effect
 .equ REC_ID, 6                      @ in a block record: its model's preset model ID, unaligned
 .equ REC_ON, 0xf                    @ in a block record: on (1) or off (0)

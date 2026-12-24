@@ -612,8 +612,8 @@ def test_comp_patch_refuses_a_second_run(comp_patched):
 # ---- the whole GR build, pinned as tests/test_firmware.py pins the default one
 
 GR_BUILT_MD5 = {
-    'HX_GR': 'cdbc1fd01fa750a50e499ff156a022c5',
-    'HX_GR HX_CLICK': '13731f638c2c32c853015d8ee68f3926',    # patch_click.py adds a model, which would drop knobs written before it
+    'HX_GR': '78601a24775a3865493f8080ce4d17ad',
+    'HX_GR HX_CLICK': 'a97d54f5a32bf3ccae54ea2ffa45e0e4',    # patch_click.py adds a model, which would drop knobs written before it
 }
 
 
@@ -631,7 +631,7 @@ def test_gr_build(tmp_path, flags):
     r = subprocess.run([sys.executable, str(ROOT / 'build.py'), stock, '-o', str(out), '--no-check', '--work', str(tmp_path / 'work')],
                        capture_output=True, text=True, cwd=ROOT, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
-    shown = 'gr, blocks_off, metronome, save_fix, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, save_fix, splash; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
+    shown = 'gr, blocks_off, edit_keep, fs_xl_ids, hang_guard, metronome, save_fix, splash; Entry 7; Entry 8' if 'HX_CLICK' in flags else 'gr, edit_keep, fs_xl_ids, hang_guard, save_fix, splash; Entry 7; Entry 8'    # GR Meter's strip icons; the boot picture
     assert 'ALL OK' in r.stdout and f'Entry 0: features {shown}\n' in r.stdout
     assert r.stdout.count(': Mtr Position, Mtr Direction, Mtr Size on slots') == len(pc.COMP_MODELS)
     assert hashlib.md5(out.read_bytes()).hexdigest() == GR_BUILT_MD5[flags]
@@ -920,6 +920,7 @@ def test_xl_gr_play_overlay_draws_lights_into_the_framebuffer(m4emu):
     m.u32(block_object + 0x54, COMP_NAMES[0])
     top = 0x80000000 | (1 << 8) | (20 << 24) | 3
     m.u32(data + 40, top)
+    m.u8(gr.XL_PANEL, gr.XL_EDIT_PANEL)
     m.call(MODULE + symbols['gr_edit'], FB, 0x2812a0a0)
     assert pixel(0, 220) == rgb565(0x00ff00)
 
@@ -931,6 +932,116 @@ def test_xl_gr_play_overlay_draws_lights_into_the_framebuffer(m4emu):
     m.u32(other + 0x54, 1234)
     m.call(MODULE + symbols['gr_edit'], FB, 0x2812a0a0)
     assert pixel(0, 220) == 0
+
+
+class XlMeter:
+    """The XL module in unicorn over a framebuffer of one colour, with a compressor selected in the Edit view."""
+    GROUND = 0x1234
+
+    def __init__(self, m4emu, gr):
+        code, self.sym = m4emu.assemble('src/m4/gr.s', [], {},
+                                        inc={**gr.inc(COMP_NAMES), 'gr_profile.inc': gr.profile_inc(gr.XL)},
+                                        layout=pm.XL_MENU)
+        self.gr, self.m = gr, m4emu.M4(code, MODULE)
+        self.m.write(FB, struct.pack('<H', self.GROUND) * (320 * 240))
+        self.selected = [3]
+        self.m.stub(gr.XL.selected, lambda machine: machine.reg('r0', self.selected[0]))
+        self.m.stub(gr.XL.dsp_lock)
+        self.m.stub(gr.XL.dsp_unlock)
+        self.m.u32(gr.XL.dsp_ptr, DSP)
+        self.m.u32(DSP + 0x4400, BLOCKS)
+        self.m.u32(DSP + 0x14 + 0x54 * 2, 7)
+        block = BLOCKS + 0x100 * 2
+        self.m.u32(BLOCKS + 0x24 + 4 * 7, block)
+        self.m.u8(block + 5, 1)
+        self.m.u32(block + 0x54, COMP_NAMES[0])
+        self.panel(0)
+
+    def panel(self, panel):
+        self.m.u8(self.gr.XL_PANEL, panel)
+
+    def show(self, t, pos=0):
+        """Every light lit at Position pos (Middle 0), t px."""
+        self.m.u32(MODULE + self.sym['data'] + 40, 0x80000000 | (pos << 8) | (t << 24) | 10)
+
+    def paint(self, view):
+        self.m.call(MODULE + self.sym['gr_' + view], FB, 0x2812a0a0)
+        return self
+
+    def rows(self, x=0):
+        """The bottom-up rows of column x that are not the ground."""
+        col = struct.unpack('<240H', self.m.read(FB + 2 * 240 * x, 480))
+        return [y for y, c in enumerate(col) if c != self.GROUND]
+
+    def line_middle(self):
+        return self.m.u32(MODULE + self.sym['gr_line_middle'])
+
+
+def bottom_up(rows):
+    first, last = rows
+    return list(range(239 - last, 240 - first))
+
+
+@pytest.mark.parametrize('t', [5, 10, 15, 20])
+def test_xl_gr_middle_sits_on_the_play_line(m4emu, t):
+    """XL Play's middle line (the Breathing Line's, rows 84..85) is 36 rows above Edit's: Middle centres on it there, inside the
+    13 rows (77..89) between the preset name and the tiles, at most M's 10 px; Edit keeps its place and every size."""
+    import features.gr as gr
+    meter = XlMeter(m4emu, gr)
+    meter.show(t)
+    play = meter.paint('play').rows()
+    assert play == bottom_up(gr.xl_play_middle_rows(t))
+    assert 77 <= gr.xl_play_middle_rows(t)[0] and gr.xl_play_middle_rows(t)[1] <= 89
+    first, last = gr.xl_play_middle_rows(t)
+    assert first + last in (84 + 85, 84 + 85 - 1), 'centred on the line'
+    assert meter.line_middle() == 1
+    meter.panel(gr.XL_EDIT_PANEL)
+    lo, hi = gr.middle_rows(t)
+    assert meter.paint('edit').rows() == list(range(lo, hi + 1)), 'Edit at its old place, its whole size'
+
+
+def test_xl_gr_play_lift_keeps_top_bottom_left_right(m4emu):
+    """Only Middle moves in Play: the edges stay where they were."""
+    import features.gr as gr
+    meter = XlMeter(m4emu, gr)
+    meter.show(20, pos=1)
+    assert meter.paint('play').rows() == list(range(220, 240))
+    meter.show(20, pos=3)
+    assert meter.paint('play').rows() == list(range(0, 20))
+
+
+def test_xl_gr_erases_where_it_drew_across_views(m4emu):
+    """Lights drawn in Play come off at Play's rows when the next paint is Edit's, and the other way round."""
+    import features.gr as gr
+    meter = XlMeter(m4emu, gr)
+    meter.show(10)
+    assert meter.paint('play').rows()
+    meter.selected[0] = 4                   # Edit on a block the meter doesn't measure: nothing to draw, only the erase
+    meter.panel(gr.XL_EDIT_PANEL)
+    assert meter.paint('edit').rows() == []
+    meter.selected[0] = 3
+    assert meter.paint('edit').rows()
+    meter.panel(0)
+    meter.m.u32(MODULE + meter.sym['data'] + 40, 0)
+    assert meter.paint('play').rows() == []
+
+
+@pytest.mark.parametrize('panel', [2, 10])
+def test_xl_gr_draws_nothing_under_another_panel(m4emu, panel):
+    """The Menu (panel 2) or another panel over Play or Edit: their paints run on under it, and the lights stay off it; Pedal
+    Edit's panel over Play is Play's."""
+    import features.gr as gr
+    meter = XlMeter(m4emu, gr)
+    meter.show(10)
+    assert meter.paint('play').rows()
+    meter.panel(panel)
+    assert meter.paint('play').rows() == [] and meter.line_middle() == 0
+    meter.panel(gr.XL_PEDAL_PANEL)
+    assert meter.paint('play').rows() == bottom_up(gr.xl_play_middle_rows(10))
+    meter.panel(gr.XL_EDIT_PANEL)
+    assert meter.paint('edit').rows()
+    meter.panel(panel)
+    assert meter.paint('edit').rows() == [] and meter.line_middle() == 0
 
 
 @pytest.mark.firmware

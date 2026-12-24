@@ -20,6 +20,10 @@
 .equ WRAP, 5                        @ in snaps_data: the select on its way is a next or previous past the bank's end
 .equ VALUE, 2                       @ in WRAP instead: the select on its way is CC 69's value, 0..7
 .equ SAVING, 2                      @ in snaps_data: a serializer has bank A in the manager while bank B is the one heard
+.equ ASKED, 3                       @ in snaps_data: a select ran since this load's parse, the load's own of a snapshot asked
+                                    @ for meanwhile, which wins over the file's mark
+.equ OPEN, 7                        @ in snaps_data: 1 the file being read was saved in bank B, for snaps_xl_load_finish
+.equ MARK, 9                        @ in snaps_file_head: key 0x64's first spare byte, 1 when the save flipped from bank B
 .equ MARKED, 8                      @ in snaps_data, a halfword: Command Center slots whose footswitch entries stock removed
                                     @ from the live bank since the bank not live last matched it (a new type, a copy, a restore)
 .equ CONTROLLERS, SNAP_CONTROLLERS  @ snapshot controllers: 7-byte entries at a record's +0x28, keyed by their first byte
@@ -243,7 +247,9 @@ snaps_key_write:                    @ preset_keys.s's writer (stream): bank B af
     cbz r0, snaps_key_written       @ no bank B for this preset: a stock file
     adr.w r5, snaps_shadow
 snaps_key_put:
+    ldrb r0, [r6, #SAVING]          @ a writer outside a save's flips (HX Edit's read) writes 0
     adr.w r1, snaps_file_head
+    strb r0, [r1, #MARK]
     movs r2, #12
     bl snaps_file_put
     mov r1, r5
@@ -265,9 +271,10 @@ snaps_key_found:                    @ preset_keys.s's finder (key, data, length)
     cmp r0, #FILE_KEY
     beq snaps_key_ours
     cmn r0, #1                      @ START: a file is being read
-    itt eq
+    ittt eq
     moveq r0, #0
     strbeq r0, [r3, #6]
+    strbeq r0, [r3, #OPEN]
     bx lr
 snaps_key_ours:
     movw r0, #FILE_LEN
@@ -286,6 +293,11 @@ snaps_key_head_byte:
     adds r3, #1
     cmp r3, #5
     bne snaps_key_head_byte
+    ldrb r2, [r1, #5]               @ the mark: 1 saved in bank B; an older file's 0, and any value a later one may add, open in A
+    cmp r2, #1
+    it ne
+    movne r2, #0
+    strb r2, [r6, #OPEN]
     adds r1, #8
     adr.w r0, snaps_shadow
     add.w r0, r0, #EXTRA * REC
@@ -353,18 +365,46 @@ snaps_xl_parsing:                   @ before a load's parse, even one that fails
     strb r1, [r0, #1]
     strb r1, [r0, #4]
     strb r1, [r0, #WRAP]
+    strb r1, [r0, #ASKED]
     strh r1, [r0, #MARKED]
     bx lr
 
 .thumb_func
 snaps_xl_load_finish:               @ XL preset-load epilogue: commit a staged extra bank only on success
     cmp r0, #0
-    blt snaps_xl_load_return
+    blt snaps_xl_load_failed
     push {r0, lr}
     bl snaps_loaded
+    bl snaps_xl_open_saved
     pop {r0, lr}
 snaps_xl_load_return:
     pop.w {r4-r8, pc}
+snaps_xl_load_failed:
+    adr.w r1, snaps_data
+    movs r2, #0
+    strb r2, [r1, #OPEN]
+    b snaps_xl_load_return
+
+snaps_xl_open_saved:                @ after a load's commit: a file saved in bank B crosses to it once, as the lit one tapped would,
+    adr.w r1, snaps_data            @ unless a snapshot asked for during the load was selected at its end
+    ldrb r0, [r1, #OPEN]
+    movs r2, #0
+    strb r2, [r1, #OPEN]
+    cmp r0, #1
+    bne snaps_open_none
+    ldrb r0, [r1, #ASKED]
+    ldrb r2, [r1]
+    orrs r0, r2
+    bne snaps_open_none
+    ldrb r0, [r1, #1]
+    cbz r0, snaps_open_none
+    push {r3, lr}
+    ldr r3, =SNAP_MANAGER_GET
+    blx r3
+    pop {r3, lr}
+    b snaps_flip_now
+snaps_open_none:
+    bx lr
 
 .thumb_func
 snaps_xl_cc69:                      @ the XL CC handler: values 0..7 select, 8/9 step, other values stay stock
@@ -673,6 +713,8 @@ snaps_send:
 .thumb_func
 snaps_cc69_out:                     @ select's CC 69 out (index): 5..8 send 4..7 as CC 69 in takes them; a save's flips send none
     adr.w r1, snaps_data
+    movs r2, #1                     @ every select that ran reaches here; a load holds select off but for its pending one
+    strb r2, [r1, #ASKED]
     ldrb r2, [r1, #SAVING]
     cbnz r2, snaps_cc69_out_none
     ldrb r2, [r1]                   @ byte 0 already names the bank snaps_cross selects in
@@ -725,8 +767,8 @@ snaps_names:                        @ bank B's default names, 16 bytes apart
     .space 6
 snaps_file_head:                    @ key 0x64, bin16 of FILE_LEN (big-endian), "HX6B", version 1, 3 spare
     .byte FILE_KEY, 0xc5, FILE_LEN >> 8, FILE_LEN & 0xff, 'H', 'X', '8', 'B', 1, 0, 0, 0
-snaps_data:                         @ 0 bank B live, 1 snaps_shadow holds bank B, 2 flipped to bank A for a save, 3 spare,
-    .word 0, 0, 0                   @ 4 XL mode guard, 5 WRAP, 6 bank B read from a file, 7 spare, 8..9 MARKED, 10..11 spare
+snaps_data:                         @ 0 bank B live, 1 snaps_shadow holds bank B, 2 flipped to bank A for a save, 3 ASKED,
+    .word 0, 0, 0                   @ 4 XL mode guard, 5 WRAP, 6 bank B read from a file, 7 OPEN, 8..9 MARKED, 10..11 spare
 snaps_temp:
     .space REC
 snaps_shadow:                       @ the bank not live: four records as the manager's

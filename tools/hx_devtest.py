@@ -212,12 +212,14 @@ class Unit:
     # -- where the UI is
 
     def at_home(self, lines=None, img=None):
-        """The Home screen: the preset number large at the top, the Menu's panel not over the bottom half, and not Footswitch View's
-        screen, which shows the preset number too."""
+        """The Home screen: the preset number large at the top, the Menu's panel not over the bottom half, no Command Center slot
+        (its page's top half was once read with Home's preset number still on it), and not Footswitch View's screen, which shows the
+        preset number too."""
         img = self.frame() if img is None else img
         lines = self.read(img) if lines is None else lines
         big = any(re.fullmatch(r'\d{3}', norm(ln.text)) and ln.h > 24 and ln.y < 40 for ln in lines)
-        return big and not self.find('menu', (0, 120, 160, 30), lines) and not self.footswitches(img)
+        return (big and not self.find('menu', (0, 120, 160, 30), lines) and not self.find(SLOT_NAME, SLOT_TITLE, lines)
+                and not self.footswitches(img))
 
     def footswitches(self, img=None):
         """Footswitch View's screen: two rows of three filled tiles (screen y 74..153 and 158..237, x 2, 110, 218, 104 wide) on
@@ -974,6 +976,7 @@ LIT_NAMES = ('Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot')    # snaps
 LIT_CALLS = (1, 2, 0)               # the bank's snapshot each one's FS1 Press calls: 1 -> 2 -> 3 -> 1
 FS1_LABEL = (0, 130, 106, 60)       # Home's FS1 label column
 SLOT_TITLE = (0, 118, 320, 34)      # the Command Center's selected slot, "Instant 1" .. "Footswitch 5", "EXP 1"
+SLOT_NAME = re.compile(r'(instant|footswitch)\d+$|exp\d$')
 COMMAND = re.compile(r'^(com-?)?mand$')    # the Command knob's label, drawn on two lines, "Com-" and "mand"
 
 
