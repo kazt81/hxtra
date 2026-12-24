@@ -169,7 +169,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
 
 ### <img src="docs/assets/icons/long-press.svg" width="28" height="28" align="top" alt=""> Stomp Banks
 
-*No setting of its own: Bypass Assign › MIDI In on FS6 … FS15 or VFS6 … VFS15, and FlexBnk&gt; on a Hold or on FS4 / FS5 Function*
+*No setting of its own: Bypass Assign › MIDI In or Controller Assign › CC# on FS6 … FS15 or VFS6 … VFS15, and FlexBnk&gt; on a Hold or on FS4 / FS5 Function*
 
 - **Banks B and C**: a preset that assigns a block or a parameter to bank B's or C's switches gets that bank besides bank A, which is FS1 … FS5 and VFS1 … VFS5, as above; a preset that assigns nothing there works as before. In bank B, a tap of FS1 … FS5 presses the virtual footswitches FS6 … FS10 instead, and a hold set to VFS1 … VFS5 presses VFS6 … VFS10; bank C has FS11 … FS15 and VFS11 … VFS15. FS1 … FS3's labels and rings show the live bank's assignments as bank A's do: a block's name and colour, or a parameter's name in white, lit or dim per snapshot. With a block and a parameter on one switch, the block shows. A switch's Customize colour shows in every bank, its Customize name in bank A only. In a preset with bank B or C, the live bank's letter (A … C) shows right of the preset number, in bank A too.
 - **Assign a block**: in its Bypass Assign, turn MIDI In up past VFS5 and the plain CCs 25 … 48 to reach FS6 … FS15 and VFS6 … VFS15. Underneath they are MIDI CC 82 … 101, ten a bank:
@@ -179,6 +179,7 @@ The meter also shows while you edit the compressor, so you can dial in Threshold
   | B | FS6 … FS10: CC 82 … 86 | VFS6 … VFS10: CC 87 … 91 |
   | C | FS11 … FS15: CC 92 … 96 | VFS11 … VFS15: CC 97 … 101 |
 
+- **Assign a parameter**: in its Controller Assign, turn Controller past FS5 to MIDI CC, then turn CC# up past VFS5 and the plain CCs 25 … 48 to reach FS6 … FS15 and VFS6 … VFS15, as for a block. The Controller list itself stops at FS5, as stock.
 - **MIDI**: each message on CC 82 … 101 presses that switch once, whatever its value, as on CC 20 … 24, whichever bank shows: it toggles the switch's blocks. They no longer turn on at 64 … 127 and off at 0 … 63, and a controller that sends 127 on press and 0 on release presses twice, so set it to send one message per press (a latching or toggle mode).
 - **Change bank**: hold a footswitch whose Hold is FlexBnk&gt;, or press an external FS4 or FS5 whose Function is FlexBnk&gt; (after TogglEXP): it visits bank A and the banks the preset assigns a block or a parameter to (Bypass Assign or Controller Assign), and after the last comes A. FS4 and FS5 on FlexBnk&gt; step the bank in Stomp and Scroll mode and do nothing in Preset and Snapshot mode; their hold is still their FS4 / FS5 Hold, and underneath they keep the function they had before, which HX Edit shows and a firmware without HXtra uses. Or send MIDI CC 71 with a value of 6 … 8 (Stomp mode in bank A … C, even one with nothing assigned) or 11 (Stomp mode in the next bank, as FlexBnk&gt; picks it). Changing footswitch mode or opening the tuner keeps the bank, and MIDI CC 49 … 53, which press FS1 … FS5, follow it.
 - **Each preset** opens in the bank it was saved in. A preset saved in bank A is saved as before.
