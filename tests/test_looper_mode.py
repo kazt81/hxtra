@@ -13,7 +13,7 @@ import image_store
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import blocks_off, long_press, looper_mode
+from features import blocks_off, bpm, long_press, looper_mode
 from firmware import assert_virtual, branch_target, built, built_e0, reader, stock_e0, stock_entry
 from test_long_press import (CLICK, EVENT, FS_MODE, GUARD, HOLD, HOME_VIEW, LISTS, NODES, OBJ, PRESS, RELEASE, STOCK, TONE,
                              TONE_OF, TOUCHED, TUNER_VIEW, Handler)
@@ -52,6 +52,7 @@ SET_TEXT, STRLEN = 0x28e24bc0, 0x28daad1c
 LABEL_X, XS = 0x28e3ab94, (53, 160, 267)
 LINE1, LINE2, NUMBER, ICON, IMAGES = 0x64, 0xf4, 0x1ec, 0x3f4, (0x2b0, 0x31c, 0x388, 0x460, 0x4cc)
 RING_COLOUR, RING_MODE, RING_PERIOD = 0x28db81fc, 0x28db8260, 0x28db8138
+RING_TX, RING_TX_FREE = 0x281ced64, 0x28db9a58
 BEAT_TEST, THIS_PASS, LAST_TURN = 0x28d96838, 0x281cd070, 0x281cd074
 BRIGHTNESS = 25
 BUILT = 0x28e7e000                  # the label builder's chain cave
@@ -126,10 +127,16 @@ class Mode(Handler):
         for at, name in ((RING_COLOUR, 'colour'), (RING_MODE, 'mode'), (RING_PERIOD, 'period')):
             self.m.stub(at, lambda m, name=name: self._led(name, m))
         self.m.stub(BEAT_TEST, lambda m: m.reg('r0', 1))
+        self.tx_free = 80               # the ring messages' I2C buffer's free bytes: a number, or one per read
+        self.m.stub(RING_TX_FREE, self._tx_free)
         self.settings[BRIGHTNESS] = 1
         self.dsp(True)
         self.model(152)
         self.looper('E')
+
+    def _tx_free(self, m):
+        assert m.reg('r0') == RING_TX
+        m.reg('r0', self.tx_free.pop(0) if isinstance(self.tx_free, list) else self.tx_free)
 
     def _led(self, name, m):
         self.leds.append((name, m.reg('r0'), m.reg('r1')))
@@ -1707,6 +1714,33 @@ def test_rings_are_written_only_when_the_ring_key_changes(mode):
     assert mode.data(D_UNDO_ST) == 2 and mode.leds == ring_log('O', 2)
 
 
+def test_each_ring_waits_for_room_in_the_i2c_buffer_and_the_tick_writes_them_when_none_came(mode):
+    """A ring message that does not fit is dropped (0x28d9d886): each ring waits, 1 ms apart, until 4 messages fit."""
+    mode.enter()
+    mode.looper('P', undoable=1)
+    mode.tick()
+    mode.leds.clear()
+    mode.verbs.clear()
+    mode.tx_free = [24, 31, 32] + [80] * 2
+    mode.looper('O')
+    mode.tick()
+    assert mode.leds == ring_log('O') and mode.verbs == [('sleep', 1000)] * 2
+    mode.leds.clear()
+    mode.verbs.clear()
+    mode.tx_free = [80] + [16] * 10
+    mode.looper('P')
+    mode.tick()
+    assert mode.leds == [e for e in ring_log('P') if e[1] == 0], 'FS1 only: FS2 found no room in 10 reads'
+    assert mode.verbs == [('sleep', 1000)] * 9 and mode.data(D_RESEND) == 1, 'not again in the same tick'
+    mode.leds.clear()
+    mode.tx_free = 80
+    mode.tick()
+    assert mode.leds == ring_log('P') and mode.data(D_RESEND) == 0
+    mode.leds.clear()
+    mode.tick()
+    assert mode.leds == []
+
+
 @pytest.mark.parametrize('why', ['off', 'scroll', 'preset', 'tuner'])
 def test_no_ring_write_outside_the_mode_in_another_mode_or_in_the_tuner(mode, why):
     if why != 'off':
@@ -1719,6 +1753,50 @@ def test_no_ring_write_outside_the_mode_in_another_mode_or_in_the_tuner(mode, wh
     mode.data(D_RESEND, 1)
     mode.call('lm_rings', 0)
     assert mode.leds == []
+
+
+@pytest.mark.parametrize('why', [None, 'off', 'scroll', 'tuner'])
+def test_a_refresh_in_the_mode_holds_its_ring_sends_until_the_mode_writes_them(mode, why):
+    """lm_quiet, which bpm reads at each send to FS1..FS3: set before the refresh only where lm_rings writes after it."""
+    if why != 'off':
+        mode.enter()
+    mode.settings[FS_MODE] = 1 if why == 'scroll' else 0
+    mode.view = TUNER_VIEW if why == 'tuner' else HOME_VIEW
+    quiet = LM_CODE + mode.lm['lm_quiet']
+    mode.call('lm_led_before', OBJ, 1)
+    assert mode.m.read(quiet, 1)[0] == (why is None)
+    mode.leds.clear()
+    mode.call('lm_led_after', OBJ, 1)
+    assert mode.m.read(quiet, 1)[0] == 0 and bool(mode.leds) == (why is None)
+
+
+def test_overlapping_refreshes_keep_the_rings_quiet_until_the_last_ends(mode):
+    """Two tasks can refresh at once: lm_quiet counts them, so the first to end does not let the other's FS1..FS3 out."""
+    quiet = LM_CODE + mode.lm['lm_quiet']
+    mode.enter()
+    mode.call('lm_led_before', OBJ, 1)
+    mode.call('lm_led_before', OBJ, 1)
+    mode.leds.clear()
+    mode.call('lm_led_after', OBJ, 1)
+    assert struct.unpack('<I', mode.m.read(quiet, 4))[0] == 1 and mode.leds, 'still quiet, though the first wrote its rings'
+    mode.call('lm_led_after', OBJ, 1)
+    assert struct.unpack('<I', mode.m.read(quiet, 4))[0] == 0
+    mode.call('lm_led_after', OBJ, 1)
+    assert struct.unpack('<I', mode.m.read(quiet, 4))[0] == 0, 'never below 0'
+
+
+@pytest.mark.parametrize('quiet', [0, 1])
+def test_without_bpm_the_mode_holds_fs1_to_fs3_sends_while_quiet(mode, quiet):
+    """lm_ledsend, on the LED send in a build without bpm: the stock send's rest with its literal in r3, or nothing."""
+    rest = bpm.LED_SEND + 4
+    mode.m.stub(rest, code=struct.pack('<H', 0xbd00))             # the rest of the send ends with the moved push's pop {pc}
+    mode.m.write(LM_CODE + mode.lm['lm_quiet'], bytes([quiet]))
+    for led in range(4):
+        mode.m.log.clear()
+        mode.call('lm_ledsend', led, 0x80ff00)
+        sent = mode.m.calls(rest)
+        assert len(sent) == (led == 3 or not quiet)
+        assert all(regs[:2] == (led, 0x80ff00) and regs[3] == bpm.LED_SEND_LIT_VALUE for regs in sent)
 
 
 def test_the_after_hook_rewrites_every_ring_after_each_refresh_in_the_mode(mode):
@@ -1946,13 +2024,14 @@ def test_a_tempo_message_reaches_ring_2_only_through_the_guarded_set_up():
 def test_the_build_hooks_the_labels_the_rings_and_the_beat(m4emu):
     b = Built(m4emu)
     read, stock = b.read, reader(stock_e0())
-    for fn, prologue, name in ((looper_mode.LABEL_BUILDER, looper_mode.LABEL_BUILDER_STOCK, 'lm_label'),
-                               (looper_mode.LED_REFRESH, looper_mode.LED_REFRESH_STOCK, 'lm_led_after')):
+    for fn, prologue, before, after in ((looper_mode.LABEL_BUILDER, looper_mode.LABEL_BUILDER_STOCK, [], ['lm_label']),
+                                        (looper_mode.LED_REFRESH, looper_mode.LED_REFRESH_STOCK, ['lm_led_before'],
+                                         ['lm_led_after'])):
         assert stock(fn, 4) == prologue
         stub = branch_target(fn, read(fn, 4))
         tramp = stub - 8
         assert read(tramp, 8) == prologue + pm.thumb_bw(tramp + 4, fn + 4)
-        want = pm.chain_cave(stub, tramp, [], [b.at + b.sym[name]])
+        want = pm.chain_cave(stub, tramp, [b.at + b.sym[h] for h in before], [b.at + b.sym[h] for h in after])
         assert read(stub, len(want)) == want
     for fn, prologue, name in ((looper_mode.TAP_LED, looper_mode.TAP_LED_STOCK, 'lm_tap_led'),
                                (looper_mode.BEAT_ON, looper_mode.BEAT_ON_STOCK, 'lm_beat_on')):
@@ -1961,6 +2040,8 @@ def test_the_build_hooks_the_labels_the_rings_and_the_beat(m4emu):
         rd, moved = movw_movt(read(veneer, 8))
         assert rd == 12 and moved & 1 and read(moved - 1, 8) == prologue + pm.thumb_bw(moved + 3, fn + 4), 'the stock start'
         assert branch_target(veneer + 8, read(veneer + 8, 4)) == b.at + b.sym[name]
+    assert stock(bpm.LED_SEND, 4) == bpm.LED_SEND_STOCK
+    assert branch_target(bpm.LED_SEND, read(bpm.LED_SEND, 4)) == b.at + b.sym['lm_ledsend'], 'a build without bpm'
     assert stock(looper_mode.BEAT_CALL, 4) == pm.bl(looper_mode.BEAT_CALL, looper_mode.BEAT_TEST)
     assert read(looper_mode.BEAT_CALL, 4) == pm.bl(looper_mode.BEAT_CALL, b.at + b.sym['lm_beat_gate'])
 

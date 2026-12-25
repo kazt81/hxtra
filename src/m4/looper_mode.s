@@ -95,6 +95,13 @@
 .equ RING_MODE, 0x28db8261          @ (ring, mode): 0 dark, 1 lit in its colour, 2 blinking
 .equ RING_PERIOD, 0x28db8139        @ (ring, period in ms) of a blinking ring
 .equ BLINK_MS, 333                  @ the HX Stomp XL's blink of its looper footswitch in overdub
+.equ LED_SEND_VALUE, 0x281c90a4     @ the LED send's literal, which its second instruction loads into r3
+.equ LED_SEND_REST, 0x28d98f79      @ the LED send after its first two instructions
+.equ RING_TX, 0x281ced64           @ the ring messages' I2C buffer: 80 bytes, 8 a message; one that does not fit is dropped
+.equ RING_TX_FREE, 0x28db9a59       @ (buffer) -> its free bytes
+.equ RING_ROOM, 32                  @ a ring's colour, period and mode, and one message from another writer
+.equ ROOM_TRIES, 10                 @ reads of the free bytes, ROOM_US apart, before the footswitch tick is left to write the rings
+.equ ROOM_US, 1000
 .equ BEAT_TEST, 0x28d96839          @ () -> the byte the beat loop tests at 0x28d9be2c: 0 turns nothing
 .equ THIS_PASS, 0x281cd070          @ the beat loop: the clock at this pass, then at the last turn
 .equ LAST_TURN, 0x281cd074
@@ -132,6 +139,7 @@
 .equ LAST_KEY, 76                   @ the labels: the display key last laid out; 0xffffffff for none
 .equ RING_KEY, 80                   @ the rings: the ring key last written; 0xff for none
 .equ RESEND, 81                     @ the rings: write them again at the next tick
+.equ RESEND_NEXT, 2                 @ RESEND's value when the rings found no room in the I2C buffer: not again in this tick
 .equ BEAT_SEEN, 82                  @ the rings: ON as the beat task last saw it
 .equ RUN_SEEN, 83                   @ 1 while a 6 Switch Looper's loop ran at the last tick that saw one; 0 at boot
 .equ T_LOADED, 84                   @ when LOADED was set
@@ -753,6 +761,12 @@ tick_label:
     cbz r0, tick_out
     ldrb r0, [r4, #RESEND]
     cbz r0, tick_out
+    cmp r0, #RESEND_NEXT
+    bne tick_rings
+    movs r0, #1
+    strb r0, [r4, #RESEND]
+    b tick_out
+tick_rings:
     movs r0, #0
     bl lm_rings
 tick_out:
@@ -1427,6 +1441,8 @@ hold2_actions:                      @ the same, at 2 s
 .balign 4
 lm_data:                            @ zero at boot: the mode off, no press taken
     .space DATA_SIZE
+lm_quiet:                           @ refreshes between lm_led_before and lm_led_after, on any task: bpm sends nothing to FS1..FS3
+    .word 0                         @ while it is not 0
 
 @ The display.
 
@@ -1788,6 +1804,9 @@ rings_write:
     movne r5, #1                    @ the mode of a dim ring: 1, or 0 (dark) as the stock refresh leaves an unlit ring
     movs r7, #0
 rings_ring:
+    bl rings_room
+    cmp r0, #0
+    beq rings_later
     and r0, r6, #CLASSES - 1
     mov r1, r7
     bl look_of
@@ -1825,13 +1844,86 @@ rings_mode:
     cmp r7, #MODE_SWITCHES
     blo rings_ring
     strb r6, [r4, #RING_KEY]
+    b rings_out
+rings_later:
+    movs r0, #RESEND_NEXT
+    strb r0, [r4, #RESEND]
 rings_out:
     add sp, #16
     pop {r4-r8, pc}
 
+rings_room:                         @ -> r0 1 once the I2C buffer has room for a ring's messages, 0 if it did not within ROOM_TRIES
+    push {r4, lr}
+    movs r4, #ROOM_TRIES
+room_read:
+    ldr r0, =RING_TX
+    ldr r3, =RING_TX_FREE
+    blx r3
+    cmp r0, #RING_ROOM
+    bhs room_yes
+    subs r4, #1
+    beq room_no
+    ldr r0, =ROOM_US
+    ldr r3, =SLEEP
+    blx r3
+    b room_read
+room_yes:
+    movs r0, #1
+    pop {r4, pc}
+room_no:
+    movs r0, #0
+    pop {r4, pc}
+
+.thumb_func
+lm_ledsend:                         @ owns the LED send 0x28d98f74 (LED, colour) only in a build without bpm, whose own hook on it
+    push {lr}                       @ holds FS1..FS3 the same way: nothing to them while lm_quiet
+    cmp r0, #2
+    bhi ledsend_on
+    adr.w r3, lm_quiet
+    ldrb r3, [r3]
+    cbz r3, ledsend_on
+    pop {pc}
+ledsend_on:
+    ldr r3, =LED_SEND_VALUE
+    ldr r12, =LED_SEND_REST
+    bx r12
+
+.thumb_func
+lm_led_before:                      @ before every LED refresh 0x28dd0b3c: where lm_rings would write, the refresh's FS1..FS3 stay
+    push {r4, lr}                   @ unsent (bpm), so they neither show for a moment nor fill the 10-message I2C buffer
+    adr.w r4, lm_data
+    ldrb r0, [r4, #ON]
+    cbz r0, before_out
+    bl fs_mode
+    ldrb r1, [r4, #MODE_AT_ENTRY]
+    cmp r0, r1
+    bne before_out
+    bl tuner_shown
+    cbnz r0, before_out
+    movs r0, #1
+    bl quiet_add
+before_out:
+    pop {r4, pc}
+
+quiet_add:                          @ r0 1 or -1: lm_quiet changed under the exclusive monitor, as two tasks can refresh at once;
+    adr.w r1, lm_quiet              @ never below 0
+quiet_try:
+    ldrex r2, [r1]
+    adds r3, r2, r0
+    it mi
+    movmi r3, #0
+    strex r2, r3, [r1]
+    cmp r2, #0
+    bne quiet_try
+    bx lr
+
 .thumb_func
 lm_led_after:                       @ r0 the handler's object, r1 the flag: after every LED refresh 0x28dd0b3c; in the mode the rings
-    adr.w r2, lm_data               @ again over the refresh's
+    push {r3, lr}                   @ again over the refresh's
+    mov r0, #-1
+    bl quiet_add
+    pop {r3, lr}
+    adr.w r2, lm_data
     ldrb r2, [r2, #ON]
     cbnz r2, led_after_on
     bx lr

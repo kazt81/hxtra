@@ -37,7 +37,8 @@ LOAD_CALL, FS_FUNCTIONS = 0x28dd2658, 0x28dd24dc
 SELECT_SITE, SET_BYPASS = 0x28de30ac, 0x28e0f884
 # The Home label builder (home, k), under the widget lock: in the mode lm_label writes FS1..FS3's labels over what it built.
 LABEL_BUILDER, LABEL_BUILDER_STOCK = 0x28dc7e80, bytes.fromhex('2de9 f047')    # push.w {r4-r10,lr}
-# The footswitch LED refresh (object, flag): in the mode lm_led_after writes FS1..FS3's rings over what it wrote.
+# The footswitch LED refresh (object, flag): in the mode lm_led_before holds its FS1..FS3 sends (bpm) and lm_led_after writes
+# FS1..FS3's rings over what it kept.
 LED_REFRESH, LED_REFRESH_STOCK = 0x28dd0b3c, bytes.fromhex('2de9 f04f')        # push.w {r4-r11,lr}
 # The beat loop's (0x28d9bdfc) test before a turn, owned: in the mode lm_beat_gate answers 0, so ring 2 never turns.
 BEAT_CALL, BEAT_TEST = 0x28d9be2c, 0x28d96838
@@ -76,6 +77,8 @@ STOCK_CHECKS = (
     (0x28db81fc, '10b582b0', 'the ring colour setter'),
     (0x28db8260, '022816d8', 'the ring mode setter'),
     (0x28db8138, '022800d9', 'the ring blink period setter'),
+    (0x28db9a58, '4368d0e90520', 'the stream free bytes'),
+    (0x28d9d8a8, '64ed1c28', 'the ring message send\'s I2C buffer'),
     (0x28e24970, '5ff800f0', 'the widget lock'),
     (0x28e24ae8, '5ff800f0', 'the widget unlock'),
     (0x28e24b78, '5ff800f0', 'memset'),
@@ -155,7 +158,12 @@ def apply(p):
     if 'blocks_off' not in p.values:
         p.own_call(SELECT_SITE, SET_BYPASS, "snapshot select's on/off of a block", m['lm_select'])
     p.chain_entry(LABEL_BUILDER, LABEL_BUILDER_STOCK, after=m['lm_label'])
-    p.chain_entry(LED_REFRESH, LED_REFRESH_STOCK, after=m['lm_led_after'])
+    p.chain_entry(LED_REFRESH, LED_REFRESH_STOCK, before=m['lm_led_before'], after=m['lm_led_after'])
+    if 'bpm' not in p.values:          # bpm's hook on the LED send reads lm_quiet; without bpm this one does
+        from features import bpm
+        if p.u32(bpm.LED_SEND_LIT) != bpm.LED_SEND_LIT_VALUE:
+            raise SystemExit('patch-menu: the LED send does not load its stock literal')
+        p.own_entry(bpm.LED_SEND, bpm.LED_SEND_STOCK, 'the LED send', m['lm_ledsend'])
     p.own_call(BEAT_CALL, BEAT_TEST, 'the beat loop\'s test before a turn', m['lm_beat_gate'])
     for hook, handler in ((tap_led, 'lm_tap_led'), (beat_on, 'lm_beat_on')):
         a = pm.Asm(p.next())

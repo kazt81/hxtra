@@ -59,9 +59,10 @@ XL = types.SimpleNamespace(
     transition_locks=(0x28dcc8ee, 0x28dcc96e), transition_syncs=(0x28dcc930, 0x28dcc976))
 
 
-def bpm_inc(profile, looper_on=0):
-    """looper_on: the looper mode's ON byte (lm_data), or 0 in a build without it."""
-    values = {'BPM_XL': int(profile.xl), 'BPM_DOTS': profile.dots, 'LM_ON': looper_on,
+def bpm_inc(profile, looper_on=0, looper_quiet=0):
+    """looper_on: the looper mode's ON byte (lm_data), or 0 in a build without it; looper_quiet its count of the stock LED
+    refreshes under way in the mode (lm_quiet), during which FS1..FS3's sends are held."""
+    values = {'BPM_XL': int(profile.xl), 'BPM_DOTS': profile.dots, 'LM_ON': looper_on, 'LM_QUIET': looper_quiet,
               'BPM_REDRAW_FIRST': getattr(profile, 'redraw_first', 0),
               'BPM_GET': profile.get, 'BPM_REDRAW': profile.redraw, 'BPM_EXTERNAL': profile.external,
               'BPM_RING_ID': profile.ring_id, 'BPM_RING_SLOT': profile.ring_slot,
@@ -83,7 +84,8 @@ def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
     looper = p.modules.get(looper_mode.MODULE)    # in the looper mode FS1..FS3's rings are the looper's, and the dot keeps its clock
     m = p.module('src/m4/bpm.s', inc={'tap.inc': f'.equ TAP_NOW, {now:#x}\n',
-                                      'bpm.inc': bpm_inc(profile, looper['lm_data'] if looper else 0)})
+                                      'bpm.inc': bpm_inc(profile, looper['lm_data'] if looper else 0,
+                                                      looper['lm_quiet'] if looper else 0)})
     if profile is XL:
         p.chain_ptr(profile.home_paint_lit, profile.home_paint, before=m['bpm_before_xl'], after=m['bpm_after_xl'])
         p.chain_bl(profile.tick_call, profile.sleep, after=m['bpm_tick_xl'])

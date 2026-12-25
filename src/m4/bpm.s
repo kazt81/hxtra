@@ -7,7 +7,7 @@
 .thumb
 .include "hxtra.inc"
 .include "tap.inc"                  @ TAP_NOW: Tap LED Color's shown colour, or 0 in a build without it
-.include "bpm.inc"                  @ the profile's addresses; LM_ON the looper mode's ON byte, or 0 in a build without it
+.include "bpm.inc"                  @ the profile's addresses; LM_ON the looper mode's ON byte, or 0 in a build without it, and LM_QUIET
 .equ BPM_DOT_TOP, 237               @ the dots' top (y counts up from the bottom)
 .equ BPM_TEMPO, 9                   @ Color Tempo: the TAP footswitch's colour
 .equ SHOW_MS, 1000                  @ after the first Home paint; the breathing line starts a second later, as both at once glitch at boot
@@ -39,6 +39,13 @@ bpm_ledsend:                        @ the LED send's first two instructions, mov
 .else
     cmp r0, #2
     bhi bpm_sent
+.if LM_ON
+    ldr r3, =LM_QUIET
+    ldrb r3, [r3]
+    cbz r3, bpm_loud
+    pop {pc}                        @ a stock LED refresh in the looper mode: the mode writes FS1..FS3 after it, once
+bpm_loud:
+.endif
 .endif
     lsls r2, r1, #8                 @ the colour is the low three bytes, black for off
     it ne
