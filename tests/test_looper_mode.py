@@ -1299,7 +1299,7 @@ def test_the_led_refresh_draws_a_6sl_ring_as_a_stomps(mode, stock, model, result
     assert mode.m.calls(LED_LOOPER)[-1][:2] == (0x28128b4c, 2)
 
 
-LOOPER_COLOUR = 0x17
+SIX_COLOUR = 8                      # green, colour 8 of 0x28db7e1c: lit 0x00ff06, dim 0x000901
 
 
 def six_first(mode, off, lit, k=2):
@@ -1323,7 +1323,7 @@ def test_outside_the_mode_a_6sl_ring_is_lit_while_the_loop_runs(mode, cls, off, 
     mode.order.clear()
     assert mode.call('lm_led_looper', LISTS, 2) == 0, 'drawn as a stomp\'s'
     assert mode.m.read(node + 0x20, 4) == bytes([running, 0x11, 0x22, 0x33])
-    assert [o for o in mode.order if o[0] in ('get', 'rgb')] == [('rgb', LOOPER_COLOUR, running)], 'the looper colour, as stock'
+    assert [o for o in mode.order if o[0] in ('get', 'rgb')] == [('rgb', SIX_COLOUR, running)], 'green, lit while it runs'
     assert mode.data(D_ON) == 0 and mode.refreshes == [] and not [o for o in mode.order if o[0] in ('set', 'wlock')]
 
 
@@ -1589,7 +1589,8 @@ def test_every_label_text_fits_its_column(mode):
 @pytest.mark.firmware
 def test_the_icons_are_the_stock_switch_icons(mode):
     names = image_store.names(stock_entry(7))
-    looks = [struct.unpack_from('<HBB', mode.lm_code, mode.lm['looks'] + 4 * i) for i in range(len(ICON_RINGS))]
+    looks = [struct.unpack_from('<HBB', mode.lm_code, mode.lm['looks'] + 4 * i) for i in range(len(ICON_RINGS) + 1)]
+    assert looks.pop() == (0x1b6, 3, 3), 'playing: the Green icon, its ring a slow green blink'
     for icon, colour, style in looks:
         ring_colour, ring_style = ICON_RINGS[icon]
         assert (colour, style) == (('white', 'red', 'orange', 'green').index(ring_colour), ('dim', 'lit', 'blink').index(ring_style))
@@ -1610,13 +1611,13 @@ def test_orange_and_green_are_the_reverb_and_delay_label_colours():
 RING_WORDS = {'white': (0xceff6b, 0x0c1007), 'red': (0x0300ff, 0x02000c), 'orange': (0x002dff, 0x000410),
               'green': (0x00ff06, 0x000901)}      # lit, dim; 0x00BBGGRR
 PALETTE, PALETTE_INDEX = 0x28dd8030, {'white': 1, 'red': 2, 'orange': 3, 'green': 6}
-RINGS = {   # per class: FS1, FS2, FS3 as (colour, lit | dim | blink); FS3 None: white, lit while an undo is under way for < 3 s
+RINGS = {   # per class: FS1, FS2, FS3 as (colour, lit | dim | blink | slow); FS3 None: white, lit while an undo is under way for < 3 s
     'E': (('red', 'dim'), ('white', 'dim'), None),
     'R': (('red', 'lit'), ('green', 'dim'), ('red', 'dim')),
-    'P': (('orange', 'dim'), ('green', 'lit'), None),
+    'P': (('orange', 'dim'), ('green', 'slow'), None),
     'O': (('orange', 'blink'), ('green', 'lit'), None),
     'S': (('red', 'dim'), ('green', 'dim'), None),
-    'Q': (('orange', 'dim'), ('green', 'lit'), None),
+    'Q': (('orange', 'dim'), ('green', 'slow'), None),
     'QO': (('orange', 'blink'), ('green', 'lit'), None),
     'X': (('white', 'dim'), ('white', 'dim'), None),
 }
@@ -1633,8 +1634,8 @@ def ring_log(cls, undo_st=0, bright=1, rings=None):
         lit, dim = RING_WORDS[colour]
         if style == 'lit':
             out += [('colour', k, lit), ('mode', k, 1)]
-        elif style == 'blink':
-            out += [('colour', k, lit), ('period', k, 333), ('mode', k, 2)]
+        elif style in ('blink', 'slow'):
+            out += [('colour', k, lit), ('period', k, 333 if style == 'blink' else 1000), ('mode', k, 2)]
         else:
             out += [('colour', k, dim), ('mode', k, bright)]
     return out
@@ -1655,7 +1656,10 @@ def test_each_class_lights_the_rings_as_its_icons(mode, cls, undo_st):
     assert rings(mode, cls, undo_st) == ring_log(cls, undo_st)
     assert mode.data(D_RING_KEY) == CLASS_NUMBERS.index(cls) | (8 if undo_st == 1 else 0)
     mode.relabel()
-    assert ring_log(cls, rings=[ICON_RINGS[mode.label(k)[2]] for k in range(3)]) == ring_log(cls, undo_st)
+    icons = [ICON_RINGS[mode.label(k)[2]] for k in range(3)]
+    if cls in ('P', 'Q'):
+        icons[1] = ('green', 'slow')        # playing: the lit Green icon, its ring a slow blink (owner 2026-12-25)
+    assert ring_log(cls, rings=icons) == ring_log(cls, undo_st)
 
 
 @pytest.mark.parametrize('brightness, dim_mode', [(0, 0), (1, 1), (100, 1), (None, 1)])
@@ -1688,7 +1692,7 @@ def test_rings_are_written_only_when_the_ring_key_changes(mode):
     mode.enter()
     mode.looper('P', undoable=1)
     mode.tick()
-    assert mode.leds[-6:] == ring_log('P')
+    assert mode.leds[-len(ring_log('P')):] == ring_log('P')
     mode.leds.clear()
     for _ in range(100):
         mode.after(10 * MS)

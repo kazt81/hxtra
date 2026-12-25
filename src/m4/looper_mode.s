@@ -70,7 +70,7 @@
 .equ DEFERRED, 0x6c                 @ the countdown of a deferred overdub, which the looper's tick posts at 0
 .equ REDO, 0x6d                     @ 1: the next undo undoes, 0: it redoes
 .equ MODEL, 0x7a                    @ halfword: the preset looper's model ID
-.equ LOOPER_COLOUR, 0x17            @ the colour the lists' handler lights the preset looper's ring in (0x28dd97fa)
+.equ SIX_COLOUR, 8                  @ green for a 6 Switch Looper's ring (0x28db7e1c), not the lists' handler's white 0x17
 .equ HOME, 0x28d960f5               @ () -> the Home view
 .equ HOME_VIEW, 0                   @ VIEW_IS's Home
 .equ LABELS, 0x28dc853d             @ (home): FS1..FS3's labels built again (0x28dc7e80 for each) under the widget lock, as the Home
@@ -95,6 +95,7 @@
 .equ RING_MODE, 0x28db8261          @ (ring, mode): 0 dark, 1 lit in its colour, 2 blinking
 .equ RING_PERIOD, 0x28db8139        @ (ring, period in ms) of a blinking ring
 .equ BLINK_MS, 333                  @ the HX Stomp XL's blink of its looper footswitch in overdub
+.equ SLOW_MS, 1000                  @ FS2's slow blink while the loop plays, apart from overdub's lit FS2
 .equ LED_SEND_VALUE, 0x281c90a4     @ the LED send's literal, which its second instruction loads into r3
 .equ LED_SEND_REST, 0x28d98f79      @ the LED send after its first two instructions
 .equ RING_TX, 0x281ced64           @ the ring messages' I2C buffer: 80 bytes, 8 a message; one that does not fit is dropped
@@ -224,10 +225,12 @@
 .equ LK_GREEN, 5
 .equ LK_GREEN_OFF, 6
 .equ LK_WHITE, 7
-.equ LK_UNDO, 8                     @ LK_WHITE while an undo is under way for less than 3 s, else LK_WHITE_OFF
+.equ LK_GREEN_SLOW, 8
+.equ LK_UNDO, 9                     @ LK_WHITE while an undo is under way for less than 3 s, else LK_WHITE_OFF
 .equ DIM, 0                         @ a look's ring: its colour's dim word, dark with LED Ring Brightness 0
 .equ LIT, 1
 .equ BLINK, 2
+.equ BLINK_SLOW, 3
 .equ RC_WHITE, 0                    @ a look's ring colour, by ring_words
 .equ RC_RED, 1
 .equ RC_ORANGE, 2
@@ -1468,7 +1471,7 @@ lm_led_looper:                      @ in place of the LED refresh's 0x28dd7270(l
     add.w r4, r4, r5, lsl #5
     ldr r4, [r4, #0x20]             @ footswitch k's first node, the 6 Switch Looper's
     strb r1, [r4, #0x20]
-    movs r0, #LOOPER_COLOUR
+    movs r0, #SIX_COLOUR
     ldr r3, =RING_RGB
     blx r3
     ldrh r1, [r0]
@@ -1823,10 +1826,14 @@ rings_ring:
     ldr r3, =RING_COLOUR
     blx r3
     ldrb r0, [r8, #3]
-    cmp r0, #BLINK
-    bne rings_steady
-    mov r0, r7
     movw r1, #BLINK_MS
+    cmp r0, #BLINK
+    beq rings_blink
+    movw r1, #SLOW_MS
+    cmp r0, #BLINK_SLOW
+    bne rings_steady
+rings_blink:
+    mov r0, r7
     ldr r3, =RING_PERIOD
     blx r3
     movs r1, #2
@@ -2031,10 +2038,10 @@ class_texts:                        @ per class E, R, P, O, S, Q, QO, X, per foo
 class_looks:                        @ per class, per footswitch 0..2
     .byte LK_RED_OFF, LK_WHITE_OFF, LK_UNDO
     .byte LK_RED, LK_GREEN_OFF, LK_RED_OFF
-    .byte LK_ORANGE_OFF, LK_GREEN, LK_UNDO
+    .byte LK_ORANGE_OFF, LK_GREEN_SLOW, LK_UNDO
     .byte LK_ORANGE, LK_GREEN, LK_UNDO
     .byte LK_RED_OFF, LK_GREEN_OFF, LK_UNDO
-    .byte LK_ORANGE_OFF, LK_GREEN, LK_UNDO
+    .byte LK_ORANGE_OFF, LK_GREEN_SLOW, LK_UNDO
     .byte LK_ORANGE, LK_GREEN, LK_UNDO
     .byte LK_WHITE_OFF, LK_WHITE_OFF, LK_UNDO
 .balign 4
@@ -2055,6 +2062,8 @@ looks:                              @ per look: its icon (an image index), its r
     .byte RC_GREEN, DIM
     .hword 0x115                    @ Icon_SwitchWhite
     .byte RC_WHITE, LIT
+    .hword 0x1b6                    @ Icon_SwitchGreen
+    .byte RC_GREEN, BLINK_SLOW
 ring_words:                         @ per ring colour, the LED palette's (0x28dd8030) lit and dim words, 0x00BBGGRR
     .word 0xceff6b, 0x0c1007        @ White
     .word 0x0300ff, 0x02000c        @ Red
