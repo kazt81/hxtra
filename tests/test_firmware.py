@@ -77,7 +77,7 @@ def test_xl_ported_features_build_together(tmp_path):
     flags = {"HX_TUNER": "1", "HX_LABEL_COLOR": "1", "HX_REAL_NAMES": "1", "HX_USB_MONITOR": "1"}
     entries, enabled = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index),
                                        features.load(), flags, layout=pm.XL_MENU)
-    assert {features.name(feature) for feature in enabled} == {"draw_wait", "hang_guard", "label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor"}
+    assert {features.name(feature) for feature in enabled} == {"draw_wait", "edit_keep", "hang_guard", "label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor"}
     image = l6ia.rebuild_archive(archive, entries)[0]
     image = patch_usbmon.patch_dsp(image, log=lambda *_: None)
     output = tmp_path / "xl.l6ia"
@@ -126,7 +126,7 @@ def test_xl_nam_and_ported_features_build_together(tmp_path, monkeypatch):
     entries, enabled = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index),
                                        features.load(), flags, layout=pm.XL_MENU)
     assert {features.name(feature) for feature in enabled} == {
-        "bpm", "draw_wait", "hang_guard", "label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor", "metronome", "blocks_off", "fx_gate", "gate_sidechain"}
+        "bpm", "draw_wait", "edit_keep", "hang_guard", "label_color", "real_names", "save_fix", "splash", "tuner", "usb_monitor", "metronome", "blocks_off", "fx_gate", "gate_sidechain"}
     menu = tmp_path / "menu.l6ia"
     menu.write_bytes(l6ia.rebuild_archive(archive, entries)[0])
     kernel = tmp_path / "kernel.l6ia"

@@ -1,5 +1,6 @@
 """src/m4/edit_keep.s in unicorn: what it notes of the edit buffer's blocks before HX Edit's whole-preset write, and what it puts
-into a block's record as the stock loader applies it; its hooks in a build."""
+into a block's record as the stock loader applies it; its hooks in a build, on the HX Stomp and the HX Stomp XL."""
+import functools
 import os
 import re
 import struct
@@ -11,13 +12,12 @@ import patch_amp as pa
 import patch_menu as pm
 import setting_ids
 from features import edit_keep as ek
-from firmware import built, menu_entry0, reader, stock_e0
+from firmware import branch_target, reader, stock_e0, stock_entry
 
 MODS = features.load()
 IDS = setting_ids.by_name()
 
 CODE, RECORD, KIND, MODEL = 0x28e60000, 0x28600000, 0x28610000, 0x28449000
-CONTEXT, BLOCK_INFO, PARAM_READ, MEMSET = (va for _, va, _, _ in ek.CALLED)     # written in the feature only
 FLOAT, BOOL = 3, 1
 FX_LOOP, NOISE_GATE = 141, 123
 EQU = dict(re.findall(r'^\.equ (\w+), (\d+)', open(os.path.join(pm.ROOT, ek.MODULE)).read(), re.M))
@@ -33,17 +33,20 @@ def values(*vs):
     return [value(BOOL if isinstance(v, bool) else FLOAT, v) for v in vs]
 
 
-class Keep:
-    """edit_keep.s with the block model stubbed: blocks is {position: (preset ID, the first list's values)}."""
+class Blocks:
+    """The block model, stubbed: blocks is {position: (preset ID, the first list's values)}."""
 
-    def __init__(self, m4emu, blocks):
-        code, self.sym = m4emu.assemble('src/m4/edit_keep.s', MODS, IDS, inc=ek.keep_inc())
-        self.m = m = m4emu.M4(code, CODE)
+    def __init__(self, blocks):
         self.blocks = blocks
-        m.stub(CONTEXT, lambda m: m.reg('r0', 0x1234))
-        m.stub(MEMSET, lambda m: m.write(m.reg('r0'), bytes([m.reg('r1') & 0xff]) * m.reg('r2')))
-        m.stub(BLOCK_INFO, self.info)
-        m.stub(PARAM_READ, self.param)
+
+    def stub(self, m, profile):
+        """Stubs at the unit's addresses in m for the functions the module calls; returns the addresses, in keep.inc's order."""
+        context, block_info, param_read, memset = called = [va for _, va, _, _ in profile.called]
+        m.stub(context, lambda m: m.reg('r0', 0x1234))
+        m.stub(memset, lambda m: m.write(m.reg('r0'), bytes([m.reg('r1') & 0xff]) * m.reg('r2')))
+        m.stub(block_info, self.info)
+        m.stub(param_read, self.param)
+        return called
 
     def info(self, m):
         block = self.blocks.get(m.reg('r1'))
@@ -62,6 +65,17 @@ class Keep:
             return m.reg('r0', -3)
         m.write(m.reg('r3'), vals[index])
         m.reg('r0', 0)
+
+
+class Keep(Blocks):
+    """edit_keep.s with the block model stubbed; profile, the unit whose functions keep.inc names (the stubs sit at its
+    addresses)."""
+
+    def __init__(self, m4emu, blocks, profile=ek.STOMP):
+        super().__init__(blocks)
+        code, self.sym = m4emu.assemble('src/m4/edit_keep.s', MODS, IDS, inc=ek.keep_inc(profile))
+        self.m = m4emu.M4(code, CODE)
+        _, self.block_info, self.param_read, _ = self.stub(self.m, profile)
 
     def arm(self):
         self.m.call(CODE + self.sym['ek_arm'])
@@ -150,7 +164,7 @@ def test_two_blocks_of_a_model_that_trade_places_keep_their_own(m4emu):
 def test_both_rows_positions_are_noted_and_an_empty_one_is_not(m4emu):
     k = Keep(m4emu, {8: (FX_LOOP, LOOP), 11: (NOISE_GATE, GATE), 18: (NOISE_GATE, values(-20.0, 0.5, 0.0, False))})
     k.arm()
-    assert sorted(regs[1] for regs in k.m.calls(BLOCK_INFO)) == list(range(1, 9)) + list(range(11, 19))
+    assert sorted(regs[1] for regs in k.m.calls(k.block_info)) == list(range(1, 9)) + list(range(11, 19))
     assert k.apply(FX_LOOP, 3, values(0.0, 0.0, 1.0) + TRAILS) == (7, 6, LOOP + TRAILS)
     assert k.apply(NOISE_GATE, 3, values(-20.0, 0.5, 0.0)) == (4, 4, values(-20.0, 0.5, 0.0, False))
 
@@ -175,7 +189,7 @@ def test_a_note_holds_the_first_list_up_to_its_cap(m4emu):
     long = values(*[float(i) for i in range(30)])
     k = Keep(m4emu, {1: (NOISE_GATE, long)})
     k.arm()
-    assert len([r for r in k.m.calls(PARAM_READ) if r[1] == 1]) == FIRST
+    assert len([r for r in k.m.calls(k.param_read) if r[1] == 1]) == FIRST
     assert k.apply(NOISE_GATE, 20, long[:20]) == (FIRST, FIRST, long[:FIRST])
 
 
@@ -214,9 +228,49 @@ def test_every_added_knob_is_last_in_its_models_first_list():
             assert ui_counts(out, new['words'][2]) == (n, n, n), model
 
 
+def test_the_xl_module_calls_the_xl_functions_and_keeps_the_knobs(m4emu):
+    """The same module with the HX Stomp XL's keep.inc: its stubs sit at the XL's addresses alone, and it notes and fills in as
+    on the HX Stomp."""
+    k = Keep(m4emu, {1: (FX_LOOP, LOOP), 12: (NOISE_GATE, GATE)}, ek.XL)
+    k.arm()
+    assert sorted(regs[1] for regs in k.m.calls(k.block_info)) == list(range(1, 9)) + list(range(11, 19))
+    assert k.apply(FX_LOOP, 3, values(0.0, 0.0, 1.0) + TRAILS) == (7, 6, LOOP + TRAILS)
+    assert k.apply(NOISE_GATE, 3, values(-41.0, 0.25, 0.0)) == (4, 4, GATE)
+    k.disarm()
+    theirs = values(-41.0, 0.25, 0.0)
+    assert k.apply(NOISE_GATE, 3, theirs) == (3, 3, theirs)
+
+
+@functools.lru_cache(maxsize=None)
+def _archive(path):
+    return pa.load_l6ia_from_any(path)[0]
+
+
+def xl_load():
+    """load(n): the stock HX Stomp XL's entry n, swapped; skips the test when HX_STOMP_XL_HXF is not set."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    return lambda n: pa.get_entry_swapped(_archive(path), n)
+
+
+UNITS = {'HX Stomp': ek.STOMP, 'HX Stomp XL': ek.XL}
+
+
+def stock_load(unit):
+    """load(n) of the unit's stock file: each skips the test when its variable is not set."""
+    return xl_load() if unit == 'HX Stomp XL' else stock_entry
+
+
+def build(unit, load):
+    """Every feature with no switch, built on the unit's stock entries load(n)."""
+    return pm.menu_entries(load, None, {}, layout=pm.XL_MENU if unit == 'HX Stomp XL' else pm.STOMP_MENU)
+
+
 @pytest.mark.firmware
-def test_its_hooks_go_before_the_rebuild_and_the_loader(monkeypatch):
-    seen, modules = {}, {}
+@pytest.mark.parametrize('unit', UNITS)
+def test_its_hooks_go_before_the_rebuild_and_the_loader(monkeypatch, unit):
+    seen, modules, incs = {}, {}, {}
     real_finish, real_module = pm.Patch.finish_chains, pm.Patch.module
 
     def finish(self):
@@ -224,34 +278,134 @@ def test_its_hooks_go_before_the_rebuild_and_the_loader(monkeypatch):
         return real_finish(self)
 
     def module(self, path, inc=None):
-        modules[path] = real_module(self, path, inc)
+        modules[path], incs[path] = real_module(self, path, inc), inc
         return modules[path]
     monkeypatch.setattr(pm.Patch, 'finish_chains', finish)
     monkeypatch.setattr(pm.Patch, 'module', module)
-    menu_entry0(stock_e0(), None, {})
+    load, profile = stock_load(unit), UNITS[unit]
+    _, on = build(unit, load)
+    assert ek in on
     m = modules[ek.MODULE]
-    assert seen[ek.REBUILD_CALL] == ('bl', ek.REBUILD, [m['ek_arm']], [m['ek_disarm']])
-    assert seen[ek.APPLY] == ('entry', ek.APPLY_STOCK, [m['ek_apply']], [])
+    assert incs[ek.MODULE] == ek.keep_inc(profile), "the unit's functions"
+    assert seen[profile.rebuild_call] == ('bl', profile.rebuild, [m['ek_arm']], [m['ek_disarm']])
+    assert seen[profile.apply] == ('entry', ek.APPLY_STOCK, [m['ek_apply']], [])
 
 
 def test_the_called_functions_are_written_once_with_their_stock_bytes():
-    """The module has no address of its own: keep.inc carries the feature's CALLED, each with bytes the build asserts."""
+    """The module has no address of its own: keep.inc carries the unit's called, each with bytes the build asserts."""
     src = open(os.path.join(pm.ROOT, ek.MODULE)).read()
     assert '.include "keep.inc"' in src and not re.search(r'^\.equ \w+, 0x(28|10)[0-9a-f]{6}\b', src, re.M)
-    assert [n for n, _, _, _ in ek.CALLED] == ['CONTEXT', 'BLOCK_INFO', 'PARAM_READ', 'MEMSET']
-    assert ek.keep_inc()['keep.inc'].splitlines()[1:] == [f'.equ {n}, {va | 1:#x}' for n, va, _, _ in ek.CALLED]
-    assert all(stock for _, _, stock, _ in ek.CALLED)
-    assert {n: stock.replace(' ', '') for n, _, stock, _ in ek.CALLED} == {
-        'CONTEXT': '7cf074b8', 'BLOCK_INFO': 'f0b5064697b0', 'PARAM_READ': '2de9f04385b0', 'MEMSET': '5ff800f029130010'}
+    assert ek.keep_inc() == ek.keep_inc(ek.STOMP)
+    for profile in UNITS.values():
+        assert [n for n, _, _, _ in profile.called] == ['CONTEXT', 'BLOCK_INFO', 'PARAM_READ', 'MEMSET']
+        assert ek.keep_inc(profile)['keep.inc'].splitlines()[1:] == [f'.equ {n}, {va | 1:#x}' for n, va, _, _ in profile.called]
+        assert all(stock for _, _, stock, _ in profile.called)
+    stomp = {'CONTEXT': '7cf074b8', 'BLOCK_INFO': 'f0b5064697b0', 'PARAM_READ': '2de9f04385b0', 'MEMSET': '5ff800f029130010'}
+    assert {n: stock.replace(' ', '') for n, _, stock, _ in ek.STOMP.called} == stomp
+    assert {n: stock.replace(' ', '') for n, _, stock, _ in ek.XL.called} == dict(stomp, CONTEXT='7ff0b0be')    # b.w 0x28e14fac
 
 
 @pytest.mark.firmware
-def test_the_stock_file_has_those_bytes_and_a_build_without_them_stops(monkeypatch):
-    read = reader(stock_e0())
-    for _, va, stock, _ in ek.CALLED:
+@pytest.mark.parametrize('unit', UNITS)
+def test_the_stock_file_has_those_bytes_and_a_build_without_them_stops(monkeypatch, unit):
+    load, profile = stock_load(unit), UNITS[unit]
+    read = reader(load(0))
+    assert read(profile.apply, len(ek.APPLY_STOCK)) == ek.APPLY_STOCK
+    called = profile.called
+    for _, va, stock, _ in called:
         assert read(va, len(bytes.fromhex(stock))) == bytes.fromhex(stock)
-    for k, (name, va, stock, what) in enumerate(ek.CALLED):
-        wrong = ek.CALLED[:k] + ((name, va, 'ffff' + stock.replace(' ', '')[4:], what),) + ek.CALLED[k + 1:]
-        monkeypatch.setattr(ek, 'CALLED', wrong)
+    for k, (name, va, stock, what) in enumerate(called):
+        wrong = called[:k] + ((name, va, 'ffff' + stock.replace(' ', '')[4:], what),) + called[k + 1:]
+        monkeypatch.setattr(profile, 'called', wrong)
         with pytest.raises(SystemExit, match='is not at its stock address'):
-            built({})
+            build(unit, load)
+
+
+# Editor command 0x15's registration stub, whose literal at +0x20 is its deferred word, and the parse that word calls at +0x3a,
+# on each unit (docs/research/m4/usb-editor.md)
+REGISTER_0x15 = {'HX Stomp': (0x28e1e40c, 0x28df03a8), 'HX Stomp XL': (0x28e24838, 0x28df63e4)}
+PARSE_LEN, REBUILD_LEN, APPLY_LEN = 0x88, 0x28, 0x5c0       # the code compared, up to each function's end or its first literal
+
+
+def same_but_calls(read_a, a, read_b, b, n):
+    """The n bytes of code at a (one image, read_a) and at b (the other): equal instruction for instruction, but that a bl or b.w
+    may reach another address. Returns [(its target in a, in b)] of each such call."""
+    calls, k = [], 0
+    while k < n:
+        first_a, second_a, first_b, second_b = struct.unpack('<HH', read_a(a + k, 4)) + struct.unpack('<HH', read_b(b + k, 4))
+        if first_a >> 11 not in (0x1d, 0x1e, 0x1f):
+            assert first_a == first_b, hex(a + k)
+            k += 2
+            continue
+        if first_a >> 11 == 0x1e and second_a & 0x9000 == 0x9000:      # bl (T1) or b.w (T4)
+            assert first_b >> 11 == 0x1e and second_b & 0xd000 == second_a & 0xd000, hex(a + k)
+            calls.append((branch_target(a + k, read_a(a + k, 4)), branch_target(b + k, read_b(b + k, 4))))
+        else:
+            assert read_a(a + k, 4) == read_b(b + k, 4), hex(a + k)
+        k += 4
+    return calls
+
+
+@pytest.mark.firmware
+def test_the_xl_functions_are_the_hx_stomps_at_other_addresses():
+    """The XL's addresses in the feature: its 0x15 registration's deferred word calls its parse, which calls the rebuild at the
+    HX Stomp's place; the parse, the rebuild, the record apply, the block info and the parameter read are the HX Stomp's code but
+    for where their calls go, and those calls pair the HX Stomp's CONTEXT and MEMSET with the XL's."""
+    stomp, xl = reader(stock_e0()), reader(xl_load()(0))
+    for unit, read in (('HX Stomp', stomp), ('HX Stomp XL', xl)):
+        stub, parse = REGISTER_0x15[unit]
+        assert read(stub + 0xc, 2) == bytes.fromhex('1520'), 'movs r0, #0x15'
+        deferred = struct.unpack('<I', read(stub + 0x20, 4))[0] & ~1
+        assert branch_target(deferred + 0x3a, read(deferred + 0x3a, 4)) == parse
+        assert parse + 0x14 == UNITS[unit].rebuild_call
+    pairs = set()
+    for a, b, n in ((REGISTER_0x15['HX Stomp'][1], REGISTER_0x15['HX Stomp XL'][1], PARSE_LEN),
+                    (ek.STOMP.rebuild, ek.XL.rebuild, REBUILD_LEN), (ek.STOMP.apply, ek.XL.apply, APPLY_LEN)):
+        pairs.update(same_but_calls(stomp, a, xl, b, n))
+    assert (ek.STOMP.rebuild, ek.XL.rebuild) in pairs
+    (_, context, _, _), (_, info, _, _), (_, param, _, _), (_, memset, _, _) = ek.STOMP.called
+    (_, xl_context, _, _), (_, xl_info, _, _), (_, xl_param, _, _), (_, xl_memset, _, _) = ek.XL.called
+    assert {(context, xl_context), (memset, xl_memset)} <= pairs
+    same_but_calls(stomp, info, xl, xl_info, 0xf4)
+    same_but_calls(stomp, param, xl, xl_param, 0x78)
+
+
+XL_CALLBACKS_SET = 0x28df7c48                   # (group) -> nonzero once the boot has set its callback, as the HX Stomp's 0x28df1b34
+POP_R4_R11_PC = bytes.fromhex('bde8f08f')       # pop.w {r4-r11, pc}: the record apply past its moved push, returning
+
+
+@pytest.mark.firmware
+def test_the_xl_builds_parse_arms_it_around_the_rebuild_and_its_apply_fills_a_record(m4emu, monkeypatch):
+    """The built HX Stomp XL Entry 0 in unicorn: its 0x15 parse notes the blocks and arms Edit Keep while the rebuild runs, and
+    disarms it after; armed, its record apply puts the noted values into HX Edit's shorter record before the stock code runs."""
+    modules, real_module = {}, pm.Patch.module
+
+    def module(self, path, inc=None):
+        modules[path] = real_module(self, path, inc)
+        return modules[path]
+    monkeypatch.setattr(pm.Patch, 'module', module)
+    load = xl_load()
+    e0 = build('HX Stomp XL', load)[0][0]
+    read, mod = reader(e0), modules[ek.MODULE]
+    parse = REGISTER_0x15['HX Stomp XL'][1]
+    stock_end = pa._parse_e0_segments(load(0))[6]
+    _, _, slen, dst, _ = pa._parse_e0_segments(e0)[6]
+    cave = stock_end[3] + stock_end[2]
+    m = m4emu.M4(read(parse, PARSE_LEN), parse)
+    m.load(cave, read(cave, dst + slen - cave))
+    m.stub(XL_CALLBACKS_SET, lambda m: m.reg('r0', 0))
+    _, block_info, _, _ = Blocks({3: (NOISE_GATE, GATE)}).stub(m, ek.XL)
+    armed = []
+    m.stub(ek.XL.rebuild, lambda m: (armed.append(m.read(mod['ek_armed'], 1)[0]), m.reg('r0', 0)))
+    assert m.call(parse, 0x28a00000, 0x100) == 0
+    assert armed == [1] and m.read(mod['ek_armed'], 1) == b'\0', 'armed while the rebuild runs, disarmed after'
+    assert sorted(regs[1] for regs in m.calls(block_info)) == list(range(1, 9)) + list(range(11, 19))
+
+    seen = []
+    m.load(ek.XL.apply, read(ek.XL.apply, len(ek.APPLY_STOCK)))        # the built b.w to its chain
+    m.stub(ek.XL.apply + len(ek.APPLY_STOCK), lambda m: seen.append(m.read(m.reg('r2'), 0x12 + 5 * 4)), POP_R4_R11_PC)
+    theirs = b''.join(values(-41.0, 0.25, 0.0))
+    m.write(RECORD, bytes([6]) + bytes(5) + struct.pack('<I', NOISE_GATE) + bytes(6) + bytes([3, 3]) + theirs + bytes(0x100))
+    m.write(mod['ek_armed'], b'\1')                 # as during the rebuild
+    m.call(ek.XL.apply, MODEL, KIND, RECORD)
+    assert seen == [bytes([6]) + bytes(5) + struct.pack('<I', NOISE_GATE) + bytes(6) + bytes([4, 4]) + b''.join(GATE)]
