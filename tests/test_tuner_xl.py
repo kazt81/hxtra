@@ -23,7 +23,7 @@ def test_xl_tuner_hooks_and_three_settings_match_stock(monkeypatch):
     archive = pa.load_l6ia_from_any(path)[0]
     load = lambda index: pa.get_entry_swapped(archive, index)
     stock = reader(load(0))
-    tuner_name = struct.unpack('<I', stock(0x28e2b4d4, 4))[0]
+    tuner_name = struct.unpack('<I', stock(0x28e2b4b0 + 8 * tuner.XL.tuner_view + 4, 4))[0]
     assert stock(tuner_name, 13) == b'gTunerViewID\0'
     assert branch_target(0x28dda198, stock(0x28dda198, 4)) == tuner.XL.request
     assert stock(tuner.XL.tap_site, 4) == pm.thumb_bw(tuner.XL.tap_site, tuner.XL.tap_core)

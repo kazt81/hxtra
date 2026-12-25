@@ -18,7 +18,8 @@ XL_SETTINGS = SETTINGS
 
 # The tap in the footswitch case for function TAP/Tunr is a tail call; Press mode turns it into a tuner request.
 TAP_SITE, TAP_CORE = 0x28dd1656, 0x28d9bfa8
-GUARD, REQUEST_TUNER = 0x28d96134, 0x28d96588     # GUARD(5) -> 0 when the tuner may open, as the stock hold of TAP asks
+GUARD, REQUEST_TUNER = 0x28d96134, 0x28d96588     # GUARD(TUNER_VIEW) -> 0 when the tuner may open, as the stock hold of TAP asks
+TUNER_VIEW = 5                                      # gTunerViewID; the XL's is 4, and its 5 is Global EQ
 
 # The tuner's settings (Output, Refrnc, Type, Trails, Offsets): knob turns are handled at TURN_FN, and a knob press resets the
 # item to its default in one of three cases of the event handler. Lock Tuner Settings On skips both; page changes stay.
@@ -85,11 +86,13 @@ class TunerLayout:
     accidental: int
     last_note: int
     set_image: int
+    tuner_view: int
 
 
 STOMP = TunerLayout(TAP_SITE, TAP_CORE, GUARD, REQUEST_TUNER, TURN_FN, RESET_RET, RESET_SITES, NEXT_PAGE, NEXT_READ,
                     PREV_READ, PAGE_STORE, DOTS_READ, PAGE_CLAMPS, PAGE_DOTS, PAINT, PAINT_SWITCH, PAINT_TBH, PAINT_END,
-                    STEPS, SHOW, VALUE_TEXT, POSITION, LABEL, KNOB_COLOURS, NOTE_READ, FLATS, ACCIDENTAL, LAST_NOTE, SET_IMAGE)
+                    STEPS, SHOW, VALUE_TEXT, POSITION, LABEL, KNOB_COLOURS, NOTE_READ, FLATS, ACCIDENTAL, LAST_NOTE, SET_IMAGE,
+                    TUNER_VIEW)
 # The XL's tuner is the HX Stomp's code at other addresses, so src/m4/tuner.s serves both with these.
 XL = replace(STOMP, tap_site=0x28dd9676, tap_core=0x28d9eed4, guard=0x28d98ce4, request=0x28d9919c,
              turn=TURN_FN + 0x27b8, reset_ret=RESET_RET + 0x27b8,
@@ -100,7 +103,8 @@ XL = replace(STOMP, tap_site=0x28dd9676, tap_core=0x28d9eed4, guard=0x28d98ce4, 
              paint_tbh=PAINT_TBH + 0x5ab4, paint_end=PAINT_END + 0x5ab4, steps=0x28e043fc,
              show=SHOW + 0x3140, value_text=VALUE_TEXT + 0x3140, position=POSITION + 0x3140, label=LABEL + 0x3140,
              knob_colours=tuple((fn + 0x3140, colour) for fn, colour in KNOB_COLOURS),
-             note_read=NOTE_READ + 0x5ab4, flats=0x28e41b14, accidental=0x28d9016c, last_note=0x28002278, set_image=0x28e2ade0)
+             note_read=NOTE_READ + 0x5ab4, flats=0x28e41b14, accidental=0x28d9016c, last_note=0x28002278, set_image=0x28e2ade0,
+             tuner_view=4)
 TUNER_FLAT = 0x19f                                  # Tuner_Flat, 10 x 28: ACCIDENTAL's image as the tuner's constructor sets it
 SHARP = (       # 10 x 28, grey 0..f, drawn for it: two upright strokes and two rising bars, as thick as Tuner_Flat's line
     '0000000000', '0000008100', '000000f300', '008100f300', '00f300f300', '00f300f300', '00f300f300', '00f300f300',
@@ -130,7 +134,8 @@ def tuner_inc(layout=STOMP, label_any=None):
             'NEXT_CONT': layout.next_read + 4, 'PREV_CONT': layout.prev_read + 4, 'STORE_CONT': layout.page_store + 4,
             'DOTS_CONT': layout.dots_read + 4, 'NOTE_CONT': layout.note_read + 4, 'SET_IMAGE': layout.set_image}
     code.update({f'RESET{knob}_CONT': site + 4 for site, knob in layout.reset_sites.items()})
-    data = {'FLATS': layout.flats, 'ACCIDENTAL': layout.accidental, 'LAST_NOTE': layout.last_note}
+    data = {'FLATS': layout.flats, 'ACCIDENTAL': layout.accidental, 'LAST_NOTE': layout.last_note,
+            'TUNER_VIEW': layout.tuner_view}
     lines = [f'.equ LABEL_COLOUR_FN, {(label_any or layout.knob_colours[0][0]) | 1:#x}']
     lines += [f'.equ {name}, {address | 1:#x}' for name, address in code.items()]
     lines += [f'.equ {name}, {address:#x}' for name, address in data.items()]
