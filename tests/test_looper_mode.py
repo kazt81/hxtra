@@ -1658,7 +1658,7 @@ def test_each_class_lights_the_rings_as_its_icons(mode, cls, undo_st):
     mode.relabel()
     icons = [ICON_RINGS[mode.label(k)[2]] for k in range(3)]
     if cls in ('P', 'Q'):
-        icons[1] = ('green', 'slow')        # playing: the lit Green icon, its ring a slow blink (owner 2026-12-25)
+        icons[1] = ('green', 'slow')        # playing: the lit Green icon, its ring a slow blink
     assert ring_log(cls, rings=icons) == ring_log(cls, undo_st)
 
 
