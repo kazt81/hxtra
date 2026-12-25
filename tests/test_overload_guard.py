@@ -1,18 +1,21 @@
 """Overload Guard's DSP side: src/sharc/overload_guard.asm in ssim on the stock wait it calls, and tools/patch_overload.py on the stock
 image; its M4 side's hooks in a build (src/m4/overload_guard.s itself: tests/test_overload_notice.py)."""
+import os
 from types import SimpleNamespace as N
 
 import pytest
 
 import block3
+import features
 import l6ia
+import patch_amp as pa
 import patch_overload as po
 import sasm
 import ssim
 import visa_dis
 from features import overload_guard as og
 import patch_menu as pm
-from firmware import menu_entry0, stock, stock_e0
+from firmware import branch_target, menu_entry0, reader, stock, stock_e0
 
 pytestmark = pytest.mark.firmware
 
@@ -161,7 +164,8 @@ def test_its_size_is_what_block3_counts():
     assert block3.size(po.FLAG) == po.dsp_size() == (5, 63)
 
 
-def test_the_notice_goes_before_the_receive_callback_and_the_post(monkeypatch):
+def chains_of(monkeypatch, build):
+    """(the chains, the module and its .inc files) of the guard in build()."""
     seen, modules = {}, {}
     real_finish, real_module = pm.Patch.finish_chains, pm.Patch.module
 
@@ -170,11 +174,73 @@ def test_the_notice_goes_before_the_receive_callback_and_the_post(monkeypatch):
         return real_finish(self)
 
     def module(self, path, inc=None):
-        modules[path] = real_module(self, path, inc)
-        return modules[path]
+        modules[path] = (real_module(self, path, inc), inc)
+        return modules[path][0]
     monkeypatch.setattr(pm.Patch, 'finish_chains', finish)
     monkeypatch.setattr(pm.Patch, 'module', module)
-    menu_entry0(stock_e0(), None, {og.FLAG: '1'})
-    m = modules[og.MODULE]
+    build()
+    return (seen, *modules[og.MODULE])
+
+
+def test_the_notice_goes_before_the_receive_callback_and_the_post(monkeypatch):
+    seen, m, inc = chains_of(monkeypatch, lambda: menu_entry0(stock_e0(), None, {og.FLAG: '1'}))
     assert seen[og.RX_CB_LIT] == ('ptr', og.RX_CB, [m['notice_frame']], ['overload_guard'])
     assert seen[og.POST] == ('entry', og.POST_STOCK, [m['notice_post']], ['overload_guard'])
+    assert inc == {'overload_guard.inc': og.guard_inc(og.STOMP)}
+
+
+def xl_stock():
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    return pa.load_l6ia_from_any(path)[0]
+
+
+def test_the_xl_notice_goes_before_its_receive_callback_and_post(monkeypatch):
+    archive = xl_stock()
+    seen, m, inc = chains_of(monkeypatch, lambda: pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), features.load(),
+                                                                   {og.FLAG: '1'}, None, layout=pm.XL_MENU))
+    assert (og.XL.rx_cb_lit, og.XL.post) == (0x28da90b4, 0x28dbb958)
+    assert seen[og.XL.rx_cb_lit] == ('ptr', og.RX_CB, [m['notice_frame']], ['overload_guard'])
+    kind, original, before, owners = seen[og.XL.post]                # every XL build's PAGE mode handler after it
+    assert (kind, original, before[0], owners) == ('entry', og.POST_STOCK, m['notice_post'], ['overload_guard', 'xl_page_mode'])
+    assert inc == {'overload_guard.inc': og.guard_inc(og.XL)}
+
+
+def test_the_xl_build_has_the_guard():
+    archive = xl_stock()
+    entries, on = pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), features.load(), {og.FLAG: '1'}, None,
+                                  layout=pm.XL_MENU)
+    assert 'overload_guard' in {features.name(f) for f in on} and not hasattr(og, 'STOMP_ONLY') and og.XL_PORTED
+
+
+@pytest.mark.parametrize('unit', ['stomp', 'xl'])
+def test_each_units_stock_is_what_the_module_reads(unit):
+    """The stock "DSP Bypass!" / "Analog Bypass!" alert sets the Alert view's text and time on the getter's object and sets the
+    request task's bit, as the notice does; the view's tick listener counts +0x128 down; the DSP stream's receive callback and the
+    UI events' post are the module's hooks."""
+    if unit == 'stomp':
+        profile, e0, bypass = og.STOMP, stock_e0(), 0x28d94b4e
+        count_down = 0x28dcf764
+    else:
+        profile, e0, bypass = og.XL, pa.get_entry_swapped(xl_stock(), 0), 0x28d968fe
+        count_down = 0x28dd5214
+    read = reader(e0)
+    u32 = lambda va: int.from_bytes(read(va, 4), 'little')
+    for at, stock_bytes, what in og.stock(profile):
+        assert read(at, len(stock_bytes)) == stock_bytes, what
+    obj_lit = ((bypass + 2 + 4) & ~3) + 4 * read(bypass + 2, 1)[0]          # ldr r0, [pc, #imm8 * 4] after the strings' ldr r1
+    assert u32(obj_lit) == profile.alert_obj
+    assert branch_target(bypass + 4, read(bypass + 4, 4)) == profile.alert_text
+    assert branch_target(bypass + 12, read(bypass + 12, 4)) == profile.alert_time
+    requests_lit = ((bypass + 0x14 + 4) & ~3) + 4 * read(bypass + 0x14, 1)[0]        # ldr r2, =requests; ldr; orr; str
+    assert u32(requests_lit) == profile.requests and read(bypass + 0x18, 4) == bytes.fromhex('43f4 0023')
+    assert read(count_down, 12) == bytes.fromhex('d1f8 2831 1bb1 013b c1f8 2831')   # ldr.w r3, [r1, #0x128]; cbz; subs; str.w
+    assert u32(profile.rx_cb_lit) == og.RX_CB and read(profile.post, 4) == og.POST_STOCK
+
+
+def test_the_dsp_side_is_the_same_on_the_xl():
+    """The XL's stock Entry 2 is the HX Stomp's, so patch_overload.py gives it the same bytes."""
+    xl = xl_stock()
+    assert entry2(xl) == entry2(stock())
+    assert entry2(po.patch_dsp(xl, log=lambda *a: None)) == entry2(po.patch_dsp(stock(), log=lambda *a: None))

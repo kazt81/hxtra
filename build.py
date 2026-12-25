@@ -33,7 +33,7 @@ Steps:
      with HX_DIST_XOVER=1, tools/patch_dist.py: Freq, Mode and Mix on the mono distortions, and tools/patch_autogain.py:
        Global Setting Auto-Gain's DSP code;
      with HX_IO_METER=1 (HX Stomp only), tools/patch_iometer.py: the I/O meters' DSP code;
-     with HX_OVERLOAD_GUARD=1 (HX Stomp only), tools/patch_overload.py: Overload Guard's DSP code;
+     with HX_OVERLOAD_GUARD=1, tools/patch_overload.py: Overload Guard's DSP code;
      with HX_GR=1, tools/patch_comp.py: the GR meter's compressor knobs and DSP code;
      with HX_DIST_XOVER=1, last, tools/e4_compact.py: Entry 4 without dead copies, and the space each limited part uses)
   4. tools/l6ia_verify.py: every checksum of the result
@@ -188,8 +188,6 @@ def main():
         run(py, "tools/patch_iometer.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_OVERLOAD_GUARD"):
-        if unit != "HX_Stomp":
-            sys.exit("build.py: HX_OVERLOAD_GUARD is not ported to the HX Stomp XL")
         run(py, "tools/patch_overload.py", image, titled)
         os.replace(titled, image)
     if os.environ.get("HX_GR"):

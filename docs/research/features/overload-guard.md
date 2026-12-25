@@ -1,6 +1,6 @@
 # Overload Guard
 
-The setup page builds it always, as the I/O meters (no box, no setting); `HX_OVERLOAD_GUARD=1` for `build.py`. HX Stomp only. `tools/features/overload_guard.py`, `tools/patch_overload.py`, `src/sharc/overload_guard.asm`, `src/m4/overload_guard.s`, `tests/test_overload_guard.py`, `tests/test_overload_notice.py`. [Hang Guard](hang-guard.md) is its other half.
+The setup page builds it always, as the I/O meters (no box, no setting); `HX_OVERLOAD_GUARD=1` for `build.py`. HX Stomp and HX Stomp XL. `tools/features/overload_guard.py`, `tools/patch_overload.py`, `src/sharc/overload_guard.asm`, `src/m4/overload_guard.s`, `tests/test_overload_guard.py`, `tests/test_overload_notice.py`. [Hang Guard](hang-guard.md) is its other half.
 
 ## The fault [on unit, 2026-12; stock 3.80 run from RAM]
 
@@ -26,6 +26,35 @@ Below 100% the tasks under the audio task get far more than 1/16, so the bucket 
 - Once the first preset has loaded, an overloaded half second while armed shows the stock Alert view (as "DSP Bypass!" does) with "DSP Overload!" / "Sound may glitch". It is armed at first, and again after 10 half seconds in a row without overload.
 - While another alert is up or asked for, it waits, armed.
 - The Alert view counts its time down by one at each tick it is handed (the class-3 listener `0x28dcf764`; `0x28dcf7ec` sets ms / 10 at `+0x128`). Ticks queued while the key task was held up by a preset write come all at once and would close it at once. So while the alert's line 1 is the notice's and it was shown less than 2 s ago, each tick sets the count to the time left by the SysTick count (`0x10081008`, 10 µs).
+
+## The HX Stomp XL [verified offline: disassembly of the stock XL 3.80 image, tests/test_overload_guard.py, tests/test_overload_notice.py]
+
+The XL's stock Entry 2 is the HX Stomp's byte for byte, so `tools/patch_overload.py` gives both the same DSP side. On the M4 each call and field below is the HX Stomp's code at another address, instruction for instruction apart from relocated calls. `tools/features/overload_guard.py` keeps both units' addresses (`STOMP`, `XL`), writes them into `overload_guard.inc` for the same `src/m4/overload_guard.s`, and fails the build if the stock bytes it expects there differ.
+
+| | HX Stomp | HX Stomp XL |
+|--|--|--|
+| the DSP stream's receive callback (its pointer) | `0x28da6134` | `0x28da90b4` |
+| the UI events' post | `0x28db8830` | `0x28dbb958` |
+| the Alert view's object (its getter) | `0x28124074` (`0x28d960b4`) | `0x281240fc` (`0x28d98c44`) |
+| its text, its time | `0x28dcf7ac`, `0x28dcf7ec` | `0x28dd525c`, `0x28dd529c` |
+| its request (bit `0x80000`), the request task's bits | `0x28d96448`, `0x2812d27c` | `0x28d9905c`, `0x2812e3a4` |
+| the class-3 listener that counts it down | `0x28dcf764` | `0x28dd5214` |
+| the boot's app-up byte (its getter) | `0x28128a6d` (`0x28d96844`) | `0x28128d65` (`0x28d994b4`) |
+| the view byte, the Alert view's number | `0x28128260`, 7 | `0x28128558`, 6 |
+
+- The stock bypass alert ("DSP Bypass!" or "Analog Bypass!") is the model on both: at `0x28d94b4e` (XL `0x28d968fe`) it sets the text and the time on the getter's object and sets bit `0x80000` in the same request bits.
+- The view numbers are each unit's `gAlertViewID` in its view table (`0x28e25098`, XL `0x28e2b4b0`). The request task tests them the same way: `ldrb r1, [view]; cmp r1, #7` at `0x28d93de2` (XL `#6` at `0x28d96a12`).
+- The SysTick handler and its count `0x10081008` are byte for byte the same on both. Its 10 µs period was measured on the HX Stomp; on the XL the notice it times stayed 1.95–2.09 s (below).
+- On the XL the PAGE mode handler (`xl_page_mode` in `tools/patch_menu.py`) shares the post; the notice runs before it.
+
+On an HX Stomp XL [verified on unit, 2026-12-25, RAM run]: the M4 side above with #442's DSP side, built with the XL setup page's features, the screen mirror and USB input, 4 scripts: 40 checks passed, none failed. The unit never stopped.
+
+- A preset at 92–98% for 180 s: no notice, and the unit answered throughout.
+- Every write that started an overload showed "DSP Overload!" / "Sound may glitch". Timed twice, it came up 0.6–0.7 s after the write was sent and stayed 1.95–2.09 s, by the unit's clock, which the screen mirror's frames carry. In the frames after it closed nothing of it was left, in any of the three buffers ([draw-wait.md](draw-wait.md)).
+- One notice an overload: none again while the load stayed over 100%, none for a write made during it, none for an overload that began 2.5 s after the last one ended, and one again after 12 s without.
+- 10 writes made while over 100% each returned in 2.52–2.61 s and read back as written, and the unit kept answering, never more than 1.14 s between answers.
+- Back on a light preset: no notice, and PAGE still turned the footswitch mode in the Play view and the Menu's page.
+- Not checked: the sound, and the count in frame word 252, which that build could not show.
 
 ## On a unit [2026-12-19 and 20, HX Stomp, RAM run]
 
