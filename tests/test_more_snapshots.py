@@ -3273,19 +3273,22 @@ def test_a_select_that_fails_under_d_tells_the_editor_nothing(hm, how, fails):
 
 
 def literal_users(code, sym, word):
-    """The labels whose code loads word from a literal pool (ldr rN, =word), by the nearest label before each load."""
+    """The labels whose code loads word from a literal pool (ldr rN, =word), by the nearest label before each load. The code is
+    walked instruction by instruction from each label, so the second half of a 32-bit instruction is not read as a load."""
     labels = sorted((v, k) for k, v in sym.items())
-    users = set()
-    for i in range(0, len(code) - 3, 2):
+    starts = {v for v, _ in labels}
+    users, i = set(), 0
+    while i < len(code) - 3:
         h1, h2 = struct.unpack_from('<2H', code, i)
+        at, i = i, i + (4 if h1 >= 0xe800 and i + 2 not in starts else 2)
         if (h1 & 0xf800) == 0x4800:
-            t = ((i + 4) & ~3) + ((h1 & 0xff) << 2)
+            t = ((at + 4) & ~3) + ((h1 & 0xff) << 2)
         elif (h1 & 0xff7f) == 0xf85f:
-            t = ((i + 4) & ~3) + ((h2 & 0xfff) if h1 & 0x80 else -(h2 & 0xfff))
+            t = ((at + 4) & ~3) + ((h2 & 0xfff) if h1 & 0x80 else -(h2 & 0xfff))
         else:
             continue
         if 0 <= t <= len(code) - 4 and struct.unpack_from('<I', code, t)[0] == word:
-            users.add(max((v, k) for v, k in labels if v <= i)[1])
+            users.add(max((v, k) for v, k in labels if v <= at)[1])
     return users
 
 
@@ -5074,6 +5077,7 @@ def test_cc_69_3_during_the_load_of_a_file_with_bank_c_only_makes_bank_b_from_ba
 # ---- USB: the snapshot banks' command (usb_commands 'more_snapshots') ----
 USB_REGISTER, USB_REPLY = 0x28e165f0, 0x28e15b30
 SNAP_RENAME, SNAP_UNNAME, STRNCPY = 0x28de3888, 0x28de38c8, 0x28daadb0
+SNAP_COLOUR, COLOUR_EVENT, EVENT_POST, STRCPY = 0x28de2f54, 0x44119, 0x28d99820, 0x28daad94
 UI_CALLS = (0x28d9615c, 0x28d961dc, 0x28d9625c)
 USB_STREAM, REQ, REQ_BYTES = 0x28840000, 0x28841000, 0x28842000
 NAMED = RENAMED
@@ -5111,7 +5115,13 @@ def usb(mgr, params, seq=0x1234):
             mgr.renames.append(('unname', m.reg('r0'), m.reg('r1')))
             m.write(record(m.reg('r1')) + NAMED, b'\0')
 
+        def colour(m):
+            i, c = m.reg('r1'), m.reg('r2')
+            mgr.renames.append(('colour', m.reg('r0'), i, c, mgr.depth))
+            m.write(record(i) + COLOUR, bytes([c]))
+
         m.stub(USB_REPLY, reply)
+        m.stub(SNAP_COLOUR, colour)
         m.stub(SNAP_RENAME, rename)
         m.stub(SNAP_UNNAME, unname)
         for fn in UI_CALLS:
@@ -5127,9 +5137,10 @@ def usb(mgr, params, seq=0x1234):
 
 
 def plain(mgr):
-    """bank_a()'s pattern fills the renamed byte too: none renamed, as a stock preset loads."""
+    """bank_a()'s pattern fills the renamed and colour bytes too: none renamed, all in the default colour."""
     for i in range(3):
         mgr.m.write(record(i) + NAMED, b'\0')
+        mgr.m.write(record(i) + COLOUR, b'\0')
     return mgr
 
 
@@ -5151,7 +5162,7 @@ def test_usb_read_in_bank_a_without_bank_b(mgr):
     for params in (b'', b'\xc0', b'\x80', b'\x81\x01\x02'):
         r0, rep = usb(mgr, params)
         assert r0 == 0
-        assert rep == {0: False, 1: 0, 2: 2, 3: [b'', b'Verse'] + [b''] * 7, 4: False}
+        assert rep == {0: False, 1: 0, 2: 2, 3: [b'', b'Verse'] + [b''] * 7, 4: [0] * 9, 5: False}
 
 
 def test_usb_select_4_makes_bank_b_as_cc_69_does(mgr):
@@ -5165,7 +5176,8 @@ def test_usb_select_4_makes_bank_b_as_cc_69_does(mgr):
     r0, rep = usb(mgr, msgpack.packb({0x5c: 5}))
     assert rep[2] == 5 and mgr.cur() == 2
     r0, rep = usb(mgr, msgpack.packb({0x5c: 1}))
-    assert not mgr.bank_b_live() and rep == {0: True, 1: 0, 2: 1, 3: [b'Clean'] + [b''] * 8, 4: False}
+    assert not mgr.bank_b_live()
+    assert rep == {0: True, 1: 0, 2: 1, 3: [b'Clean'] + [b''] * 8, 4: rep[4], 5: False}
 
 
 def test_usb_rename_in_the_live_bank_is_the_stock_rename(mgr):
@@ -5193,6 +5205,192 @@ def test_usb_rename_in_the_other_bank_writes_the_shadow(mgr):
     assert mgr.name(1) == b'Bridge' and mgr.rec(1)[NAMED] == 1
 
 
+def coloured(mgr, *colours):
+    for i, c in enumerate(colours):
+        mgr.m.write(record(i) + COLOUR, bytes([c]))
+
+
+def pack(p):
+    import msgpack
+    return msgpack.packb(p, use_bin_type=False)
+
+
+def test_usb_read_gives_every_banks_colours(mgr):
+    plain(mgr)
+    coloured(mgr, 1, 2, 3)
+    r0, rep = usb(mgr, b'')
+    assert rep[4] == [1, 2, 3] + [0] * 6, 'no bank B or C: 0 for 4..9'
+    usb(mgr, pack({0x5c: 3}))                                # bank B live, three default records
+    coloured(mgr, 4, 5, 6)
+    usb(mgr, pack({0x5c: 6}))                                # bank C live
+    coloured(mgr, 9, 10, 11)
+    want = [1, 2, 3, 4, 5, 6, 9, 10, 11]
+    for n, live in ((6, 2), (0, 0), (3, 1), (8, 2), (1, 0)):
+        r0, rep = usb(mgr, pack({0x5c: n}))
+        assert rep[1] == live and rep[4] == want, 'every bank from where it is: the manager, snaps_shadow or snaps_spare'
+
+
+def test_usb_reply_colour_of_an_odd_byte_stays_a_fixint(mgr):
+    plain(mgr)
+    coloured(mgr, 0x7f, 0x80, 0xff)
+    r0, rep = usb(mgr, b'')
+    assert rep[4] == [0x7f] + [0] * 8
+
+
+def test_usb_reply_at_its_longest_fits_the_buffer(mgr):
+    plain(mgr)
+    usb(mgr, pack({0x5c: 3}))
+    usb(mgr, pack({0x5c: 6}))
+    for n in range(9):
+        usb(mgr, pack({0x5c: n, 0x6d: 'ABCDEFGHIJ', 0x5d: 11}))
+    r0, rep = usb(mgr, b'')
+    assert len(mgr.replies[0][3]) == 121 and mgr.sym['snaps_select'] - mgr.sym['snaps_usbbuf'] >= 121
+    assert rep[4] == [11] * 9 and rep[3] == [b'ABCDEFGHIJ'] * 9 and rep[5] is True
+
+
+@pytest.mark.parametrize('n', [0, 2])
+def test_usb_colour_in_the_live_bank_is_the_stock_setter(mgr, n):
+    plain(mgr)
+    mgr.go(1)
+    mgr.selects.clear()
+    mgr.m.write(mgr.at + mgr.sym['snaps_data'] + LEDS, b'\0')
+    r0, rep = usb(mgr, pack({0x5d: 7, 0x5c: n}))
+    assert r0 == 0 and rep[4][n] == 7 and mgr.rec(n)[COLOUR] == 7
+    assert mgr.renames[0] == ('colour', MGR, n, 7, 0), 'D let go: the setter posts to the editor'
+    assert [e[1] for e in mgr.renames[1:]] == [UI_CALLS[0], UI_CALLS[2]], "then as HX Edit's command 0x62"
+    assert mgr.selects == [] and mgr.cur() == 1 and mgr.depth == 0, 'selects nothing'
+    data = mgr.at + mgr.sym['snaps_data']
+    assert mgr.m.read(data + LEDS, 1) == b'\1', 'the rings on the next tick'
+    mgr.leds.clear()
+    mgr.call('snaps_tick', 0, OBJ)
+    assert mgr.leds == [(OBJ, 0)]
+
+
+@pytest.mark.parametrize('n, index', [(4, 1), (8, 2)])
+def test_usb_colour_in_the_live_bank_b_or_c(mgr, n, index):
+    plain(mgr)
+    usb(mgr, pack({0x5c: n - index}))
+    mgr.renames.clear()
+    r0, rep = usb(mgr, pack({0x5c: n, 0x5d: 5}))
+    assert r0 == 0 and mgr.renames[0] == ('colour', MGR, index, 5, 0) and rep[4][n] == 5 and rep[2] == n - index
+
+
+@pytest.mark.parametrize('n', range(9))
+def test_usb_colour_of_a_waiting_bank_lands_where_it_waits_and_survives_crosses(mgr, n):
+    """1 -> 4 -> 7 -> 1 puts bank B in snaps_spare and bank C in snaps_shadow; a colour for any of the nine lands in its own
+    record, the live bank's through the stock setter only, and stays there as the banks move."""
+    plain(mgr)
+    coloured(mgr, 1, 2, 3)
+    for k in (3, 6, 0):
+        usb(mgr, pack({0x5c: k}))
+    assert mgr.data(SPARE) == 1, 'bank B waits in the spare'
+    mgr.renames.clear()
+    live = [bytes(mgr.rec(i)) for i in range(3)]
+    want = [1, 2, 3] + [0] * 6
+    want[n] = 8
+    r0, rep = usb(mgr, pack({0x5c: n, 0x5d: 8}))
+    assert r0 == 0 and rep[4] == want and rep[1] == 0 and rep[2] == 0 and mgr.depth == 0
+    if n < 3:
+        assert mgr.renames[0] == ('colour', MGR, n, 8, 0)
+    else:
+        assert mgr.renames == [], "no stock setter and no UI call: the record is not the manager's"
+        assert [bytes(mgr.rec(i)) for i in range(3)] == live, 'the live bank untouched'
+    for k in (4, 7, 1, 8, 5, 0):
+        r0, rep = usb(mgr, pack({0x5c: k}))
+        assert rep[4] == want and rep[1] == k // 3
+        assert [mgr.rec(i)[COLOUR] for i in range(3)] == want[3 * (k // 3):3 * (k // 3) + 3], 'the live bank holds its own'
+
+
+def test_usb_colour_of_bank_a_from_bank_c_reaches_it(mgr):
+    plain(mgr)
+    usb(mgr, pack({0x5c: 6}))
+    usb(mgr, pack({0x5c: 2, 0x5d: 4}))
+    usb(mgr, pack({0x5c: 2}))                                # back to bank A, to a snapshot it colours
+    assert mgr.rec(2)[COLOUR] == 4
+
+
+@pytest.mark.parametrize('live', [0, 1, 2])
+def test_usb_colours_of_bank_b_and_c_go_into_keys_0x64_and_0x66(mgr, live):
+    plain(mgr)
+    usb(mgr, pack({0x5c: 3}))
+    usb(mgr, pack({0x5c: 6}))
+    usb(mgr, pack({0x5c: 3 * live}))
+    usb(mgr, pack({0x5c: 4, 0x5d: 6}))
+    usb(mgr, pack({0x5c: 8, 0x5d: 10}))
+    if live:
+        usb(mgr, pack({0x5c: 0}))                            # a save is made in bank A
+    out = appended(mgr)
+    assert out[out.index(b'HX6B') + 8:][REC + COLOUR] == 6
+    assert out[out.index(b'HX9C') + 8:][2 * REC + COLOUR] == 10
+
+
+def test_usb_name_and_colour_together(mgr):
+    plain(mgr)
+    r0, rep = usb(mgr, pack({0x5c: 2, 0x6d: 'Solo', 0x5d: 3}))
+    assert r0 == 0 and rep[3][2] == b'Solo' and rep[4][2] == 3
+    assert [e[0] for e in mgr.renames] == ['rename', 'ui', 'ui', 'ui', 'colour', 'ui', 'ui']
+    usb(mgr, pack({0x5c: 6}))
+    mgr.renames.clear()
+    r0, rep = usb(mgr, pack({0x5d: 9, 0x6d: 'Intro', 0x5c: 0}))
+    assert r0 == 0 and mgr.renames == [] and rep[3][0] == b'Intro' and rep[4][0] == 9
+
+
+def test_usb_colour_as_uint8_and_default(mgr):
+    plain(mgr)
+    coloured(mgr, 5)
+    r0, rep = usb(mgr, b'\x82\x5c\x00\x5d\xcc\x0b')
+    assert r0 == 0 and rep[4][0] == 11
+    r0, rep = usb(mgr, pack({0x5c: 0, 0x5d: 0}))
+    assert r0 == 0 and rep[4][0] == 0 and mgr.rec(0)[COLOUR] == 0
+
+
+@pytest.mark.parametrize('params', [
+    {0x5c: 0, 0x5d: 12}, {0x5c: 0, 0x5d: 0xff}, {0x5c: 0, 0x5d: -1}, {0x5c: 0, 0x5d: 'red'}, {0x5c: 0, 0x5d: 300},
+    {0x5d: 1}, {0x5c: 9, 0x5d: 1}, {0x5c: 4, 0x5d: 1}, {0x5c: 7, 0x5d: 1}, {0x5c: 0, 0x5d: 12, 0x6d: 'half done'},
+    {0x5c: 4, 0x5d: 1, 0x6d: 'no bank B'}, {0x5c: 7, 0x5d: 1, 0x6d: 'no bank C'}], ids=repr)
+def test_usb_bad_colour_requests_change_nothing(mgr, params):
+    plain(mgr)
+    before = [bytes(mgr.rec(i)) for i in range(3)]
+    r0, rep = usb(mgr, pack(params))
+    assert r0 == -3 and rep is None
+    assert [bytes(mgr.rec(i)) for i in range(3)] == before and mgr.renames == [] and mgr.selects == []
+    assert not mgr.bank_b_live() and mgr.depth == 0 and mgr.data(MADE_B) == mgr.data(MADE_C) == 0
+
+
+@pytest.mark.firmware
+def test_usb_colours_stock_setter_is_what_the_command_calls(m4emu):
+    """The stock setter writes the record's colour byte and posts its event; HX Edit's command 0x62 is its caller."""
+    read = reader(stock_e0())
+    m = m4emu.M4(read(SNAP_COLOUR, 0x2c), SNAP_COLOUR)
+    posted = []
+    m.stub(EVENT_POST, lambda m: posted.append((m.reg('r0'), m.read(m.reg('r1'), 1))))
+    for i in range(3):
+        m.write(MGR, b'\0' * (RECS + 3 * REC))
+        m.call(SNAP_COLOUR, MGR, i, 11)
+        wrote = bytes(m.read(MGR, RECS + 3 * REC))
+        assert [k for k, b in enumerate(wrote) if b] == [RECS + i * REC + COLOUR] and wrote[RECS + i * REC + COLOUR] == 11
+    assert posted == [(COLOUR_EVENT, bytes([i])) for i in range(3)]
+    assert branch_target(0x28e1c080, read(0x28e1c080, 4)) == SNAP_COLOUR
+
+
+@pytest.mark.firmware
+def test_usb_colours_stock_fill_of_an_unused_snapshot_keeps_its_colour(m4emu):
+    """Select's and bank B's fill of a snapshot never edited is the stock copy without the name, which leaves the colour: one set
+    on such a snapshot stays. The copy with the name (Copy/Swap) takes it."""
+    read = reader(stock_e0())
+    m = m4emu.M4(read(RECORD_COPY, 0x100), RECORD_COPY)
+    m.stub(MEMCPY, lambda m: m.write(m.reg('r0'), m.read(m.reg('r1'), m.reg('r2'))))
+    m.stub(MEMSET, lambda m: m.write(m.reg('r0'), bytes([m.reg('r1')]) * m.reg('r2')))
+    m.stub(STRCPY, lambda m: None)
+    m.write(MGR + CONTROLLERS, b'\0\0')
+    to, source = record(1), record(0)
+    for with_name, colour in ((0, 3), (1, 9)):
+        m.write(source + COLOUR, b'\x09')
+        m.write(to + COLOUR, b'\x03')
+        m.call(RECORD_COPY, MGR, to, source, with_name)
+        assert m.read(to + COLOUR, 1) == bytes([colour])
+
+
 def test_usb_bad_requests_get_the_error_reply(mgr):
     plain(mgr)
     import msgpack
@@ -5210,7 +5408,7 @@ def test_usb_select_7_to_9_makes_bank_c_as_cc_69_does(mgr, n):
     mgr.inits.clear()
     r0, rep = usb(mgr, msgpack.packb({0x5c: n}))
     assert r0 == 0 and mgr.data(0) == 2 and mgr.cur() == n - 6
-    assert rep[0] is False and rep[1] == 2 and rep[2] == n and rep[4] is True
+    assert rep[0] is False and rep[1] == 2 and rep[2] == n and rep[5] is True
     assert mgr.inits == [b'SNAPSHOT 7', b'SNAPSHOT 8', b'SNAPSHOT 9'], 'bank C made anew'
 
 
@@ -5230,5 +5428,5 @@ def test_usb_names_and_renames_follow_each_bank_wherever_it_waits(mgr):
         assert bool(mgr.renames) == (n < 3), 'the stock rename for the live bank only'
     for n, live in ((4, 1), (7, 2), (1, 0)):
         r0, rep = usb(mgr, msgpack.packb({0x5c: n}))
-        assert rep == {0: True, 1: live, 2: n, 3: names, 4: True}
+        assert rep == {0: True, 1: live, 2: n, 3: names, 4: rep[4], 5: True}
         assert [mgr.name(i) for i in range(3)] == names[3 * live:3 * live + 3], 'the live bank holds its own names'
