@@ -15,6 +15,10 @@
 .equ PREV, SNAP_PREV                @ the one before it
 .equ BUSY, SNAP_BUSY                @ set while select must not run; select returns 0 then
 .equ REDRAW, SNAP_REDRAW            @ (first list, second list): Play is on the first (0x281f5d7c), so (1, 0), as stock's label update
+.equ VIEW_IS, SNAP_VIEW_IS
+.equ PLAY_VIEW, 8
+.equ PLAY_GET, SNAP_PLAY_GET
+.equ TILES, SNAP_TILES              @ (Play): the tile layout stock runs on a select's event
 .equ FILE_KEY, 0x64                 @ bank B's key in the preset file (src/m4/preset_keys.s); stock uses 0..12
 .equ FILE_LEN, 8 + EXTRA * REC      @ its bin16: extension header plus extra records
 .equ WRAP, 5                        @ in snaps_data: the select on its way is a next or previous past the bank's end
@@ -23,6 +27,7 @@
 .equ ASKED, 3                       @ in snaps_data: a select ran since this load's parse, the load's own of a snapshot asked
                                     @ for meanwhile, which wins over the file's mark
 .equ OPEN, 7                        @ in snaps_data: 1 the file being read was saved in bank B, for snaps_xl_load_finish
+.equ RELAYOUT, 10                   @ in snaps_data: Play's tiles are due a layout (snaps_xl_tick)
 .equ MARK, 9                        @ in snaps_file_head: key 0x64's first spare byte, 1 when the save flipped from bank B
 .equ MARKED, 8                      @ in snaps_data, a halfword: Command Center slots whose footswitch entries stock removed
                                     @ from the live bank since the bank not live last matched it (a new type, a copy, a restore)
@@ -207,11 +212,36 @@ snaps_ready:
     bl snaps_copy
     strb.w r8, [r4, #PREV]
     movs r0, #1
+    strb r0, [r6, #RELAYOUT]        @ select's own layout may have drawn tile j from the stand-in record
     movs r1, #0
     ldr r3, =REDRAW
     blx r3
     mov r0, r10
     pop {r3-r11, pc}
+
+snaps_xl_tick:                      @ after the footswitch tick: Play's tiles once a cross is whole, none between a save's flips
+    push {r4, lr}
+    adr.w r4, snaps_data
+    ldrb r0, [r4, #SAVING]
+    cbnz r0, snaps_xl_tick_done
+    ldrb r0, [r4, #RELAYOUT]
+    cbz r0, snaps_xl_tick_done
+    movs r0, #PLAY_VIEW
+    ldr r3, =VIEW_IS
+    blx r3
+    eor r0, r0, #1
+    strb r0, [r4, #RELAYOUT]        @ cleared before the layout reads the records, so a cross during it lays out again
+    cbnz r0, snaps_xl_tick_done
+    ldr r3, =PLAY_GET
+    blx r3
+    ldr r3, =TILES
+    blx r3
+    movs r0, #1
+    movs r1, #0
+    ldr r3, =REDRAW
+    blx r3
+snaps_xl_tick_done:
+    pop {r4, pc}
 
 snaps_loaded:                       @ before the preset parser fills the records: bank A, and bank B from the file or anew
     adr.w r0, snaps_data
@@ -768,7 +798,7 @@ snaps_names:                        @ bank B's default names, 16 bytes apart
 snaps_file_head:                    @ key 0x64, bin16 of FILE_LEN (big-endian), "HX6B", version 1, 3 spare
     .byte FILE_KEY, 0xc5, FILE_LEN >> 8, FILE_LEN & 0xff, 'H', 'X', '8', 'B', 1, 0, 0, 0
 snaps_data:                         @ 0 bank B live, 1 snaps_shadow holds bank B, 2 flipped to bank A for a save, 3 ASKED,
-    .word 0, 0, 0                   @ 4 XL mode guard, 5 WRAP, 6 bank B read from a file, 7 OPEN, 8..9 MARKED, 10..11 spare
+    .word 0, 0, 0                   @ 4 XL mode guard, 5 WRAP, 6 bank B read from a file, 7 OPEN, 8..9 MARKED, 10 RELAYOUT, 11 spare
 snaps_temp:
     .space REC
 snaps_shadow:                       @ the bank not live: four records as the manager's
