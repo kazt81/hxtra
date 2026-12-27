@@ -103,6 +103,7 @@ Before writing anything, read [conventions.md](conventions.md): the status tags,
 | [features/save-fix.md](features/save-fix.md) | Save Fix: the stock save's snapshot capture (0x28de3924), its two reads that can fail without writing, the value writer that drops an unknown type, the two before-handlers | working on saving presets, snapshots, or a preset that comes back one byte short |
 | [features/fs-xl-ids.md](features/fs-xl-ids.md) | HX Stomp XL footswitch IDs: HX Edit's Global Settings write notifies every setting; the notification's queue and listener; the footswitch functions' settings handler and its table, whose HX Stomp XL IDs store into the footswitch handler's listener node on the HX Stomp | working on the 0x56 globals write, setting notifications or footswitch functions, or a freeze at the first key press |
 | [features/edit-keep.md](features/edit-keep.md) | Edit Keep: what HX Edit's whole-preset write loses of the knobs HXtra adds, an effect's record as `0x28e0cc80` applies it, and the fix | working on HX Edit's writes, a block's values in a preset, or an added knob |
+| [features/led-resend.md](features/led-resend.md) | LED Resend: the LED I2C send (0x28d9d72c) drops a ring colour that does not fit the 80-byte TX buffer, with no retry; the unit counts after a preset change, the resend from the footswitch tick, and why a resend never lands after a newer colour | working on a footswitch ring that keeps a wrong or dark colour, the LED I2C link, or anything that sends ring colours |
 
 ## Other docs
 

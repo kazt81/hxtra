@@ -12,7 +12,7 @@ import features
 import patch_amp as pa
 import patch_menu as pm
 import setting_ids
-from features import Setting, long_press, more_snapshots as ms
+from features import Setting, led_resend, long_press, more_snapshots as ms
 from firmware import assert_virtual, branch_target, built, built_e0, reader, stock_e0
 
 MODS = features.load()
@@ -3573,7 +3573,9 @@ def test_build_sends_the_snapshot_footswitch_to_the_module_and_wraps_load_and_sa
             [module + sym[before]] if before else [], [module + sym[after]] if after else [])
     tick = struct.unpack('<I', read(ms.TICK_LIT, 4))[0]
     assert tick & 1 and tick != ms.TICK
-    assert chain_handlers(read, tick & ~1, 0, 1) == ([], [module + sym['snaps_tick']])
+    _, lsym = m4emu.assemble(led_resend.MODULE, MODS, IDS, inc=led_resend.resend_inc())
+    resend = branch_target(led_resend.FREE_CALL, read(led_resend.FREE_CALL, 4)) - lsym['lr_free']
+    assert chain_handlers(read, tick & ~1, 0, 2) == ([], [resend + lsym['lr_tick'], module + sym['snaps_tick']])  # LED Resend's first
 
 
 @pytest.mark.firmware
@@ -3798,11 +3800,17 @@ def test_the_number_covers_the_icon_digit_and_stays_inside_the_circle():
 
 
 @pytest.mark.firmware
-def test_without_the_flag_the_sites_stay_stock():
+def test_without_the_flag_the_sites_stay_stock(monkeypatch):
+    owners, real = {}, pm.Patch.finish_chains
+
+    def finish(self):
+        owners.update({site: list(dict.fromkeys(c[4])) for site, c in self.chains.items()})
+        return real(self)
+    monkeypatch.setattr(pm.Patch, 'finish_chains', finish)
     read, on = built({})
     assert 'more_snapshots' not in on
     assert all(read(s, 4) == pm.thumb_bw(s, ms.SELECT) for s in (ms.FS_SELECT_CALL, ms.ACTION_SELECT_CALL, ms.CC_SELECT))
-    assert read(ms.SELECT, 4) == ms.SELECT_STOCK and struct.unpack('<I', read(ms.TICK_LIT, 4))[0] == ms.TICK
+    assert read(ms.SELECT, 4) == ms.SELECT_STOCK and owners[ms.TICK_LIT] == ['led_resend']     # the footswitch tick: LED Resend's alone
     assert read(ms.EVENT_CALL, 4) == pm.bl(ms.EVENT_CALL, ms.SELECTED_BLOCK)
     assert all(read(s, 4) == pm.bl(s, ms.CUR_GET) for s in ms.LAYOUT_CUR_CALLS)
     assert all(read(s, 4) == pm.bl(s, ms.COLOUR_GET) for s in ms.LAYOUT_COLOUR_CALLS)
