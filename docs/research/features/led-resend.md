@@ -42,6 +42,12 @@ The built image's send (`0x28d9d72c` with its three calls changed), with the mod
 
 With the mark never set (a change to the module made to test the tests), 4 of the tests fail.
 
-## On a unit
+## On a unit [verified on unit, HX Stomp, 2026-12-27, RAM runs]
 
-Not yet.
+Two debug builds (not in the repository) of the same tree: the daily all-in build of the day with this feature, plus a mirror flag on each ring whose last colour that went into the TX buffer differs from the driver's (in percents, as the send makes them) and a log of each dropped ring colour and each resend that went in. They differ only in that the control's tick never sends. Presets: two with only a Gain block (FS2 empty), two with a 1 Switch Looper on FS1 and a Gain block on FS2; FS3 TAP. A ring counts as left stale when, 1.5 s after the event, every mirror frame of the last 0.5 s shows it meant to show and apart.
+
+| | Control (no resend) | LED Resend |
+|--|--|--|
+| Preset changes among the four (every ordered pair, three rounds), snapshot changes and FS1 presses, twice | FS2 left stale in 7 of 102; a ring apart at some time in 15 | 0 of 102; apart at no time |
+| The tuner shown and closed, then a change from an empty-FS2 preset to a lit one | FS2 left stale in 8 of 24 | 0 of 24; apart for a moment in 1 |
+| Events with a ring colour dropped | 46 | 68, and a resend went in after 67 of them |
