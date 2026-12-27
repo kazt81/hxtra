@@ -195,10 +195,12 @@ def test_without_usb_monitoring_its_own_mode_word_is_main():
     assert f'DM({MODE:#x})' in pd.dsp_asm(0xe7a00, 0xe5000, mode=MODE)
 
 
-def test_dsp_is_last_in_block3():
-    # last, so every other DSP feature keeps its place in a build with DI Blend
-    assert block3.FEATURES[-1] == (pd.FLAG, 'patch_diblend')
-    env = {f: '1' for f, _ in block3.FEATURES if f != 'HX_HOLD_SUSTAIN'}
+def test_dsp_comes_after_every_older_feature_in_block3():
+    # after them, so each keeps its place in a build with DI Blend; only the Adaptive Gate, added later, comes after it
+    names = [f for f, _ in block3.FEATURES]
+    assert block3.FEATURES[names.index(pd.FLAG)] == (pd.FLAG, 'patch_diblend')
+    assert names[names.index(pd.FLAG) + 1:] == ['HX_ADAPTIVE_GATE']
+    env = {f: '1' for f in names[:names.index(pd.FLAG) + 1] if f != 'HX_HOLD_SUSTAIN'}
     env['HX_NAM_SLOTS'] = '0'
     dm, pm = block3.place(pd.FLAG, env)
     n_dm, n_pm = pd.dsp_size()

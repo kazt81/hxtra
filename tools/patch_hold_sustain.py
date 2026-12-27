@@ -18,7 +18,7 @@ does it for HX_HOLD_SUSTAIN=1 builds). It adds:
     function. Its data that is all zeros goes in as one zero-fill block, so its sections go through patch_amp's packers,
     not kit.patch_kernel's.
 Entry 3's string section then goes back to its stock place (patch_comp.e3_add_strings), so that Entry 3 stays as small
-as an amp-loading unit needs; with HX_MIDI_BLOCK or HX_PHONES_BLOCK it stays at the tail instead, where the MIDI block's
+as an amp-loading unit needs; with HX_ADAPTIVE_GATE, HX_MIDI_BLOCK or HX_PHONES_BLOCK it stays at the tail instead, where the next
 add-model grows it in place before tools/fx_block.py moves it home: a move home here would make that add-model copy it to
 the tail again, and the Phones block's copy after it would pass Entry 3's partition.
 """
@@ -191,7 +191,8 @@ def main():
     ap.add_argument('--donor', help='Stock .hxf of the unit, when input is a raw L6IA and output a .hxf')
     args = ap.parse_args()
     l6ia_bytes, is_hxf = kit.load_l6ia_from_any(args.input)
-    out, _ = add_hold_sustain(l6ia_bytes, home=not (os.environ.get('HX_MIDI_BLOCK') or os.environ.get('HX_PHONES_BLOCK')))
+    out, _ = add_hold_sustain(l6ia_bytes, home=not (os.environ.get('HX_ADAPTIVE_GATE') or os.environ.get('HX_MIDI_BLOCK')
+                                                     or os.environ.get('HX_PHONES_BLOCK')))
     kit.save_l6ia_to_any(out, args.output, donor_hxf=args.input if is_hxf else args.donor)
     print(f"[+] Wrote {args.output}")
 

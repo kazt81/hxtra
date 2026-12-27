@@ -235,6 +235,12 @@
     <td data-i18n="gate-sidechain.where">The block's Input Sidechain knob</td>
     </tr>
     <tr>
+    <td><a href="#adaptive-gate" data-i18n="adaptive-gate.name">Adaptive Gate block</a></td>
+    <td data-i18n="adaptive-gate.desc">A Noise Gate whose threshold follows your guitar's volume knob: at full volume it gates at Threshold, and as you turn the guitar down it moves toward a second, lower threshold, so soft playing keeps its note tails.</td>
+    <td data-i18n="adaptive-gate.floc">Dynamics › Mono</td>
+    <td data-i18n="adaptive-gate.where">The block's Low Thresh and Follow knobs</td>
+    </tr>
+    <tr>
     <td><a href="#preset-led-color" data-i18n="preset-led-color.name">Preset Mode LED Color</a></td>
     <td data-i18n="preset-led-color.desc">In Preset footswitch mode, each preset's own colour, kept when you save the preset: its ring and Home screen icon are lit in it while it is selected, and dimmed while it is not.</td>
     <td data-i18n="preset-led-color.floc">The preset footswitches, in Preset footswitch mode</td>
@@ -1089,6 +1095,47 @@
         </table></div>
       </div>
     </section>
+    <section class="card feat" id="adaptive-gate">
+      <h2><img class="ico" src="../docs/assets/icons/adaptive-gate.svg" width="28" height="28" alt=""><span data-i18n="adaptive-gate.name">Adaptive Gate block</span></h2>
+      <p data-i18n="adaptive-gate.p1">Adaptive Gate is a Noise Gate with two thresholds: Threshold for your guitar at full volume, and Low Thresh, a lower one for when you turn it down. The block listens to your guitar at the HX Stomp's guitar input, where the guitar's volume knob still shows: after a drive, turning the guitar down changes the distortion more than the level. It follows the level of what you play, settling in about a second, and keeps the loudest level you have played (never under −30 dBFS). The further your playing is under that loudest level, the closer the gate's threshold moves to Low Thresh.</p>
+      <p data-i18n="adaptive-gate.p2">Follow sets how far it moves: at 100%, playing as many dB under your loudest as Threshold is over Low Thresh takes the threshold all the way to Low Thresh; at 50%, it takes twice as many. The level changes only while the input is over Low Thresh, so pauses and hiss don't pull it down. Until the first note after the block starts, the gate works at Threshold. Threshold, Decay and Level work as on the Noise Gate.</p>
+  <ul>
+  <li data-i18n="adaptive-gate.exp"><strong>Experimental:</strong> tested in a simulator with guitar recorded on the unit, not yet played on the unit, so it may need tuning. It follows the volume only with a cable in the HX Stomp's guitar input.</li>
+  <li data-i18n="adaptive-gate.li1"><strong>DSP:</strong> the block counts 1.5% toward the DSP limit, as the Noise Gate does.</li>
+  <li data-i18n="adaptive-gate.li2"><strong>Input SC</strong> also opens and closes the gate on the guitar as it comes in, as Input Sidechain does on the Noise Gate. Off, the gate opens and closes on the signal reaching the block, and its threshold still follows the guitar input.</li>
+  <li data-i18n="adaptive-gate.li3"><strong>Presets</strong> saved with an Adaptive Gate block open with no blocks on firmware without it, such as stock firmware.</li>
+  </ul>
+      <div class="settings">
+        <h3 data-i18n="settings">Settings</h3>
+        <p class="where" data-i18n="adaptive-gate.where">The block's Low Thresh and Follow knobs</p>
+        <div class="tbl"><table>
+        <thead>
+        <tr>
+        <th data-i18n="th.knob">Knob</th>
+        <th data-i18n="th.values">Values</th>
+        <th data-i18n="th.what">What it does</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+        <td><strong>Low Thresh</strong></td>
+        <td>−96 … <strong>−72</strong> … 0 dB</td>
+        <td data-i18n="adaptive-gate.what1">The threshold for soft playing: where the gate's threshold goes as you turn your guitar down. At or over Threshold, the block gates at Threshold.</td>
+        </tr>
+        <tr>
+        <td><strong>Follow</strong></td>
+        <td><strong>0%</strong> … 100%</td>
+        <td data-i18n="adaptive-gate.what2">How far the threshold follows your guitar's volume. 0%: it stays at Threshold, as the stock Noise Gate.</td>
+        </tr>
+        <tr>
+        <td><strong>Input SC</strong></td>
+        <td>Off, <strong>On</strong></td>
+        <td data-i18n="adaptive-gate.what3">On, the gate opens and closes on the guitar input, as Input Sidechain does. Off, on the signal reaching the block.</td>
+        </tr>
+        </tbody>
+        </table></div>
+      </div>
+    </section>
 
     <section class="card feat" id="preset-led-color">
       <h2><img class="ico" src="../docs/assets/icons/preset-color.svg" width="28" height="28" alt=""><span data-i18n="preset-led-color.name">Preset Mode LED Color</span></h2>
@@ -1746,6 +1793,19 @@ var LANGS = {
     "gate-sidechain.li2": "<strong>Threshold</strong> se compara entonces con el nivel de la entrada, así que ajústalo como la puerta del bloque Input. La puerta propia del bloque Input (Input Gate) puede estar activada o no.",
     "gate-sidechain.li3": "<strong>Los presets</strong> guardados con Input Sidechain conservan la perilla. HX Edit no la muestra, porque tiene su propia lista de perillas de cada bloque; aún no se ha probado abrir uno de esos presets con el firmware original.",
     "gate-sidechain.what1": "Activado, la puerta sigue a la entrada en lugar de a la señal que llega al bloque. En Off, el bloque funciona como con el firmware original.",
+    "adaptive-gate.name": "Bloque Adaptive Gate",
+    "adaptive-gate.desc": "Un Noise Gate cuyo umbral sigue la perilla de volumen de tu guitarra: con el volumen al máximo actúa en Threshold, y al bajar la guitarra pasa hacia un segundo umbral más bajo, así que lo que tocas suave conserva las colas de las notas.",
+    "adaptive-gate.floc": "Dynamics › Mono",
+    "adaptive-gate.where": "Las perillas Low Thresh y Follow del bloque",
+    "adaptive-gate.p1": "Adaptive Gate es un Noise Gate con dos umbrales: Threshold para la guitarra con el volumen al máximo, y Low Thresh, uno más bajo para cuando lo bajas. El bloque escucha la guitarra en la entrada de guitarra del HX Stomp, donde todavía se nota la perilla de volumen de la guitarra: después de una distorsión, bajar la guitarra cambia más la distorsión que el nivel. Sigue el nivel de lo que tocas, se asienta en un segundo aproximadamente, y guarda el nivel más fuerte que has tocado (nunca por debajo de −30 dBFS). Cuanto más por debajo de ese nivel tocas, más se acerca el umbral de la puerta a Low Thresh.",
+    "adaptive-gate.p2": "Follow fija cuánto se mueve: a 100%, tocar tantos dB por debajo de tu nivel más fuerte como Threshold está por encima de Low Thresh lleva el umbral hasta Low Thresh; a 50%, hace falta el doble. El nivel solo cambia mientras la entrada está por encima de Low Thresh, así que las pausas y el ruido no lo bajan. Hasta la primera nota después de que el bloque arranca, la puerta actúa en Threshold. Threshold, Decay y Level funcionan como en el Noise Gate.",
+    "adaptive-gate.exp": "<strong>Experimental:</strong> probado en un simulador con guitarra grabada en el equipo, aún no tocado en el equipo, así que puede necesitar ajustes. Solo sigue el volumen con un cable en la entrada de guitarra del HX Stomp.",
+    "adaptive-gate.li1": "<strong>DSP:</strong> el bloque cuesta un 1.5% del límite de DSP, como el Noise Gate.",
+    "adaptive-gate.li2": "<strong>Input SC</strong> además abre y cierra la puerta con la guitarra tal como entra, como Input Sidechain en el Noise Gate. En Off, la puerta se abre y se cierra con la señal que llega al bloque, y su umbral sigue la entrada de guitarra igualmente.",
+    "adaptive-gate.li3": "<strong>Los presets</strong> guardados con un bloque Adaptive Gate se abren sin bloques en un firmware sin él, como el de fábrica.",
+    "adaptive-gate.what1": "El umbral para tocar suave: adonde va el umbral de la puerta al bajar la guitarra. Igual o por encima de Threshold, el bloque actúa en Threshold.",
+    "adaptive-gate.what2": "Cuánto sigue el umbral al volumen de tu guitarra. 0%: se queda en Threshold, como el Noise Gate de fábrica.",
+    "adaptive-gate.what3": "Activado, la puerta se abre y se cierra con la entrada de guitarra, como Input Sidechain. En Off, con la señal que llega al bloque.",
     "preset-led-color.p1": "En el modo de footswitch Preset, el HX Stomp enciende en rojo el anillo del preset actual, con un icono de interruptor rojo en la pantalla de inicio, y deja apagados los anillos de los otros dos presets. HXtra da a cada preset un color propio, de la misma paleta que Tap LED Color.",
     "preset-led-color.li1": "<strong>This Preset</strong> (Global Settings &gt; Displays, página 2) fija el color del preset actual. Guarda el preset para conservarlo: el color se almacena en el propio preset, así que va con él cuando lo mueves, exportas o restauras.",
     "preset-led-color.li2": "<strong>Seleccionado</strong>, el anillo y el icono de un preset se encienden con su color. <strong>No seleccionado</strong>, un preset con color lo muestra atenuado (el tono que usa el HX Stomp para un bloque en bypass de ese color), para que veas qué footswitch tiene cada preset.",
@@ -2143,6 +2203,19 @@ var LANGS = {
     "gate-sidechain.li2": "<strong>Threshold</strong> passa a ser comparado com o nível da entrada, então ajuste-o como o gate do bloco Input. O Input Gate do próprio bloco Input pode estar ligado ou desligado.",
     "gate-sidechain.li3": "<strong>Os presets</strong> salvos com Input Sidechain mantêm o controle. O HX Edit não o mostra, pois tem sua própria lista de controles de cada bloco; abrir um desses presets no firmware original ainda não foi testado.",
     "gate-sidechain.what1": "Ligado, o gate segue a entrada em vez do sinal que chega ao bloco. Em Off, o bloco funciona como no firmware original.",
+    "adaptive-gate.name": "Bloco Adaptive Gate",
+    "adaptive-gate.desc": "Um Noise Gate cujo limiar segue o controle de volume da sua guitarra: com o volume no máximo ele atua em Threshold, e ao baixar a guitarra ele vai em direção a um segundo limiar mais baixo, então o que você toca suave mantém as caudas das notas.",
+    "adaptive-gate.floc": "Dynamics › Mono",
+    "adaptive-gate.where": "Os controles Low Thresh e Follow do bloco",
+    "adaptive-gate.p1": "Adaptive Gate é um Noise Gate com dois limiares: Threshold para a guitarra com o volume no máximo, e Low Thresh, um mais baixo para quando você o baixa. O bloco ouve a guitarra na entrada de guitarra do HX Stomp, onde o controle de volume da guitarra ainda aparece: depois de uma distorção, baixar a guitarra muda mais a distorção do que o nível. Ele segue o nível do que você toca, assentando em cerca de um segundo, e guarda o nível mais forte que você tocou (nunca abaixo de −30 dBFS). Quanto mais abaixo desse nível você toca, mais o limiar do gate se aproxima de Low Thresh.",
+    "adaptive-gate.p2": "Follow define quanto ele se move: em 100%, tocar tantos dB abaixo do seu nível mais forte quanto Threshold está acima de Low Thresh leva o limiar até Low Thresh; em 50%, é preciso o dobro. O nível só muda enquanto a entrada está acima de Low Thresh, então pausas e chiado não o baixam. Até a primeira nota depois que o bloco começa, o gate atua em Threshold. Threshold, Decay e Level funcionam como no Noise Gate.",
+    "adaptive-gate.exp": "<strong>Experimental:</strong> testado em um simulador com guitarra gravada no aparelho, ainda não tocado no aparelho, então pode precisar de ajustes. Só segue o volume com um cabo na entrada de guitarra do HX Stomp.",
+    "adaptive-gate.li1": "<strong>DSP:</strong> o bloco custa 1.5% do limite de DSP, como o Noise Gate.",
+    "adaptive-gate.li2": "<strong>Input SC</strong> também abre e fecha o gate conforme a guitarra na entrada, como o Input Sidechain no Noise Gate. Em Off, o gate abre e fecha com o sinal que chega ao bloco, e o limiar continua seguindo a entrada de guitarra.",
+    "adaptive-gate.li3": "<strong>Presets</strong> salvos com um bloco Adaptive Gate abrem sem blocos em um firmware sem ele, como o de fábrica.",
+    "adaptive-gate.what1": "O limiar para tocar suave: para onde vai o limiar do gate ao baixar a guitarra. Igual ou acima de Threshold, o bloco atua em Threshold.",
+    "adaptive-gate.what2": "Quanto o limiar segue o volume da sua guitarra. 0%: fica em Threshold, como o Noise Gate de fábrica.",
+    "adaptive-gate.what3": "Ligado, o gate abre e fecha com a entrada de guitarra, como o Input Sidechain. Em Off, com o sinal que chega ao bloco.",
     "preset-led-color.p1": "No modo de footswitch Preset, o HX Stomp acende em vermelho o anel do preset atual, com um ícone de footswitch vermelho na tela inicial, e deixa apagados os anéis dos outros dois presets. O HXtra dá a cada preset uma cor própria, da mesma paleta do Tap LED Color.",
     "preset-led-color.li1": "<strong>This Preset</strong> (Global Settings &gt; Displays, página 2) define a cor do preset atual. Salve o preset para mantê-la: a cor fica guardada no próprio preset, então vai junto quando você o move, exporta ou restaura.",
     "preset-led-color.li2": "<strong>Selecionado</strong>, o anel e o ícone de um preset acendem na cor dele. <strong>Não selecionado</strong>, um preset com cor a mostra esmaecida (o tom que o HX Stomp usa para um bloco em bypass dessa cor), para você ver qual footswitch tem qual preset.",
@@ -2540,6 +2613,19 @@ var LANGS = {
     "gate-sidechain.li2": "<strong>Threshold</strong> est alors comparé au niveau de l'entrée : règle-le comme le gate du bloc Input. L'Input Gate du bloc Input peut être activé ou non.",
     "gate-sidechain.li3": "<strong>Les presets</strong> enregistrés avec Input Sidechain gardent le réglage. HX Edit ne l'affiche pas, car il a sa propre liste des réglages de chaque bloc ; ouvrir un tel preset avec le firmware d'origine n'est pas encore testé.",
     "gate-sidechain.what1": "Activé, le gate suit l'entrée plutôt que le signal qui arrive au bloc. Sur Off, le bloc fonctionne comme avec le firmware d'origine.",
+    "adaptive-gate.name": "Bloc Adaptive Gate",
+    "adaptive-gate.desc": "Un Noise Gate dont le seuil suit le volume de votre guitare : volume à fond, il agit à Threshold, et quand vous baissez la guitare il descend vers un second seuil plus bas, si bien que le jeu doux garde la fin de ses notes.",
+    "adaptive-gate.floc": "Dynamics › Mono",
+    "adaptive-gate.where": "Les réglages Low Thresh et Follow du bloc",
+    "adaptive-gate.p1": "Adaptive Gate est un Noise Gate à deux seuils : Threshold pour la guitare volume à fond, et Low Thresh, un seuil plus bas pour quand vous la baissez. Le bloc écoute la guitare à l’entrée guitare du HX Stomp, où le volume de la guitare se voit encore : après une saturation, baisser la guitare change surtout la saturation, peu le niveau. Il suit le niveau de ce que vous jouez, en une seconde environ, et garde le niveau le plus fort que vous avez joué (jamais sous −30 dBFS). Plus votre jeu est sous ce niveau, plus le seuil du gate se rapproche de Low Thresh.",
+    "adaptive-gate.p2": "Follow règle jusqu’où il descend : à 100 %, jouer autant de dB sous votre niveau le plus fort que Threshold est au-dessus de Low Thresh amène le seuil jusqu’à Low Thresh ; à 50 %, il en faut deux fois plus. Le niveau ne change que lorsque l’entrée est au-dessus de Low Thresh : les pauses et le souffle ne le font pas baisser. Jusqu’à la première note après le démarrage du bloc, le gate agit à Threshold. Threshold, Decay et Level fonctionnent comme dans le Noise Gate.",
+    "adaptive-gate.exp": "<strong>Expérimental :</strong> testé dans un simulateur avec de la guitare enregistrée sur l’appareil, pas encore joué sur l’appareil, il peut donc demander des réglages. Il ne suit le volume qu’avec un câble dans l’entrée guitare du HX Stomp.",
+    "adaptive-gate.li1": "<strong>DSP :</strong> le bloc compte pour 1.5 % de la limite DSP, comme le Noise Gate.",
+    "adaptive-gate.li2": "<strong>Input SC</strong> ouvre et ferme aussi le gate selon la guitare telle qu’elle entre, comme Input Sidechain dans le Noise Gate. Sur Off, le gate s’ouvre et se ferme selon le signal qui arrive au bloc, et son seuil suit toujours l’entrée guitare.",
+    "adaptive-gate.li3": "<strong>Les presets</strong> enregistrés avec un bloc Adaptive Gate s’ouvrent sans blocs sur un firmware qui ne l’a pas, comme le firmware d’origine.",
+    "adaptive-gate.what1": "Le seuil pour le jeu doux : là où va le seuil du gate quand vous baissez la guitare. Égal ou supérieur à Threshold, le bloc agit à Threshold.",
+    "adaptive-gate.what2": "Jusqu’où le seuil suit le volume de votre guitare. 0 % : il reste à Threshold, comme le Noise Gate d’origine.",
+    "adaptive-gate.what3": "Sur On, le gate s’ouvre et se ferme selon l’entrée guitare, comme Input Sidechain. Sur Off, selon le signal qui arrive au bloc.",
     "preset-led-color.p1": "En mode de footswitch Preset, le HX Stomp allume en rouge l'anneau du preset en cours, avec une icône de footswitch rouge sur l'écran d'accueil, et laisse éteints les anneaux des deux autres presets. HXtra donne à chaque preset sa propre couleur, issue de la même palette que Tap LED Color.",
     "preset-led-color.li1": "<strong>This Preset</strong> (Global Settings &gt; Displays, page 2) règle la couleur du preset en cours. Enregistrez le preset pour la conserver : la couleur est stockée dans le preset lui-même, elle le suit donc quand vous le déplacez, l'exportez ou le restaurez.",
     "preset-led-color.li2": "<strong>Sélectionné</strong>, l'anneau et l'icône d'un preset s'allument dans sa couleur. <strong>Non sélectionné</strong>, un preset qui a une couleur l'affiche atténuée (la nuance que le HX Stomp utilise pour un bloc désactivé de cette couleur) : vous voyez ainsi quel footswitch porte quel preset.",
@@ -2937,6 +3023,19 @@ var LANGS = {
     "gate-sidechain.li2": "<strong>Threshold</strong> wird dann mit dem Pegel am Eingang verglichen; stell ihn also ein wie beim Gate des Input-Blocks. Das Input Gate des Input-Blocks selbst kann an oder aus sein.",
     "gate-sidechain.li3": "<strong>Presets</strong>, die mit Input Sidechain gespeichert sind, behalten den Regler. HX Edit zeigt ihn nicht an, da es eine eigene Liste der Regler jedes Blocks hat; ein solches Preset mit der Original-Firmware zu öffnen, ist noch nicht getestet.",
     "gate-sidechain.what1": "An folgt das Gate dem Eingang statt dem Signal, das beim Block ankommt. Auf Off arbeitet der Block wie mit der Original-Firmware.",
+    "adaptive-gate.name": "Adaptive-Gate-Block",
+    "adaptive-gate.desc": "Ein Noise Gate, dessen Schwelle dem Volume-Regler Ihrer Gitarre folgt: bei voll aufgedrehter Gitarre arbeitet es bei Threshold, und wenn Sie die Gitarre leiser drehen, wandert die Schwelle zu einer zweiten, tieferen Schwelle; so behält leises Spiel sein Ausklingen.",
+    "adaptive-gate.floc": "Dynamics › Mono",
+    "adaptive-gate.where": "Die Regler Low Thresh und Follow des Blocks",
+    "adaptive-gate.p1": "Adaptive Gate ist ein Noise Gate mit zwei Schwellen: Threshold für die voll aufgedrehte Gitarre und Low Thresh, eine tiefere für die leiser gedrehte. Der Block hört die Gitarre am Gitarreneingang des HX Stomp, wo der Volume-Regler der Gitarre noch zu sehen ist: Hinter einer Verzerrung ändert das Zurückdrehen der Gitarre eher die Verzerrung als den Pegel. Er folgt dem Pegel Ihres Spiels, eingeschwungen in etwa einer Sekunde, und merkt sich den lautesten Pegel, den Sie gespielt haben (nie unter −30 dBFS). Je weiter Ihr Spiel unter diesem lautesten Pegel liegt, desto näher rückt die Schwelle des Gates an Low Thresh.",
+    "adaptive-gate.p2": "Follow legt fest, wie weit sie wandert: Bei 100 % bringt Spiel, das so viele dB unter Ihrem lautesten Pegel liegt, wie Threshold über Low Thresh liegt, die Schwelle ganz auf Low Thresh; bei 50 % braucht es doppelt so viele. Der Pegel ändert sich nur, solange der Eingang über Low Thresh liegt, damit Pausen und Rauschen ihn nicht absenken. Bis zur ersten Note nach dem Start des Blocks arbeitet das Gate bei Threshold. Threshold, Decay und Level arbeiten wie im Noise Gate.",
+    "adaptive-gate.exp": "<strong>Experimentell:</strong> im Simulator mit am Gerät aufgenommener Gitarre getestet, noch nicht am Gerät gespielt, braucht also eventuell Feinschliff. Es folgt der Lautstärke nur mit einem Kabel im Gitarreneingang des HX Stomp.",
+    "adaptive-gate.li1": "<strong>DSP:</strong> Der Block zählt 1.5 % zum DSP-Limit, wie das Noise Gate.",
+    "adaptive-gate.li2": "<strong>Input SC</strong> öffnet und schließt das Gate außerdem nach der Gitarre, wie sie hereinkommt, wie Input Sidechain im Noise Gate. Auf Off öffnet und schließt das Gate nach dem Signal, das beim Block ankommt, und seine Schwelle folgt trotzdem dem Gitarreneingang.",
+    "adaptive-gate.li3": "<strong>Presets</strong>, die mit einem Adaptive-Gate-Block gespeichert wurden, öffnen sich ohne Blöcke auf einer Firmware ohne ihn, etwa der Original-Firmware.",
+    "adaptive-gate.what1": "Die Schwelle für leises Spiel: wohin die Schwelle des Gates wandert, wenn Sie die Gitarre leiser drehen. Auf oder über Threshold arbeitet der Block bei Threshold.",
+    "adaptive-gate.what2": "Wie weit die Schwelle der Lautstärke Ihrer Gitarre folgt. 0 %: Sie bleibt bei Threshold, wie im Noise Gate der Original-Firmware.",
+    "adaptive-gate.what3": "Auf On öffnet und schließt das Gate nach dem Gitarreneingang, wie Input Sidechain. Auf Off nach dem Signal, das beim Block ankommt.",
     "preset-led-color.p1": "Im Fußschaltermodus Preset lässt der HX Stomp den Ring des aktuellen Presets rot leuchten, mit einem roten Schaltersymbol auf dem Home-Bildschirm, und die Ringe der beiden anderen Presets bleiben aus. HXtra gibt jedem Preset eine eigene Farbe, aus derselben Palette wie Tap LED Color.",
     "preset-led-color.li1": "<strong>This Preset</strong> (Global Settings &gt; Displays, Seite 2) legt die Farbe des aktuellen Presets fest. Speichere das Preset, um sie zu behalten: Die Farbe steckt im Preset selbst und geht also mit, wenn du es verschiebst, exportierst oder wiederherstellst.",
     "preset-led-color.li2": "<strong>Ausgewählt</strong> leuchten Ring und Symbol eines Presets in seiner Farbe. <strong>Nicht ausgewählt</strong> zeigt ein Preset mit Farbe diese gedimmt (in dem Ton, den der HX Stomp für einen Block dieser Farbe im Bypass nutzt), sodass du siehst, welcher Fußschalter welches Preset hat.",
@@ -3334,6 +3433,19 @@ var LANGS = {
     "gate-sidechain.li2": "<strong>Threshold</strong> viene allora confrontato con il livello dell'ingresso: regolalo come il gate del blocco Input. L'Input Gate del blocco Input può essere attivo o no.",
     "gate-sidechain.li3": "<strong>I preset</strong> salvati con Input Sidechain mantengono il controllo. HX Edit non lo mostra, perché ha un proprio elenco dei controlli di ogni blocco; aprire uno di questi preset con il firmware originale non è ancora stato provato.",
     "gate-sidechain.what1": "Attivo, il gate segue l'ingresso invece del segnale che arriva al blocco. Su Off, il blocco funziona come con il firmware originale.",
+    "adaptive-gate.name": "Blocco Adaptive Gate",
+    "adaptive-gate.desc": "Un Noise Gate la cui soglia segue il volume della tua chitarra: con il volume al massimo agisce su Threshold, e abbassando la chitarra scende verso una seconda soglia più bassa, così ciò che suoni piano conserva le code delle note.",
+    "adaptive-gate.floc": "Dynamics › Mono",
+    "adaptive-gate.where": "I controlli Low Thresh e Follow del blocco",
+    "adaptive-gate.p1": "Adaptive Gate è un Noise Gate con due soglie: Threshold per la chitarra con il volume al massimo, e Low Thresh, una più bassa per quando lo abbassi. Il blocco ascolta la chitarra all'ingresso chitarra dell'HX Stomp, dove il volume della chitarra si sente ancora: dopo una distorsione, abbassare la chitarra cambia più la distorsione che il livello. Segue il livello di ciò che suoni, assestandosi in circa un secondo, e tiene il livello più forte che hai suonato (mai sotto −30 dBFS). Più suoni sotto quel livello, più la soglia del gate si avvicina a Low Thresh.",
+    "adaptive-gate.p2": "Follow stabilisce quanto si sposta: al 100%, suonare tanti dB sotto il tuo livello più forte quanti Threshold è sopra Low Thresh porta la soglia fino a Low Thresh; al 50% ne servono il doppio. Il livello cambia solo mentre l'ingresso è sopra Low Thresh, così le pause e il fruscio non lo abbassano. Fino alla prima nota dopo l'avvio del blocco, il gate agisce su Threshold. Threshold, Decay e Level funzionano come nel Noise Gate.",
+    "adaptive-gate.exp": "<strong>Sperimentale:</strong> provato in un simulatore con chitarra registrata sull'unità, non ancora suonato sull'unità, quindi potrebbe richiedere qualche ritocco. Segue il volume solo con un cavo nell'ingresso chitarra dell'HX Stomp.",
+    "adaptive-gate.li1": "<strong>DSP:</strong> il blocco conta l'1.5% del limite DSP, come il Noise Gate.",
+    "adaptive-gate.li2": "<strong>Input SC</strong> apre e chiude anche il gate seguendo la chitarra così come entra, come Input Sidechain nel Noise Gate. Su Off, il gate si apre e si chiude con il segnale che arriva al blocco, e la sua soglia segue comunque l'ingresso chitarra.",
+    "adaptive-gate.li3": "<strong>I preset</strong> salvati con un blocco Adaptive Gate si aprono senza blocchi su un firmware che non lo ha, come quello originale.",
+    "adaptive-gate.what1": "La soglia per suonare piano: dove va la soglia del gate quando abbassi la chitarra. Uguale o sopra Threshold, il blocco agisce su Threshold.",
+    "adaptive-gate.what2": "Quanto la soglia segue il volume della tua chitarra. 0%: resta su Threshold, come il Noise Gate originale.",
+    "adaptive-gate.what3": "Su On, il gate si apre e si chiude con l'ingresso chitarra, come Input Sidechain. Su Off, con il segnale che arriva al blocco.",
     "preset-led-color.p1": "In modalità footswitch Preset l'HX Stomp accende in rosso l'anello del preset corrente, con un'icona dell'interruttore rossa nella schermata Home, e lascia spenti gli anelli degli altri due preset. HXtra dà a ogni preset un colore suo, dalla stessa tavolozza di Tap LED Color.",
     "preset-led-color.li1": "<strong>This Preset</strong> (Global Settings &gt; Displays, pagina 2) imposta il colore del preset corrente. Salva il preset per conservarlo: il colore è memorizzato nel preset stesso, quindi lo segue quando lo sposti, lo esporti o lo ripristini.",
     "preset-led-color.li2": "<strong>Selezionato</strong>, l'anello e l'icona di un preset sono accesi nel suo colore. <strong>Non selezionato</strong>, un preset con un colore lo mostra attenuato (la tonalità che l'HX Stomp usa per un blocco in bypass di quel colore), così vedi quale footswitch richiama quale preset.",
@@ -3731,6 +3843,19 @@ var LANGS = {
     "gate-sidechain.li2": "<strong>Threshold</strong> は入力のレベルと比べられるので、Input ブロックのゲートと同じように設定してください。Input ブロック自体の Input Gate は On でも Off でもかまいません。",
     "gate-sidechain.li3": "Input Sidechain を使って保存した<strong>プリセット</strong>はノブの設定を保持します。HX Edit は各ブロックのノブの一覧を独自に持っているため、このノブを表示しません。そのプリセットを純正ファームウェアで開くことはまだテストしていません。",
     "gate-sidechain.what1": "On でゲートはブロックに届く信号ではなく入力に追従します。Off では純正ファームウェアと同じように動作します。",
+    "adaptive-gate.name": "Adaptive Gate ブロック",
+    "adaptive-gate.desc": "ギターのボリュームノブに付いてスレッショルドが動く Noise Gate です。ボリュームを上げきったときは Threshold でゲートをかけ、ギターを絞るともう 1 つの低いスレッショルドの方へ下がるので、小さく弾いた音の余韻が残ります。",
+    "adaptive-gate.floc": "Dynamics › Mono",
+    "adaptive-gate.where": "ブロックの Low Thresh ノブと Follow ノブ",
+    "adaptive-gate.p1": "Adaptive Gate は、スレッショルドを 2 つ持つ Noise Gate です。Threshold はボリュームを上げきったギター用、Low Thresh はギターを絞ったとき用の低い方です。ブロックは HX Stomp のギター入力でギターを聞きます。歪みの後ではギターを絞っても音量より歪み方の方が変わりますが、ギター入力ならボリュームノブの位置がそのまま表れるためです。弾いている音の大きさに約 1 秒で付いていき、これまでに弾いたいちばん大きい音の大きさを覚えます (−30 dBFS より下にはなりません)。いちばん大きい音から下がっているほど、ゲートのスレッショルドが Low Thresh に近づきます。",
+    "adaptive-gate.p2": "どこまで動くかは Follow で決めます。100% では、いちばん大きい音から「Threshold と Low Thresh の差」と同じ dB だけ下がったところで、スレッショルドが Low Thresh まで下がりきります。50% では、その 2 倍下がったところで下がりきります。音の大きさを測り直すのは入力が Low Thresh を超えている間だけなので、弾いていない間やノイズでは下がりません。ブロックが動き始めてから最初の音を弾くまでは、Threshold でゲートをかけます。Threshold、Decay、Level は Noise Gate と同じに動作します。",
+    "adaptive-gate.exp": "<strong>試験的機能：</strong>実機で録音したギターを使ってシミュレータでテスト済みですが、実機ではまだ弾いていないため、調整が必要になるかもしれません。ボリュームに付いて動くのは、HX Stomp のギター入力にケーブルが挿さっているときだけです。",
+    "adaptive-gate.li1": "<strong>DSP：</strong>ブロックは Noise Gate と同じく、DSP の上限に対して 1.5% と数えます。",
+    "adaptive-gate.li2": "<strong>Input SC</strong> を On にすると、Noise Gate の Input Sidechain と同じく、入力されたままのギターでもゲートが開閉します。Off のときはブロックに届いた信号でゲートが開閉し、スレッショルドはそのままギター入力に付いて動きます。",
+    "adaptive-gate.li3": "Adaptive Gate ブロックを含めて保存した<strong>プリセット</strong>は、純正ファームウェアなどこのブロックのないファームウェアでは、ブロックが 1 つもない状態で開きます。",
+    "adaptive-gate.what1": "小さく弾くとき用のスレッショルドです。ギターを絞ったときに、ゲートのスレッショルドがここへ下がります。Threshold 以上にすると、ブロックは Threshold でゲートをかけます。",
+    "adaptive-gate.what2": "スレッショルドがギターのボリュームにどこまで付いていくかです。0% では Threshold のままで、純正の Noise Gate と同じです。",
+    "adaptive-gate.what3": "On ではギター入力でゲートが開閉します (Input Sidechain と同じ)。Off ではブロックに届いた信号で開閉します。",
     "preset-led-color.p1": "Preset フットスイッチ・モードでは、HX Stomp は現在のプリセットのリングを赤く点灯し、ホーム画面に赤いスイッチ・アイコンを表示して、ほかの 2 つのプリセットのリングは消灯します。HXtra では、Tap LED Color と同じパレットから、プリセットごとに独自の色を付けられます。",
     "preset-led-color.li1": "<strong>This Preset</strong>（Global Settings &gt; Displays、2 ページ目）で現在のプリセットの色を設定します。色を残すにはプリセットを保存してください。色はプリセット自体に保存されるので、移動、エクスポート、復元してもプリセットと一緒に引き継がれます。",
     "preset-led-color.li2": "<strong>選択中</strong>は、プリセットのリングとアイコンがその色で点灯します。<strong>選択していないとき</strong>は、色を付けたプリセットは暗く表示されます（その色のブロックをバイパスしたときに HX Stomp が使う色合い）。どのフットスイッチにどのプリセットがあるかがひと目で分かります。",
@@ -4128,6 +4253,19 @@ var LANGS = {
     "gate-sidechain.li2": "<strong>Threshold</strong> 此时与输入电平比较，所以请像设置 Input 模块的噪声门那样设置它。Input 模块自身的 Input Gate 开或关均可。",
     "gate-sidechain.li3": "使用 Input Sidechain 保存的<strong>预设</strong>会保留该旋钮。HX Edit 有自己的模块旋钮列表，因此不显示它；在原厂固件中打开这类预设尚未测试。",
     "gate-sidechain.what1": "开启时，噪声门跟随输入信号，而不是送到模块的信号。Off 时，模块与原厂固件相同。",
+    "adaptive-gate.name": "Adaptive Gate 模块",
+    "adaptive-gate.desc": "一个阈值跟随吉他音量旋钮移动的 Noise Gate：音量开满时按 Threshold 工作，调小吉他音量时阈值向第二个更低的阈值下移，因此轻弹的音符能保留尾音。",
+    "adaptive-gate.floc": "Dynamics › Mono",
+    "adaptive-gate.where": "模块的 Low Thresh 和 Follow 旋钮",
+    "adaptive-gate.p1": "Adaptive Gate 是带两个阈值的 Noise Gate：Threshold 用于音量开满的吉他，Low Thresh 是调小音量时用的较低阈值。模块在 HX Stomp 的吉他输入处听吉他，那里仍能反映吉他的音量旋钮：在失真之后，调小吉他音量改变的更多是失真程度而不是电平。它跟随你演奏的电平，约一秒稳定下来，并记住你弹过的最大电平（不低于 −30 dBFS）。你的演奏比这个最大电平低得越多，噪声门的阈值就越接近 Low Thresh。",
+    "adaptive-gate.p2": "Follow 决定阈值移动多少：100% 时，比最大电平低出与 Threshold 高于 Low Thresh 相同的 dB 数，阈值就一直降到 Low Thresh；50% 时需要低出两倍。只有输入高于 Low Thresh 时电平才会更新，因此停顿和底噪不会把它拉低。模块启动后到弹出第一个音之前，噪声门按 Threshold 工作。Threshold、Decay 和 Level 与 Noise Gate 相同。",
+    "adaptive-gate.exp": "<strong>实验性功能：</strong>已用在设备上录制的吉他在模拟器中测试，尚未在设备上实际演奏，可能需要调整。仅在 HX Stomp 的吉他输入插有线缆时才跟随音量。",
+    "adaptive-gate.li1": "<strong>DSP：</strong>模块与 Noise Gate 一样，计入 DSP 上限 1.5%。",
+    "adaptive-gate.li2": "<strong>Input SC</strong> 开启时，噪声门还会像 Noise Gate 的 Input Sidechain 一样，按输入时的吉他信号开关。关闭时，噪声门按送到模块的信号开关，阈值仍跟随吉他输入。",
+    "adaptive-gate.li3": "<strong>预设</strong>若含有 Adaptive Gate 模块，在没有该模块的固件（例如原厂固件）上打开时会没有任何模块。",
+    "adaptive-gate.what1": "轻弹时的阈值：调小吉他音量时，噪声门的阈值会移到这里。设为等于或高于 Threshold 时，模块按 Threshold 工作。",
+    "adaptive-gate.what2": "阈值跟随吉他音量的程度。0%：停在 Threshold，与原厂 Noise Gate 相同。",
+    "adaptive-gate.what3": "开启时，噪声门按吉他输入开关，与 Input Sidechain 相同。关闭时，按送到模块的信号开关。",
     "preset-led-color.p1": "在 Preset 脚踏开关模式下，HX Stomp 把当前预设的灯环点亮为红色，主屏幕上的开关图标也是红色，另外两个预设的灯环则熄灭。HXtra 让每个预设拥有自己的颜色，调色板与 Tap LED Color 相同。",
     "preset-led-color.li1": "<strong>This Preset</strong>（Global Settings &gt; Displays，第 2 页）设置当前预设的颜色。保存预设才能保留它：颜色存储在预设本身中，因此移动、导出或恢复预设时颜色都会随之保留。",
     "preset-led-color.li2": "<strong>选中时</strong>，预设的灯环和图标以它的颜色点亮。<strong>未选中时</strong>，有颜色的预设以暗色显示（即 HX Stomp 对该颜色的旁通模块所用的色调），让你看清哪个脚踏开关对应哪个预设。",
@@ -4525,6 +4663,19 @@ var LANGS = {
     "gate-sidechain.li2": "<strong>Threshold</strong>는 이때 입력 레벨과 비교되므로 Input 블록의 게이트처럼 설정하세요. Input 블록 자체의 Input Gate는 켜도 되고 꺼도 됩니다.",
     "gate-sidechain.li3": "Input Sidechain으로 저장한 <strong>프리셋</strong>은 노브 설정을 유지합니다. HX Edit는 블록마다 자체 노브 목록을 갖고 있어 이 노브를 표시하지 않습니다. 그런 프리셋을 순정 펌웨어에서 여는 것은 아직 테스트하지 않았습니다.",
     "gate-sidechain.what1": "켜면 게이트가 블록에 도착하는 신호 대신 입력을 따라갑니다. Off면 순정 펌웨어처럼 동작합니다.",
+    "adaptive-gate.name": "Adaptive Gate 블록",
+    "adaptive-gate.desc": "기타 볼륨 노브를 따라 스레숄드가 움직이는 Noise Gate입니다. 볼륨을 끝까지 올렸을 때는 Threshold에서 게이트를 걸고, 기타를 줄이면 두 번째의 더 낮은 스레숄드 쪽으로 내려가므로 작게 친 음의 여운이 남습니다.",
+    "adaptive-gate.floc": "Dynamics › Mono",
+    "adaptive-gate.where": "블록의 Low Thresh 노브와 Follow 노브",
+    "adaptive-gate.p1": "Adaptive Gate는 스레숄드가 두 개인 Noise Gate입니다. Threshold는 볼륨을 끝까지 올린 기타용이고, Low Thresh는 기타를 줄였을 때 쓰는 낮은 쪽입니다. 블록은 HX Stomp의 기타 입력에서 기타를 듣습니다. 드라이브 뒤에서는 기타를 줄여도 레벨보다 일그러짐이 더 바뀌지만, 기타 입력에서는 볼륨 노브의 위치가 그대로 드러나기 때문입니다. 연주하는 레벨을 약 1초 만에 따라가고, 지금까지 친 가장 큰 레벨을 기억합니다(−30 dBFS 아래로는 내려가지 않습니다). 연주가 그 가장 큰 레벨보다 낮을수록 게이트의 스레숄드가 Low Thresh에 가까워집니다.",
+    "adaptive-gate.p2": "얼마나 움직일지는 Follow로 정합니다. 100%에서는 가장 큰 레벨보다 Threshold와 Low Thresh의 차이만큼 dB가 낮아지면 스레숄드가 Low Thresh까지 내려갑니다. 50%에서는 그 두 배가 필요합니다. 레벨은 입력이 Low Thresh를 넘는 동안에만 바뀌므로, 쉬는 동안이나 노이즈로는 내려가지 않습니다. 블록이 시작된 뒤 첫 음을 칠 때까지는 Threshold에서 게이트를 겁니다. Threshold, Decay, Level은 Noise Gate와 똑같이 동작합니다.",
+    "adaptive-gate.exp": "<strong>실험적 기능:</strong> 기기에서 녹음한 기타로 시뮬레이터에서 테스트했고 기기에서는 아직 연주해 보지 않아 조정이 필요할 수 있습니다. HX Stomp의 기타 입력에 케이블이 꽂혀 있을 때만 볼륨을 따라갑니다.",
+    "adaptive-gate.li1": "<strong>DSP:</strong> 블록은 Noise Gate와 같이 DSP 한도에 1.5%로 계산됩니다.",
+    "adaptive-gate.li2": "<strong>Input SC</strong>를 켜면 Noise Gate의 Input Sidechain처럼 들어오는 그대로의 기타에 따라서도 게이트가 열리고 닫힙니다. 끄면 블록에 도착한 신호에 따라 게이트가 열리고 닫히며, 스레숄드는 그대로 기타 입력을 따라 움직입니다.",
+    "adaptive-gate.li3": "Adaptive Gate 블록을 넣어 저장한 <strong>프리셋</strong>은 순정 펌웨어처럼 이 블록이 없는 펌웨어에서는 블록이 하나도 없는 상태로 열립니다.",
+    "adaptive-gate.what1": "작게 칠 때의 스레숄드입니다. 기타를 줄이면 게이트의 스레숄드가 여기로 내려갑니다. Threshold 이상으로 두면 블록은 Threshold에서 게이트를 겁니다.",
+    "adaptive-gate.what2": "스레숄드가 기타 볼륨을 얼마나 따라갈지입니다. 0%에서는 Threshold에 머물러 순정 Noise Gate와 같습니다.",
+    "adaptive-gate.what3": "켜면 기타 입력에 따라 게이트가 열리고 닫힙니다(Input Sidechain과 같음). 끄면 블록에 도착한 신호에 따라 열리고 닫힙니다.",
     "preset-led-color.p1": "Preset 풋스위치 모드에서 HX Stomp는 현재 프리셋의 링을 빨간색으로 켜고 홈 화면에 빨간 스위치 아이콘을 표시하며, 나머지 두 프리셋의 링은 꺼 둡니다. HXtra는 Tap LED Color와 같은 팔레트에서 프리셋마다 고유한 색을 줍니다.",
     "preset-led-color.li1": "<strong>This Preset</strong>(Global Settings &gt; Displays, 2페이지)으로 현재 프리셋의 색을 정합니다. 유지하려면 프리셋을 저장하세요. 색이 프리셋 자체에 저장되므로 프리셋을 옮기거나 내보내거나 복원해도 함께 따라갑니다.",
     "preset-led-color.li2": "<strong>선택된</strong> 프리셋은 링과 아이콘이 그 색으로 켜집니다. <strong>선택되지 않은</strong> 프리셋은 색이 있으면 어둡게 표시되므로(HX Stomp가 그 색의 바이패스된 블록에 쓰는 음영), 어느 풋스위치에 어느 프리셋이 있는지 알 수 있습니다.",
@@ -4922,6 +5073,19 @@ var LANGS = {
     "gate-sidechain.li2": "<strong>Threshold</strong> тогда сравнивается с уровнем на входе, поэтому настраивайте его как гейт блока Input. Собственный Input Gate блока Input может быть включён или выключен.",
     "gate-sidechain.li3": "<strong>Пресеты</strong>, сохранённые с Input Sidechain, сохраняют регулятор. HX Edit его не показывает, так как у него свой список регуляторов каждого блока; открытие такого пресета на заводской прошивке ещё не проверено.",
     "gate-sidechain.what1": "Когда включён, гейт следует за входом, а не за сигналом, который приходит в блок. В положении Off блок работает как на заводской прошивке.",
+    "adaptive-gate.name": "Блок Adaptive Gate",
+    "adaptive-gate.desc": "Noise Gate, порог которого следует за регулятором громкости гитары: на полной громкости он работает по Threshold, а когда вы убавляете гитару, порог смещается ко второму, более низкому, и у тихой игры сохраняются хвосты нот.",
+    "adaptive-gate.floc": "Dynamics › Mono",
+    "adaptive-gate.where": "Регуляторы Low Thresh и Follow блока",
+    "adaptive-gate.p1": "Adaptive Gate — это Noise Gate с двумя порогами: Threshold для гитары на полной громкости и Low Thresh, более низкий, для убавленной. Блок слушает гитару на гитарном входе HX Stomp, где регулятор громкости гитары ещё виден: после перегруза убавление гитары меняет скорее перегруз, чем уровень. Он следует за уровнем вашей игры, устанавливаясь примерно за секунду, и запоминает самый громкий уровень, который вы сыграли (не ниже −30 dBFS). Чем ниже ваша игра этого уровня, тем ближе порог гейта к Low Thresh.",
+    "adaptive-gate.p2": "Follow задаёт, насколько далеко он смещается: при 100% игра на столько дБ ниже самого громкого уровня, на сколько Threshold выше Low Thresh, доводит порог до Low Thresh; при 50% нужно вдвое больше. Уровень меняется, только пока вход выше Low Thresh, поэтому паузы и шум его не опускают. До первой ноты после запуска блока гейт работает по Threshold. Threshold, Decay и Level работают как в Noise Gate.",
+    "adaptive-gate.exp": "<strong>Экспериментально:</strong> проверено в симуляторе на гитаре, записанной на устройстве, но ещё не сыграно на устройстве, поэтому может потребовать доработки. Следует за громкостью, только когда в гитарный вход HX Stomp вставлен кабель.",
+    "adaptive-gate.li1": "<strong>DSP:</strong> блок считается как 1.5% от предела DSP, как и Noise Gate.",
+    "adaptive-gate.li2": "<strong>Input SC</strong> также открывает и закрывает гейт по гитаре в том виде, в каком она приходит на вход, как Input Sidechain в Noise Gate. В положении Off гейт открывается и закрывается по сигналу, который приходит к блоку, а его порог по-прежнему следует за гитарным входом.",
+    "adaptive-gate.li3": "<strong>Пресеты</strong>, сохранённые с блоком Adaptive Gate, открываются без блоков на прошивке без него, например на штатной.",
+    "adaptive-gate.what1": "Порог для тихой игры: сюда смещается порог гейта, когда вы убавляете гитару. На уровне Threshold или выше блок работает по Threshold.",
+    "adaptive-gate.what2": "Насколько порог следует за громкостью гитары. 0%: он остаётся на Threshold, как в штатном Noise Gate.",
+    "adaptive-gate.what3": "Во включённом положении гейт открывается и закрывается по гитарному входу, как Input Sidechain. В положении Off — по сигналу, который приходит к блоку.",
     "preset-led-color.p1": "В режиме футсвичей Preset HX Stomp подсвечивает кольцо текущего пресета красным, с красной иконкой кнопки на главном экране, а кольца двух других пресетов не горят. HXtra даёт каждому пресету свой цвет из той же палитры, что и у Tap LED Color.",
     "preset-led-color.li1": "<strong>This Preset</strong> (Global Settings &gt; Displays, страница 2) задаёт цвет текущего пресета. Чтобы цвет остался, сохраните пресет: цвет хранится в самом пресете, поэтому переходит вместе с ним при перемещении, экспорте или восстановлении.",
     "preset-led-color.li2": "<strong>Выбранный</strong> пресет горит своим цветом на кольце и иконке. <strong>Невыбранный</strong> пресет с цветом показывает его приглушённым (тем оттенком, которым HX Stomp показывает отключённый блок этого цвета), так что видно, на каком футсвиче какой пресет.",

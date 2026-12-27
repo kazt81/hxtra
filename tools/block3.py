@@ -38,19 +38,23 @@ SLOTS = (3, 2, 1, 0)
 FEATURES = (('HX_CLICK', 'patch_click'), ('HX_FX_GATE', 'patch_gate'), ('HX_GR', 'patch_comp'), ('HX_USB_MONITOR', 'patch_usbmon'),
             ('HX_GATE_SC', 'patch_sidechain'), ('HX_MIDI_BLOCK', 'patch_midi'), ('HX_PHONES_BLOCK', 'patch_phones'),
             ('HX_HOLD_SUSTAIN', 'patch_hold_sustain'), ('HX_DIST_XOVER', 'patch_autogain'), ('HX_IO_METER', 'patch_iometer'),
-            ('HX_OVERLOAD_GUARD', 'patch_overload'), ('HX_DI_BLEND', 'patch_diblend'))
+            ('HX_OVERLOAD_GUARD', 'patch_overload'), ('HX_DI_BLEND', 'patch_diblend'), ('HX_ADAPTIVE_GATE', 'patch_adaptive_gate'))
 # Entry 2, the DSP boot stream: its partition, the build's bytes with no DSP feature by NAM slot count, and the bytes each
 # feature's LDR blocks add (measured; tests/test_block3.py's firmware tests build them)
 ENTRY2_MAX = 0x80000
 ENTRY2_BASE = {3: 512260, 2: 512188, 1: 512164, 0: 490648}
 ENTRY2 = {'HX_CLICK': 908, 'HX_FX_GATE': 980, 'HX_GR': 3300, 'HX_USB_MONITOR': 1344, 'HX_GATE_SC': 1068, 'HX_MIDI_BLOCK': 236,
           'HX_PHONES_BLOCK': 2236, 'HX_HOLD_SUSTAIN': 9772, 'HX_DIST_XOVER': 676, 'HX_IO_METER': 1600, 'HX_OVERLOAD_GUARD': 424,
-          'HX_DI_BLEND': 1292}
+          'HX_DI_BLEND': 1292, 'HX_ADAPTIVE_GATE': 2412}
 ENTRY2_SHARED = 256         # what USB monitoring leaves out beside the Phones block: the registry rows its wrappers take (the Level
 #                             gain's, USB out's: 44 bytes each) and CTRL_80's 28 instructions (168) of its code's LDR block
+ENTRY2_LESS = {'HX_ADAPTIVE_GATE': 364}     # what a feature of BESIDE leaves out beside the other: the Adaptive Gate, its
+#                                             copy of Input Sidechain's capture routines (44 instructions, 264), their data (a
+#                                             zero-fill block, 12) and the two registry rows they take (88)
 # A feature whose code is smaller beside another's: {switch: the other's}. The Phones block's Level gain control function takes USB
-# monitoring's mode too, so USB monitoring leaves out its own (usb_monitor.asm's CTRL_80; tools/patch_usbmon.py).
-BESIDE = {'HX_USB_MONITOR': 'HX_PHONES_BLOCK'}
+# monitoring's mode too, so USB monitoring leaves out its own (usb_monitor.asm's CTRL_80; tools/patch_usbmon.py). The Adaptive
+# Gate reads Input Sidechain's capture, so it leaves out its own copy of the capture (tools/patch_adaptive_gate.py).
+BESIDE = {'HX_USB_MONITOR': 'HX_PHONES_BLOCK', 'HX_ADAPTIVE_GATE': 'HX_GATE_SC'}
 # Stock process code that no stock graph runs, of UNUSED_SHARC_PRIMS' 0x100 and of 0x105 and 0x104 back to back: nothing branches
 # into it or points at it but their registry rows (docs/research/sharc/registry.md). {switch: (PM address, instructions there,
 # their SHA-256 in the stock file)}: the feature's code section at that address goes there, not in the room.
@@ -145,6 +149,7 @@ def fits(slots, flags):
 def entry2(slots, flags):
     """Entry 2's bytes in the build with `slots` NAM slots and the DSP features flags on."""
     shared = ENTRY2_SHARED * ({'HX_USB_MONITOR', 'HX_PHONES_BLOCK'} <= set(flags))
+    shared += sum(n for f, n in ENTRY2_LESS.items() if f in flags and BESIDE[f] in flags)
     return ENTRY2_BASE[slots] + sum(ENTRY2[f] for f in flags) - shared
 
 
