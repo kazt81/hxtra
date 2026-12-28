@@ -5273,6 +5273,7 @@ def test_usb_colour_in_the_live_bank_b_or_c(mgr, n, index):
     mgr.renames.clear()
     r0, rep = usb(mgr, pack({0x5c: n, 0x5d: 5}))
     assert r0 == 0 and mgr.renames[0] == ('colour', MGR, index, 5, 0) and rep[4][n] == 5 and rep[2] == n - index
+    assert rep[0] is (index == 1), 'a colour in bank C makes no bank B'
 
 
 @pytest.mark.parametrize('n', range(9))
@@ -5301,6 +5302,25 @@ def test_usb_colour_of_a_waiting_bank_lands_where_it_waits_and_survives_crosses(
         assert [mgr.rec(i)[COLOUR] for i in range(3)] == want[3 * (k // 3):3 * (k // 3) + 3], 'the live bank holds its own'
 
 
+def test_usb_colours_follow_each_of_the_three_banks_wherever_it_waits(mgr):
+    """1 -> 4 -> 7 -> 1 leaves bank B in the spare. Nine colours written one after another each land in their own record and keep
+    the ones written before, the live bank's through the stock setter, and every read gives all nine, from any bank."""
+    plain(mgr)
+    for k in (3, 6, 0):
+        usb(mgr, pack({0x5c: k}))
+    assert mgr.data(SPARE) == 1, 'bank B waits in the spare'
+    want = [3, 1, 4, 11, 5, 9, 2, 6, 10]
+    for n in range(9):
+        mgr.renames.clear()
+        r0, rep = usb(mgr, pack({0x5c: n, 0x5d: want[n]}))
+        assert r0 == 0 and rep[2] == 0 and rep[4][:n + 1] == want[:n + 1]
+        assert bool(mgr.renames) == (n < 3), 'the stock setter for the live bank only'
+    for k, live in ((4, 1), (7, 2), (1, 0), (8, 2), (3, 1)):
+        r0, rep = usb(mgr, pack({0x5c: k}))
+        assert rep[1] == live and rep[2] == k and rep[4] == want and rep[5] is True
+        assert [mgr.rec(i)[COLOUR] for i in range(3)] == want[3 * live:3 * live + 3], 'the live bank holds its own colours'
+
+
 def test_usb_colour_of_bank_a_from_bank_c_reaches_it(mgr):
     plain(mgr)
     usb(mgr, pack({0x5c: 6}))
@@ -5320,8 +5340,9 @@ def test_usb_colours_of_bank_b_and_c_go_into_keys_0x64_and_0x66(mgr, live):
     if live:
         usb(mgr, pack({0x5c: 0}))                            # a save is made in bank A
     out = appended(mgr)
-    assert out[out.index(b'HX6B') + 8:][REC + COLOUR] == 6
-    assert out[out.index(b'HX9C') + 8:][2 * REC + COLOUR] == 10
+    b, c = out[out.index(b'HX6B') + 8:], out[out.index(b'HX9C') + 8:]
+    assert b[REC + COLOUR] == 6 and c[2 * REC + COLOUR] == 10
+    assert c[REC + COLOUR] != 6 and b[2 * REC + COLOUR] != 10, "neither bank's colour in the other's record"
 
 
 def test_usb_name_and_colour_together(mgr):
