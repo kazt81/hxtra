@@ -17,7 +17,7 @@ import patch_splash as ps
 import splash_emoji
 import splash_hxtra
 
-TEXT = 'v1.2.1'
+TEXT = 'v2.0.0'
 XL_PORTED = True
 INPUTS = (Input('HX_SPLASH', path=True), Input('HX_SPLASH_FIT', choices=('fill', 'fit'), default='fill'),
           Input('HX_SPLASH_TEXT', default=TEXT), Input('HX_SPLASH_GLYPHS', path=True, mapping=True))

@@ -128,6 +128,9 @@ XL_CAMERA_INDEX = (0x28dca904, 0x28dcf3bc)
 XL_CAMERA_INDEX_STOCK, XL_CAMERA_INDEX_ANY = bytes.fromhex('032c 0bd8'), bytes.fromhex('04f0 0304')
 XL_PLAY_LOOKUP = (0x28dcbae8, bytes.fromhex('53f82610'))
 XL_PLAY_LOOKUP_MEDIUM = (0x28dcbcd0, bytes.fromhex('52f82610'))   # the same tile's Medium tables: ldr.w r1, [r2, r6, lsl #2]
+# The XL footswitch tick (fspv-tick, registered at 0x28ddb258), as TICK_LIT: Play's tiles again after a cross, as 0x28ddadb0 at 0x28ddae3a
+XL_TICK_LIT, XL_TICK = 0x28ddb360, 0x28dd7c39
+XL_VIEW_IS, XL_PLAY_GET, XL_TILES = 0x28d98ce5, 0x28d98c65, 0x28dcc4b5
 XL_PLAY_STYLE_NAMES = (
     (b'Play_Snapshot1', b'Play_Snapshot2', b'Play_Snapshot3', b'Play_Snapshot4', 19017, 65535),
     (b'Play_Snapshot1Medium', b'Play_Snapshot2Medium', b'Play_Snapshot3Medium', b'Play_Snapshot4Medium', 19017, 65535),
@@ -143,6 +146,7 @@ def snapshots_inc(play_originals=(), play_variants=()):
               'SNAP_CUR': XL.cur, 'SNAP_PREV': XL.prev, 'SNAP_BUSY': XL.busy,
               'SNAP_MANAGER_GET': XL.manager_get, 'SNAP_SELECT': XL.select,
               'SNAP_RECORD_INIT': XL.record_init, 'SNAP_REDRAW': XL.redraw,
+              'SNAP_VIEW_IS': XL_VIEW_IS, 'SNAP_PLAY_GET': XL_PLAY_GET, 'SNAP_TILES': XL_TILES,
               'SNAP_CC_DONE': XL.cc_done, 'SNAP_CC_DIRECT': XL.cc_direct, 'SNAP_CC_REMAINDER': XL.cc_remainder,
               'SNAP_CONTROLLERS': XL.controllers, 'SNAP_SWITCHES': XL.switches, 'SNAP_SLOTS': XL.slots,
               'SNAP_CC69_POST': XL_CC69_POST | 1,
@@ -268,6 +272,7 @@ def apply_xl(p):
     for site in XL_CAMERA_INDEX:
         p.expect(site, XL_CAMERA_INDEX_STOCK, "an XL snapshot camera's index check")
         p.put(site, XL_CAMERA_INDEX_ANY, "an XL snapshot camera's index, 4..7 in bank B")
+    p.chain_ptr(XL_TICK_LIT, XL_TICK, after=m['snaps_xl_tick'])
 
 
 def apply(p):

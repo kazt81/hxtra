@@ -2,8 +2,9 @@
 screen says why for 2 s, "DSP Overload!" / "Sound may glitch". The web page builds it always, as the I/O meters (no box, no
 setting); HX_OVERLOAD_GUARD for build.py.
 
-The DSP side (tools/patch_overload.py, src/sharc/overload_guard.asm) gives an audio block away whenever the tasks under the audio
-task are owed time, so the link to the M4 keeps running, and counts the blocks in frame word 252. src/m4/overload_guard.s reads
+The DSP side (tools/patch_overload.py, src/sharc/overload_guard.asm) gives an audio block away when the tasks under the audio
+task are owed time and the link task has messages from the M4 to take, and the blocks right after it while somebody still waits,
+so a write gets through the link and is applied at once, and counts the blocks in frame word 252. src/m4/overload_guard.s reads
 that count before the DSP stream's receive callback, and the 100 Hz tick before the UI events' post: a rise of 5 or more in half a
 second shows the stock Alert view once, and again only after 5 s without one (docs/research/features/overload-guard.md)."""
 from features import gr

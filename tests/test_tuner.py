@@ -143,7 +143,7 @@ def test_tap_in_press_mode_asks_for_the_tuner_as_the_stock_hold_does(m4emu, unit
     t = Page(m4emu, unit)
     t.settings[ACTIVATE], t.guard = 1, guard
     t.m.call(t.at['tuner_tap'], 11, 22, 33, 44)
-    assert [args[0] for args in t.m.calls(t.layout.guard)] == [5]
+    assert [args[0] for args in t.m.calls(t.layout.guard)] == [{'stomp': 5, 'xl': 4}[unit]], 'the unit\'s tuner view'
     assert len(t.m.calls(t.layout.request)) == opened and t.m.calls(t.layout.tap_core) == []
 
 

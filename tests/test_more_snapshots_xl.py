@@ -3,6 +3,7 @@ import os
 import struct
 
 import pytest
+import unicorn
 
 import features
 import image_store
@@ -11,6 +12,7 @@ import patch_menu as pm
 import setting_ids
 from features import long_press, more_snapshots as ms
 from firmware import branch_target, reader
+from test_more_snapshots import chain_handlers
 
 MODS = features.load()
 IDS = setting_ids.by_name()
@@ -458,6 +460,177 @@ def test_xl_play_is_registered_on_redraws_first_list():
     assert u32(0x28dbb714) == 0x281f5d7c                                    # the list head that registration appends to
     assert read(0x28dcc8dc, 4) == bytes.fromhex('00210120')                  # stock's label update ends REDRAW(1, 0)
     assert branch_target(0x28dcc8e0, read(0x28dcc8e0, 4)) == redraw
+
+
+PLAY, PLAY_VIEW, CUR_VIEW = 0x2812b5e8, 8, 0x28128558     # Play (the main view), its number, the current view's number
+COLOUR, RELAYOUT_AT = 0x26c, 10                             # a record's colour (0x28de8dbc), RELAYOUT in snaps_data
+
+
+def tick_machine(m4emu, select=lambda m: m.reg('r0', 1), during_layout=lambda m: None):
+    """match_machine with the tick's view check (on Play unless view[0] says otherwise) and Play's getter stubbed, and the tile
+    layout logging (its view, the four records' colours) as it reads them."""
+    machine, symbols = match_machine(m4emu, select)
+    view, layouts = [PLAY_VIEW], []
+    machine.stub(ms.XL_VIEW_IS, lambda m: m.reg('r0', int(m.reg('r0') == view[0])))
+    machine.stub(ms.XL_PLAY_GET, lambda m: m.reg('r0', PLAY))
+    machine.stub(ms.XL_TILES, lambda m: (layouts.append((m.reg('r0'), colours(m))), during_layout(m)))
+    machine.stub(ms.XL.manager_get, lambda m: m.reg('r0', MATCH_MANAGER))
+    return machine, symbols, view, layouts
+
+
+def colours(machine):
+    return [machine.read(manager_record(k) + COLOUR, 1)[0] for k in range(ms.XL.native)]
+
+
+def two_banks(machine, symbols, live, waiting):
+    shadow = MATCH_AT + symbols['snaps_shadow']
+    for k in range(ms.XL.native):
+        machine.u8(manager_record(k) + COLOUR, live + k)
+        machine.u8(shadow + k * ms.XL.record + COLOUR, waiting + k)
+
+
+def tick(machine, symbols):
+    machine.call(MATCH_AT + symbols['snaps_xl_tick'], 0, 0x28730000)
+
+
+@pytest.mark.parametrize('lit', range(4))
+def test_xl_cross_lays_plays_tiles_out_again_from_the_records_put_back(m4emu, lit):
+    """While a cross's select runs, record j holds the outgoing record, so select's own tile layout, when it runs then from another
+    task, draws tile j from it. The next footswitch tick on Play lays the tiles out again from the records put back."""
+    during = []
+    machine, symbols, _, layouts = tick_machine(m4emu, lambda m: (during.append(colours(m)), m.reg('r0', 1)))
+    data = MATCH_AT + symbols['snaps_data']
+    two_banks(machine, symbols, 0xa0, 0xb0)
+    machine.u8(MATCH_MANAGER + ms.XL.cur, lit)
+    machine.call(MATCH_AT + symbols['snaps_select'], MATCH_MANAGER, lit)
+    stand_in = [0xb0 + k for k in range(4)]
+    stand_in[1 if lit == 0 else 0] = 0xa0 + lit
+    assert during == [stand_in] and layouts == []
+    assert machine.read(data, 1) == b'\x01' and machine.read(data + RELAYOUT_AT, 1) == b'\x01'
+    tick(machine, symbols)
+    assert layouts == [(PLAY, [0xb0 + k for k in range(4)])]
+    assert [c[:2] for c in machine.calls(ms.XL.redraw)] == [(1, 0), (1, 0)], "the cross's repaint, then the layout's"
+    assert machine.read(data + RELAYOUT_AT, 1) == b'\x00'
+    tick(machine, symbols)
+    assert len(layouts) == 1
+
+
+@pytest.mark.parametrize('lit', [0, 2])
+def test_xl_cross_marks_the_layout_due_only_once_record_j_is_put_back(m4emu, lit):
+    """A tick from another task between the mark and record j's restore would lay out from the stand-in and clear the mark, and
+    nothing would lay the tiles out again: the mark must still be clear while select runs and when record j is put back."""
+    seen = {}
+    machine, symbols, _, _ = tick_machine(m4emu, lambda m: (seen.setdefault('select', relayout(m)), m.reg('r0', 1)))
+    data, temp = MATCH_AT + symbols['snaps_data'], MATCH_AT + symbols['snaps_temp']
+    relayout = lambda m: m.read(data + RELAYOUT_AT, 1)[0]
+    restores = []
+    machine.uc.hook_add(unicorn.UC_HOOK_CODE,
+                        lambda uc, addr, size, _: restores.append(relayout(machine)) if machine.reg('r1') == temp else None,
+                        begin=MATCH_AT + symbols['snaps_copy'], end=MATCH_AT + symbols['snaps_copy'])
+    two_banks(machine, symbols, 0xa0, 0xb0)
+    machine.u8(MATCH_MANAGER + ms.XL.cur, lit)
+    machine.call(MATCH_AT + symbols['snaps_select'], MATCH_MANAGER, lit)
+    assert seen == {'select': 0} and restores and set(restores) == {0}, 'clear while select runs and when record j is put back'
+    assert relayout(machine) == 1
+
+
+@pytest.mark.parametrize('relayout, saving, view, laid_out, left', [
+    (0, 0, PLAY_VIEW, False, 0), (1, 0, PLAY_VIEW, True, 0), (1, 0, 4, False, 1), (1, 1, PLAY_VIEW, False, 1)],
+    ids=['none due', 'due on Play', 'due away from Play', "due between a save's flips"])
+def test_xl_tick_lays_the_tiles_out_only_when_due_on_play_outside_a_saves_flips(m4emu, relayout, saving, view, laid_out, left):
+    machine, symbols, current, layouts = tick_machine(m4emu)
+    data = MATCH_AT + symbols['snaps_data']
+    current[0] = view
+    machine.u8(data + 2, saving)
+    machine.u8(data + RELAYOUT_AT, relayout)
+    tick(machine, symbols)
+    assert len(layouts) == int(laid_out) and len(machine.calls(ms.XL.redraw)) == int(laid_out)
+    assert [c[0] for c in machine.calls(ms.XL_VIEW_IS)] == ([PLAY_VIEW] if relayout and not saving else [])
+    assert machine.read(data + RELAYOUT_AT, 1) == bytes([left])
+    if left and not saving:
+        current[0] = PLAY_VIEW
+        tick(machine, symbols)
+        assert len(layouts) == 1 and machine.read(data + RELAYOUT_AT, 1) == b'\x00', "laid out on Play's return"
+
+
+def test_xl_save_in_bank_b_lays_the_tiles_out_once_after_its_flip_back(m4emu):
+    machine, symbols, _, layouts = tick_machine(m4emu)
+    data = MATCH_AT + symbols['snaps_data']
+    two_banks(machine, symbols, 0xb0, 0xa0)
+    machine.write(data, bytes([1, 1]))
+    machine.u8(MATCH_MANAGER + ms.XL.cur, 2)
+    machine.call(MATCH_AT + symbols['snaps_saving'])
+    tick(machine, symbols)
+    assert layouts == [] and machine.read(data, 3) == bytes([0, 1, 1])
+    machine.call(MATCH_AT + symbols['snaps_saved'])
+    tick(machine, symbols)
+    tick(machine, symbols)
+    assert layouts == [(PLAY, [0xb0 + k for k in range(4)])]
+
+
+def test_xl_cross_during_the_tiles_layout_lays_them_out_again(m4emu):
+    """A cross in another task while the tick's layout reads the records stores RELAYOUT after the tick cleared it."""
+    machine, symbols, _, layouts = tick_machine(m4emu, during_layout=lambda m: m.u8(data + RELAYOUT_AT, 1))
+    data = MATCH_AT + symbols['snaps_data']
+    machine.u8(data + RELAYOUT_AT, 1)
+    tick(machine, symbols)
+    assert len(layouts) == 1 and machine.read(data + RELAYOUT_AT, 1) == b'\x01'
+    tick(machine, symbols)
+    assert len(layouts) == 2
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize('view, relayout', [(PLAY_VIEW, 1), (4, 1), (PLAY_VIEW, 0)])
+def test_xl_built_footswitch_tick_lays_plays_tiles_out_after_a_cross(m4emu, view, relayout):
+    """The build chains snaps_xl_tick after the stock footswitch tick; stock's view check and Play's getter run as built."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    patch, _ = xl_snapshot_patch(path)
+    machine, read = xl_machine(m4emu, patch)
+    module = patch.modules[ms.XL_MODULE]
+    stub = struct.unpack('<I', read(ms.XL_TICK_LIT, 4))[0]
+    assert stub & 1 and stub != ms.XL_TICK
+    assert chain_handlers(read, stub & ~1, 0, 1) == ([], [module['snaps_xl_tick']])
+    for fn in (ms.XL_TICK, ms.XL_TILES, ms.XL.redraw):
+        machine.stub(fn)
+    machine.u8(CUR_VIEW, view)
+    machine.u8(module['snaps_data'] + RELAYOUT_AT, relayout)
+    machine.call(stub, 0x11, 0x28128e90)
+    assert [c[:2] for c in machine.calls(ms.XL_TICK)] == [(0x11, 0x28128e90)]
+    laid_out = view == PLAY_VIEW and relayout
+    assert [c[0] for c in machine.calls(ms.XL_TILES)] == ([PLAY] if laid_out else [])
+    assert [c[:2] for c in machine.calls(ms.XL.redraw)] == ([(1, 0)] if laid_out else [])
+
+
+@pytest.mark.firmware
+def test_xl_stock_footswitch_tick_view_check_play_and_its_tile_layout():
+    """The addresses snaps_xl_tick calls, in the stock XL firmware: the footswitch tick registered with the footswitch handler and
+    dropped with it, the view check, Play's getter, and the tile layout that stock runs after a select's event and in the footswitch
+    object's message handler (0x28ddadb0) after VIEW_IS(8), followed by REDRAW(1, 0)."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    read = reader(pa.get_entry_swapped(pa.load_l6ia_from_any(path)[0], 0))
+    u32 = lambda address: struct.unpack('<I', read(address, 4))[0]
+    view_is, play_get, tiles, redraw = ms.XL_VIEW_IS & ~1, ms.XL_PLAY_GET & ~1, ms.XL_TILES & ~1, ms.XL.redraw & ~1
+    assert u32(ms.XL_TICK_LIT) == ms.XL_TICK and u32(long_press.XL_LISTENER) == long_press.XL_HANDLER | 1
+    assert read(0x28ddb23c, 4) == bytes.fromhex('464b4749') and read(u32(0x28ddb35c), 8) == b'fspv-sw\0'
+    assert read(0x28ddb246, 4) == bytes.fromhex('c4e90234'), 'strd r3, r4, [r4, #8]: the footswitch handler and its object'
+    assert read(0x28ddb258, 4) == bytes.fromhex('414a4249') and read(u32(0x28ddb364), 10) == b'fspv-tick\0'
+    assert read(0x28ddb25c, 10) == bytes.fromhex('0323 84f82c30 c4e90924'), 'class 3; strd r2, r4, [r4, #36]: the tick, the object'
+    assert [branch_target(s, read(s, 4)) for s in (0x28ddb254, 0x28ddb26a)] == [0x28dbc790] * 2
+    assert [branch_target(s, read(s, 4)) for s in (0x28ddb2e2, 0x28ddb2ea)] == [0x28dbc7f4] * 2, 'and dropped together'
+    assert read(view_is, 12) == bytes.fromhex('034b 1b78 181a b0fa80f0 4009') and u32(view_is + 0x10) == CUR_VIEW
+    assert read(play_get, 4) == bytes.fromhex('0048 7047') and u32(play_get + 4) == PLAY == u32(0x28d99a3c)
+    assert read(tiles + 0x12, 4) == bytes.fromhex('3378 13b9'), 'returns at once while Play is not shown'
+    assert read(0x28dcc7cc, 4) == bytes.fromhex('5378 0d2b') and read(0x28dcc7d2, 2) == bytes([PLAY_VIEW, 0x20])
+    assert branch_target(0x28dcc7d6, read(0x28dcc7d6, 4)) == view_is
+    assert read(0x28dcc7e4, 2) == bytes.fromhex('2846') and branch_target(0x28dcc7e6, read(0x28dcc7e6, 4)) == tiles
+    assert read(0x28ddae3a, 2) == bytes([PLAY_VIEW, 0x20]) and read(0x28ddae40, 4) == bytes.fromhex('0028 c6d0')
+    assert read(0x28ddae4c, 4) == bytes.fromhex('0021 0120')
+    assert [branch_target(s, read(s, 4)) for s in (0x28ddae3c, 0x28ddae44, 0x28ddae48, 0x28ddae50)] == [
+        view_is, play_get, tiles, redraw]
 
 
 def xl_machine(m4emu, patch):

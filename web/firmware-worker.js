@@ -29,7 +29,7 @@ var STOCK_MD5 = {
   "329e3a26d60d3de1988b6785fa833ee1": "HX_Stomp_XL",
 };
 var BUILT_MD5 = {
-  "HX_Stomp": "67d24cacfff8da7c7a23250aa8e825df",
+  "HX_Stomp": "da38d3992ec591a1f42724c96c121ac3",
 };
 
 // build.py's KERNEL, STEPS and E3_MAX (tests/test_web_build.py keeps them equal): the kernel
@@ -41,14 +41,14 @@ var KERNEL = {"HX_Stomp": ["tools/sharc/nam_multi.py", "--mid-sweep"],
 var STEPS = {
   "HX_Stomp": [
     ["remove-model", "--preset-id", "555"],
-    ["add-fx-model", "--knobs", "eq", "--name", "HD2_DistNAMLite", "--display-name", "NAM A2 Lite", "--category", "distortion", "--folder", "NAM", "--preset-id", "555", "--dsp-cost", "2275", "--sdram-words", "0x5000", "--dm-words", "0x303", "--pm-words", "0x147"],
+    ["add-fx-model", "--knobs", "eq", "--name", "HD2_DistNAMLite", "--display-name", "NAM A2 Lite", "--category", "distortion", "--folder", "NAM", "--preset-id", "555", "--dsp-cost", "2275", "--sdram-words", "0x5000", "--dm-words", "0x333", "--pm-words", "0x147"],
     ["move-folder", "--name", "NAM", "--from", "2", "--to", "12"],
     ["ir-title", "--fx-preset-id", "555", "--knob", "6"],
     ["model-int"],
   ],
   "HX_Stomp_XL": [
     ["remove-model", "--preset-id", "555"],
-    ["add-fx-model", "--knobs", "eq", "--name", "HD2_DistNAMLite", "--display-name", "NAM A2 Lite", "--category", "distortion", "--folder", "NAM", "--preset-id", "555", "--dsp-cost", "2275", "--sdram-words", "0x5000", "--dm-words", "0x303", "--pm-words", "0x147"],
+    ["add-fx-model", "--knobs", "eq", "--name", "HD2_DistNAMLite", "--display-name", "NAM A2 Lite", "--category", "distortion", "--folder", "NAM", "--preset-id", "555", "--dsp-cost", "2275", "--sdram-words", "0x5000", "--dm-words", "0x333", "--pm-words", "0x147"],
     ["move-folder", "--name", "NAM", "--from", "2", "--to", "12"],
     ["ir-title", "--fx-preset-id", "555", "--knob", "6"],
     ["model-int"],
@@ -156,6 +156,7 @@ var SOURCES = [
   "src/m4/footswitch_view.s",
   "src/m4/fs_mode_cycle.s",
   "src/m4/gr.s",
+  "src/m4/hang_guard.s",
   "src/m4/hold_blink.inc",
   "src/m4/hold_time.inc",
   "src/m4/io_meter.s",

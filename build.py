@@ -63,7 +63,7 @@ NAM_EQ = [
     ["remove-model", "--preset-id", "555"],
     ["add-fx-model", "--knobs", "eq", "--name", "HD2_DistNAMLite", "--display-name", "NAM A2 Lite",
      "--category", "distortion", "--folder", "NAM", "--preset-id", "555", "--dsp-cost", "2275",
-     "--sdram-words", "0x5000", "--dm-words", "0x303", "--pm-words", "0x147"],
+     "--sdram-words", "0x5000", "--dm-words", "0x333", "--pm-words", "0x147"],
     ["move-folder", "--name", "NAM", "--from", "2", "--to", "12"],
     ["ir-title", "--fx-preset-id", "555", "--knob", "6"],
 ]

@@ -34,12 +34,15 @@ def values(*vs):
 
 
 class Keep:
-    """edit_keep.s with the block model stubbed: blocks is {position: (preset ID, the first list's values)}."""
+    """edit_keep.s with the block model stubbed: blocks is {position: (preset ID, the first list's values)}, or with a third
+    item, the values the read gives past that list (seen on a unit: one more, on a block with a second list)."""
 
     def __init__(self, m4emu, blocks):
         code, self.sym = m4emu.assemble('src/m4/edit_keep.s', MODS, IDS, inc=ek.keep_inc())
         self.m = m = m4emu.M4(code, CODE)
         self.blocks = blocks
+        self.read = []                  # (position, index) of each value read
+        self.counts = {}                # {position: the info's count}, where it is not the list's
         m.stub(CONTEXT, lambda m: m.reg('r0', 0x1234))
         m.stub(MEMSET, lambda m: m.write(m.reg('r0'), bytes([m.reg('r1') & 0xff]) * m.reg('r2')))
         m.stub(BLOCK_INFO, self.info)
@@ -50,14 +53,17 @@ class Keep:
         if block is None:
             return m.reg('r0', -1)
         m.write(m.reg('r2') + 1, struct.pack('<H', block[0]))
+        m.write(m.reg('r2') + 0x1c, struct.pack('<I', self.counts.get(m.reg('r1'), len(block[1]))))    # the first list's, as a preset holds it
         m.reg('r0', 0)
 
     def param(self, m):
         request = m.reg('r2')
         assert m.u32(request) == 0xfffffffe and m.read(request + 8, 1) == b'\0', 'a parameter by its index, in the first list'
         assert m.stack_args(2) == [0, 0]
-        vals = self.blocks[m.reg('r1')][1]
+        block = self.blocks[m.reg('r1')]
+        vals = block[1] + (block[2] if len(block) > 2 else [])
         index = m.u32(request + 4)
+        self.read.append((m.reg('r1'), index))
         if index >= len(vals):
             return m.reg('r0', -3)
         m.write(m.reg('r3'), vals[index])
@@ -177,6 +183,36 @@ def test_a_note_holds_the_first_list_up_to_its_cap(m4emu):
     k.arm()
     assert len([r for r in k.m.calls(PARAM_READ) if r[1] == 1]) == FIRST
     assert k.apply(NOISE_GATE, 20, long[:20]) == (FIRST, FIRST, long[:FIRST])
+
+
+DELAY = values(0.375, 0.48, True, 0.28, 0.2, 0.0, 1.0, 0.272, 0.1, 3.0, 5.0, True)     # a delay's twelve; Trails is its second list
+DELAY_ID = 86
+
+
+def test_a_read_that_goes_on_past_the_first_list_is_not_noted(m4emu):
+    """A unit's own preset written back whole (2026-12-22): the read gave a delay's thirteenth value, the record's twelve looked
+    short, one was put in, and the loader dropped the whole preset."""
+    k = Keep(m4emu, {13: (DELAY_ID, DELAY, values(False))})
+    k.arm()
+    assert k.read == [(13, i) for i in range(12)], 'as many reads as the info counts'
+    theirs = DELAY + values(False)
+    assert k.apply(DELAY_ID, 12, theirs) == (13, 12, theirs)
+
+
+def test_the_added_knobs_are_kept_where_the_read_goes_on_too(m4emu):
+    k = Keep(m4emu, {4: (FX_LOOP, LOOP, TRAILS), 5: (DELAY_ID, DELAY, values(False))})
+    k.arm()
+    assert k.apply(FX_LOOP, 3, values(0.0, 0.0, 1.0) + values(True)) == (7, 6, LOOP + values(True))
+    theirs = DELAY + values(True)
+    assert k.apply(DELAY_ID, 12, theirs) == (13, 12, theirs)
+
+
+def test_a_read_that_fails_before_the_infos_count_ends_the_note(m4emu):
+    k = Keep(m4emu, {1: (NOISE_GATE, GATE)})
+    k.counts[1] = 9
+    k.arm()
+    assert k.read == [(1, i) for i in range(5)]
+    assert k.apply(NOISE_GATE, 3, values(-41.0, 0.25, 0.0)) == (4, 4, GATE)
 
 
 @pytest.mark.parametrize('extra, grows', [(MOST - FIRST, True), (MOST - FIRST + 1, False)])

@@ -23,6 +23,7 @@ body:
       label: HXtra version
       description: The boot screen shows it at power-on, or see the release you downloaded. Not the HX Stomp firmware version (3.80.0).
       options:
+        - v2.0.0
         - v1.2.1
         - v1.2.0
         - v1.1.1
@@ -112,6 +113,7 @@ body:
         - Distortion Mix
         - Tuner settings
         - Real block names
+        - Freezes and DSP overload (Hang Guard, Overload Guard)
         - Saving presets (Save Fix)
         - Custom boot screen
         - NAM A2 Lite

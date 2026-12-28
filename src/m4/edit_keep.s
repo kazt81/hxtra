@@ -3,7 +3,10 @@
 @ in which a block has only the knobs HX Edit's model list gives it: its record's first list is shorter than the model's, and the
 @ load leaves the knobs past it at their defaults (docs/research/features/edit-keep.md).
 @ ek_arm, before 0x15's rebuild of the preset (the call of 0x28df2038 at 0x28df03bc): for each block position of the two rows it
-@ notes the block's model and the values of its first list, read one by one until a read fails.
+@ notes the block's model and the values of its first list, read one by one: as many as the block's info counts (+0x1c, the
+@ count a preset holds as the first list's). The read alone does not tell where the list ends: on some blocks it gives one
+@ value more, and a note one value longer than the list made a whole record look short, got a value put in, and the loader
+@ then dropped the preset (docs/research/features/edit-keep.md).
 @ ek_apply, before 0x28e0cc80(model, &{kind, path}, record), which applies one block's record: while armed, an effect's record
 @ (type 6: the model's preset ID at +6, its values' count at +0x10, its first list's at +0x11, the values as {u8 type, u32 value}
 @ from +0x12) whose first list is shorter than the one noted for the same model gets the noted values past its own put in, its
@@ -17,7 +20,8 @@
 
 .include "keep.inc"                 @ the stock functions, from tools/features/edit_keep.py CALLED, which asserts their bytes:
                                     @ CONTEXT () -> the block model's context
-                                    @ BLOCK_INFO (context, position, &info[0x34]): < 0 for none; the model's preset ID at info + 1
+                                    @ BLOCK_INFO (context, position, &info[0x34]): < 0 for none; the model's preset ID at info + 1,
+                                    @   its first list's count at info + 0x1c
                                     @ PARAM_READ (context, position, &{-2, index, u8 list}, &{u8 type, u32 value}, [sp] 0, [sp + 4] 0)
                                     @ MEMSET (dst, byte, count)
 .equ FIRST, 24                      @ the most values of a first list noted: an added knob past them keeps its default
@@ -58,8 +62,14 @@ ek_arm:
     ldrb.w r1, [sp, #0x42]
     orr r0, r0, r1, lsl #8
     strh r0, [r4]
+    ldr r8, [sp, #0x5c]             @ the first list's count (info + 0x1c), read before the request's memset reaches the info
+    cmp r8, #FIRST
+    it hi
+    movhi r8, #FIRST
     movs r7, #0                     @ the value's index
-2:  add r0, sp, #8
+2:  cmp r7, r8
+    bhs 3f
+    add r0, sp, #8
     movs r1, #0
     movs r2, #0x40
     CALL MEMSET
@@ -85,8 +95,7 @@ ek_arm:
     ldrb r2, [r1, #4]
     strb r2, [r0, #4]
     adds r7, #1
-    cmp r7, #FIRST
-    blo 2b
+    b 2b
 3:  strb r7, [r4, #2]
 4:  adds r4, #NOTE
     adds r5, #1
