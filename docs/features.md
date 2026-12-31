@@ -6,7 +6,7 @@ Every feature, where to find it on the HX Stomp, every setting and a demo of eac
 
 The HX Stomp XL build has fewer features than the HX Stomp build.
 
-- **Not on the HX Stomp XL**: EXP Display, I/O Meters, Footswitch View, MIDI Block, Phones Block, More Blocks, Distortion Mix, Hold Sustain and DI Blend.
+- **Not on the HX Stomp XL**: EXP Display, I/O Meters, FS Mode Cycle, Footswitch View, MIDI Block, Phones Block, More Blocks, Distortion Mix, Hold Sustain and DI Blend.
 - **HX Stomp only, in features both have**: the GR Meter section (Segment Size, Show dB), Snapshot BankSel and the preset list's 4–6, holds that run PresetUp … GlobalEQ themselves, and MIDI CC 20 … 24 toggling the virtual footswitches' blocks.
 - The setup page builds every other feature on the features page for the HX Stomp XL, with 2 NAM A2 Lite blocks; Real Block Names is the one choice.
 

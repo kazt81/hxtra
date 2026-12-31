@@ -18,6 +18,7 @@ GUIDE = "https://wisemandenny.github.io/hxtra/web/features.html"
 CARDS = {
     "exp_display": ("EXP Display", "exp-display"),
     "io_meter": ("I/O Meters", "io-meters"),
+    "fs_mode_cycle": ("FS Mode Cycle", "fs-mode-cycle"),
     "footswitch_view": ("Footswitch View", "footswitch-view"),
     "midi_block": ("MIDI Block", "midi-block"),
     "phones_block": ("Phones Block", "phones-block"),
