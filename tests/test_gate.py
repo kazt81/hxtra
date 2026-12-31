@@ -182,12 +182,78 @@ def test_each_reader_has_its_own_knobs():
     assert db(a) < -100 and db(b) > -46
 
 
-def test_a_full_table_takes_new_readers_in_the_first_entry():
+ENT, N_INST = 7, 8                      # fx_gate.asm's entry and table
+
+
+def table(s, syms):
+    return [s.rd(syms['G_TAB'] + ENT * e) for e in range(N_INST)]
+
+
+def test_a_full_table_gates_both_sides_of_a_new_stereo_block():
+    """Eight readers of presets no longer loaded hold every entry. When each new reader took entry 0, a stereo FX Loop's right
+    side took its left side's entry and the left ran ungated."""
     s, syms = dsp()
-    for k in range(9):
+    rng = random.Random(6)
+    for k in range(N_INST):
         knobs(s, syms, 100 + k, True, -30.0, 0.1)
-    tab = syms['G_TAB']
-    assert [s.rd(tab + 6 * e) for e in range(8)] == [108] + list(range(101, 108))
+        block(s, syms, 100 + k, hiss(rng))
+    for side in (200, 201):                                 # the blob's writers: each reader's three knobs in turn
+        knobs(s, syms, side, True, -30.0, 0.1)
+    assert sorted(table(s, syms)) == list(range(102, 108)) + [200, 201]
+    for _ in range(300):
+        left, right = block(s, syms, 200, hiss(rng)), block(s, syms, 201, hiss(rng))
+    assert db(left) < -100 and db(right) < -100
+
+
+def test_a_full_table_reuses_the_reader_idle_longest():
+    s, syms = dsp()
+    rng = random.Random(7)
+    for k in range(N_INST):
+        knobs(s, syms, 100 + k, True, -30.0, 0.1)
+    for _ in range(300):
+        for k in range(N_INST):
+            if k != 5:
+                block(s, syms, 100 + k, hiss(rng))          # 105 is a block of a preset no longer loaded
+    knobs(s, syms, 200, False, -30.0, 0.1)
+    assert table(s, syms) == [100 + k if k != 5 else 200 for k in range(N_INST)]
+    for k in range(N_INST):                                 # the readers still running keep their knobs and their state
+        if k != 5:
+            assert db(block(s, syms, 100 + k, hiss(rng))) < -100
+    x = hiss(rng)
+    assert block(s, syms, 200, x) == pytest.approx(x, abs=1e-9), 'the new reader has its own knobs: Gate Off'
+
+
+def test_new_readers_with_no_call_between_take_different_entries():
+    """Knobs of two full tables of readers with no reader called: each takes the entry idle longest, never the one just taken."""
+    s, syms = dsp()
+    for k in range(2 * N_INST):
+        knobs(s, syms, 100 + k, True, -30.0, 0.1)
+    assert table(s, syms) == list(range(108, 116))
+
+
+def test_a_reader_with_gate_off_counts_as_in_use():
+    s, syms = dsp()
+    rng = random.Random(11)
+    for k in range(N_INST):
+        knobs(s, syms, 100 + k, k != 0, -30.0, 0.1)
+    for _ in range(20):
+        for k in (0, 1, 2, 3, 4, 6, 7):
+            block(s, syms, 100 + k, hiss(rng))              # 100 runs with Gate Off; 105 does not run
+    knobs(s, syms, 200, True, -30.0, 0.1)
+    assert table(s, syms) == [100 + k if k != 5 else 200 for k in range(N_INST)]
+
+
+def test_a_reused_entry_starts_from_the_defaults():
+    s, syms = dsp()
+    rng = random.Random(8)
+    for k in range(N_INST):
+        knobs(s, syms, 100 + k, True, -30.0, 2.0)
+        for _ in range(50):
+            block(s, syms, 100 + k, hiss(rng))
+    ctrl(s, syms, 200, pg.GATE_PID + 1, f2u(-20.0))         # a new reader's first knob: Threshold
+    at = syms['G_TAB'] + ENT * table(s, syms).index(200)
+    assert s.rd(at + 1) == 0 and s.rd(at + 4) == 0 and s.rd(at + 5) == f2u(1.0), 'Gate Off, no envelope, gain 1'
+    assert u2f(s.rd(at + 2)) == pytest.approx(0.1, rel=2e-3) and s.rd(at + 3) == 0x3F7C0000
 
 
 def test_other_pids_go_to_the_stock_control_function():
@@ -415,8 +481,8 @@ def test_after_the_metronome_and_before_the_gr_knobs():
 
 
 GATE_BUILT_MD5 = {
-    'HX_FX_GATE': 'b93e24d0012060971ce4fa66bdea71db',
-    'HX_FX_GATE HX_GR HX_CLICK HX_REAL_NAMES': '41dd89ed19d577100aef3bcf9c391434',      # every DSP and model step, and an Entry 0 renamer
+    'HX_FX_GATE': '71f5797d6b4c279eb14ccc1e05f429c4',
+    'HX_FX_GATE HX_GR HX_CLICK HX_REAL_NAMES': '2b30bf5c6cafae22433f41978ac811ef',      # every DSP and model step, and an Entry 0 renamer
 }
 
 

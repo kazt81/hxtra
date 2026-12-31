@@ -312,3 +312,58 @@ misses; on the unit, A/B twice: 2 blocks 66.7/66.7 -> 66.6/66.5%, 3 blocks 90.4/
 89.7/89.7%: ~0.1% a block, at the meter's noise. Not shipped (kit stash). The rest of the gap is
 most likely the 9 far layers' DMA against the core's memory accesses (nodma: ~3.3% a block for
 9 layers), which only more internal memory would remove.
+
+## One slot: the near layer's setup, the zero words, and where the DMA stalls the core (2026-12-25)
+
+**Kept.**
+
+- **The near layer's setup** is six instructions shorter: the taps' base pointers are set where the
+  ring's are, and it joins the far layers' path past the two loads it has already done (hot code
+  1,096 -> 1,090 instructions; output bit for bit with 1, 2 and 3 slots) [verified offline].
+- **Entry 2.** Eight or more zero words in a row get their own section, which the image holds as a
+  zero-fill block, and the Mid band's part of EQ_TAB past mid_table() (300 words nothing reads) is
+  zero: 1,272 B less with 3 slots, 1,268 B with 2 and with 1 (`block3.ENTRY2_BASE`). Block 3's room
+  is as before, and 134 selections of DSP options that had no NAM slot now fit one; none loses a
+  slot [verified offline].
+- **dm_words.** With one or two slots the DM ring is layer 4 (d = 41, 3 x 224 words), which needs
+  dm_words 0x333; STEPS declared 0x303, the figure for layers 3 and 10 with three slots, so the
+  kernel wrote 48 words past the block. STEPS declares 0x333 for every slot count now [verified
+  offline: not known what the 48 words did on a unit].
+
+**The cycles** below were measured on an HX Stomp [verified on unit], but not on this tree: the image
+had one more DSP block than this repository has, and was built before the change was cleaned up.
+None has been measured for the code as it is here. A probe that keeps the release layout (an EMUCLK
+stamp at the kernel's entry and a JUMP at its exit to cold code that plays the difference), one NAM
+block with a capture, one slot, a RAM run; 150,000 cycles = 100%.
+
+With the near layer's setup trimmed the median went from 32,381 to 32,196 cycles a call (21.6% to
+21.5%).
+
+**A microbenchmark of the DMA**, same image: 8,000 instructions in the cold code (Block 3) while
+external-port DMA brings 288 words from the instance's SDRAM block.
+
+| the 288 words land in | the loop reads | cycles |
+|---|---|---|
+| (no DMA) | nothing | 8,004 |
+| Block 2 | nothing | 8,017 |
+| Block 3 (the code's block) | nothing | 8,305 |
+| (no DMA) | Block 2, every instruction | 8,054 |
+| Block 2 | Block 2, every instruction | 8,355 |
+| Block 3 | Block 2, every instruction | 8,347 |
+
+A DMA word costs the core one cycle when it lands in a block the core accesses in that cycle, by its
+fetch or by a data access, and nothing otherwise. The staging buffers are in Block 2, where the hot
+code is fetched. With no DMA at all (pump and fwait returning at once, no instruction added) the call
+took 27,623 cycles instead of 32,377: the DMA is 4,754 cycles (3.2%), about 2k its instructions and
+2.7k stalls.
+
+**Measured and dropped**, both on that other tree (their code is not in this repository, so the
+figures can't be reproduced from it). Both cost Block 3 words, which one slot shares with the DSP
+options.
+
+- **The staging buffers in the instance's own DM block** (one slot; the DM ring's layer back in
+  SDRAM, so 9 far layers): 32,374 -> 31,665 cycles (-0.47% of the processor); the core still reads
+  the taps from that block while the next chain lands in it. 107 words of Block 3.
+- **Flat tone bands left out** (Bass, Mid and Treble at 5.0 and High Cut at 10.0 for 256 blocks: the
+  per-sample loop jumps over the four bands): 26 words of Block 3. It gains only with every tone knob
+  flat, and it is not bit for bit (a flat RBJ band is b = a, not 1, 0, 0).

@@ -2,6 +2,7 @@
 // The reader's process code fills the 16-sample buffer at I2 from its jack; this runs it, then gates that buffer in place.
 // Its control function takes the blocks' Gate, Threshold and Decay knobs (tools/patch_gate.py's writers, pids GATE_PID..+2)
 // into a table by reader instance (its state: I0 here, R12's first word there) and hands every other pid to the stock one.
+// A reader new to a full table takes the entry idle longest: each call of a reader, and each new one, stamps its entry.
 // tools/patch_gate.py places it in Block 3 (GATE_DM_BASE, GATE_PM_BASE).
 
 .equ PEYEN,   0x200000
@@ -10,7 +11,7 @@
 .equ ORIG_CTRL_2618, 0x60f99a           // and its stock control function (compiled C, VISA code in DDR2)
 .equ GATE_PID, 100                      // Gate (0 or 1), Threshold (dB), Decay (s): past the reader's own pid 1
 .equ N_INST,  8                         // readers tracked: four stereo blocks
-.equ ENT,     6                         // an entry: state, on, threshold (linear), decay coefficient, envelope, gain
+.equ ENT,     7                         // an entry: state, on, threshold (linear), decay coefficient, envelope, gain, tick
 .equ BLOCK,   16                        // samples a call
 .equ ONE,     0x3F800000
 .equ REL,     0x3F7FBBE7                // the envelope's fall a sample: 20 ms at 48 kHz
@@ -25,7 +26,9 @@
 G_I0:     .space 1
 G_I2:     .space 1
 G_SAVE:   .space 13
-G_TAB:    .space 48                     // N_INST entries of ENT words
+G_TICK:   .space 1                      // calls of the readers and new ones, counted: the entries' ages
+G_CTMP:   .space 2                      // the control function's: a new reader's state and pid
+G_TAB:    .space 56                     // N_INST entries of ENT words
 
 .section pm GATE_PM_BASE
 ENTRY_2618:
@@ -60,6 +63,10 @@ g_find:
     IF NE JUMP g_find;
     JUMP g_out;                         // no knobs seen for this reader: as stock
 g_have:
+    R0 = DM(G_TICK);
+    R0 = R0 + 1;
+    DM(G_TICK) = R0;
+    DM(6, I4) = R0;                     // called now: the entry in use
     R1 = DM(1, I4);
     R1 = PASS R1;
     IF EQ JUMP g_out;                   // Gate Off
@@ -118,22 +125,44 @@ CTRL_2618:                              // (pid R4, the value at R8, the reader'
     R8 = DM(0, I4);                     // the value
     I4 = R12;
     R0 = DM(0, I4);
-    I4 = G_TAB + ENT * (N_INST - 1);    // its entry, else the first free one (looking from the last), else the first
-    R12 = G_TAB;
+    I4 = G_TAB;
     R2 = N_INST;
 gc_1:
     R1 = DM(0, I4);
     COMP(R1, R0);
     IF EQ JUMP gc_have;
-    R1 = PASS R1;
-    IF NE JUMP gc_2;
-    R12 = I4;
-gc_2:
-    MODIFY(I4, -ENT);
+    MODIFY(I4, ENT);
     R2 = R2 - 1;
     IF NE JUMP gc_1;
+    DM(G_CTMP) = R0;                    // a new reader: the first free entry, else the one idle longest
+    DM(G_CTMP + 1) = R4;
+    R0 = DM(G_TICK);
+    R0 = R0 + 1;                        // a new one counts too: no two entries share a stamp
+    DM(G_TICK) = R0;
+    R4 = 0;                             // the oldest age so far, R12 its entry
+    I4 = G_TAB;
+    R12 = I4;
+    R2 = N_INST;
+gc_old:
+    R1 = DM(0, I4);
+    R1 = PASS R1;
+    IF EQ JUMP gc_new;
+    R1 = DM(6, I4);
+    R1 = R0 - R1;
+    COMPU(R1, R4);
+    IF LE JUMP gc_next;
+    R4 = PASS R1;
+    R12 = I4;
+gc_next:
+    MODIFY(I4, ENT);
+    R2 = R2 - 1;
+    IF NE JUMP gc_old;
     I4 = R12;
-    DM(0, I4) = R0;
+gc_new:
+    R1 = DM(G_CTMP);
+    DM(0, I4) = R1;
+    DM(6, I4) = R0;
+    R4 = DM(G_CTMP + 1);
     R1 = 0;
     DM(1, I4) = R1;
     DM(4, I4) = R1;

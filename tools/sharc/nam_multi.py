@@ -673,6 +673,7 @@ def eq_table_midq():
     tab[0: 505] = [nam_pack.f2b(x) for step in range(101)
                    for x in nam_lite.eq_coefficients(*BASS, (step - 50) * 0.24)]
     tab[MID_OFF: MID_OFF + 205] = mid_table()
+    tab[MID_OFF + 205: 2 * 505] = [0] * 300                 # (the Mid band's coefficients are mid_eq's: nothing reads these)
     tab[2 * 505: 3 * 505] = [nam_pack.f2b(x) for step in range(101)
                              for x in nam_lite.eq_coefficients(*TREBLE, (step - 50) * 0.24)]
     tab[3 * 505: 4 * 505] = [nam_pack.f2b(x) for step in range(101) for x in hicut_coefficients(step)]
@@ -794,9 +795,17 @@ def build(slots=3, backoff=BACKOFF_N, staging="b2", meter=False, nodma=False, pr
     assert all(s.addr == lay.cold_pm for s in pm[1:]) and sum(len(s.words) for s in pm[1:]) == lay.n_cold
     mem = lay.words()
     lines = ["", "// ---- tables, written by nam_multi.py ----"]
-    last = None
-    for a in sorted(mem):
-        if a != (last or 0) + 1:
+    last, addrs, cut = None, sorted(mem), set()
+    k = 0
+    while k < len(addrs):                 # 8 zero words or more in a row get their own section: the image holds
+        j = k                             # an all-zero section as a zero-fill block, three words whatever its length
+        while j < len(addrs) and mem[addrs[j]] == 0 and addrs[j] == addrs[k] + j - k:
+            j += 1
+        if j - k >= 8:
+            cut |= {addrs[k]} | ({addrs[j]} if j < len(addrs) else set())
+        k = max(j, k + 1)
+    for a in addrs:
+        if a != (last or 0) + 1 or a in cut:
             lines.append(f".section dm {a:#x}")
         lines.append(f"    .word {mem[a]:#010x}")
         last = a

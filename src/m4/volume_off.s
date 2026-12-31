@@ -7,7 +7,7 @@
 .syntax unified
 .thumb
 .include "hxtra.inc"
-.include "vol.inc"                  @ GET_VALUE, SETTER_CONTEXT, SETTER of the unit's firmware
+.include "vol.inc"                  @ GET_VALUE, SETTER_CONTEXT, SETTER of the unit's firmware; VO_LOCK, and with it the mutex calls
 .equ STOCK_ID, 0x9c                 @ the stock Volume Controls: 1 Phones, 2 Main+HP
 .equ STOCK_PHONES, 1
 .equ STOCK_MAIN_HP, 2
@@ -50,6 +50,11 @@ vo_page:                            @ after the Global Settings page repaint: a 
 vo_sync:                            @ the stock Volume Controls kept in step. A turn of this one sets it; otherwise it sets this one (the
     push {r4, r5, r6, lr}           @ first paint, a change from HX Edit): Main+HP is Main+HP, Phones is Phones unless this is Off
     sub sp, #8
+.if VO_LOCK
+    adr.w r0, vo_lock               @ one task at a time: the UI task's paints and the editor task's writes (Editor extras'
+    ldr r3, =MUTEX_LOCK             @ 0x19) both come here, and each reads vo_seen, acts on it and writes it
+    blx r3
+.endif
     bl vo_setting
     mov r4, r0
     movs r0, #STOCK_ID
@@ -108,6 +113,11 @@ vo_sync_unity:
     mov.w r0, #UNITY
     bl vo_send
 vo_sync_done:
+.if VO_LOCK
+    adr.w r0, vo_lock
+    ldr r3, =MUTEX_UNLOCK
+    blx r3
+.endif
     add sp, #8
     pop {r4, r5, r6, pc}
 
@@ -170,6 +180,10 @@ HXTRA_SETTING_GET
 HXTRA_SETTING_SET
 .ltorg
 .balign 4
+.if VO_LOCK
+vo_lock:                            @ vo_sync's own mutex, the ROM's kind: {owner task, count}, free while both are 0. Not the
+    .word 0, 0                      @ settings store's: the stock setter drops that one before its change notice takes the DSP
+.endif                              @ model's lock, and holding it across the setter here would take the two in the other order
 vo_knob:                            @ the knob's last level, a float's bits
     .word 0
 vo_seen:                            @ this setting as last kept in step, then whether vo_knob holds a level

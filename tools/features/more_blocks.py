@@ -11,7 +11,7 @@ and the Home view draw both rows, a serial preset as one chain and a tail preset
 cell of both rows in a serial preset, a tail preset's in its signal's order; in a parallel one with a split, both rows' cells in
 the columns row B's line is drawn through (from the Split's to the Merge's) and stock's one cell in the others. The move mode keeps
 the selected block in its row. HX Edit's whole-preset write is refused while it would drop row B (a block there and two in a
-column, or a serial or tail preset), and so is its move onto a taken cell or, in a tail preset, from or to row B's tail; its preset
+column, or a serial or tail preset, and the preset written has neither), and so is its move onto a taken cell or, in a tail preset, from or to row B's tail; its preset
 select is run by the UI task, as a MIDI Program Change's. Global Settings > More Blocks (0xf5), Off by default: Off, a preset with
 one block a column and no serial flag steps, moves and turns as stock, while a preset that needs both rows still shows and steps
 them and every preset opens and plays as saved. In every web page build. HX Stomp only: an HX Stomp XL build leaves it out

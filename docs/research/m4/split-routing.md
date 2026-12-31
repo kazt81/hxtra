@@ -7,7 +7,7 @@ How a preset's split and merge reach the DSP, why the HX Stomp refuses a path B 
 - `preset[0][22]` is the grid of 20 entries `{19: type, 20: body}`: 0 input A, 1..8 path A slots, 9 output A, 10 split, 11..18 path B slots, 19 merge (`tools/hx_ctl.py`).
 - Entry 10's body: `{14: input B {5: its select}, 15: the split {8: model, 13: position, 10: on, 7: params}, 18: split on}`. Entry 19's: `{16: output B {6: its select, 7: params [pan, Level dB, Stereo]}, 17: the merge {8: model 151, 13: position, ..}, 18: merge on}`. Output B's params are empty while its select is 0.
 - Positions count as grid indices do: with a block moved to path B slot 3 the unit writes the split at 4 and the merge at 9 (the end). Split models seen: 257 (Y, params Balance A, Balance B, ..) and 258 (crossover, Frequency first).
-- The unit removes the split and merge itself when the last block leaves path B (`18` both false, positions 0), so a stock preset never holds an empty path B.
+- The unit removes the split and merge itself when the last block leaves path B (`18` both false, positions 0), so a stock preset never holds an empty path B. It puts them in with the first block (`18` both true, the split at the block, the merge at 9), and moves a split or merge that a block on path B comes to lie outside of: the split to the first block's index, the merge to one past the last one's, both counted from path B's input. The same happens to a preset written over USB (HX Stomp 3.80, 2026-12-29).
 
 ## Applying the edit buffer [verified offline, disassembly; on unit by the probe below]
 

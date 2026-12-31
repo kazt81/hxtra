@@ -1535,6 +1535,199 @@ def test_hx_edits_whole_preset_write_is_refused_when_it_would_drop_row_b(patched
     assert calls.count('lock') == calls.count('unlock')
 
 
+# ---- a whole-preset write that carries the second row itself: it loads, where HX Edit's copy is refused
+
+BLOB = 0x28e80000 + 1               # nothing of the image is there; odd, as nothing says where the blob starts
+BOTH_ROWS, SPREAD = set(range(16)), {0, 1, 2, 3, 12, 13, 14, 15}      # the unit's cells (A k at k, B k at 8 + k)
+
+
+def mp(v):
+    """v in MessagePack, as the unit writes it (an array of 16 or more: 0xdc)."""
+    if v is None or isinstance(v, bool):
+        return {None: b'\xc0', False: b'\xc2', True: b'\xc3'}[v]
+    if isinstance(v, float):
+        return b'\xca' + struct.pack('>f', v)
+    if isinstance(v, int):
+        return bytes([v & 0xff]) if -32 <= v < 128 else b'\xcc' + bytes([v]) if 0 <= v < 256 else b'\xd1' + struct.pack('>h', v)
+    if isinstance(v, str):
+        b = v.encode()
+        return bytes([0xa0 | len(b)]) + b if len(b) < 32 else b'\xd9' + bytes([len(b)]) + b
+    if isinstance(v, bytes):
+        return v                                            # MessagePack already
+    n = len(v)
+    if isinstance(v, dict):
+        return (bytes([0x80 | n]) if n < 16 else b'\xde' + struct.pack('>H', n)) + b''.join(mp(k) + mp(x) for k, x in v.items())
+    return (bytes([0x90 | n]) if n < 16 else b'\xdc' + struct.pack('>H', n)) + b''.join(map(mp, v))
+
+
+def grid(taken, looper=None):
+    """The 20 cells {type, body}, a block at each of taken (A k at k, B k at 8 + k); looper: the one of type 7."""
+    cells = [{0x13: 8, 0x14: None} for _ in range(20)]
+    for at, kind in ((0, 0), (9, 1), (10, 2), (19, 3)):       # the Input, the Output, the Split, the Merge
+        cells[at] = {0x13: kind, 0x14: {9: True, 0xb: [1.0, -300]}}
+    for k in taken:
+        cells[k + 1 if k < 8 else k + 3] = {0x13: 7 if k == looper else 6, 0x14: {
+            0x18: {0x17: False, 0x19: 141, 0x1a: -1}, 9: 1, 0xa: True, 0xb: {2: 3, 3: 3, 4: [0.5, 200, True]}, 0xc: {2: 0, 3: 0, 4: []}}}
+    return cells
+
+
+def blob(taken=(), routing=0, looper=None, blocks=None, after=b''):
+    """A preset as the unit hands it over (0x16) and takes it (0x15). blocks: the blocks section instead, in MessagePack."""
+    sections = {7: {0: 'x' * 40, 1: 5}, 0: blocks or {0x15: routing, 0x16: grid(taken, looper)}, 1: [1, 2], 3: {}, 4: {}, 2: {}, 5: {}, 6: {}, 10: {}}
+    body, at = bytes([0x80 | len(sections)]), {}
+    for k, v in sections.items():
+        at[k] = 61 + len(body)
+        body += mp(k) + mp(v) + (after if k == 0 else b'')
+    end = 61 + len(body)
+    return b'\xa9l6-helix\0\xda\0\x30' + struct.pack('<12I', 61, *(at[k] for k in (0, 1, 3, 4, 2, 5, 6, 7, 10)), end, end) + body
+
+
+class Writes:
+    """0x15's load of blobs, from its call site, while the unit's preset has blocks at taken and row B bound for bound."""
+
+    def __init__(self, patched, taken=BOTH_ROWS, bound=0):
+        self.emu, self.m, self.calls = hx_guard(patched, taken, bound)
+        self.loaded, self.outside, self.span = [], [], (0, 0)
+        self.emu.stub(0x28df03a8, lambda e: (self.loaded.append((e.reg('r0'), e.reg('r1'))), e.setreg('r0', 0)))
+        self.emu.stop_at(more_blocks.HX_LOAD_CALL + 4)
+        self.emu.uc.hook_add(unicorn.UC_HOOK_MEM_READ, self.read, begin=BLOB - 0x1000, end=BLOB + 0x20000)
+        self.emu.uc.hook_add(unicorn.UC_HOOK_MEM_WRITE, self.write)
+
+    def read(self, uc, access, addr, size, value, data):
+        if not self.span[0] <= addr <= addr + size <= self.span[1]:
+            self.outside.append(('read', hex(addr), size))
+
+    def write(self, uc, access, addr, size, value, data):
+        if not STACK - 0x100 <= addr < STACK:
+            self.outside.append(('write', hex(addr), size))
+
+    def __call__(self, data, length=None):
+        """Whether the preset loads; nothing outside the blob's length is read and nothing but the stack is written."""
+        self.emu.uc.mem_write(BLOB, data)
+        length = len(data) if length is None else length
+        self.span = BLOB, BLOB + length
+        self.loaded.clear()
+        self.emu.call(more_blocks.HX_LOAD_CALL - 4, regs={'r7': BLOB, 'r3': length, 'r4': 0x44, 'r5': 0x55, 'r6': 0x66, 'r8': 0x88, 'r11': 0xbb})
+        assert self.emu.stopped == more_blocks.HX_LOAD_CALL + 4, 'it returns'
+        assert self.outside == []
+        assert [self.emu.reg(r) for r in ('sp', 'r4', 'r5', 'r6', 'r7', 'r8', 'r11')] == [STACK, 0x44, 0x55, 0x66, BLOB, 0x88, 0xbb]
+        assert self.emu.reg('r0') == (0 if self.loaded else 0xfffffed0)
+        assert self.loaded in ([], [(BLOB, length)])
+        return bool(self.loaded)
+
+
+STATES = [(BOTH_ROWS, 0), ({0, 8}, 0), (SPREAD, 1), (SPREAD, 2)]        # the unit's presets HX Edit's copy would drop row B of
+
+
+@pytest.mark.parametrize('unit, bound', STATES)
+@pytest.mark.parametrize('taken, routing', [
+    (range(8), 0), ((), 0), (SPREAD, 0), (SPREAD, 3), ({9}, 0), ({0, 1, 2, 11}, 4)])
+def test_a_write_with_one_block_a_column_and_no_flag_is_still_refused(patched, unit, bound, taken, routing):
+    """HX Edit's copy of the unit's preset. The same bytes come from an editor that knows both rows once it takes out one block of
+    the last pair in a column: refused too, the limit."""
+    assert not Writes(patched, unit, bound)(blob(taken, routing))
+
+
+@pytest.mark.parametrize('unit, bound', STATES)
+@pytest.mark.parametrize('taken, routing, looper', [
+    *[(range(n), 0, None) for n in range(9, 17)],           # 9 to 16 blocks
+    ({0, 8}, 0, None), ({7, 15}, 0, None), ({0, 1, 2, 3, 4, 5, 6, 14}, 2, None),        # 8 or fewer, two in a column
+    ({3, 11}, 0, 11), ({3, 11}, 0, 3),                      # one of the two a looper
+    (SPREAD, 0x10, None), ({0}, 0x11, None), (range(16), 0x13, None),                   # serial
+    (SPREAD, 0x21, None), (range(16), 0x23, None)])         # tail
+def test_a_write_that_carries_the_second_row_loads(patched, unit, bound, taken, routing, looper):
+    writes = Writes(patched, unit, bound)
+    assert writes(blob(taken, routing, looper))
+    assert writes.calls.count('lock') == writes.calls.count('unlock')
+
+
+@pytest.mark.parametrize('unit, bound', [(range(8), 0), (SPREAD, 0), ({0}, 1), ((), 0)])
+def test_a_write_over_an_ordinary_preset_is_not_looked_at(patched, unit, bound):
+    writes = Writes(patched, set(unit), bound)
+    writes.emu.uc.hook_add(unicorn.UC_HOOK_MEM_READ, lambda *a: writes.outside.append('the blob read'), begin=BLOB, end=BLOB + 0x4000)
+    assert writes(blob(range(8))) and writes(blob(range(16))) and writes(b'\0' * 70)
+
+
+def test_a_blob_cut_short_is_refused_at_every_length(patched):
+    writes, whole = Writes(patched), blob(range(16), 0x10)
+    assert writes(whole)
+    assert [n for n in range(len(whole)) if writes(whole, n)] == []
+
+
+def test_the_flag_or_the_grid_alone_in_a_broken_section_is_not_enough(patched):
+    writes, cells = Writes(patched), mp(grid(range(16)))
+    ok = lambda blocks, **kw: writes(blob(blocks=blocks, **kw))      # noqa: E731
+    assert ok(b'\x82\x15\x10\x16' + cells) and ok(b'\x82\x16' + cells + b'\x15\0') and ok(b'\xde\0\x02\x15\xcc\x10\x16' + cells)
+    assert ok(b'\x83\x15\0\x01\xda\x01\0' + b'q' * 256 + b'\x16' + cells), 'a key it does not know is passed over'
+    for bad in (b'\x80', b'\xc0', b'\x91\x10', b'\x81\x15', b'\x82\x15\x10', b'\x83\x15\x10\x16' + cells,     # no map, or not all of it
+                b'\x81\x15\x10\x16' + cells,                                    # more than its map says
+                b'\x82\x15\xcd\0\x10\x16' + cells, b'\x82\x15\xc0\x16' + cells,  # a routing byte that is not one
+                b'\x82\x15\x10\x16\xc0', b'\x82\x15\0\x16' + mp(grid(range(16))[:15]), b'\x82\x15\0\x16' + mp(grid(range(16)) + [None]),
+                b'\x82\x15\0\x16\xdc\xff\xff' + cells[3:], b'\x82\x15\0\x16\xdd\0\0\0\x14' + cells[3:],     # a grid of another size
+                b'\x83\x15\x10\x01\xc1\x16' + cells, b'\x83\x15\x10\x01\xdf\xff\xff\xff\xff\x16' + cells,   # heads no preset has
+                b'\x83\x15\x10\x01\xdb\xff\xff\xff\xff\x16' + cells, b'\x83\x15\x10\x01\xde\xff\xff\x16' + cells,
+                b'\x83\x15\x10\x01' + b'\x91' * 3000 + b'\x16' + cells):
+        assert not ok(bad), bad[:12].hex()
+    assert not ok(b'\x82\x15\x10\x16' + cells, after=b'\0'), 'bytes between the sections'
+
+
+def test_a_blob_whose_name_or_offsets_are_wrong_is_refused(patched):
+    writes, whole = Writes(patched), blob(range(16), 0x10)
+    first, second = struct.unpack_from('<II', whole, 17)
+
+    def put(at, word):
+        return whole[:at] + struct.pack('<I', word & 0xffffffff) + whole[at + 4:]
+    for at in range(13):
+        assert not writes(whole[:at] + bytes([whole[at] ^ 1]) + whole[at + 1:])
+    for word in range(12):
+        for v in (len(whole) + 1, 0x7fffffff, 0x80000000, -1):
+            assert not writes(put(13 + 4 * word, v)), (word, v)
+    for v in (0, 60, first - 1, first + 1, second, second + 1):
+        assert not writes(put(17, v)), v
+    for v in (0, 61, first, first + 1, second - 1, second + 1, len(whole)):
+        assert not writes(put(21, v)), v
+
+
+def test_a_damaged_blob_never_leads_past_its_end(patched):
+    """Bytes changed at random: whatever the answer, Writes checks each read and write; and a blob taken carries the second row by
+    a plain reading of it."""
+    import random
+    msgpack = pytest.importorskip('msgpack')
+    writes, rnd = Writes(patched), random.Random(7)
+    wholes, taken = [blob(range(16)), blob({0, 8}), blob(SPREAD, 0x10), blob(range(8))], 0
+    for _ in range(3000):
+        b = bytearray(rnd.choice(wholes))
+        for _ in range(rnd.choice((1, 1, 2, 5))):
+            b[rnd.randrange(13, len(b))] = rnd.choice((rnd.randrange(256), 0xda, 0xdc, 0xde, 0xdf, 0xc6, 0xff))
+        if not writes(bytes(b)):
+            continue
+        taken += 1
+        a, z = struct.unpack_from('<II', b, 17)
+        section = msgpack.unpackb(bytes(b[a + 1:z]), strict_map_key=False, raw=True, object_pairs_hook=lambda pairs: {
+            k if isinstance(k, int) else repr(k): v for k, v in pairs})
+        cells = [isinstance(c, dict) and c.get(0x13) in (6, 7) and c.get(0x14) is not None for c in section[0x16]]
+        assert len(cells) == 20 and (section[0x15] >> 4 in (1, 2) or any(cells[k] and cells[k + 10] for k in range(1, 9)))
+    assert taken > 300, 'most bytes are values: many damaged blobs still read as presets'
+
+
+def test_the_grid_is_read_as_the_stock_decoder_reads_it(patched):
+    """0x28dedda8 (section, length, &offset, image), which the load runs: the routing byte is the image's first, a cell's type is at
+    + 0x122 p + 1. It says which cells hold a block and which flag is set as the blob was made, so as the check takes them."""
+    MEMSET, IMAGE = 0x28e24b78, 0x28e90000
+    for taken, routing, looper in ((range(16), 0x13, None), ({0, 8}, 0, 8), (SPREAD, 0x21, None), ((), 0, None)):
+        emu = fresh(patched[0])
+        emu.stub(MEMSET, lambda e: e.uc.mem_write(e.reg('r0'), bytes([e.reg('r1') & 0xff]) * e.reg('r2')))
+        cells = [{**c, 0x14: c[0x14] and {}} for c in grid(taken, looper)]      # no values: the decoder allocates for them
+        b = blob(blocks={0x15: routing, 0x16: cells})
+        a, z = struct.unpack_from('<II', b, 17)
+        emu.uc.mem_write(BLOB, b)
+        emu.w32(IMAGE - 4, 1)
+        emu.uc.mem_write(IMAGE, b'\0' * 0x16a9)
+        emu.call(0x28dedda8, BLOB + a, z - a, IMAGE - 4, IMAGE)
+        assert emu.r32(IMAGE - 4) == z - a and emu.r8(IMAGE) == routing
+        assert {p for p in range(20) if emu.r8(IMAGE + 0x122 * p + 1) in (6, 7)} == {k + 1 if k < 8 else k + 3 for k in taken}
+
+
 @pytest.mark.parametrize('to, taken, refused', [(2, {1}, True), (2, {0}, False), (12, {9}, True), (12, {1}, False),
                                                 (18, {15}, True), (18, set(), False), (10, set(range(16)), False),
                                                 (9, set(range(16)), False)])

@@ -110,7 +110,8 @@ def test_the_io_meters_count_in_every_combination():
     """Built always (no box), the I/O meters take their Block 3 words and Entry 2 bytes beside every selection: the page offers 2
     NAM slots at most, and beside 3 USB monitoring and DI Blend would each have fit alone."""
     import block3
-    assert m4cache.web_always() == ["HX_OVERLOAD_GUARD", "HX_IO_METER"] and m4cache.web_always(m4cache.XL_UNIT) == []
+    assert m4cache.web_always() == ["HX_OVERLOAD_GUARD", "HX_IO_METER"]
+    assert m4cache.web_always(m4cache.XL_UNIT) == ["HX_OVERLOAD_GUARD"]            # the I/O meters are HX Stomp only
     every = m4cache.combos()
     assert all("HX_IO_METER" in c for c in every)
     picked = {(m4cache.flag_env(c)[block3.VAR], tuple(f for f in c if f in m4cache.web_dsp())) for c in every}
