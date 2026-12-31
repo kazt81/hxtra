@@ -240,6 +240,17 @@ def test_a_full_table_reuses_the_core_idle_longest():
     assert [s.rd(tab + 4 * e) for e in range(n)] == [100 + k if k != 5 else 200 for k in range(n)]
 
 
+def test_new_cores_with_no_call_between_take_different_entries():
+    """A core with the knob Off is never stamped by its calls: a table full of them gave every new core entry 0, so a stereo gate's
+    second core took its first one's entry."""
+    s, syms = dsp()
+    n, tab = sc_n(syms), syms['SC_TAB']
+    states = [0x90000 + 0x100 * k for k in range(2 * n)]
+    for st in states:
+        knob(s, syms, st, False)
+    assert [s.rd(tab + 4 * e) for e in range(n)] == states[n:]
+
+
 def test_other_pids_go_to_the_stock_control_function():
     s, syms = dsp()
     for pid in (0, 1, 3, sc.SC_PID - 1, sc.SC_PID + 1):
@@ -445,8 +456,8 @@ def test_after_the_fx_gate_and_before_the_gr_knobs():
 
 
 SC_BUILT_MD5 = {
-    'HX_GATE_SC': 'd332f38b207b502f963861543d12894a',
-    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': '8b0ad97af097ddd00cff1282f7ca96f6',  # every DSP step
+    'HX_GATE_SC': '36d7471f8801893b2fb9beec10109710',
+    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': 'e00c9eefb9128830957ebaf0f2e22b42',  # every DSP step
 }
 
 

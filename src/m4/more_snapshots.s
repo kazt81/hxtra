@@ -101,6 +101,8 @@
                                     @ after it, ASKED + 0..2 CC 69's 3..5 asked for during the load, for snaps_load_end; 0 otherwise
 .equ ASKED, 0x10                    @ in OPEN, with the index in bank B
 .equ MARK, 9                        @ in snaps_file_head: key 0x64's first spare byte, the bank live at the save (0 A, 1 B)
+.equ EVENT_POST, 0x28d99821         @ (event, data): an event for the editor's notify listener; waits for a free block
+.equ COLOUR_EV, 0x44119             @ the event stock's colour setter posts, the data the snapshot's index
 .equ QUIET, 0x28d99729              @ (1 or 0): one more or one less (not below 0) on stock's count 0x281caa8c, which while above 0
                                     @ drops the editor's event posts 0x28d99820 and 0x28d99888, the ones that wait for a free block
 .equ SELECTED, 0x28d99889           @ (): the editor's event 0x2102, which select posts last, after it lets D go (0x28de32d8)
@@ -337,7 +339,7 @@ snaps_cross:                        @ (manager, index, the index being left): un
     adr.w r6, snaps_data
     ldrb r0, [r6, #1]
     cbnz r0, snaps_ready
-    adr.w r0, snaps_temp          @ bank B since the preset loaded: three default records, which snaps_own gives a sound
+    bl snaps_temp_r0              @ bank B since the preset loaded: three default records, which snaps_own gives a sound
     add.w r0, r0, #REC                @ snaps_shadow, past snaps_temp: an adr reaches snaps_temp from further
     movs r1, #0
     movw r2, #3 * REC
@@ -345,7 +347,7 @@ snaps_cross:                        @ (manager, index, the index being left): un
     blx r3
     movs r7, #0
 snaps_init:
-    adr.w r1, snaps_temp
+    bl snaps_temp_r1
     add.w r1, r1, #REC                @ snaps_shadow, past snaps_temp: an adr reaches snaps_temp from further
     mov.w r2, #REC
     mla r1, r2, r7, r1
@@ -373,10 +375,10 @@ snaps_ready:
     mov r0, r7
     bl snaps_record
     mov r9, r0
-    adr.w r0, snaps_temp
+    bl snaps_temp_r0
     mov r1, r9
     bl snaps_copy
-    adr.w r1, snaps_temp          @ the record just swapped out holds the sound being left, with its edits
+    bl snaps_temp_r1              @ the record just swapped out holds the sound being left, with its edits
     add.w r1, r1, #REC                @ snaps_shadow, past snaps_temp: an adr reaches snaps_temp from further
     mov.w r2, #REC
     mla r1, r2, r11, r1
@@ -398,7 +400,7 @@ snaps_ready:
     ldr r3, =LOCK
     blx r3
     mov r0, r9
-    adr.w r1, snaps_temp
+    bl snaps_temp_r1
     bl snaps_copy
     strb.w r5, [r4, #PREV]          @ the previous snapshot is the new one: the one before it is in the other bank
     ldrb r0, [r6]
@@ -1016,6 +1018,7 @@ snaps_saved_done:
     bl snaps_dsp_unlock
     pop {r3, pc}
 
+.ltorg                              @ the literals so far: the last pool is out of the first loads' reach
 .balign 4
 snaps_data:                         @ 0 bank B live, 1 snaps_shadow holds bank B, 2 SAVING, 3 cameras to redraw, 4 VIEW,
     .byte 0, 0, 0, 0, 0, 0, 0, 0    @ 5 WRAP, 6 bank B read from a file, 7 RELAYOUT, 8 PREV6, 9 DSP_HELD, 10 HELD, 11 REPOST,
@@ -1537,6 +1540,14 @@ snaps_clear_number_stock:
     ldr r2, =NUMBER_TEXT
     bx r2
 
+snaps_temp_r0:                      @ -> r0 snaps_temp, for code an adr does not reach it from
+    adr.w r0, snaps_temp
+    bx lr
+
+snaps_temp_r1:                      @ -> r1 snaps_temp, for code an adr does not reach it from
+    adr.w r1, snaps_temp
+    bx lr
+
 snaps_shadow_record:                @ (-, k) -> r0 record k of snaps_shadow; keeps r1 and r12
     adr.w r0, snaps_temp
     add.w r0, r0, #REC                @ snaps_shadow, past snaps_temp: an adr reaches snaps_temp from further
@@ -1547,8 +1558,11 @@ snaps_shadow_record:                @ (-, k) -> r0 record k of snaps_shadow; kee
 @ ---- USB: HX Edit's editor service gets command CMD (tools/usb_commands.py), the snapshot banks ----
 @ Request params nil (or a map without 0x5c): read. {0x5c: n 0..5}: select snapshot n as MIDI CC 69's value n does (a flip, making
 @ bank B, when n is in the other bank). {0x5c: n, 0x6d: name}: rename snapshot n (10 characters kept, "" back to the default) in the
-@ record that holds it, the manager's (through the stock rename, as HX Edit's) or the shadow's. Either way the reply's result is
-@ {0: bank B exists, 1: the live bank 0 A or 1 B, 2: the current snapshot 0..5, 3: [6 names, "" when not renamed or no bank B]}.
+@ record that holds it, the manager's (through the stock rename, as HX Edit's) or the shadow's. {0x5c: n, 0x5d: colour 0..11}: set
+@ snapshot n's colour the same way (through the stock setter of HX Edit's command 0x62, or the shadow's byte); with 0x6d too,
+@ both. A rename or a colour selects nothing. Either way the reply's result is {0: bank B exists, 1: the live bank 0 A or 1 B,
+@ 2: the current snapshot 0..5, 3: [6 names, "" when not renamed or no bank B], 4: [6 colours, 0 the default or no bank B]}.
+@ One colour for each name: an editor sends 0x5d only when key 4 is such a list, however many snapshots a build has.
 .include "usb.inc"
 .equ USB_REGISTER, 0x28e165f1       @ (command, &{first, then, 0}): the editor service's command table
 .equ USB_NO_PARAMS, 0x28e19205      @ () -> 0: the commands' second step, unused
@@ -1558,6 +1572,8 @@ snaps_shadow_record:                @ (-, k) -> r0 record k of snaps_shadow; kee
 .equ UI_1, 0x28d9615d               @ the three calls HX Edit's rename makes after it
 .equ UI_2, 0x28d961dd
 .equ UI_3, 0x28d9625d
+.equ SNAP_COLOUR, 0x28de2f55        @ (manager, index, colour): the stock setter (HX Edit's 0x28e1c064): the byte, an event
+.equ COLOURS, 12                    @ 0..11, what the unit's colour menu and HX Edit's command 0x62 take
 .equ STRNCPY, 0x28daadb1            @ (dst, src, n): zero-filled
 .equ NAME_LEN, 10
 
@@ -1580,7 +1596,7 @@ snaps_usb_register:                 @ after the editor registers its commands at
 
 snaps_usb_cmd:                      @ r0 the editor's stream, r1 the request {+0 bytes, +4 count, +8 the params' offset, +0xc seq}
     push {r4-r11, lr}
-    sub sp, #20                     @ [sp] the reply's bytes, [sp, #4] the name, 11 bytes
+    sub sp, #20                     @ [sp] the reply's bytes, [sp, #4] the name, 11 bytes, [sp, #16] the colour
     mov r4, r0
     mov r5, r1
     ldr r6, [r5]
@@ -1591,6 +1607,8 @@ snaps_usb_cmd:                      @ r0 the editor's stream, r1 the request {+0
     mvn r8, #0                      @ the snapshot: none
     movs r9, #0                     @ the name
     movs r10, #0                    @ its bytes
+    mvn r0, #0
+    str r0, [sp, #16]               @ the colour: none
     cmp r6, r7
     bhs 8f                          @ no params: read
     ldrb r0, [r6], #1
@@ -1634,8 +1652,13 @@ snaps_usb_cmd:                      @ r0 the editor's stream, r1 the request {+0
 4:  cmp r3, #0x5c
     it eq
     moveq r8, r0
+    cmp r3, #0x5d
+    it eq
+    streq r0, [sp, #16]
     b 6f
-5:  add r2, r6, r1
+5:  cmp r3, #0x5d
+    beq 9f                          @ a colour that is not a number
+    add r2, r6, r1
     cmp r2, r7
     bhi 9f
     cmp r3, #0x6d
@@ -1649,11 +1672,21 @@ snaps_usb_cmd:                      @ r0 the editor's stream, r1 the request {+0
     bne 71f
     cmp r9, #0
     bne 9f                          @ a name without a snapshot
+    ldr r0, [sp, #16]
+    cmn r0, #1
+    bne 9f                          @ or a colour without one
     b 8f
 71: cmp r8, #6
     bhs 9f                          @ not 0..5
-    cmp r9, #0
+    ldr r0, [sp, #16]
+    cmn r0, #1
+    beq 73f
+    cmp r0, #COLOURS
+    bhs 9f                          @ refused before a rename beside it is made
+73: cmp r9, #0
     bne 72f
+    cmn r0, #1
+    bne 74f
     ldr r0, =MANAGER                @ select, as CC 69's value does
     mov r1, r8
     adr.w r2, snaps_data
@@ -1676,6 +1709,14 @@ snaps_usb_cmd:                      @ r0 the editor's stream, r1 the request {+0
     bl snaps_usb_rename
     cmp r0, #0
     bne 9f
+    ldr r0, [sp, #16]
+    cmn r0, #1
+    beq 8f
+74: ldr r1, [sp, #16]
+    mov r0, r8
+    bl snaps_usb_colour
+    cmp r0, #0
+    bne 9f
 8:  bl snaps_usb_pack
     str r0, [sp]
     mov r0, r4
@@ -1688,6 +1729,13 @@ snaps_usb_cmd:                      @ r0 the editor's stream, r1 the request {+0
 9:  mvn r0, #2                      @ the editor's error reply
 0:  add sp, #20
     pop {r4-r11, pc}
+
+snaps_post:                         @ (event, snapshot index): the event stock's write of a record posts, the index its data
+    push {r1, lr}
+    mov r1, sp
+    ldr r3, =EVENT_POST
+    blx r3
+    pop {r1, pc}
 
 snaps_usb_rename:                   @ (n 0..5, name, its bytes) -> 0, or 1 for a snapshot of a bank B the preset doesn't have
     push {r4-r10, lr}
@@ -1751,14 +1799,72 @@ snaps_usb_rename:                   @ (n 0..5, name, its bytes) -> 0, or 1 for a
     mov r0, r10
     pop {r4-r10, pc}
 
+snaps_usb_colour:                   @ (n 0..5, colour 0..11) -> 0, or 1 as snaps_usb_rename. The rings and the labels again
+    push {r4-r8, lr}                @ (snaps_tick): neither the setter's event nor HX Edit's UI calls redraw a ring
+    mov r4, r1
+    mov r5, r0
+    movs r8, #0                     @ its bank
+    cmp r5, #3
+    itt hs
+    subhs r5, #3
+    movhs r8, #1
+    adr.w r7, snaps_data
+    bl snaps_dsp_lock
+    mov r6, r0
+    ldrb r0, [r7]
+    cmp r0, r8
+    bne 3f
+    movs r0, #1                     @ the live bank, still under D: the stock setter with its post held back (QUIET), as
+    ldr r3, =QUIET                  @ snaps_usb_rename
+    blx r3
+    ldr r0, =MANAGER
+    mov r1, r5
+    mov r2, r4
+    ldr r3, =SNAP_COLOUR
+    blx r3
+    movs r0, #0
+    ldr r3, =QUIET
+    blx r3
+    mov r0, r6
+    bl snaps_dsp_unlock
+    ldr r0, =COLOUR_EV
+    mov r1, r5
+    bl snaps_post
+    ldr r3, =UI_1                   @ the two calls HX Edit's command 0x62 makes after it
+    blx r3
+    ldr r3, =UI_3
+    blx r3
+    b 7f
+3:  cmp r8, #0                      @ the other bank, in the shadow: bank A always is, bank B once made
+    beq 4f
+    ldrb r0, [r7, #1]
+    cbz r0, 6f
+4:  adr.w r0, snaps_temp
+    add.w r0, r0, #REC                @ snaps_shadow, past snaps_temp: an adr reaches snaps_temp from further
+    mov.w r1, #REC
+    mla r5, r5, r1, r0
+    strb.w r4, [r5, #COLOUR]
+    mov r0, r6
+    bl snaps_dsp_unlock
+7:  movs r0, #1                     @ the footswitches may show either bank (Hold)
+    strb r0, [r7, #LEDS]
+    strb r0, [r7, #RELAYOUT]
+    movs r0, #0
+    pop {r4-r8, pc}
+6:  mov r0, r6
+    bl snaps_dsp_unlock
+    movs r0, #1
+    pop {r4-r8, pc}
+
 snaps_usb_pack:                     @ -> r0 the bytes of snaps_usbbuf: the reply's map, read under D (no cross or serializer between)
     push {r4-r10, lr}
+    sub sp, #8                      @ the six colours, gathered as the names are
     bl snaps_dsp_lock
     mov r10, r0
     adr.w r4, snaps_usbbuf
     adr.w r7, snaps_data
     ldr r8, =MANAGER
-    movs r0, #0x84                  @ fixmap, 4
+    movs r0, #0x85                  @ fixmap, 5
     strb r0, [r4], #1
     movs r0, #0
     strb r0, [r4], #1
@@ -1806,7 +1912,15 @@ snaps_usb_pack:                     @ -> r0 the bytes of snaps_usbbuf: the reply
     ldrb r2, [r7, #1]
     cbnz r2, 3f
     movs r6, #0                     @ no bank B
-3:  movs r9, #0                     @ the name's bytes
+3:  movs r0, #0                     @ its colour
+    cbz r6, 31f
+    ldrb.w r0, [r6, #COLOUR]
+    cmp r0, #0x7f
+    it hi
+    movhi r0, #0                    @ a byte from a file that is no positive fixint
+31: mov r1, sp
+    strb r0, [r1, r5]
+    movs r9, #0                     @ the name's bytes
     cbz r6, 5f
     ldrb.w r0, [r6, #RENAMED]
     cbz r0, 5f
@@ -1830,10 +1944,21 @@ snaps_usb_pack:                     @ -> r0 the bytes of snaps_usbbuf: the reply
     adds r5, #1
     cmp r5, #6
     bne 1b
+    movs r0, #4
+    strb r0, [r4], #1
+    movs r0, #0x96                  @ fixarray, 6
+    strb r0, [r4], #1
+    mov r0, r4
+    mov r1, sp
+    movs r2, #6
+    ldr r3, =MEMCPY
+    blx r3
+    adds r4, #6
     mov r0, r10
     bl snaps_dsp_unlock
     adr.w r0, snaps_usbbuf
     subs r0, r4, r0
+    add sp, #8
     pop {r4-r10, pc}
 
 HXTRA_SETTING_GET
@@ -1867,8 +1992,8 @@ snaps_file_head:                    @ key 0x64, bin16 of FILE_LEN (big-endian), 
     .byte FILE_KEY, 0xc5, FILE_LEN >> 8, FILE_LEN & 0xff, 'H', 'X', '6', 'B', 1, 0, 0, 0
 snaps_armed:                        @ per footswitch 0..2: a lone press made in Snapshot mode on Hold, its click or hold still to come
     .space 4
-snaps_usbbuf:                       @ the bank command's reply: 4 + 6 + 2 + 6 x 11 bytes at most
-    .space 0x50
+snaps_usbbuf:                       @ the bank command's reply, 83 bytes at most: the map's byte, keys 0..2 (6), the names
+    .space 0x54                     @ (2 + 6 x 11) and the colours (2 + 6)
 snaps_temp:                         @ right before snaps_shadow, which the code reaches as snaps_temp + REC
     .space REC
 snaps_shadow:                       @ the bank not live: three records as the manager's

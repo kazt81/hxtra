@@ -18,7 +18,7 @@
 .syntax unified
 .thumb
 
-.include "keep.inc"                 @ the stock functions, from tools/features/edit_keep.py CALLED, which asserts their bytes:
+.include "keep.inc"                 @ the stock functions, each unit's in tools/features/edit_keep.py, which asserts their bytes:
                                     @ CONTEXT () -> the block model's context
                                     @ BLOCK_INFO (context, position, &info[0x34]): < 0 for none; the model's preset ID at info + 1,
                                     @   its first list's count at info + 0x1c

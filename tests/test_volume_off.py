@@ -13,13 +13,14 @@ import patch_menu as pm
 import setting_ids
 from features import splash
 from features import volume_off as vo
-from firmware import assert_virtual, branch_target, built, built_e0, reader
+from firmware import assert_virtual, branch_target, built, built_e0, reader, stock_e0
 
 MODS = features.load()
 IDS = setting_ids.by_name()
 ID = IDS['volume_off.controls']
 MOD = 0x28e60000
 GET_VALUE, SETTER, SETTER_CONTEXT, VIRT_SET = 0x28e1f844, 0x28e1f8f4, 0x28e007ec, 0x28700400
+MUTEX_LOCK, MUTEX_UNLOCK = (pm.VIRTUAL_ADDRESSES[k] & ~1 for k in ('MUTEX_LOCK', 'MUTEX_UNLOCK'))
 CONTEXT = 0x28700800
 STOCK_ID, LEVEL_ID = 0x9c, 0x9d
 STOCK_PHONES, STOCK_MAIN_HP = 1, 2
@@ -30,11 +31,11 @@ _code = {}
 
 
 class Volume:
-    def __init__(self, m4emu, layout=pm.STOMP_MENU):
-        key = layout.base
+    def __init__(self, m4emu, layout=pm.STOMP_MENU, lock=False):
+        key = layout.base, lock
         if key not in _code:
             _code[key] = m4emu.assemble(vo.MODULE, MODS, IDS, virt_set=VIRT_SET,
-                                        inc={'vol.inc': vo.vol_inc(vo.STOMP if layout is pm.STOMP_MENU else vo.XL)},
+                                        inc={'vol.inc': vo.vol_inc(vo.STOMP if layout is pm.STOMP_MENU else vo.XL, lock)},
                                         layout=layout)
         code, self.sym = _code[key]
         self.m = m4emu.M4(code, MOD)
@@ -44,7 +45,15 @@ class Volume:
         self.m.stub(SETTER_CONTEXT, lambda m: m.reg('r0', CONTEXT))
         self.m.stub(SETTER, self.setter)
         self.m.stub(VIRT_SET, self.virt_set)
+        self.m.stub(MUTEX_LOCK, lambda m: self.hold(m, 1))
+        self.m.stub(MUTEX_UNLOCK, lambda m: self.hold(m, -1))
+        self.held = 0                       # vo_sync's own mutex: its depth
         self.m.map(DATA, 0x1000)
+
+    def hold(self, m, step):
+        assert m.reg('r0') == MOD + self.sym['vo_lock']
+        self.held += step
+        assert self.held in (0, 1), 'taken once, released once'
 
     def get_value(self, m):
         pid = m.reg('r0')
@@ -185,6 +194,53 @@ def test_xl_code_takes_the_xl_settings_functions(m4emu):
     code, _ = m4emu.assemble(vo.MODULE, MODS, IDS, inc={'vol.inc': vo.vol_inc(vo.XL)}, layout=pm.XL_MENU)
     for fn in (pm.XL_MENU.get, pm.XL_MENU.setter, pm.XL_MENU.context):
         assert struct.pack('<I', fn | 1) in code
+
+
+def test_with_the_lock_the_sync_runs_under_its_own_mutex(m4emu):
+    """Editor extras: the UI task's paints and the editor task's writes both run vo_sync over vo_seen, so it takes its mutex
+    before the first read and releases it after the last send, on every way out."""
+    vol = Volume(m4emu, lock=True)
+    assert vol.m.read(MOD + vol.sym['vo_lock'], 8) == bytes(8), 'free: no owner, count 0'
+    vol.knob(0.375)
+    for step in (vol.page, lambda: vol.turn(OFF), vol.page, lambda: vol.turn(MAIN_HP), lambda: vol.turn(PHONES)):
+        vol.m.log.clear()
+        step()
+        calls = [at for at, _ in vol.m.log]
+        assert calls[0] == MUTEX_LOCK and calls[-1] == MUTEX_UNLOCK and calls.count(MUTEX_LOCK) == calls.count(MUTEX_UNLOCK) == 1
+        assert vol.held == 0
+    assert vol.stored == [STOCK_PHONES, STOCK_MAIN_HP, STOCK_PHONES]
+    vol.stock = None                        # no stock value: the early way out releases it too
+    vol.m.log.clear()
+    vol.page()
+    assert [at for at, _ in vol.m.log][-1] == MUTEX_UNLOCK and vol.held == 0
+
+
+ROM_MUTEX = (0x10000500, 0x10000634)            # the ROM's take 0x10000500 and release 0x100005b4
+ROM_TAKE, ROM_RELEASE, ROM_TASK, ROM_WAITERS = 0x10000500, 0x100005b4, 0x100007c8, 0x100007bc
+ROM_IRQ_OFF, ROM_IRQ_BACK, ROM_HANDLER = 0x100003b0, 0x100003c0, 0x100003c8
+TASK = 0x28700000
+
+
+@pytest.mark.firmware
+def test_the_roms_mutex_is_eight_bytes_free_at_zero_and_nests(m4emu):
+    """The stock code run in unicorn: the veneers the build names reach the ROM's take and release, which keep {owner, count}
+    in the mutex and nothing elsewhere, so eight zeroed bytes of the module are a free mutex; the owner's second take counts."""
+    read = reader(stock_e0())
+    for veneer, rom in ((MUTEX_LOCK, 0x100034bc), (MUTEX_UNLOCK, 0x100034d0)):
+        assert read(veneer, 8) == bytes.fromhex('5ff800f0') + struct.pack('<I', rom | 1)
+    assert branch_target(0x100034be, read(0x100034be, 4)) == ROM_TAKE
+    assert branch_target(0x100034d2, read(0x100034d2, 4)) == ROM_RELEASE
+    m = m4emu.M4(read(ROM_MUTEX[0], ROM_MUTEX[1] - ROM_MUTEX[0]), ROM_MUTEX[0])
+    m.stub(ROM_IRQ_OFF), m.stub(ROM_IRQ_BACK)
+    m.stub(ROM_HANDLER, lambda m: m.reg('r0', 0))       # a task, not a handler (CONTROL is not 0)
+    m.stub(ROM_TASK, lambda m: m.reg('r0', TASK))
+    m.stub(ROM_WAITERS, lambda m: m.reg('r0', 0))
+    mutex = TASK + 0x100
+    held = lambda: struct.unpack('<2I', m.read(mutex, 8))
+    assert m.call(ROM_TAKE, mutex) == 0 and held() == (TASK, 1)
+    assert m.call(ROM_TAKE, mutex) == 0 and held() == (TASK, 2)
+    assert m.call(ROM_RELEASE, mutex) == 0 and held() == (TASK, 1)
+    assert m.call(ROM_RELEASE, mutex) == 0 and held() == (0, 0)
 
 
 @pytest.mark.firmware

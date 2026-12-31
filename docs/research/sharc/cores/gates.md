@@ -34,9 +34,9 @@ The noise-gate core: which blocks use it, how they wire it and feed it, and the 
 
 ## The FX Loop gate (`src/sharc/fx_gate.asm`, `tools/patch_gate.py`, `HX_FX_GATE`) [verified on unit, noise-gate-12 and -13]
 
-- A registry wrap of `0x2618`, as the GR meter wraps the compressor cores: the process entry calls the stock code, then gates the 16 samples at the `I2` it was called with; the control entry keeps pids 100..102 (Gate, Threshold in dB, Decay in s) in an 8-entry table keyed by the reader's state (R12's first word = `I0`) and hands every other pid to the stock function.
+- A registry wrap of `0x2618`, as the GR meter wraps the compressor cores: the process entry calls the stock code, then gates the 16 samples at the `I2` it was called with; the control entry keeps pids 100..102 (Gate, Threshold in dB, Decay in s) in an 8-entry table keyed by the reader's state (R12's first word = `I0`) and hands every other pid to the stock function. Each call of a reader with an entry stamps it, and so does a new reader taking one; a new reader takes a free entry, else the one stamped longest ago [verified offline, in ssim].
 - The blobs' writers go to the reader's existing path (named by its init records), so no member and no binding is added; Blob 0 is untouched.
-- In Block 3 right under the Metronome's kernel: 63 DM words and 151 instructions, 291 normal words of the 299 that builds without the GR meter leave.
+- In Block 3 right under the Metronome's kernel: 74 DM words and 175 instructions, 339 normal words. Beside 3 NAM slots the Metronome leaves 299, so the two now need 2 slots (291 words fit before the entries had stamps).
 
 ## The core's process and control functions [verified offline, disassembled]
 

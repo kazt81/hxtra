@@ -10,7 +10,7 @@ Step 4 of the [setup page](https://wisemandenny.github.io/hxtra/web/#try-without
 
 - Chrome or Edge on a computer (WebUSB);
 - HX Edit and Line 6 Updater closed, because they hold the USB connection;
-- stock 3.80.0 (or this same build) installed on the unit; see [The eMMC](#the-emmc).
+- stock 3.80.0 installed on the unit; see [The eMMC](#the-emmc).
 
 The browser asks for a device three times: the running unit, the unit in update mode and the RAM loader. The last two are new USB devices each time the unit restarts, so the browser doesn't remember them. If it ever already has permission for one, the page goes on without the click.
 
@@ -81,7 +81,7 @@ SDRAM use: the application keeps below 0x28E50000. The hook, the overlay and the
 
 ## The eMMC
 
-The overlay holds only the sectors that differ from stock, so every other sector is read from the card. The unit must therefore have stock 3.80.0 installed, or this same build, which matches stock wherever the overlay doesn't cover. If the loader can start the eMMC, the run first compares the CRC of every sector it will read with stock and stops if one differs. If the loader cannot start the eMMC, which has happened on the unit, the check is skipped. A run against another installed version would most likely hang, and turning the unit off and on recovers.
+The overlay holds only the sectors that differ from stock, so every other sector is read from the card. The unit must therefore have stock 3.80.0 installed. If the loader can start the eMMC, the run first compares each entry the build changes with stock, by the CRC of its sectors as far as the stock entry reaches, and stops if one differs. That takes in the sectors the overlay replaces too, so a unit with an HXtra build installed, this same one included, stops there. If the loader cannot start the eMMC, which has happened on the unit, the check is skipped. A run against another installed version would most likely hang, and turning the unit off and on recovers.
 
 ## Rebuilding the loader
 

@@ -477,46 +477,40 @@ n_in: MODIFY(I5, M7);
       L8 = DM(T_L, I4);
       M11 = DM(T_L, I4);
       R10 = DM(T_RB, I4);
-      M4 = DM(T_BS, I4);                // the ring's base: the slot, or its owner's DM rings
-      R0 = DM(M4, I6);
+      M3 = DM(T_BS, I4);                // the ring's base: the slot, or its owner's DM rings
+      R0 = DM(M3, I6);
       R10 = R10 + R0;
       R9 = DM(T_STRIDE, I4);
       B8 = R10;
+      B0 = R10;                         // (the taps' pointers with the same bases)
       I3 = X;
       BIT SET MODE1 PEYEN;
       NOP;
       CALL n_put;
       R10 = R10 + R9;
       B8 = R10;
+      B1 = R10;
       I3 = X + 16;
       CALL n_put;
       R10 = R10 + R9;
       B8 = R10;
+      B2 = R10;
       I3 = X + 32;
       CALL n_put;
       BIT CLR MODE1 PEYEN;
       L8 = 0;
       M1 = R2;
       M0 = DM(T_KD, I4);
-      R10 = DM(T_RB, I4);
-      M4 = DM(T_BS, I4);                // the ring's base: the slot, or its owner's DM rings
-      R0 = DM(M4, I6);
-      R10 = R10 + R0;
-      B0 = R10;
       L0 = DM(T_L, I4);
       MODIFY(I0, M1);
       MODIFY(I0, M0);
-      R10 = R10 + R9;
-      B1 = R10;
       L1 = DM(T_L, I4);
       MODIFY(I1, M1);
       MODIFY(I1, M0);
-      R10 = R10 + R9;
-      B2 = R10;
       L2 = DM(T_L, I4);
       MODIFY(I2, M1);
       MODIFY(I2, M0);
-      JUMP n_conv;
+      JUMP n_conv2;                     // (M4 and R2 still hold T_LW and the block's place)
       // ---- rings in SDRAM: wait for this layer's taps, add the newest, read them
 n_ddr:
       CALL fwait;
@@ -535,6 +529,7 @@ n_ddr:
 n_conv:
       M4 = DM(T_LW, I4);
       R2 = DM(M4, I6);
+n_conv2:
       R0 = 16;                          // the next block's place
       R2 = R2 + R0;
       R0 = DM(T_L, I4);

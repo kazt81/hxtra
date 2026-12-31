@@ -16,18 +16,18 @@
 .syntax unified
 .thumb
 
+.include "overload_guard.inc"       @ each unit's, from tools/features/overload_guard.py STOMP and XL, which asserts them:
+                                    @ APP_UP byte: 1 once the boot's preset is loaded
+                                    @ VIEW byte: the view on screen; ALERT_VIEW the Alert view
+                                    @ REQUESTS the request task's bits
+                                    @ ALERT () -> the Alert view's object
+                                    @ ALERT_TEXT (object, line 1, line 2): the widgets keep the pointers: the lines are constants
+                                    @ ALERT_TIME (object, ms)
+                                    @ ALERT_SHOW (): asks the request task for the Alert view
 .equ TAG, 0x0f5a                    @ word 252's high half (overload_guard.asm's TAG)
 .equ MAGIC, 0xf00dface              @ word 0, 0xFACEF00D halfword-swapped: the stock callback drops a frame without it
 .equ WORD, 252
-.equ APP_UP, 0x28128a6d             @ byte: 1 once the boot's preset is loaded
-.equ VIEW, 0x28128260               @ byte: the view on screen; 7 the Alert view
-.equ ALERT_VIEW, 7
-.equ REQUESTS, 0x2812d27c           @ the request task's bits; ALERT_ASKED: the Alert view is asked for, not drawn yet
-.equ ALERT_ASKED, 0x80000
-.equ ALERT, 0x28d960b4              @ () -> the Alert view's object
-.equ ALERT_TEXT, 0x28dcf7ac         @ (object, line 1, line 2): the widgets keep the pointers, so the lines are constants
-.equ ALERT_TIME, 0x28dcf7ec         @ (object, ms)
-.equ ALERT_SHOW, 0x28d96448         @ (): asks the request task for the Alert view
+.equ ALERT_ASKED, 0x80000           @ in REQUESTS: the Alert view is asked for, not drawn yet
 .equ ALERT_LINE1, 0x78              @ the Alert view's line-1 text widget, whose first word is its string
 .equ ALERT_LEFT, 0x128              @ ticks the Alert view has left: the stock takes one off at each tick, and closes it at 0
 .equ CLOCK, 0x10081008              @ the SysTick's count (its low word), one every 10 us
@@ -53,7 +53,7 @@
 .endm
 
 
-@ notice_frame(link, frame): before the DSP stream's receive callback (0x28da6134)
+@ notice_frame(link, frame): before the DSP stream's receive callback (its pointer at 0x28da6134, XL 0x28da90b4)
 .thumb_func
 notice_frame:
     ldr.w r2, [r1, #4 * WORD]
@@ -79,7 +79,7 @@ notice_frame:
     str r2, [r0, #D_COUNT]
     bx lr
 
-@ notice_post(event): before the UI events' post (0x28db8830)
+@ notice_post(event): before the UI events' post (0x28db8830, XL 0x28dbb958)
 .thumb_func
 notice_post:
     ldrb r1, [r0]

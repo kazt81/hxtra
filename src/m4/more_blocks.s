@@ -196,6 +196,18 @@
 .equ RECORD_NODE, 0x14              @ NODE_MAX when the cell is empty
 .equ NODE_MAX, 0x4b
 .equ REFUSED, 0xfffffed0            @ -304, stock's refusal
+.equ BLOB_TABLE, 13                 @ a preset's blob: its offset table, 12 words: [1] the blocks section's key, [2] the next one's
+.equ BLOB_FIRST, 13 + 48            @ the first byte after the table
+.equ KEY_ROUTING, 0x15              @ the blocks section's keys: the routing byte, and the grid's 20 cells {type, body}
+.equ KEY_GRID, 0x16
+.equ KEY_TYPE, 0x13
+.equ KEY_BODY, 0x14
+.equ CELL_BODY, 0x100
+.equ MP_LEN8, 0x10                  @ mp_sizes: a length of 8 or 16 bits, a count of 16 bits, not taken
+.equ MP_LEN16, 0x11
+.equ MP_ARRAY, 0x12
+.equ MP_MAP, 0x13
+.equ MP_BAD, 0xff
 .equ UI_BUSY, 0x2812b401            @ while it is set, 0x28d9ae88 skips the request and is not posted again; MIDI asks for none (0x28d9b0e4)
 .equ REQ_SETLIST, 0x281ccaf8        @ the preset the UI task's 0x28d9ae88 selects while REQ_FLAG is set; it clears the flag after
 .equ REQ_PRESET, 0x281ccaf4
@@ -2486,9 +2498,12 @@ move_empty:                         @ (-, from, to) with r6 the engine: HX Edit'
 .thumb_func
 mb_hx_load:                         @ the bl at 0x28e1c1c2, 0x15's load of a whole preset (blob, length): refused while it would
     push {r0, r1, r4, lr}           @ drop row B. HX Edit shows one block a column and no serial flag, and some of its drags write
-    bl drops_row_b                  @ back its own copy, without the other block of a column and without the flag
-    cbnz r0, 8f
-    pop {r0, r1, r4, lr}
+    bl drops_row_b                  @ back its own copy, without the other block of a column and without the flag. A preset that
+    cbz r0, 1f                      @ has either comes from an editor that knows both rows, and loads
+    ldrd r0, r1, [sp]
+    bl carries_row_b
+    cbz r0, 8f
+1:  pop {r0, r1, r4, lr}
     ldr r12, =LOAD_EDIT_BUFFER
     bx r12
 8:  ldr r0, =REFUSED
@@ -2789,6 +2804,230 @@ home_tz_nodes:
     .space 4 * NODE
 home_tz_state:
     .word 0
+
+carries_row_b:                      @ (blob, length) -> r0 1 when the preset in the blob has a column with two blocks or a serial or
+    push {r3-r11, lr}               @ tail flag. Only reads, and only inside the length; 0 for anything it does not take whole: the
+    cmp r1, #BLOB_FIRST             @ name and the offset table as the unit writes them, no offset past the length (a blob cut
+    blo 9f                          @ short), the blocks section a well-formed map that ends where the next section starts, its grid
+    adr r2, blob_head               @ of 20 cells. Stock's own decoder (0x28dedda8) is not used: it allocates, reads a head past the
+    movs r3, #0                     @ length and writes a record for each cell the blob claims
+1:  ldrb r6, [r0, r3]
+    ldrb r7, [r2, r3]
+    cmp r6, r7
+    bne 9f
+    adds r3, #1
+    cmp r3, #BLOB_TABLE
+    blo 1b
+    add r2, r0, #BLOB_TABLE
+    movs r3, #12
+2:  ldr r6, [r2], #4
+    cmp r6, r1
+    bhi 9f
+    subs r3, #1
+    bne 2b
+    ldr r6, [r0, #BLOB_TABLE + 4]   @ the blocks section, from its key, and the next one
+    ldr r7, [r0, #BLOB_TABLE + 8]
+    cmp r6, #BLOB_FIRST
+    blo 9f
+    cmp r6, r7
+    bhs 9f
+    adds r4, r0, r6                 @ the cursor and the end, for mp_*
+    adds r5, r0, r7
+    ldrb r0, [r4], #1
+    cbnz r0, 9f
+    movs r10, #0                    @ the cells with a block, a bit each
+    movs r11, #0                    @ the routing byte
+    bl mp_map
+    subs r6, r0, #0                 @ its pairs left
+    ble 9f
+10: bl mp_small
+    cmp r0, #0
+    blt 9f
+    cmp r0, #KEY_GRID
+    beq 5f
+    cmp r0, #KEY_ROUTING
+    bne 4f
+    bl mp_small
+    movs r11, r0
+    bmi 9f
+    b 8f
+4:  bl mp_skip
+    cmp r0, #0
+    bne 8f
+9:  movs r0, #0
+    pop {r3-r11, pc}
+5:  subs r0, r5, r4                 @ the grid: an array of 20, as the unit writes it
+    cmp r0, #3
+    blo 9b
+    ldrb r0, [r4]
+    ldrb r1, [r4, #1]
+    ldrb r2, [r4, #2]
+    adds r4, #3
+    cmp r0, #0xdc
+    bne 9b
+    cmp r1, #0
+    bne 9b
+    cmp r2, #20
+    bne 9b
+    movs r10, #0
+    movs r7, #0                     @ the cell
+6:  bl mp_map
+    subs r8, r0, #0                 @ its pairs left
+    blt 9b
+    mov r9, #0                      @ its type; CELL_BODY: it has a body
+7:  subs r8, #1
+    bmi 2f
+    bl mp_small
+    cmp r0, #0
+    blt 9b
+    cmp r0, #KEY_BODY
+    beq 1f
+    cmp r0, #KEY_TYPE
+    bne 3f
+    bl mp_small
+    cmp r0, #0
+    blt 9b
+    bfi r9, r0, #0, #8
+    b 7b
+1:  cmp r4, r5
+    bhs 9b
+    ldrb r0, [r4]
+    cmp r0, #0xc0                   @ nil
+    ite eq
+    biceq r9, #CELL_BODY
+    orrne r9, #CELL_BODY
+3:  bl mp_skip
+    cmp r0, #0
+    beq 9b
+    b 7b
+2:  sub r0, r9, #CELL_BODY + 6      @ an effect (6) or the looper (7)
+    cmp r0, #1
+    bhi 1f
+    movs r0, #1
+    lsls r0, r7
+    orr r10, r0
+1:  adds r7, #1
+    cmp r7, #20
+    blo 6b
+8:  subs r6, #1
+    bne 10b
+    cmp r4, r5
+    bne 9b
+    lsrs r0, r11, #4                @ serial 1, tail 2, as mb_load reads it
+    subs r0, #1
+    cmp r0, #1
+    bls 1f
+    and r0, r10, r10, lsr #10       @ row A's cells 1..8 over row B's 11..18
+    movw r1, #0x1fe
+    tst r0, r1
+    beq 9b
+1:  movs r0, #1
+    pop {r3-r11, pc}
+
+mp_map:                             @ MessagePack at the cursor r4, never at or past r5: a map's head -> r0 its pairs, -1 for
+    cmp r4, r5                      @ anything else
+    bhs 9f
+    ldrb r0, [r4], #1
+    cmp r0, #0xde
+    beq 1f
+    subs r0, #0x80
+    cmp r0, #0xf
+    bhi 9f
+    bx lr
+1:  subs r0, r5, r4
+    cmp r0, #2
+    blo 9f
+    ldrh r0, [r4], #2
+    rev16 r0, r0
+    bx lr
+9:  mov r0, #-1
+    bx lr
+
+mp_small:                           @ an unsigned value under 256 -> r0, -1 for anything else
+    cmp r4, r5
+    bhs 9b
+    ldrb r0, [r4], #1
+    cmp r0, #0x7f
+    it ls
+    bxls lr
+    cmp r0, #0xcc
+    bne 9b
+    cmp r4, r5
+    bhs 9b
+    ldrb r0, [r4], #1
+    bx lr
+
+mp_skip:                            @ one value, with all it holds -> r0 1, 0 when it does not end by r5; r0..r3 used
+    movs r1, #1                     @ the values left
+1:  subs r2, r5, r4                 @ each takes a byte or more
+    cmp r1, r2
+    bhi 9f
+    ldrb r0, [r4], #1
+    subs r2, #1                     @ the bytes left
+    subs r1, #1
+    movs r3, #0                     @ the bytes to pass
+    cmp r0, #0x80
+    blo 7f
+    cmp r0, #0xe0
+    bhs 7f
+    cmp r0, #0x90
+    itt lo
+    andlo r0, #0xf
+    addlo r1, r1, r0, lsl #1
+    blo 7f
+    cmp r0, #0xa0
+    itt lo
+    andlo r0, #0xf
+    addlo r1, r0
+    blo 7f
+    cmp r0, #0xc0
+    itt lo
+    andlo r3, r0, #0x1f
+    blo 7f
+    adr r3, mp_sizes
+    add r3, r0
+    ldrb r3, [r3, #-0xc0]
+    cmp r3, #MP_BAD
+    beq 9f
+    cmp r3, #MP_LEN8
+    blo 7f                          @ the value's own bytes
+    beq 3f
+    cmp r2, #2                      @ a length or a count of 16 bits
+    blo 9f
+    ldrh r0, [r4], #2
+    rev16 r0, r0
+    subs r2, #2
+    cmp r3, #MP_ARRAY
+    beq 4f
+    bhi 5f
+    mov r3, r0
+    b 7f
+3:  cmp r2, #1
+    blo 9f
+    ldrb r3, [r4], #1
+    subs r2, #1
+    b 7f
+5:  lsls r0, r0, #1
+4:  adds r1, r0
+    movs r3, #0
+7:  cmp r3, r2
+    bhi 9f
+    add r4, r3
+    cmp r1, #0
+    bne 1b
+    movs r0, #1
+    bx lr
+9:  movs r0, #0
+    bx lr
+
+.balign 4
+blob_head:                          @ "l6-helix" with its 0, and the head of the offset table's 48 bytes
+    .byte 0xa9, 'l', '6', '-', 'h', 'e', 'l', 'i', 'x', 0, 0xda, 0, 0x30
+.balign 4
+mp_sizes:                           @ heads 0xc0..0xdf: the bytes after them, or MP_*; extensions and 32-bit lengths, which no preset
+    .byte 0, MP_BAD, 0, 0, MP_LEN8, MP_LEN16, MP_BAD, MP_BAD, MP_BAD, MP_BAD, 4, 8, 1, 2, 4, 8    @ has, are not taken
+    .byte 1, 2, 4, 8, MP_BAD, MP_BAD, MP_BAD, MP_BAD, MP_BAD, MP_LEN8, MP_LEN16, MP_BAD, MP_ARRAY, MP_BAD, MP_MAP, MP_BAD
+
 .ltorg
 .balign 4
 e_objs:

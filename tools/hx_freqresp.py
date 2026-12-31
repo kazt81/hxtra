@@ -33,7 +33,8 @@ is within 40 dB of its maximum). --expect CSV: "Hz" and one column a case or cas
 
 The edit buffer is saved first and written back at the end. Needs the installed firmware to answer hx_ctl
 (stock 3.80.0 or an HXtra build), HX Edit closed. Each case is one preset write, plus the input block and the
-restore: stock 3.80 stops answering after about 30 a boot, so a run refuses more than --max-writes (28).
+restore. A run does not start when a limit is set (--max-writes, or hx_ctl.py writes --limit) and too few writes
+are left. Stock 3.80 stopped answering after about 30 a boot while the notify stream went unread; hx_ctl reads it.
 
 Helpers (built once; HX_MAC_HELPERS names their folder, default build/):
   swiftc -O tools/mac/noise_mac.swift -o build/noise_mac
@@ -253,15 +254,18 @@ def main():
     ap.add_argument("--secs", type=float, default=8.0, help="seconds recorded a case (default 8)")
     ap.add_argument("--expect", help="CSV of expected curves (Hz, then case or case|variant columns, dB)")
     ap.add_argument("--reanalyse", action="store_true", help="analyse the WAVs in OUTDIR, no device")
-    ap.add_argument("--max-writes", type=int, default=28, help="preset writes allowed a run (default 28)")
+    ap.add_argument("--max-writes", type=int, help="preset writes the unit may take since it started (default: hx_ctl.py's)")
     a = ap.parse_args()
     ref, cases = load_cases(a.cases)
     writes = len(cases) + 2
     print(f"{len(cases)} cases, {writes} preset writes", flush=True)
     os.makedirs(a.outdir, exist_ok=True)
     if not a.reanalyse:
-        if writes > a.max_writes:
-            sys.exit(f"{writes} preset writes exceed --max-writes {a.max_writes}: split the case file")
+        if a.max_writes is not None:
+            os.environ["HX_MAX_WRITES"] = str(a.max_writes)
+        room = ctl("writes", "--need", str(writes))
+        if room.returncode:
+            sys.exit(f"{room.stdout}{room.stderr}".strip())
         for tool in (NOISE, RECORDER):
             if not os.path.exists(tool):
                 sys.exit(f"missing {tool}: build it as the docstring says (HX_MAC_HELPERS names the folder)")

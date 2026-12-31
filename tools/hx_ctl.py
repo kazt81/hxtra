@@ -25,15 +25,22 @@ Protocol (as seen from the host and checked on the unit):
           10 * path + slot + 1 on the Stomp)
      0x51 UI events <8 bytes each> (HXtra builds with HX_USB_INPUT=1: tools/hx_input.py)
      0x65 snapshot banks (HXtra builds with HX_MORE_SNAPSHOTS=1): params nil -> {0: bank B exists,
-          1: live bank 0/1, 2: current snapshot 0..5, 3: [6 names, "" unnamed]}; {0x5c: n 0..5}
-          selects n as MIDI CC 69 n does; {0x5c: n, 0x6d: name} renames it (10 characters kept,
-          "" back to the default) (docs/research/features/more-snapshots.md)
+          1: live bank 0/1, 2: current snapshot 0..5, 3: [6 names, "" unnamed], 4: [6 colours, 0 the
+          default]}; {0x5c: n 0..5} selects n as MIDI CC 69 n does; {0x5c: n, 0x6d: name} renames it
+          (10 characters kept, "" back to the default); {0x5c: n, 0x5d: colour 0..11} sets its
+          colour; name and colour may go together (docs/research/features/more-snapshots.md). A build
+          whose key 4 is not a list with a colour for each name ignores 0x5d and selects n: read first.
   Librarian (service 2): 0x01 preset list {0x6b: setlist}.
   Nothing here saves to the unit's storage (HX Edit's "save" is a separate command that
   this tool does not send).
 
-"verified" means that everything written came back (missing()); what the unit filled in itself is listed.
-Exit status: 0 done, 1 error, 3 written but not all of it came back.
+Write count: the edit-buffer writes (0x15, 0x2b) the unit took since it started are counted, over
+every run and program that uses this file; a start is known by its USB session (WriteCounter). There
+is no limit unless one is set: --max-writes N, HX_MAX_WRITES=N, or "writes --limit N" for this start
+of the unit. HX_NO_NOTIFY=1 brings one of 28 and counts preset loads (0x14) too.
+
+"verified" means that everything written came back (missing()); what the unit filled in or changed itself is listed.
+Exit status: 0 done, 1 error, 3 written but not all of it came back, 4 the write limit set is reached.
 
 Preset blob (l6-helix): fixstr "l6-helix\\0", str16 48-byte offset table (12 x u32 LE),
 then one MessagePack map {7: meta, 0: blocks, 1, 3, 4, 2, 5, 6, 10}. The table holds the
@@ -43,6 +50,11 @@ Blocks: preset[0][22] is a list of 20 entries {19: type, 20: body}:
   19 join. type 8 = empty slot (body None), 6 = processing block with
   body {24: {23: amp+cab?, 25: preset_id, 26: cab id or -1}, 9: kind, 10: enabled,
         11: {2: n, 3: n, 4: [values]}, 12: {2: 0, 3: 0, 4: []}}.
+preset[0][21] is the routing byte beside that list. Low nibble: stock's routing, which the unit works out anew on a
+write (0 no split, 1 split and join up, 2 join down, 3 split down, 4 both down). High nibble: More Blocks' 1 serial
+(0x10) or 2 tail (0x20). docs/research/features/more-blocks.md
+Split {15: {13: position, ..}, 18: on} and join {17: {13: position, ..}, 18: on} are on while path B holds a
+block; with the join on and path B empty the unit refuses the preset (-304) or drops it. docs/research/m4/split-routing.md
 
 Examples:
   hx_ctl.py status
@@ -52,11 +64,13 @@ Examples:
   hx_ctl.py snap-bank                   # the snapshot banks and the six names (HX_MORE_SNAPSHOTS builds)
   hx_ctl.py snap-select 3               # snapshot 4 (0-based 3), making bank B if the preset has none
   hx_ctl.py snap-rename 3 Solo          # rename snapshot 4
+  hx_ctl.py snap-colour 3 2             # snapshot 4 in colour 2
   hx_ctl.py get-preset -o cur.json
   hx_ctl.py set-model --slot 0 --model-id 572 --clear-after
   hx_ctl.py load-preset cur.json
   hx_ctl.py --dry-run set-model --slot 0 --model-id 572 --clear-after
   hx_ctl.py move --from 0:2 --to 0:0    # the block at path A slot 2 to slot 0, as HX Edit drags it
+  hx_ctl.py writes                      # edit-buffer writes since the unit started, and the limit if one is set
 """
 
 import argparse
@@ -68,6 +82,7 @@ import copy
 import os
 import re
 import struct
+import subprocess
 import sys
 import time
 
@@ -87,12 +102,15 @@ CMD_LOAD_PRESET, CMD_SET_EDITBUF, CMD_GET_EDITBUF, CMD_GET_CURRENT = 0x14, 0x15,
 CMD_MOVE_BLOCK = 0x2B
 CMD_SNAP_BANKS = 0x65                  # HXtra builds with HX_MORE_SNAPSHOTS=1 (src/m4/more_snapshots.s)
 K_SNAPSHOT = 0x5C
+K_COLOUR = 0x5D                        # with K_SNAPSHOT in CMD_SNAP_BANKS: its colour
 CMD_INPUT = 0x51                       # HXtra builds with HX_USB_INPUT=1: UI events (tools/usb_commands.py, tools/hx_input.py)
 K_MOVE_FROM, K_MOVE_TO = 0x4B, 0x4C
 CMD_LIB_PRESET_LIST = 0x01
+EDIT_WRITES = (CMD_SET_EDITBUF, CMD_MOVE_BLOCK)     # what WriteCounter counts (counted())
 
 PATH_A_SLOTS = list(range(1, 9))       # preset[0][22] indices
 PATH_B_SLOTS = list(range(11, 19))
+K_FLAGS, ROUTING = 21, 0x0f            # preset[0][21] and its low nibble, stock's routing
 EMPTY_TYPE = 8
 BLOCK_TYPE = 6
 SECTION_ORDER = [0, 1, 3, 4, 2, 5, 6, 7, 10]   # offset-table order after the map offset
@@ -116,10 +134,165 @@ class HxError(Exception):
     pass
 
 
-EXIT_DIFFERS = 3
+class WriteLimit(HxError):
+    """The unit has taken as many edit-buffer writes since it started as the limit allows."""
+
+
+EXIT_DIFFERS, EXIT_LIMIT = 3, 4
 
 PENDING_WAIT = 5.0      # seconds the effect of such a request may take to show
 PENDING = object()      # request accepted (status 1); completion is reported on the notify port
+
+
+# --------------------------------------------------------------------------- write count
+
+# Edit-buffer writes per start of the unit, 0: no limit. 80 and 200 a start passed on an HX Stomp (stock 3.80,
+# 3 of 3 each) with the notify stream read; HXtra builds are not measured that far. With HX_NO_NOTIFY=1 the
+# unit hung on the 31st.
+WRITE_LIMIT, WRITE_LIMIT_NO_NOTIFY = 0, 28
+WRITE_WARN = 10                        # say so when this many or fewer are left
+STARTS_KEPT = 20
+
+
+def _ioreg_sessions(text, pids):
+    """[(product id, bus, address, session id)] of the Line 6 devices in `ioreg -p IOUSB -l -w0`."""
+    out = []
+    for block in re.split(r'\n(?=[\s|]*\+-o )', text):
+        v = {k: int(n) for k, n in re.findall(r'"(idVendor|idProduct|locationID|USB Address|sessionID)" = (\d+)', block)}
+        if v.get('idVendor') == hxu.VID_LINE6 and v.get('idProduct') in pids and 'sessionID' in v:
+            out.append((v['idProduct'], v.get('locationID', 0) >> 24, v.get('USB Address'), v['sessionID']))
+    return out
+
+
+def _sysfs_sessions(root, boot_id, pids):
+    """The same from Linux's sysfs: a device gets a new number each time it appears on its bus."""
+    out = []
+    for name in sorted(os.listdir(root)):
+        try:
+            f = {k: open(os.path.join(root, name, k)).read().strip() for k in ('idVendor', 'idProduct', 'busnum', 'devnum')}
+        except OSError:
+            continue                                      # an interface or a hub's port
+        if int(f['idVendor'], 16) == hxu.VID_LINE6 and int(f['idProduct'], 16) in pids:
+            bus, dev = int(f['busnum']), int(f['devnum'])
+            out.append((int(f['idProduct'], 16), bus, dev, '%s-%d-%d' % (boot_id, bus, dev)))
+    return out
+
+
+def unit_start(pid=None, bus=None, address=None):
+    """A name for the unit's present USB session, or None when the system does not tell one (Windows) or the unit
+    is not there or not the only one. It changes when the unit restarts; unplugging the cable changes it too."""
+    pids = (pid,) if pid is not None else (hxu.PID_HX_STOMP, hxu.PID_HX_STOMP_XL)
+    try:
+        if sys.platform == 'darwin':
+            text = subprocess.run(['/usr/sbin/ioreg', '-p', 'IOUSB', '-l', '-w0'], capture_output=True, timeout=10).stdout
+            found = _ioreg_sessions(text.decode('utf-8', 'replace'), pids)
+        elif sys.platform.startswith('linux'):
+            boot = open('/proc/sys/kernel/random/boot_id').read().strip()
+            found = _sysfs_sessions('/sys/bus/usb/devices', boot, pids)
+        else:
+            return None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    if len(found) > 1:
+        found = [f for f in found if (f[1], f[2]) == (bus, address)]
+    return '%04x:%s' % (found[0][0], found[0][3]) if len(found) == 1 else None
+
+
+def _counts_file():
+    base = os.environ.get('XDG_CACHE_HOME') or os.path.join(
+        os.path.expanduser('~'), *(('Library', 'Caches') if sys.platform == 'darwin' else ('.cache',)))
+    return os.environ.get('HX_WRITE_COUNTS') or os.path.join(base, 'hx_ctl', 'writes.json')
+
+
+def counted():
+    """The requests WriteCounter counts."""
+    # unread, a load's notices fill the unit's message pool as a write's do
+    return EDIT_WRITES + (CMD_LOAD_PRESET,) if os.environ.get('HX_NO_NOTIFY') else EDIT_WRITES
+
+
+def limit_from_env():
+    v = os.environ.get('HX_MAX_WRITES')
+    if not v:
+        return None
+    if not v.isdigit():
+        raise HxError('HX_MAX_WRITES=%s: not a number (0: no limit)' % v)
+    return int(v)
+
+
+class WriteCounter:
+    """Edit-buffer writes since the unit started, kept in a file so that every run counts on. start: unit_start();
+    None counts this process only. The limit, 0 for none: `limit`, else HX_MAX_WRITES, else the one set for this
+    start (set_limit), else WRITE_LIMIT."""
+    _process = {}                      # what the file would hold, when the start is unknown
+
+    def __init__(self, start, limit=None, path=None):
+        self.start, self.path = start, path or _counts_file()
+        self.own_limit = limit if limit is not None else limit_from_env()
+
+    def _update(self, change=None):
+        """This start's entry after change(entry), under a lock: two programs do not lose each other's writes."""
+        if self.start is None:
+            e = self._process
+            if change:
+                change(e)
+            return dict(e)
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path + '.lock', 'w') as lock:
+            try:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            except ImportError:
+                pass
+            try:
+                with open(self.path) as f:
+                    starts = json.load(f)
+                if not isinstance(starts, dict):
+                    raise ValueError('not a map')
+            except FileNotFoundError:
+                starts = {}
+            except ValueError as e:
+                raise HxError('%s does not read (%s): how many writes the unit took is unknown. Restart the unit, '
+                              'then delete the file' % (self.path, e))
+            e = starts.pop(self.start, {})
+            if change:
+                change(e)
+                e['time'] = time.strftime('%Y-%m-%d %H:%M:%S')
+                starts[self.start] = e                    # the newest last
+                tmp = '%s.%d' % (self.path, os.getpid())
+                with open(tmp, 'w') as f:
+                    json.dump(dict(list(starts.items())[-STARTS_KEPT:]), f, indent=1)
+                os.replace(tmp, self.path)
+            return dict(e)
+
+    def _limit(self, e):
+        if self.own_limit is not None:
+            return self.own_limit
+        return e.get('limit', WRITE_LIMIT_NO_NOTIFY if os.environ.get('HX_NO_NOTIFY') else WRITE_LIMIT)
+
+    def state(self):
+        """(writes so far, limit or 0, writes left or None without a limit)"""
+        e = self._update()
+        used, limit = e.get('writes', 0), self._limit(e)
+        return used, limit, max(0, limit - used) if limit else None
+
+    def set_limit(self, n):
+        self._update(lambda e: e.update(limit=n))
+
+    def spend(self):
+        """Count one write, before it is sent (one that fails may have reached the unit); WriteLimit at the limit."""
+        def one(e):
+            used, limit = e.get('writes', 0), self._limit(e)
+            if limit and used >= limit:
+                raise WriteLimit('the unit has taken %d preset writes since %s, the limit is %d: nothing sent. Restart the '
+                                 'unit%s, or raise the limit with --max-writes' % (
+                                     used, 'its start' if self.start else 'this run began', limit,
+                                     '' if CMD_LOAD_PRESET in counted() else
+                                     ' (selecting a preset still works and drops the edit buffer)'))
+            e['writes'] = used + 1
+        e = self._update(one)
+        limit = self._limit(e)
+        if limit and limit - e['writes'] <= WRITE_WARN:
+            print('note: %d of %d preset writes since the unit started' % (e['writes'], limit), file=sys.stderr)
 
 
 # --------------------------------------------------------------------------- preset codec
@@ -395,7 +568,7 @@ def set_model(sec, path, pos, model_id, params=None, kind=None, enabled=True, cl
             tpl[11] = {2: len(params), 3: len(params) - short, 4: list(params)}
         tpl[10] = bool(enabled)
         bl[i] = {19: BLOCK_TYPE, 20: tpl}
-        _clear(bl, path, pos, clear_after, clear_path_b)
+        _clear(sec, path, pos, clear_after, clear_path_b)
         check_position_free(sec, path, pos)
         return sec
     if kind is None:
@@ -412,12 +585,14 @@ def set_model(sec, path, pos, model_id, params=None, kind=None, enabled=True, cl
                                   11: {2: len(params), 3: len(params) - (kind in SHORT_COUNT_KINDS),
                                        4: list(params)},
                                   12: {2: 0, 3: 0, 4: []}}}
-    _clear(bl, path, pos, clear_after, clear_path_b)
+    _clear(sec, path, pos, clear_after, clear_path_b)
     check_position_free(sec, path, pos)
     return sec
 
 
-def _clear(bl, path, pos, clear_after, clear_path_b):
+def _clear(sec, path, pos, clear_after, clear_path_b):
+    """Empty what set_model is asked to, then keep split, join and preset[0][21] in step with path B (_path_b)."""
+    bl = blocks(sec)
     if clear_after:
         idxs = PATH_A_SLOTS if path == 0 else PATH_B_SLOTS
         for j in idxs[pos + 1:]:
@@ -425,6 +600,31 @@ def _clear(bl, path, pos, clear_after, clear_path_b):
     if clear_path_b:
         for j in PATH_B_SLOTS:
             bl[j] = {19: EMPTY_TYPE, 20: None}
+    _path_b(sec)
+
+
+def _path_b(sec):
+    """What the unit does itself: split and join come on with the first block on path B (split before it, join at the end) and
+    go off with the last one; in between they make way for a block outside them. It refuses or drops a preset with the join on
+    and path B empty."""
+    bl = blocks(sec)
+    used = [j for j in PATH_B_SLOTS if bl[j][19] == BLOCK_TYPE]
+    flags = sec[0].get(K_FLAGS)
+    if type(flags) is int:
+        low = flags & ROUTING
+        sec[0][K_FLAGS] = flags & ~ROUTING | ((low or 1) if used else 0)      # 2..4 are a split or join down: kept
+    for at, part in ((10, 15), (19, 17)):
+        body = bl[at][20]
+        if not isinstance(body, dict) or type(body.get(18)) is not bool or not isinstance(body.get(part), dict):
+            continue
+        was, now = body[18], body[part].get(13, 0)
+        if used and at == 10:
+            now = min(now, used[0] - 10) if was else used[0] - 10       # a position is the grid column it stands before
+        elif used:
+            now = max(now, used[-1] - 9) if was else 9
+        elif was:
+            now = 0
+        body[18], body[part][13] = bool(used), now
 
 
 # --------------------------------------------------------------------------- read-back
@@ -446,7 +646,7 @@ def _assignments(entries):
 def missing(sent, got, at='preset'):
     """(lost, added): what of `sent` did not come back in `got`, and what `got` has beyond it, as lists of texts.
     A switch is not a number. Values a list has more at its end and keys a map has more were filled in by the unit
-    (a build's added knobs): `added`."""
+    (a build's added knobs): `added`, and so is another preset[0][21], which the unit works out itself."""
     if isinstance(sent, dict) and isinstance(got, dict):
         lost, added = [], ['%s[%s]' % (at, k) for k in got if k not in sent]
         sent = dict(sent)
@@ -477,6 +677,8 @@ def missing(sent, got, at='preset'):
         same = _same_number(sent, got)
     else:
         same = type(sent) is type(got) and sent == got
+    if not same and at == 'preset[0][%d]' % K_FLAGS and type(sent) is type(got) is int:
+        return [], ['%s: sent %d, came back %d' % (at, sent, got)]
     return ([] if same else ['%s: sent %.60r, came back %.60r' % (at, sent, got)]), []
 
 
@@ -572,6 +774,7 @@ class Channel:
         self.link, self.svc, self.verbose, self.timeout = link, svc, verbose, timeout
         self.seq = 0
         self.log = []
+        self.counter = None                     # a WriteCounter: the editor's (HxCtl)
         with _Quiet(verbose):
             self.st = hxu.Stream(link, local, remote, heartbeat=True)
             # the unit keeps a stream that was not closed until its heartbeat timeout
@@ -643,6 +846,8 @@ class Channel:
         wait pending_wait seconds for a final reply on this stream and otherwise return
         PENDING; callers verify the effect by reading state back."""
         timeout = timeout or self.timeout
+        if self.counter is not None and cmd in counted():
+            self.counter.spend()
         self.seq = (self.seq + 1) & 0xFFFF
         # HX Edit's packer writes L6Buffer values as MessagePack str (not bin); do the same
         req = msgpack.packb({K_SEQ: self.seq, K_CMD: cmd, K_PARAMS: params}, use_bin_type=False)
@@ -701,23 +906,26 @@ class Channel:
 class HxCtl:
     """Session with the editor (and, on demand, librarian) service of a running HX Stomp."""
 
-    def __init__(self, verbose=False, timeout=3.0, pid=None):
+    def __init__(self, verbose=False, timeout=3.0, pid=None, max_writes=None):
         self.verbose, self.timeout = verbose, timeout
         self.ed = self._lib = self.nf = None
         self.notes = []
         with _Quiet(verbose):
             self.link = hxu.UsbLink(pid, int(timeout * 1000), verbose)
         try:
-            self._open()
+            self._open(max_writes)
         except BaseException:
             self.close()                        # else the interface stays claimed and the streams open
             raise
 
-    def _open(self):
+    def _open(self, max_writes):
         verbose, timeout = self.verbose, self.timeout
+        dev = getattr(self.link, 'dev', None)
+        self.writes = WriteCounter(unit_start(dev.idProduct, dev.bus, dev.address) if dev is not None else None, max_writes)
         with _Quiet(verbose):
             self.link.purge(0.5)
         self.ed = Channel(self.link, verbose=verbose, timeout=timeout, **EDITOR)
+        self.ed.counter = self.writes
         # HX Edit keeps the notify stream open: 0x14/0x15 complete there, ~9 messages a preset write
         # (completion, block/footswitch/tempo changes). Unread, they piled up in the unit and it hung
         # on the 31st preset write a boot (stock too); read, 41 writes a boot passed (2026-11-01).
@@ -840,10 +1048,12 @@ class HxCtl:
 
     @staticmethod
     def _banks(r):
-        return dict(has_bank_b=bool(r[0]), live_bank=r[1], current=r[2], names=[clean_name(n) for n in r[3]])
+        return dict(has_bank_b=bool(r[0]), live_bank=r[1], current=r[2], names=[clean_name(n) for n in r[3]],
+                    colours=list(r[4]) if isinstance(r.get(4), (list, tuple)) and len(r[4]) == len(r[3]) else None)
 
     def snap_banks(self):
-        """HX_MORE_SNAPSHOTS builds: {has_bank_b, live_bank 0 A / 1 B, current 0..5, names: 6, '' unnamed}."""
+        """HX_MORE_SNAPSHOTS builds: {has_bank_b, live_bank 0 A / 1 B, current 0..5, names: 6, '' unnamed,
+        colours: one for each name, 0 the default (None from a build that gives no such list)}."""
         return self._banks(self.ed.request(CMD_SNAP_BANKS, None))
 
     def snap_select(self, n):
@@ -853,6 +1063,13 @@ class HxCtl:
     def snap_rename(self, n, name):
         """HX_MORE_SNAPSHOTS builds: rename snapshot 0..5 (10 characters kept; '' back to the default)."""
         return self._banks(self.ed.request(CMD_SNAP_BANKS, {K_SNAPSHOT: n, K_NAME: name[:10]}))
+
+    def snap_colour(self, n, colour):
+        """HX_MORE_SNAPSHOTS builds: set a snapshot's colour, 0..11 (0 the default), by its place in the names. Reads
+        first: a build that gives no colour for each name would ignore the key and select the snapshot."""
+        if self.snap_banks()['colours'] is None:
+            raise HxError('this build has no snapshot colours over USB')
+        return self._banks(self.ed.request(CMD_SNAP_BANKS, {K_SNAPSHOT: n, K_COLOUR: colour}))
 
     # -- librarian
     def preset_list(self, setlist=None):
@@ -934,11 +1151,24 @@ def parse_params(text):
 
 def _print_changes(lost, added, most=12):
     """What missing() found, on stdout."""
-    for head, items in (('did not come back', lost), ('filled in by the unit', added)):
+    for head, items in (('did not come back', lost), ('filled in or changed by the unit', added)):
         for x in items[:most]:
             print('  %s: %s' % (head, x))
         if len(items) > most:
             print('  %s: %d more' % (head, len(items) - most))
+
+
+def _writes_line(counter):
+    used, limit, left = counter.state()
+    return '%d preset writes since %s, %s' % (
+        used, 'the unit started' if counter.start else 'this run began (the unit\'s start is not known)',
+        'no limit' if not limit else 'limit %d, %d left' % (limit, left))
+
+
+def _count(s):
+    if not s.isdigit():
+        raise argparse.ArgumentTypeError('%s is not a number of writes' % s)
+    return int(s)
 
 
 def main(argv=None):
@@ -949,6 +1179,8 @@ def main(argv=None):
     ap.add_argument('--verbose', action='store_true', help='print every USB transfer')
     ap.add_argument('--timeout', type=float, default=3.0)
     ap.add_argument('--pid', type=lambda s: int(s, 0), default=None)
+    ap.add_argument('--max-writes', type=_count, metavar='N', help='edit-buffer writes the unit may take since its start '
+                    '(default: HX_MAX_WRITES, else the limit set with "writes --limit", else none; 0: no limit)')
     sub = ap.add_subparsers(dest='cmd', required=True)
 
     sub.add_parser('status', help='current setlist/preset/name and the blocks in the edit buffer')
@@ -966,6 +1198,9 @@ def main(argv=None):
     sp = sub.add_parser('snap-rename', help='HX_MORE_SNAPSHOTS builds: rename snapshot N (0-based, 0..5; "" for the default)')
     sp.add_argument('n', type=int)
     sp.add_argument('name')
+    sp = sub.add_parser('snap-colour', help='HX_MORE_SNAPSHOTS builds: set the colour (0..11, 0 the default) of snapshot N (0-based, 0..5)')
+    sp.add_argument('n', type=int)
+    sp.add_argument('colour', type=int)
     sp = sub.add_parser('get-preset', help='dump the edit buffer as JSON (and optionally the raw blob)')
     sp.add_argument('-o', '--output', help='JSON file (default stdout)')
     sp.add_argument('--bin', help='also write the raw l6-helix blob here')
@@ -985,14 +1220,33 @@ def main(argv=None):
     sp = sub.add_parser('move', help='move a block to another slot (HX Edit\'s drag; the unit rebuilds the chain)')
     sp.add_argument('--from', dest='src', required=True, help='PATH:POS or POS (path A)')
     sp.add_argument('--to', dest='dst', required=True, help='PATH:POS or POS (path A)')
+    sp = sub.add_parser('writes', help='the edit-buffer writes counted since the unit started, and the limit if one is set (nothing goes over USB)')
+    sp.add_argument('--limit', type=_count, metavar='N', help='set the limit for this start of the unit (0: none)')
+    sp.add_argument('--need', type=_count, metavar='N', help='exit status %d if fewer than N writes are left' % EXIT_LIMIT)
     args = ap.parse_args(argv)
     try:
         return _run(args)
+    except WriteLimit as e:
+        print('error: %s' % e, file=sys.stderr)
+        return EXIT_LIMIT
     except (HxError, hxu.ProtocolError, OSError) as e:
         sys.exit('error: %s' % e)
 
 
 def _run(args):
+    if args.cmd == 'writes':
+        counter = WriteCounter(unit_start(args.pid), args.max_writes)
+        if args.limit is not None:
+            if counter.start is None:
+                raise HxError('the unit is not there, or its start is not known: use HX_MAX_WRITES or --max-writes')
+            counter.set_limit(args.limit)
+        print(_writes_line(counter))
+        left = counter.state()[2]
+        if args.need is not None and left is not None and left < args.need:
+            print('error: %d writes needed: restart the unit, or raise the limit (--max-writes)' % args.need, file=sys.stderr)
+            return EXIT_LIMIT
+        return 0
+
     def load_file(path):
         d = open(path, 'rb').read()
         if d[:1] == b'{':
@@ -1038,7 +1292,7 @@ def _run(args):
             raise HxError('the unit is on preset %s, not %d (USB MIDI off, or another channel?)' % (c['preset'], prog))
         return 0
 
-    with HxCtl(args.verbose, args.timeout, args.pid) as hx:
+    with HxCtl(args.verbose, args.timeout, args.pid, args.max_writes) as hx:
         if args.cmd == 'status':
             c = hx.current()
             magic, sec = hx.get_preset()
@@ -1059,21 +1313,25 @@ def _run(args):
             else:
                 for i, name in preset_names(r):
                     print('%3d  %s' % (i, name))
-        elif args.cmd in ('snap-bank', 'snap-select', 'snap-rename'):
+        elif args.cmd in ('snap-bank', 'snap-select', 'snap-rename', 'snap-colour'):
             if args.dry_run and args.cmd != 'snap-bank':
                 print('[dry-run] would send cmd 0x65 {snapshot %d%s}'
-                      % (args.n, ', name %r' % args.name[:10] if args.cmd == 'snap-rename' else ''))
+                      % (args.n, ', name %r' % args.name[:10] if args.cmd == 'snap-rename' else
+                         ', colour %d' % args.colour if args.cmd == 'snap-colour' else ''))
                 return 0
             if args.cmd == 'snap-select':
                 b = hx.snap_select(args.n)
             elif args.cmd == 'snap-rename':
                 b = hx.snap_rename(args.n, args.name)
+            elif args.cmd == 'snap-colour':
+                b = hx.snap_colour(args.n, args.colour)
             else:
                 b = hx.snap_banks()
             print('bank B: %s, live bank: %s, current: snapshot %d' % ('yes' if b['has_bank_b'] else 'no',
                                                                     'AB'[b['live_bank']], b['current'] + 1))
             for i, name in enumerate(b['names']):
-                print('%s %d  %s' % ('*' if i == b['current'] else ' ', i + 1, name))
+                colour = '' if b['colours'] is None else 'colour %2d  ' % b['colours'][i]
+                print('%s %d  %s%s' % ('*' if i == b['current'] else ' ', i + 1, colour, name))
             end = time.monotonic() + PENDING_WAIT
             while args.cmd == 'snap-select' and b['current'] != args.n and time.monotonic() < end:
                 hx.ed.idle(0.3)
@@ -1082,6 +1340,8 @@ def _run(args):
                 raise HxError('the unit is on snapshot %d, not %d' % (b['current'] + 1, args.n + 1))
             if args.cmd == 'snap-rename' and args.name and b['names'][args.n] != args.name[:10]:
                 raise HxError('snapshot %d is named %r' % (args.n + 1, b['names'][args.n]))
+            if args.cmd == 'snap-colour' and b['colours'][args.n] != args.colour:
+                raise HxError('snapshot %d is in colour %d' % (args.n + 1, b['colours'][args.n]))
         elif args.cmd == 'get-preset':
             c = hx.current()
             blob = hx.get_preset_blob()

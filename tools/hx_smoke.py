@@ -596,6 +596,7 @@ class Suite:
         """The edit buffer rewritten from empty n times (each a full preset write), the unit
         asked after each: where it stops answering, if it does (opt-in: --only rewrites)."""
         pids = [NAM[p] if p in ("a", "c") else p for p in pids]   # "a"/"c": the image's NAM entries
+        os.environ["HX_MAX_WRITES"] = "0"      # past hx_ctl's limit on purpose
         w0 = WRITES                            # a rewrite is one USB preset write a block
         for i in range(1, n + 1):
             if not place(pids, model=[4 + (i & 1)] * len(pids)):

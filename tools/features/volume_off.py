@@ -40,15 +40,19 @@ def profile_of(p):
     return XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
 
 
-def vol_inc(profile):
-    return ''.join(f'.equ {name}, {value:#x}\n' for name, value in (
-        ('GET_VALUE', profile.layout.get | 1), ('SETTER_CONTEXT', profile.layout.context | 1),
-        ('SETTER', profile.layout.setter | 1)))
+def vol_inc(profile, lock=False):
+    """vol.inc. lock: vo_sync takes a mutex of its own, the ROM's recursive one, for a build where it runs on two tasks."""
+    values = [('GET_VALUE', profile.layout.get | 1), ('SETTER_CONTEXT', profile.layout.context | 1),
+              ('SETTER', profile.layout.setter | 1), ('VO_LOCK', int(lock))]
+    if lock:
+        values += [(name, profile.layout.virtual_addresses[name]) for name in ('MUTEX_LOCK', 'MUTEX_UNLOCK')]
+    return ''.join(f'.equ {name}, {value:#x}\n' for name, value in values)
 
 
 def apply(p):
     profile = profile_of(p)
-    m = p.module(MODULE, inc={'vol.inc': vol_inc(profile)})
+    lock = 'editor_extras' in p.values              # its write over USB runs vo_sync on the editor's task
+    m = p.module(MODULE, inc={'vol.inc': vol_inc(profile, lock)})
     for site, what in profile.level_calls:
         if MOVS_R1_LEVEL not in p.read(site - 4, 4):
             raise SystemExit(f'patch-menu: {what} at {site:#x} does not send setting {LEVEL_ID:#x}')

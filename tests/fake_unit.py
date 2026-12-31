@@ -18,9 +18,9 @@ def empty_preset():
     grid = [{19: 8, 20: None} for _ in range(20)]
     grid[0] = {19: 0, 20: {24: {25: 2}, 11: {2: 2, 3: 2, 4: [1, 0.25]}}}
     grid[9] = {19: 1, 20: {24: {25: 3}, 11: {2: 2, 3: 2, 4: [0.5, -3.0]}}}
-    grid[10] = {19: 2, 20: {24: {25: 4}, 11: {2: 1, 3: 1, 4: [0.5]}}}
-    grid[19] = {19: 3, 20: {24: {25: 5}, 11: {2: 1, 3: 1, 4: [0.0]}}}
-    return {7: {1: 0}, 0: {22: grid}, 1: {1: 120.0}, 3: {5: [1, 2, 3]}, 4: {}, 2: {1: [{2: 0, 3: "SNAP"}]}, 5: {}, 6: {}, 10: {}}
+    grid[10] = {19: 2, 20: {14: {5: 0}, 15: {8: 257, 13: 0, 10: True, 7: {2: 1, 3: 1, 4: [0.5]}}, 18: False}}
+    grid[19] = {19: 3, 20: {16: {6: 0}, 17: {8: 151, 13: 0, 10: True, 7: {2: 1, 3: 1, 4: [0.0]}}, 18: False}}
+    return {7: {1: 0}, 0: {21: 0, 22: grid}, 1: {1: 120.0}, 3: {5: [1, 2, 3]}, 4: {}, 2: {1: [{2: 0, 3: "SNAP"}]}, 5: {}, 6: {}, 10: {}}
 
 
 def with_block(model_id=182, params=(1.0, 0, 12, 0.5, 0.0), path=0, pos=0, sec=None, kind=1):
@@ -39,6 +39,10 @@ class Clock:
     def sleep(self, s):
         self.now += s
 
+    @staticmethod
+    def strftime(fmt):
+        return "2026-01-01 00:00:00"
+
 
 class FakeUnit:
     """The unit's state and what it does with a request. To misbehave: `refuse` {cmd: error}, `ignore` {cmd} (says yes, does
@@ -52,6 +56,7 @@ class FakeUnit:
         self.edit = sec or empty_preset()
         self.names = ["P%02d" % i for i in range(126)]
         self.snaps = [True, 0, 0, ["A", "B", "C", "", "", ""]]
+        self.colours = [0] * 6
         self.refuse, self.ignore, self.silent, self.fail = {}, set(), set(), {}
         self.pending = {hx_ctl.CMD_LOAD_PRESET: 0.002, hx_ctl.CMD_SET_EDITBUF: 0.23}
         self.completes_on_editor = False
@@ -81,18 +86,39 @@ class FakeUnit:
             return h.encode_preset("l6-helix\0", self.edit), None
         if cmd == h.CMD_SET_EDITBUF:
             sec = h.decode_preset(p[h.K_PBLOB])[1]
-            return None, lambda: setattr(self, "edit", self.alter(copy.deepcopy(sec)))
+            return None, lambda: self.set_edit(copy.deepcopy(sec))
         if cmd == h.CMD_MOVE_BLOCK:
             return None, lambda: self.move(p[h.K_MOVE_FROM], p[h.K_MOVE_TO])
         if cmd == h.CMD_SNAP_BANKS:
             if p and cmd not in self.ignore:
-                if h.K_NAME in p:
+                if h.K_COLOUR in p:
+                    self.colours[p[h.K_SNAPSHOT]] = p[h.K_COLOUR]
+                elif h.K_NAME in p:
                     name = p[h.K_NAME]
                     self.snaps[3][p[h.K_SNAPSHOT]] = name if isinstance(name, str) else name.decode()
                 else:
                     self.snaps[2] = p[h.K_SNAPSHOT]
-            return self.snaps[:3] + [[n.encode() for n in self.snaps[3]]], None
+            return dict(enumerate(self.snaps[:3] + [[n.encode() for n in self.snaps[3]], self.colours])), None
         raise AssertionError("the unit got cmd 0x%02x" % cmd)
+
+    def set_edit(self, sec):
+        """As measured on an HX Stomp: the unit works preset[0][21]'s routing out itself, puts a missing split and join in, moves
+        them clear of path B's blocks, and refuses a join (its status is returned) with path B empty. A split or join down (routing
+        2..4) is not modelled: it stays while path B holds a block."""
+        grid = sec[0][22]
+        used = [i for i in range(11, 19) if grid[i][19] == 6]
+        split, join = grid[10][20], grid[19][20]
+        if join[18] and not used:
+            return 255
+        if used and not join[18]:
+            split[18] = join[18] = True
+            split[15][13], join[17][13] = used[0] - 10, 9
+        if used:
+            split[15][13] = min(split[15][13], used[0] - 10)
+            join[17][13] = max(join[17][13], used[-1] - 9)
+        low = sec[0][21] & 0x0f
+        sec[0][21] = sec[0][21] & ~0x0f | ((low if 2 <= low <= 4 else 1) if used else 0)
+        self.edit = self.alter(sec)
 
     def load(self, setlist, preset):
         self.setlist, self.preset, self.edit = setlist, preset, empty_preset()
@@ -152,10 +178,9 @@ class FakeLink:
             effect = None
 
         def finish():
-            if effect:
-                effect()
+            status = effect() if effect else None
             self.notify({hx_ctl.K_NOTE: hx_ctl.NOTE_DONE, hx_ctl.K_NOTE_BODY: {
-                hx_ctl.K_SEQ: seq, hx_ctl.K_STATUS: u.fail.get(cmd, 0), hx_ctl.K_RESULT: None}})
+                hx_ctl.K_SEQ: seq, hx_ctl.K_STATUS: u.fail.get(cmd, 0) or status or 0, hx_ctl.K_RESULT: None}})
             self.notify({hx_ctl.K_NOTE: 21, hx_ctl.K_NOTE_BODY: None})
         if cmd in u.pending:
             self.reply(port, seq, 1, None)
@@ -229,9 +254,9 @@ def _with_blob(body):
     return r
 
 
-def attach(monkeypatch, unit):
-    """Point hx_ctl at the unit."""
-    clock = types.SimpleNamespace(monotonic=unit.clock.monotonic, sleep=unit.clock.sleep)
+def attach(monkeypatch, unit, start="4246:1"):
+    """Point hx_ctl at the unit. start: what unit_start() says (None: unknown)."""
+    clock = types.SimpleNamespace(monotonic=unit.clock.monotonic, sleep=unit.clock.sleep, strftime=unit.clock.strftime)
     monkeypatch.setattr(hx_ctl, "time", clock)
     monkeypatch.setattr(hxu, "time", clock)
     dev = types.SimpleNamespace(idProduct=0x4246, bus=1, address=2)
@@ -241,5 +266,6 @@ def attach(monkeypatch, unit):
         links.append(FakeLink(unit, dev))
         return links[-1]
     monkeypatch.setattr(hxu, "UsbLink", link)
+    monkeypatch.setattr(hx_ctl, "unit_start", lambda *a: start)
     monkeypatch.setattr(hx_ctl, "_STREAMS", [])
     return links

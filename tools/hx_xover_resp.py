@@ -25,8 +25,8 @@ and clicks a take.
 
 Writes OUTDIR/response.csv (one row a band: Hz, then lin and res of each model/case), OUTDIR/summary.md (a table a model: lin and res at a few frequencies, dropouts) and the .wav takes to
 --wavdir (default OUTDIR; 8 channels of 32-bit float, ~9 MB a take). The edit buffer is saved first and written
-back at the end. One preset write a case, one for the input block, one for the restore: 22 for four models (stock
-3.80 stops answering after about 30 a boot; this script refuses more than 28). --reanalyse reads the takes in
+back at the end. One preset write a case, one for the input block, one for the restore: 22 for four models (with
+a limit set in hx_ctl.py, a run that needs more than is left does not start). --reanalyse reads the takes in
 --wavdir again instead of measuring (the noise level and length must be the ones they were recorded with).
 
 --signal WAV plays that recording (its first channel, 48 kHz) into USB 5/6 instead of the noise, once a take,
@@ -54,7 +54,6 @@ CASES = (("wet", 0, -60.0, 0.0), ("full0", 0, 0.0, -60.0), ("full18", 0, 18.0, -
          ("xover0", 1, 0.0, -60.0), ("off", 0, -60.0, -60.0), ("lvlmax", 0, 0.0, -60.0))
 DEFAULT_CASES = ("wet", "full0", "full18", "xover0", "off")
 SHOW_HZ = (63, 125, 250, 500, 1000, 2000, 4000)
-MAX_WRITES = 28
 
 
 def noise(n, level_db):
@@ -234,8 +233,10 @@ def main():
     pids = [int(p) for p in a.models.split(",")]
     cases = [c for c in CASES if c[0] in a.cases.split(",")]
     writes = len(pids) * len(cases) * len(combos) + 2
-    if writes > MAX_WRITES:
-        sys.exit(f"{writes} preset writes: more than {MAX_WRITES} a boot; fewer models or cases")
+    if not a.reanalyse:
+        room = hs.run("tools/hx_ctl.py", "writes", "--need", str(writes))
+        if room.returncode:
+            sys.exit(f"{room.stdout}{room.stderr}".strip())
     if not a.reanalyse:
         for tool in (PLAYF32 if a.signal else NOISE, RECORDER):
             if not os.path.exists(tool):

@@ -166,6 +166,8 @@ sc_find:                                // counted, as the process code may move
     IF NE JUMP sc_find;
     DM(SC_CTMP) = R0;                   // a new core: the entry idle longest
     R0 = DM(SC_TICK);
+    R0 = R0 + 1;                        // a new one counts too: no two entries share a stamp
+    DM(SC_TICK) = R0;
     R4 = 0;
     I4 = SC_TAB;
     R12 = I4;
