@@ -47,17 +47,21 @@ XL_PORTED = True
 # (HX Stomp 0x28d969a8, HX Stomp XL 0x28d9964c), the literal of its stack's base and the mov.w r3 of its size, before the call of the task-create function.
 # bkpt: the stock handler (bkpt #0; b .) of the vectors the app does not use
 # notify_call: the notify builder's (HX Stomp 0x28e13914, HX Stomp XL 0x28e19d3c) bl of the block allocator notify_blocks
-STOMP = types.SimpleNamespace(stop=0x28db89ac, stack_lit=0x28d96a58, stack_base=0x28124210, stack_size=0x28d969c4, bkpt=0x28d92641,
-                              notify_call=0x28e13932, notify_blocks=0x28d93b1c,
-                              link_table=0x28e390d4, link_code=0x28da7000, link_lock=0x281d3440, mutex=(0x28e24c00, 0x28e24bb0))
-XL = types.SimpleNamespace(stop=0x28dbbad4, stack_lit=0x28d996fc, stack_base=0x28124298, stack_size=0x28d99668, bkpt=0x28d94ded,
-                           notify_call=0x28e19d5a, notify_blocks=0x28d962cc,
-                           link_table=None, link_lock=0, mutex=(0, 0))      # the XL's link is not mapped yet: it stays stock
-STOP = STOMP.stop
+# link_table, link_code, link_offsets: the DSP link's class and its methods (see LINK_OFFSETS); link_lock: the link's recursive mutex;
+# mutex: the lock and unlock its batched sends call (HX Stomp 0x28da7cb4, HX Stomp XL 0x28daac0c)
 # the DSP link's class: 28 methods, one for each message, by their offset from link_code; 14 reads a message and 21 holds the stream
 LINK_METHODS, LINK_NO_WRITE = 28, (14, 21)
 LINK_OFFSETS = (0x14c, 0x16c, 0x190, 0x2c8, 0x458, 0x49c, 0x660, 0x6bc, 0x350, 0x410, 0x774, 0x390, 0x4e0, 0x200, 0x018, 0x288,
                 0x3d0, 0x718, 0x310, 0x608, 0x248, 0x00c, 0x1d8, 0x1b0, 0x528, 0x5b8, 0x570, 0x7d0)
+STOMP = types.SimpleNamespace(stop=0x28db89ac, stack_lit=0x28d96a58, stack_base=0x28124210, stack_size=0x28d969c4, bkpt=0x28d92641,
+                              notify_call=0x28e13932, notify_blocks=0x28d93b1c,
+                              link_table=0x28e390d4, link_code=0x28da7000, link_offsets=LINK_OFFSETS, link_lock=0x281d3440,
+                              mutex=(0x28e24c00, 0x28e24bb0))
+XL = types.SimpleNamespace(stop=0x28dbbad4, stack_lit=0x28d996fc, stack_base=0x28124298, stack_size=0x28d99668, bkpt=0x28d94ded,
+                           notify_call=0x28e19d5a, notify_blocks=0x28d962cc,
+                           link_table=0x28e3f520, link_code=0x28da9f54, link_lock=0x281d46b0, mutex=(0x28e2ae80, 0x28e2aef8),
+                           link_offsets=tuple(o + 4 if o >= 0x200 else o for o in LINK_OFFSETS))   # from 0x200 on, 4 bytes on
+STOP = STOMP.stop
 NOP = bytes.fromhex('00bf')
 STOCK = bytes.fromhex('00be 0bb0 f0bd')            # bkpt #0; add sp, #0x2c; pop {r4-r7, pc}
 STACK = 0x2000
@@ -92,11 +96,11 @@ def apply(p):
     p.expect(u.notify_blocks & ~1, NOTIFY_BLOCKS, 'the block allocator')
     m = p.module(MODULE, inc={'guard.inc': f'.equ NOTIFY_BLOCKS, {u.notify_blocks | 1:#x}\n.equ LINK_LOCK, {u.link_lock:#x}\n'
                                              f'.equ MUTEX_LOCK, {u.mutex[0] | 1:#x}\n.equ MUTEX_UNLOCK, {u.mutex[1] | 1:#x}\n'})
-    for i in range(LINK_METHODS if u.link_table else 0):
+    for i in range(LINK_METHODS):
         if i in LINK_NO_WRITE:
             continue
         method = p.u32(u.link_table + 4 * i)
-        p.expect(u.link_table + 4 * i, struct.pack('<I', u.link_code + LINK_OFFSETS[i] | 1), "the DSP link's methods")
+        p.expect(u.link_table + 4 * i, struct.pack('<I', u.link_code + u.link_offsets[i] | 1), "the DSP link's methods")
         a = pm.Asm(p.next())
         a.movw_movt(12, method)
         code = a.bytes()

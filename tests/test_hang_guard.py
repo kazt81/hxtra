@@ -280,21 +280,23 @@ def test_the_xl_notify_builder_has_the_guard_too():
 
 
 METHODS, METHODS_END = 0x28da7000, 0x28da7840       # the DSP link's 28 methods
+XL_METHODS, XL_METHODS_END = 0x28da9f54, 0x28daa798  # the HX Stomp XL's
 LINK, STREAM, STREAM_CLASS, STREAM_WRITE = 0x28600100, 0x28600200, 0x28600300, 0x28600400
 SOURCE, SOURCE_CLASS, SOURCE_READ = 0x28600500, 0x28600540, 0x28600580     # what 0x28da7090's messages read the rest from
 WRITERS = [i for i in range(hg.LINK_METHODS) if i not in hg.LINK_NO_WRITE]
 
 
-def send(m4emu, e0, i, fails=False, locked=0):
-    """The link's method i of Entry 0 e0, over a stream -> (its result, the lock, the writes and the unlock in order)."""
+def send(m4emu, e0, i, fails=False, locked=0, u=hg.STOMP, span=(METHODS, METHODS_END)):
+    """The link's method i of Entry 0 e0 (of unit u, whose methods are in span), over a stream -> (its result, the lock, the
+    writes and the unlock in order)."""
     read = reader(e0)
-    m = m4emu.M4(read(METHODS, METHODS_END - METHODS), METHODS)
-    method = struct.unpack('<I', read(hg.STOMP.link_table + 4 * i, 4))[0] & ~1
-    if not METHODS <= method < METHODS_END:
+    m = m4emu.M4(read(span[0], span[1] - span[0]), span[0])
+    method = struct.unpack('<I', read(u.link_table + 4 * i, 4))[0] & ~1
+    if not span[0] <= method < span[1]:
         handler = branch_target(method + 8, read(method + 8, 4))
         m.load(handler, read(handler, method + 12 - handler))
     log = []
-    lock, unlock = hg.STOMP.mutex
+    lock, unlock = u.mutex
     m.stub(lock, lambda m: (log.append(('lock', m.reg('r0'))), m.reg('r0', locked)))
     m.stub(unlock, lambda m: log.append(('unlock', m.reg('r0'))))
 
@@ -342,4 +344,33 @@ def test_the_links_other_methods_are_stock():
     stock, built = reader(stock_e0()), reader(built_image())
     for i in range(hg.LINK_METHODS):
         at = hg.STOMP.link_table + 4 * i
+        assert (stock(at, 4) == built(at, 4)) == (i in hg.LINK_NO_WRITE)
+
+
+@functools.lru_cache(maxsize=None)
+def xl_images():
+    """The HX Stomp XL's stock Entry 0 and a default build's."""
+    path = os.environ.get('HX_STOMP_XL_HXF')
+    if not path:
+        pytest.skip('HX_STOMP_XL_HXF is not set')
+    archive = pa.load_l6ia_from_any(path)[0]
+    entries, _ = pm.menu_entries(lambda index: pa.get_entry_swapped(archive, index), features.load(), {}, None, layout=pm.XL_MENU)
+    return pa.get_entry_swapped(archive, 0), entries[0]
+
+
+@pytest.mark.parametrize('i', WRITERS)
+def test_the_xl_sends_each_message_to_the_dsp_whole_under_its_links_lock(m4emu, i):
+    stock_e0_xl, built_e0_xl = xl_images()
+    xl = dict(u=hg.XL, span=(XL_METHODS, XL_METHODS_END))
+    stock_result, stock = send(m4emu, stock_e0_xl, i, **xl)
+    result, built = send(m4emu, built_e0_xl, i, **xl)
+    assert stock and {kind for kind, _ in stock} == {'write'}
+    assert result == stock_result
+    assert built == [('lock', hg.XL.link_lock), *stock, ('unlock', hg.XL.link_lock)]
+
+
+def test_the_xl_links_other_methods_are_stock():
+    stock, built = map(reader, xl_images())
+    for i in range(hg.LINK_METHODS):
+        at = hg.XL.link_table + 4 * i
         assert (stock(at, 4) == built(at, 4)) == (i in hg.LINK_NO_WRITE)
