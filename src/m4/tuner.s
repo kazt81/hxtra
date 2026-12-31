@@ -3,7 +3,7 @@
 .syntax unified
 .thumb
 .include "hxtra.inc"
-.include "tuner.inc"                @ the unit's addresses, TUNER_COLOURS and LABEL_COLOUR_FN: tools/features/tuner.py's tuner_inc
+.include "tuner.inc"                @ the unit's addresses, TUNER_VIEW, TUNER_COLOURS and LABEL_COLOUR_FN: tuner.py's tuner_inc
 .include "tuner_sharp.inc"          @ SHARP_IMAGE: the sharp's picture, which tools/features/tuner.py adds
 .equ PAGE, 4                        @ its page at [view+0x74], after the stock ones; tools/features/tuner.py's PAGE
 .equ SHOWN_AT, 2                    @ its place in the order the pages are paged and dotted; tools/features/tuner.py's SHOWN_AT
@@ -34,7 +34,7 @@ tuner_tap:                          @ in place of the TAP/Tunr tap's tail call o
     bl hxtra_setting_get
     cmp r0, #PRESS
     bne tap_stock
-    movs r0, #5
+    movs r0, #TUNER_VIEW
     ldr r3, =GUARD
     blx r3
     cmp r0, #0

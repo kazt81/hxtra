@@ -67,7 +67,7 @@ def test_costs_are_whole_instruction_pairs():
     assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
                                                         'HX_GATE_SC': 249, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
                                                         'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
-                                                        'HX_IO_METER': 363, 'HX_OVERLOAD_GUARD': 102}
+                                                        'HX_IO_METER': 363, 'HX_OVERLOAD_GUARD': 135}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -124,7 +124,7 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots(env_of(['HX_IO_METER', 'HX_OVERLOAD_GUARD'])) == 3
     two = [f for f in boxes if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')]
     assert block3.slots(env_of(two + ['HX_IO_METER'])) == 1                     # the I/O meters' 363 more
-    assert block3.slots(env_of(two + ['HX_OVERLOAD_GUARD'])) == 1               # the overload guard's 102 more: 7 words past 2 slots
+    assert block3.slots(env_of(two + ['HX_OVERLOAD_GUARD'])) == 1               # the overload guard's 135 more: 40 words past 2 slots
     assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 0
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN'])) == 1
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN', 'HX_GR'])) == 0
@@ -191,13 +191,13 @@ def test_build_py_kernel_takes_the_slot_count():
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '2a59540e2612c5706122f014e30eabea',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': 'a791d4605f1454adcab9b0f2a81ab8dc',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '688799f870240cf2f73e5f29b0c61454',               # no add-model before patch_comp: its strings grow at the tail
-    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'a4b38994740951ed6c0c5f067fefc61d',
-    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '2409d43ba022f1529d9a3502bc230e6a',      # patch_sidechain.py's strings, after patch_gate.py's
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': 'ae3ce2fa7395542194293cf3287ea9f2',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '250577384546ca195b0b4a1314be18ce',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '5f5d666ad1e34e63b89a8b8a2c1e90c2',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'ea2660ba01eca9aaab592279fdf00bff',
+    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '246aa3b272908d08fe25b259cc6d1bcf',      # patch_sidechain.py's strings, after patch_gate.py's
     # the page's default with the two DSP features every HX Stomp page build carries
-    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': 'b219335172429fb8d617a80d2322daca',
+    'HX_NAM_SLOTS=2 HX_GR HX_CLICK HX_FX_GATE HX_USB_MONITOR HX_IO_METER HX_OVERLOAD_GUARD': '31de7e0b2eff92246144110d50bfb455',
 }
 
 
@@ -242,8 +242,9 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 28            # the worst case's room: a change that takes some of it changes this on purpose
-WORST = (1, ['HX_FX_GATE', 'HX_USB_MONITOR', 'HX_HOLD_SUSTAIN'])
+ENTRY2_LEFT = 4             # the worst case's room: a change that takes some of it changes this on purpose
+WORST = (1, ['HX_FX_GATE', 'HX_GR', 'HX_USB_MONITOR', 'HX_GATE_SC', 'HX_PHONES_BLOCK', 'HX_IO_METER', 'HX_OVERLOAD_GUARD',
+             'HX_DI_BLEND'])
 
 
 def test_entry2_has_every_features_bytes():
@@ -279,9 +280,9 @@ def test_resource_limits_states_entry2s_room():
 
 
 # each feature alone (with no NAM, the quickest build: its bytes are the same beside any slot count), every feature but
-# Distortion Mix, DI Blend, the I/O meters and the overload guard beside 2 slots (with the guard 7 words more Block 3 than 2
-# slots leave), every one but the I/O meters and the overload guard beside 1 (with the guard 84 B more Entry 2 than 1 slot
-# leaves), the I/O meters and the guard beside every other but the Phones block at 1 (with it they need 1,684 B more), and the
+# Distortion Mix, DI Blend, the I/O meters and the overload guard beside 2 slots (with the guard 40 words more Block 3 than 2
+# slots leave), every one but the I/O meters and the overload guard beside 1 (with the guard 216 B more Entry 2 than 1 slot
+# leaves), the I/O meters and the guard beside every other but the Phones block at 1 (with it they need 1,816 B more), and the
 # worst case
 ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
                  + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DIST_XOVER", "HX_DI_BLEND", "HX_IO_METER", "HX_OVERLOAD_GUARD"))}']

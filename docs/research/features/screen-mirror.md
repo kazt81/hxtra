@@ -25,6 +25,7 @@ The HX Stomp's screen on a computer, live and recorded, for demos and onboarding
 
 - **USB**: the unit sends its stream at about 0.5 MB/s, in messages of about 253 bytes, whatever MTU the host offers and however many reads it keeps in flight; so bytes per frame set the frame rate.
 - **The M4's time**: code in SDRAM runs uncached, about 26 cycles an instruction, and a frame's comparison with `sm_prev` takes about 25 ms. Asking for frames as fast as they come keeps the M4 busy about three quarters of the time and the unit's own screen and controls lag; at 15 frames a second they do not, seen on the unit.
+- **Scripted footswitch taps** [verified on unit, 2026-12-26]: while frames are read, the unit's timer task falls behind, the 30-tick window of an FS1..FS3 press in footswitch modes 2 and 3 grows from about 33 ms to 78..135 ms, and a short scripted tap can select no snapshot: [m4/footswitches.md](../m4/footswitches.md).
 
 ## Results
 

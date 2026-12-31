@@ -117,6 +117,7 @@ HXtra's settings and block knobs have teal labels, so you can tell them from the
 - **Segment Size** (Large, Small, Number), in Global Settings › GR Meter: Large draws the ten lights; Small draws 24 evenly spaced segments of 1 dB; Number shows the reduction alone in tenths (e.g. -18.1dB), in the knob values' font at the right end of the middle line (the left end in Reverse), whatever the meter's position. Small at Middle and Number hide the middle line and the Breathing Line while they show; both come back when they're off. On the Home screen and in the compressor's Edit view.
 - **Show dB** (Off, On), in Global Settings › GR Meter: adds the reduction in whole dB (e.g. -8dB), in the knob values' font at the right end of the middle line (the left end in Reverse), wherever the meter is; the middle line and the Breathing Line hide while it shows and come back when it's off.
 - Segment Size and Show dB are HX Stomp only: the HX Stomp XL has no GR Meter section, and its meter always draws the ten lights.
+- On the HX Stomp XL's Play view, Middle sits on the line between the preset name and the tiles, and L and XL draw at M's size there, as the gap holds no more. The Edit view keeps every size.
 
 The meter also shows while you edit the compressor, so you can dial in Threshold, Ratio, Attack and Release while you play.
 
@@ -560,10 +561,10 @@ Partly. On the setup page you pick the **DSP features**: how many NAM A2 Lite bl
 - Tapping the tempo doesn't yet move the Metronome's beat onto your taps.
 - With HX Edit connected, snapshots 4–9 can chop any block that differs from snapshots 1–3, which sounds like a buzz on a reverb. Each time HX Edit reads the preset, the HX Stomp briefly switches to 1–3 and back. Quit HX Edit completely (closing its window isn't enough) before playing on snapshots 4–9.
 - A preset made before 1.2 (on stock firmware or an earlier HXtra) that is close to the DSP limit may open empty. With FX Loop Noise Gate in your build, each FX Loop and Return block counts 0.2% more (0.4% stereo); with Input Sidechain, each Noise Gate block counts 0.1% more (0.2% stereo). With Distortion Mix, each mono distortion block counts 1% more. To fix it, remove a block from the preset on stock firmware, or untick those features on the setup page.
+- With Distortion Mix in your build, factory presets 13B, 18A and 29C open with no blocks: Distortion Mix adds 1% to each mono distortion block's cost, which takes these three just over the DSP limit. Untick Distortion Mix on the setup page to use them ([#465](https://github.com/wisemandenny/hxtra/issues/465)).
 - After loading a preset that's over the DSP limit (it loads empty), Path A Out acts as Main L/R until you change Path A Out (turn it away and back).
-- HX Stomp XL: opening the Command Center sometimes leaves the Home screen's preset number, name and snapshot icon showing under it ([#385](https://github.com/wisemandenny/hxtra/issues/385)).
 - HX Stomp XL: the Breathing Line stops moving while the TAP tempo pop-up or a header notice is up ([#387](https://github.com/wisemandenny/hxtra/issues/387)).
-- HX Stomp XL, Preset mode: as you switch presets, a footswitch's LED and tile can flash the wrong colour for a moment ([#403](https://github.com/wisemandenny/hxtra/issues/403)), and a preset's tile sometimes shows its colour with no name on it ([#404](https://github.com/wisemandenny/hxtra/issues/404)).
+- HX Stomp XL: with the gain reduction meter at Middle, its band covers the tails of g, j, p and y in the preset name on the Play view ([#483](https://github.com/wisemandenny/hxtra/issues/483)).
 
 Found something else? [Open an issue](https://github.com/wisemandenny/hxtra/issues/new/choose).
 

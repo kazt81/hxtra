@@ -137,6 +137,7 @@
 @ waiting record's byte); with 0x6d too, both. A rename or a colour selects nothing. Either way the reply's result is {0: bank B
 @ exists, 1: the live bank 0 A, 1 B or 2 C, 2: the current snapshot 0..8, 3: [9 names, "" when not renamed or its bank not made],
 @ 4: [9 colours, 0 the default or its bank not made], 5: bank C exists}; a build without bank C sends no key 5.
+@ One colour for each name: an editor sends 0x5d only when key 4 is such a list, however many snapshots a build has.
 .include "usb.inc"
 .equ USB_REGISTER, 0x28e165f1       @ (command, &{first, then, 0}): the editor service's command table
 .equ USB_NO_PARAMS, 0x28e19205      @ () -> 0: the commands' second step, unused

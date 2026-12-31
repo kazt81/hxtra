@@ -2023,7 +2023,7 @@ def main():
                             'raises the Amp harnesses\' model budget to fit (default 0: none)')
     p_add.add_argument('--dm-words', type=lambda x: int(x, 0), default=0x91,
                        help="each block's I0 block in words (default 0x91; the Amp harness allows up to "
-                            "0x596; 0x303 for tools/sharc/nam_multi.py's DM rings)")
+                            "0x596; 0x333 for tools/sharc/nam_multi.py's DM rings)")
     p_add.add_argument('--pm-words', type=lambda x: int(x, 0), default=0x0d,
                        help="each block's I8 (PM) block in words (default 0x0d; the Amp harness allows "
                             "up to 0x1fa; 0x147 for tools/sharc/nam_multi.py's PM rings)")

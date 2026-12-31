@@ -42,6 +42,7 @@ Helpers (built once; HX_MAC_HELPERS names their folder, default build/):
 import argparse, csv, glob, json, os, subprocess, sys, time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hx_ctl
 import hx_smoke as hs
 
 ROOT = hs.ROOT
@@ -114,7 +115,7 @@ def ctl(*a, timeout=20):
 
 def place(c):
     r = ctl("set-model", "--slot", "0", "--model-id", str(c["model"]), "--clear-after", "--clear-path-b",
-            "--kind", str(c.get("kind", 1)), "--params", fmt_params(c["params"]))
+            "--kind", str(c.get("kind", hx_ctl.KNOWN_KIND.get(c["model"], 1))), "--params", fmt_params(c["params"]))
     return "verified" in r.stdout, r.stdout + r.stderr
 
 

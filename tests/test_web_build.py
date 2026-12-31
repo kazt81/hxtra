@@ -21,6 +21,7 @@ import block3
 import features
 import m4asm
 import m4cache
+import nam_multi
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKER = (ROOT / "web/firmware-worker.js").read_text()
@@ -150,6 +151,19 @@ def test_kernel_slots_as_build_py():
     spec.loader.exec_module(build)
     assert build.kernel("HX_Stomp", 3) == build.KERNEL["HX_Stomp"]
     assert build.kernel("HX_Stomp", 2) == build.KERNEL["HX_Stomp"] + ["--slots", "2"]
+
+
+def test_nam_blocks_are_as_long_as_the_kernel_writes():
+    # STEPS is one for every slot count: with 1 or 2 slots the DM ring is a longer one than with 3
+    spec = importlib.util.spec_from_file_location("hxtra_build", ROOT / "build.py")
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    for unit, steps in build.STEPS.items():
+        add = next(s for s in steps if s[0] == "add-fx-model")
+        for slots in (1, 2, 3):
+            layout = nam_multi.layout(build.kernel(unit, slots)[1:])
+            for flag, words in (("--dm-words", layout.dm_words), ("--pm-words", layout.pm_words)):
+                assert int(add[add.index(flag) + 1], 0) >= words, (unit, slots, flag)
 
 
 def test_built_md5_as_firmware_test():
