@@ -376,9 +376,9 @@ def test_a_removed_choice_and_a_value_out_of_range_are_refused(b):
 
 
 @pytest.mark.firmware
-@pytest.mark.parametrize('pid', [0xd1, 0xff])
+@pytest.mark.parametrize('pid', [i for i in setting_ids.VIRTUAL_IDS if i not in IDS.values()])
 def test_a_virtual_id_this_build_has_no_setting_on_is_unknown(b, pid):
-    """0xd1 is the removed DSP Display's, 0xff no setting's."""
+    """A virtual ID no setting holds, in a build with every feature that has a setting."""
     assert b.set(pid, 0) == -3
     assert b.get(pid)[0] == -3
 
