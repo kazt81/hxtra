@@ -51,7 +51,7 @@ A knob on path A's Output block that adds the unprocessed input under the proces
 
 - The knob: a new parameter on `HelixStomp_AppDSPFlowOutputMain` (model 856, slots 1 Pan, 2 Level −120..20, 3 select) as a copy of Level (`patch_teemah.e3_add_param`), default at the bottom (Off).
 - HX Edit's `Helix.sym` lists the model with `[ "pan", "gain", "select" ]`, and `HelixModelDefs.bin` and `HX_ModelCatalog` have entries for it, so `tools/hxedit_patch.py`'s per-model path can add a fourth value. Whether HX Edit's Output inspector shows it is not checked.
-- A preset with the knob loaded on stock firmware: the unit drops a whole preset when a block carries more values than it knows (`tools/hxedit_patch.py`'s docstring), so such presets are lost on stock, as other HXtra knobs are ("Back up your presets").
+- A preset with the knob on stock firmware [verified on unit, 2027-01-01: stock 3.80.0 run from RAM on an HX Stomp, a preset written into the edit buffer with `hx_ctl.py` (`0x15`) and read back, nothing saved]: it opens with all its blocks, and the Output reads back with its two stock values, the DI Blend value (Off or −10 dB) dropped. Stock drops a whole preset for a block with more values than it knows (`tools/hxedit_patch.py`'s docstring), but not for the Output, which the preset stores apart from the blocks. Not checked: the knob on a controller.
 
 ## Room [verified offline, `tools/block3.py`, 2026-12-03]
 

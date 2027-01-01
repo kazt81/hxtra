@@ -28,7 +28,8 @@ The DSP side is in the system notes, not here:
 ## Presets [hypothesis unless tagged]
 
 - A preset saved on stock firmware or without the box opens on a build with it: the model has more parameters than the preset stores, and the new knobs start at their defaults (Frequency Off, Full, Mix 100 %), which sound as the stock block while Auto-Gain is Off.
-- [verified on unit, in the build this port comes from, 2026-12-02] A preset that stores a different number of a model's parameters than the model has, more of them than it knows, is dropped whole by the HX Stomp: presets saved with an earlier four-knob version of the feature did not load on the three-knob one. So a preset saved with a changed distortion likely opens with no blocks on a build without the box and on stock firmware, as one with a Noise Gate's Input Sidechain does (README, Known issues). Not checked yet.
+- [verified on unit, in the build this port comes from, 2026-12-02] A preset that stores a different number of a model's parameters than the model has, more of them than it knows, is dropped whole by the HX Stomp: presets saved with an earlier four-knob version of the feature did not load on the three-knob one. So a preset saved with a changed distortion opens with no blocks on a build without the box and on stock firmware, as one with a Noise Gate's Input Sidechain does.
+- On stock firmware [verified on unit, 2027-01-01: stock 3.80.0 run from RAM on an HX Stomp, a preset written into the edit buffer with `hx_ctl.py` (`0x15`) and read back, nothing saved]: a preset whose Vermin Dist held the six values a build with the box saves opened with no blocks; with its three stock values it opened with all 8.
 - HX Edit doesn't show the new knobs and its exports drop them: it has its own list of each model's knobs.
 
 ## History
