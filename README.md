@@ -72,7 +72,7 @@ Every feature's settings, where to find them, and its demos are in the [feature 
 - **[Virtual Footswitches](https://wisemandenny.github.io/hxtra/web/features.html#virtual-footswitches)**: five more footswitches with no switch of their own, which you press by holding a real one or over MIDI.
 - **[Foot Switch Long Press](https://wisemandenny.github.io/hxtra/web/features.html#long-press)**: gives a footswitch a second job when you hold it, such as opening the tuner or pressing a virtual footswitch.
 - **[Looper](https://wisemandenny.github.io/hxtra/web/features.html#looper)**: lets you clear a stopped loop without hearing it first, and makes a quick double press stop the loop more reliably.
-- **[More Snapshots](https://wisemandenny.github.io/hxtra/web/features.html#more-snapshots)**: doubles the snapshots in every preset, to six on the HX Stomp and eight on the HX Stomp XL.
+- **[More Snapshots](https://wisemandenny.github.io/hxtra/web/features.html#more-snapshots)**: triples the snapshots in every preset on the HX Stomp, to nine, and doubles them on the HX Stomp XL, to eight.
 - **[Lit Snapshot Switches](https://wisemandenny.github.io/hxtra/web/features.html#cycling-snapshots)**: a footswitch that steps through snapshots lights up for the one that's playing, in its colour, not the next one.
 - **[Tap Command](https://wisemandenny.github.io/hxtra/web/features.html#tap-command)**: makes a footswitch tap the tempo only in the presets where you want it.
 - **[TAP LED Color](https://wisemandenny.github.io/hxtra/web/features.html#tap-led-color)**: picks the colour of the TAP footswitch's blinking ring, Rainbow and Random included, or turns the blink off.
@@ -203,7 +203,7 @@ One person chose every feature and decided how each should look, feel and behave
 - Pick HX Stomp XL in the setup page's first step and give it your own HX Stomp XL 3.80.0 firmware file. The page builds every feature the HX Stomp XL has, with 2 NAM A2 Lite blocks; Real block names is the one choice.
 - **On the HX Stomp XL**: NAM A2 Lite, BPM Display, Breathing Line, DSP Usage Display, the gain reduction meter, Label Color, Foot Switch Long Press and Virtual Footswitches, More Snapshots (1–4 and 5–8), Lit Snapshot Switches, Preset Mode LED Color, Real Block Names, TAP LED Color, Tap Command, the tuner settings, Volume Off, USB & Send Routing, the Looper settings, the Metronome, FX Loop Noise Gate and Noise Gate Input Sidechain.
 - **HX Stomp only**: EXP Display, I/O Meters, Footswitch View, MIDI Block, Phones Block, More Blocks, Distortion Mix, Hold Sustain and DI Blend.
-- **HX Stomp only, in features both have**: the GR Meter section (Segment Size, Show dB), Snapshot BankSel and the preset list's 4–6, holds that run PresetUp … GlobalEQ themselves, and MIDI CC 20 … 24 toggling the virtual footswitches' blocks.
+- **HX Stomp only, in features both have**: the GR Meter section (Segment Size, Show dB), Snapshot BankSel and the preset list's 4–9, holds that run PresetUp … GlobalEQ themselves, and MIDI CC 20 … 24 toggling the virtual footswitches' blocks.
 - **Less tested**: HX Stomp XL builds have had far fewer hours on a real unit. They're checked by automated tests and by the test runs HX Stomp XL owners report on [#272](https://github.com/wisemandenny/hxtra/issues/272). Its open issues are under [Known issues](#known-issues).
 
 &nbsp;
@@ -213,7 +213,7 @@ One person chose every feature and decided how each should look, feel and behave
 
 ### <img src="docs/assets/icons/faq-presets.svg" width="28" height="28" align="top" alt=""> Will this break my presets?
 - **No.** Presets made on stock firmware open in HXtra.
-- On the HX Stomp, a preset saved with snapshots 4–6 still loads on stock firmware, as snapshots 1–3.
+- On the HX Stomp, a preset saved with snapshots 4–9 still loads on stock firmware, as snapshots 1–3, and on an HXtra build with six snapshots, as 1–6.
 - A preset that uses a block your build leaves out, such as the Metronome or a Noise Gate with Input Sidechain On, opens with no blocks on that build and on stock firmware. Don't save it there: it is still stored as it was, and opens again on a build with that feature.
 - A preset with 3 NAM blocks, saved on a build with 3 NAM slots, plays only 2 of them on a build with 2, the setup page's most: the third passes its input through, as any NAM block beyond a build's slots does. A build with `HX_NAM_SLOTS=3` ([build it yourself](docs/building.md)) plays all three again.
 - A preset with more than 8 blocks opens with no blocks on stock firmware and on older HXtra releases, and a serial or tail one plays as parallel there. HX Edit's exports and backups of these presets haven't been checked.
